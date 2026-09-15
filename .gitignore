@@ -14,3 +14,6 @@ __pycache__/
 *.log
 *.part
 *.przed-*
+
+# Pamięć podręczna narzędzi.
+.ruff_cache/
