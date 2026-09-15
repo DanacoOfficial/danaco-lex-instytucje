@@ -1,0 +1,47 @@
+{
+ "start": "2026-09-09T04:36:05Z",
+ "koniec": "2026-09-09T04:51:21Z",
+ "grupy": {
+  "sady": {
+   "start": "2026-09-09T04:36:05Z",
+   "koniec": "2026-09-09T04:41:58Z",
+   "kod": 0,
+   "blad": null,
+   "czas_s": 354
+  },
+  "prokuratury": {
+   "start": "2026-09-09T04:41:58Z",
+   "koniec": "2026-09-09T04:51:06Z",
+   "kod": 0,
+   "blad": null,
+   "czas_s": 548
+  },
+  "wydzialy": {
+   "start": "2026-09-09T04:51:06Z",
+   "koniec": "2026-09-09T04:51:21Z",
+   "kod": 0,
+   "blad": null,
+   "czas_s": 14
+  }
+ },
+ "przed": {
+  "sad": 396,
+  "prokuratura": 416,
+  "kancelaria_komornicza": 2481,
+  "wydzialy": 2141,
+  "osoby": 2707,
+  "obszary": 10038,
+  "bez_zrodla": 0,
+  "sieroty": 0
+ },
+ "po": {
+  "sad": 396,
+  "prokuratura": 415,
+  "kancelaria_komornicza": 2481,
+  "wydzialy": 2142,
+  "osoby": 2707,
+  "obszary": 10074,
+  "bez_zrodla": 0,
+  "sieroty": 0
+ }
+}

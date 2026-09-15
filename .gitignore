@@ -1,0 +1,16 @@
+# Wytwór — wszystko w `wytwor/` powstaje jednym biegiem z `robocza/`.
+wytwor/
+
+# Stan maszyny, nie materiał do wersjonowania.
+produkcja/biezaca/
+produkcja/przedsionek/
+produkcja/kopia-bezpieczenstwa/
+produkcja/aktualizacje/dodane/
+produkcja/aktualizacje/cofniete/
+
+# Artefakty.
+__pycache__/
+*.pyc
+*.log
+*.part
+*.przed-*
