@@ -10,7 +10,8 @@ Trzy grupy kontroli, wedle zlecenia Operatora:
 * **poprawność wpięcia** — zero bytów osieroconych, zero rekordów bez źródła,
   liczby nie spadły wobec bazy bieżącej poniżej progu;
 * **poprawność wyświetlania i wyszukiwania** — zapytania odpowiadające trasom API
-  (`/szukaj`, `/jednostka`, `/komornicy`, `/wlasciwosc`) zwracają wynik, a indeks
+  (`/szukaj`, `/jednostka`, `/komornicy`, `/wlasciwosc`, `/urzedy`, `/urzad`,
+  `/wlasciwosc_urzedow`) zwracają wynik, a indeks
   pełnotekstowy odpowiada na zapytanie bez znaków diakrytycznych.
 
 Werdykt: `zielony` (wolno synchronizować), `czerwony` (pogorszenie — cofnąć),
@@ -34,6 +35,7 @@ WYMAGANE = (
     "jednostki", "wydzialy", "osoby_funkcyjne", "wlasciwosc_miejscowa",
     "komornicy_dodatkowe", "izby_komornicze", "zakres_spraw_jednostki",
     "slownik_wlasciwosci_rzeczowej", "biegi_aktualizacji",
+    "urzedy", "urzedy_wlasciwosc_miejscowa", "urzedy_rachunki", "szukaj",
     "v_komornicy", "v_wydzialy_pelne",
 )
 
@@ -95,6 +97,12 @@ def wpiecie(pol: sqlite3.Connection) -> list[str]:
     """).fetchone()[0]
     if bez_zrodla:
         zarzuty.append(f"jednostki bez źródła albo daty pobrania: {bez_zrodla}")
+    urzedy_bez_zrodla = pol.execute("""
+        select count(*) from urzedy
+         where coalesce(zrodlo_url, '') = '' or coalesce(pobrano, '') = ''
+    """).fetchone()[0]
+    if urzedy_bez_zrodla:
+        zarzuty.append(f"urzędy bez źródła albo daty pobrania: {urzedy_bez_zrodla}")
     return zarzuty
 
 
@@ -110,6 +118,16 @@ def wyswietlanie(pol: sqlite3.Connection) -> tuple[list[str], dict]:
         "wlasciwosc": ("""select jednostka_id, nazwa_obszaru from wlasciwosc_miejscowa
                            where nazwa_norm = 'bialogard' limit 5""", 1),
         "wydzialy": ("select wydzial_id, wydzial from v_wydzialy_pelne limit 5", 1),
+        "urzedy-szukaj": ("""select u.id, u.nazwa from urzedy u
+                              where u.id in (select id from szukaj
+                                              where szukaj match '"skarbowy"*' and tabela = 'urzedy')
+                              limit 5""", 1),
+        "urzad-karta": ("""select u.id, count(w.urzad_id) from urzedy u
+                            left join urzedy_wlasciwosc_miejscowa w on w.urzad_id = u.id
+                           where u.rodzaj = 'urzad_skarbowy' group by u.id limit 5""", 1),
+        "wlasciwosc-urzedow": ("""select u.id, u.rodzaj from urzedy_wlasciwosc_miejscowa w
+                                   join urzedy u on u.id = w.urzad_id
+                                  where w.nazwa_norm = 'bialogard' limit 5""", 1),
     }
     for nazwa, (sql, minimum) in proby.items():
         start = time.time()

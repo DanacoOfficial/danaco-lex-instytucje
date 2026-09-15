@@ -5,7 +5,7 @@
 # filtr LFS i hook `pre-push` przerwą wypchnięcie komunikatem o braku programu.
 #
 # Repozytorium musi już istnieć na GitHubie: samo SSH pozwala pchać, ale nie
-# zakłada repozytoriów, a `gh` nie jest w tym środowisku zainstalowany.
+# zakłada repozytoriów, a `gh` nie jest zalogowany do konta.
 set -euo pipefail
 
 PATH="/danaco/programy/narzedzia:$PATH"

@@ -71,7 +71,10 @@ ponawianie 1/2/4/8 s, `robots.txt` każdego serwisu jest respektowany (294 hosty
   Trasy: `GET /zdrowie`, `/stan`, `/szukaj?q=&rodzaj=&miejscowosc=&kod=`, `/jednostka?id=`,
   `/wydzialy?jednostka_id=`, `/wlasciwosc?miejsce=` (sąd rejonowy→okręgowy→apelacyjny i prokuratura
   rejonowa→okręgowa→regionalna dla miejsca, z wydziałami wg rodzaju spraw i komornikami rewiru),
-  `/komornicy?sad_id=|rewir=|miejscowosc=|izba=|nazwisko=`. Te same pola przez `POST` z JSON.
+  `/komornicy?sad_id=|rewir=|miejscowosc=|izba=|nazwisko=`, `/przegladaj`, `/slowniki`,
+  a dla urzędów (78 rodzajów, tabela `urzedy`): `/urzedy?q=&rodzaj=&kategoria=&szczebel=&miejscowosc=&wojewodztwo=&powiat=&gmina=&kod=&teryt=&limit=&offset=`,
+  `/urzad?id=` (nadrzędne, podległe, obszar właściwości, rachunki, osoby) i
+  `/wlasciwosc_urzedow?miejsce=|teryt=&rodzaj=` (urzędy właściwe dla miejsca). Te same pola przez `POST` z JSON.
   Kody: 400 (wejście), 401 (token), 404 (ścieżka/rekord), 413, 503 (sufit wątków, baza zajęta).
 * **danaco-lex.pl** — sekcja w platformie lex-web (`/srv/danaco/40-witryna-lex/lex_web_instytucje.py`,
   szablony `instytucje*.html`, 2 linie w `app.py`, 2 linki w `base.html`); na danaco-web nginx kieruje

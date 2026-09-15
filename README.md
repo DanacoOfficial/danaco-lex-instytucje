@@ -60,6 +60,15 @@ Usługa `danaco-instytucje-api.service` czyta `produkcja/biezaca/instytucje.db`
 e-kancelarii i sekcja repozytorium instytucji na danaco-lex.pl. Kopia jednostki
 leży w `produkcja/usluga/danaco-instytucje-api.service`.
 
+| Trasy | Tabela |
+|---|---|
+| `/szukaj`, `/przegladaj`, `/jednostka`, `/wydzialy`, `/wlasciwosc`, `/komornicy` | `jednostki` — sądy, prokuratury, kancelarie komornicze |
+| `/urzedy`, `/urzad`, `/wlasciwosc_urzedow` | `urzedy` — 19 023 urzędów w 78 rodzajach |
+| `/stan`, `/slowniki`, `/zdrowie` | obie |
+
+Most e-kancelarii (`ekancelaria-most-instytucje`, projekt `e-kancelaria-app`) przepuszcza
+wyłącznie czynności z białej listy; trasy urzędów wymagają dopisania tam trzech wierszy.
+
 ### Bieg cotygodniowy
 
 `danaco-instytucje-aktualizacja.timer` — **niedziela 04:00**, `Persistent=true`,
@@ -108,7 +117,7 @@ i jest gotowe do wypchnięcia: `kod/aktualizacja/zsynchronizuj_zdalne.sh`.
 **Brakuje jednego kroku po stronie GitHuba** — repozytorium tam jeszcze nie
 istnieje. Klucz SSH `~/.ssh/id_ed25519_github` uwierzytelnia się jako
 `DanacoGroup` i wystarcza do wypchnięcia, ale samo SSH nie zakłada repozytoriów,
-a `gh` nie jest w tym środowisku zainstalowany ani nie ma tokenu API. Po
+a `gh` (`/danaco/programy/narzedzia/gh`) nie jest zalogowany i nie ma tokenu API. Po
 założeniu pustego repozytorium (bez README i bez `.gitignore`) jedno uruchomienie
 skryptu domyka sprawę.
 
@@ -123,8 +132,10 @@ dokładają katalog do `PATH` — bez tego wypchnięcie przerwałoby się na bra
 - **Poczta** — `msmtp` nie jest zainstalowany, a `lex_poczta` wskazuje na
   nieistniejącą ścieżkę `/srv/danaco`. Powiadomienie powstaje mimo to i ląduje
   w `produkcja/aktualizacje/poczta-<bieg>.txt`; brakuje samej wysyłki.
-- **Zasięg API** — usługa czyta wyłącznie tabelę `jednostki`, więc 19 023 urzędów
-  jest niewidocznych dla klientów. Baza je ma; udostępnienie wymaga zmiany w API.
+- **Most e-kancelarii** — biała lista czynności w `e-kancelaria-app` nie zna tras
+  `/urzedy`, `/urzad`, `/wlasciwosc_urzedow`; API je udostępnia, most jeszcze nie.
+- **Sieroty w warstwach urzędów** — jeden obszar właściwości (`urzad_id` 104420) i dwa
+  rachunki Podlaskiego Urzędu Skarbowego (pusty `urzad_id`) nie wskazują na istniejący urząd.
 
 ---
 

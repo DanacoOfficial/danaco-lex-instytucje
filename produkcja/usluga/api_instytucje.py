@@ -2,7 +2,7 @@
 """API Repozytorium Instytucji — sądy, prokuratury, komornicy w sieci prywatnej.
 
 Nasłuch WYŁĄCZNIE na adresie łącza prywatnego (danaco-data, 10.66.0.2:8772).
-Warstwa cienka nad bazą /srv/danaco/danaco-instytucje/instytucje.db (SQLite, tryb WAL,
+Warstwa cienka nad bazą produkcja/biezaca/instytucje.db (SQLite, tryb WAL,
 połączenie tylko do odczytu per wątek). Wzorzec: /srv/danaco/baza-lex/api/api_lex.py —
 ten sam styl odpowiedzi JSON, token w nagłówku, rozdzielone kody 400/401/404/413/503,
 trasa GET /zdrowie bez dotykania bazy.
@@ -21,12 +21,17 @@ Trasy (GET z parametrami w adresie albo POST z ciałem JSON — te same pola):
                  (rejonowa → okręgowa → regionalna) są właściwe dla miejsca,
                  z podziałem na właściwość rzeczową (zakres spraw + wydziały) i komornikami rewiru
     /komornicy sad_id | rewir | miejscowosc | izba, limit
+    /urzedy    q, rodzaj, kategoria, szczebel, miejscowosc, wojewodztwo, powiat, gmina, kod, teryt,
+               limit, offset → urzędy (78 rodzajów) ze stronicowaniem i licznikiem całości
+    /urzad     id                    karta urzędu: nadrzędne, podległe, obszar, rachunki, osoby
+    /wlasciwosc_urzedow miejsce | teryt, rodzaj, limit
+               → urzędy właściwe dla miejsca (urząd skarbowy, USC, starostwo…) z obszarem właściwości
 
 Uwierzytelnienie: nagłówek X-Danaco-Instytucje-Token = DANACO_INSTYTUCJE_TOKEN
 (porównanie stałoczasowe; brak tokenu w środowisku = odmowa startu).
 
 Zmienne środowiskowe:
-    DANACO_INSTYTUCJE_DB      ścieżka bazy (domyślnie /srv/danaco/danaco-instytucje/instytucje.db)
+    DANACO_INSTYTUCJE_DB      ścieżka bazy (domyślnie instytucje.db obok programu)
     DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 10.66.0.2)
     DANACO_INSTYTUCJE_PORT    port (domyślnie 8772)
     DANACO_INSTYTUCJE_TOKEN   token (wymagany)
@@ -279,6 +284,8 @@ def stan() -> dict:
         "wydzialy": c.execute("SELECT COUNT(*) FROM wydzialy WHERE aktywna=1").fetchone()[0],
         "osoby_funkcyjne": c.execute("SELECT COUNT(*) FROM osoby_funkcyjne WHERE aktywna=1").fetchone()[0],
         "obszary_wlasciwosci": c.execute("SELECT COUNT(*) FROM wlasciwosc_miejscowa WHERE aktywna=1").fetchone()[0],
+        "urzedy": c.execute("SELECT COUNT(*) FROM urzedy WHERE aktywna=1").fetchone()[0],
+        "rodzaje_urzedow": c.execute("SELECT COUNT(DISTINCT rodzaj) FROM urzedy WHERE aktywna=1").fetchone()[0],
         "kierownicy_prokuratur": c.execute(
             "SELECT COUNT(DISTINCT jednostka_id) FROM osoby_funkcyjne WHERE aktywna=1 "
             "AND funkcja LIKE 'prokurator%'").fetchone()[0],
@@ -421,6 +428,7 @@ def jednostka(dane: dict) -> dict:
             d["rewir"] = _obszary(k["sad_rejonowy_id"])
     elif r["rodzaj"] == "sad" and r["szczebel"] == "rejonowy":
         d["komornicy"] = _komornicy_sadu(jid)
+    d["podlegle_urzedy"] = _podlegle_urzedy(jid)
     return d
 
 
@@ -663,12 +671,200 @@ def slowniki(dane: dict) -> dict:
         "wydzialy": [wiersz(r) for r in c.execute(
             "SELECT nazwa, COUNT(*) AS liczba FROM wydzialy WHERE aktywna=1 "
             "GROUP BY nazwa HAVING liczba>=3 ORDER BY liczba DESC, nazwa LIMIT 60")],
+        "rodzaje_urzedow": [wiersz(r) for r in c.execute(
+            "SELECT rodzaj, kategoria, COUNT(*) AS liczba FROM urzedy WHERE aktywna=1 "
+            "GROUP BY rodzaj ORDER BY rodzaj")],
+        "szczeble_urzedow": [wiersz(r) for r in c.execute(
+            "SELECT szczebel, COUNT(*) AS liczba FROM urzedy WHERE aktywna=1 AND szczebel<>'' "
+            "GROUP BY szczebel ORDER BY szczebel")],
     }
+
+
+# ── urzędy: druga tabela bazy, 78 rodzajów poza sądami, prokuraturami i komornikami ──
+# Identyfikatory urzędów zaczynają się od 100001, jednostek kończą poniżej tysiąca, więc
+# sam numer rozstrzyga, w której tabeli leży rekord nadrzędny.
+PROG_ID_URZEDU = 100000
+KOLEJNOSC_URZEDOW = ("CASE u.szczebel WHEN 'centralny' THEN 0 WHEN 'regionalny' THEN 1 "
+                     "WHEN 'wojewodzki' THEN 2 WHEN 'podregionalny' THEN 3 WHEN 'powiatowy' THEN 4 "
+                     "WHEN 'gminny' THEN 5 ELSE 6 END, u.nazwa")
+
+
+def _bez_pustych(r: sqlite3.Row, kolumny) -> dict:
+    # Tabela urzędów zapisuje brak wartości pustym napisem; klient dostaje null jak przy jednostkach.
+    return {k: (r[k] if r[k] != "" else None) for k in kolumny}
+
+
+def skrot_urzedu(r: sqlite3.Row) -> dict:
+    d = _bez_pustych(r, (*KOLUMNY_SKROTU, "kategoria", "powiat", "gmina", "teryt_siedziby"))
+    d["tabela"] = "urzedy"
+    d["etykieta"] = (r["rodzaj"] or "").replace("_", " ")
+    d["adres"] = adres_jednej_linii(r)
+    return d
+
+
+def _skrot_dowolny(c: sqlite3.Connection, identyfikator) -> dict | None:
+    try:
+        n = int(identyfikator)
+    except (TypeError, ValueError):
+        return None
+    if n >= PROG_ID_URZEDU:
+        r = c.execute("SELECT * FROM urzedy WHERE id=?", (str(n),)).fetchone()
+        return {**skrot_urzedu(r), "_nadrzedny": r["jednostka_nadrzedna_id"]} if r is not None else None
+    r = c.execute("SELECT * FROM jednostki WHERE id=?", (str(n),)).fetchone()
+    return {**skrot(r), "tabela": "jednostki", "_nadrzedny": r["jednostka_nadrzedna_id"]} if r is not None else None
+
+
+def _podlegle_urzedy(pid: int, limit: int = 300) -> dict:
+    c = db()
+    n = c.execute("SELECT COUNT(*) FROM urzedy WHERE jednostka_nadrzedna_id=? AND aktywna=1",
+                  (str(pid),)).fetchone()[0]
+    lista = [skrot_urzedu(r) for r in c.execute(
+        f"SELECT u.* FROM urzedy u WHERE u.jednostka_nadrzedna_id=? AND u.aktywna=1 "
+        f"ORDER BY {KOLEJNOSC_URZEDOW} LIMIT ?", (str(pid), limit))]
+    return {"liczba": n, "urzedy": lista, "ucieto": n > limit}
+
+
+def _obszary_urzedu(uid: int, limit: int = 600) -> dict:
+    c = db()
+    n = c.execute("SELECT COUNT(*) FROM urzedy_wlasciwosc_miejscowa WHERE urzad_id=? AND aktywna=1",
+                  (str(uid),)).fetchone()[0]
+    lista = [_bez_pustych(r, r.keys()) for r in c.execute(
+        "SELECT rodzaj_obszaru, nazwa_obszaru, teryt, uwagi, zrodlo_url, pobrano "
+        "FROM urzedy_wlasciwosc_miejscowa WHERE urzad_id=? AND aktywna=1 "
+        "ORDER BY CASE rodzaj_obszaru WHEN 'kraj' THEN 0 WHEN 'wojewodztwo' THEN 1 WHEN 'powiat' THEN 2 "
+        "WHEN 'gmina' THEN 3 WHEN 'miejscowosc' THEN 4 ELSE 5 END, nazwa_obszaru LIMIT ?", (str(uid), limit))]
+    return {"liczba": n, "obszary": lista, "ucieto": n > limit}
+
+
+def _fraza_pelnotekstowa(q: str) -> str:
+    # Indeks jest bez znaków diakrytycznych; każde słowo jako przedrostek w cudzysłowie,
+    # więc słowa kluczowe FTS5 (AND, OR, NOT) i znaki specjalne nie zmieniają zapytania.
+    slowa = norm(q).split()
+    if not slowa:
+        raise BladWejscia("pole q musi zawierać litery albo cyfry")
+    return " ".join(f'"{s}"*' for s in slowa[:8])
+
+
+def _teryt(dane: dict) -> str | None:
+    t = _tekst(dane, "teryt", maks=7)
+    if t is not None and not t.isdigit():
+        raise BladWejscia("pole teryt musi składać się z cyfr")
+    return t
+
+
+def urzedy(dane: dict) -> dict:
+    """Wyszukiwanie i przeglądanie urzędów: fraza, filtry, stronicowanie, licznik całości."""
+    q = _tekst(dane, "q", maks=200)
+    kod = _tekst(dane, "kod", maks=10)
+    teryt = _teryt(dane)
+    limit = _liczba(dane, "limit", 25, 1, 100)
+    offset = _liczba(dane, "offset", 0, 0, 100000)
+    if q is not None and len(q) < 2:
+        raise BladWejscia("pole q musi mieć co najmniej 2 znaki")
+    warunki, arg = ["u.aktywna=1"], []
+    if q:
+        warunki.append("u.id IN (SELECT id FROM szukaj WHERE szukaj MATCH ? AND tabela='urzedy')")
+        arg.append(_fraza_pelnotekstowa(q))
+    for pole in ("rodzaj", "kategoria", "szczebel"):
+        wartosc = _tekst(dane, pole, maks=60)
+        if wartosc:
+            warunki.append(f"u.{pole}=?")
+            arg.append(wartosc)
+    for pole in ("miejscowosc", "wojewodztwo", "powiat", "gmina"):
+        wartosc = _tekst(dane, pole, maks=100)
+        if wartosc:
+            warunki.append(f"norm(u.{pole})=?")
+            arg.append(norm(wartosc))
+    if kod:
+        warunki.append("REPLACE(u.kod_pocztowy,'-','') LIKE ?")
+        arg.append(kod.replace("-", "") + "%")
+    if teryt:
+        warunki.append("u.teryt_siedziby LIKE ?")
+        arg.append(teryt + "%")
+    gdzie = " AND ".join(warunki)
+    c = db()
+    razem = c.execute("SELECT COUNT(*) FROM urzedy u WHERE " + gdzie, arg).fetchone()[0]
+    wyniki = [skrot_urzedu(r) for r in c.execute(
+        f"SELECT u.* FROM urzedy u WHERE {gdzie} ORDER BY {KOLEJNOSC_URZEDOW} LIMIT ? OFFSET ?",
+        [*arg, limit, offset])]
+    return {"q": q, "razem": razem, "offset": offset, "limit": limit,
+            "pokazano": len(wyniki), "wyniki": wyniki}
+
+
+def urzad(dane: dict) -> dict:
+    uid = _identyfikator(dane, "id")
+    if uid < PROG_ID_URZEDU:
+        raise BladWejscia(f"identyfikator {uid} należy do jednostki — karta pod /jednostka")
+    c = db()
+    r = c.execute("SELECT * FROM urzedy WHERE id=?", (str(uid),)).fetchone()
+    if r is None:
+        raise NieZnaleziono()
+    d = _bez_pustych(r, r.keys())
+    d.pop("klucz", None)
+    d["tabela"] = "urzedy"
+    d["etykieta"] = (r["rodzaj"] or "").replace("_", " ")
+    d["adres"] = adres_jednej_linii(r)
+    lancuch, nastepny = [], r["jednostka_nadrzedna_id"]
+    while nastepny and len(lancuch) < 6:
+        nad = _skrot_dowolny(c, nastepny)
+        if nad is None:
+            break
+        nastepny = nad.pop("_nadrzedny")
+        lancuch.append(nad)
+    d["jednostka_nadrzedna"] = lancuch[0] if lancuch else None
+    d["lancuch_nadrzednych"] = lancuch
+    d["podlegle"] = _podlegle_urzedy(uid)
+    d["wlasciwosc_miejscowa"] = _obszary_urzedu(uid)
+    d["rachunki"] = [wiersz(x) for x in c.execute(
+        "SELECT rodzaj_rachunku, numer_rachunku, kod_urzedu, zrodlo_url, stan_danych, pobrano "
+        "FROM urzedy_rachunki WHERE urzad_id=? ORDER BY rodzaj_rachunku", (str(uid),))]
+    d["osoby_funkcyjne"] = [wiersz(x) for x in c.execute(
+        "SELECT id, funkcja, imie, nazwisko, tytul, od_kiedy, telefon, email, zrodlo_url, pobrano "
+        "FROM osoby_funkcyjne WHERE tabela='urzedy' AND jednostka_id=? AND aktywna=1 "
+        "ORDER BY funkcja, nazwisko", (str(uid),))]
+    return d
+
+
+def wlasciwosc_urzedow(dane: dict) -> dict:
+    """Urzędy właściwe dla miejsca — po nazwie obszaru albo po kodzie TERYT.
+
+    Kod TERYT gminy trafia także w obszary wyższego rzędu: urząd właściwy dla powiatu 0201
+    jest właściwy dla gminy 0201011, dlatego porównanie idzie od strony zapytania.
+    """
+    miejsce = _tekst(dane, "miejsce", maks=100)
+    teryt = _teryt(dane)
+    rodzaj = _tekst(dane, "rodzaj", maks=60)
+    limit = _liczba(dane, "limit", 100, 1, 300)
+    if not (miejsce or teryt):
+        raise BladWejscia("podaj co najmniej jedno z pól: miejsce, teryt")
+    warunki, arg = ["w.aktywna=1", "u.aktywna=1"], []
+    if miejsce:
+        warunki.append("w.nazwa_norm=?")
+        arg.append(norm(miejsce))
+    if teryt:
+        warunki.append("w.teryt<>'' AND ? LIKE w.teryt || '%'")
+        arg.append(teryt)
+    if rodzaj:
+        warunki.append("u.rodzaj=?")
+        arg.append(rodzaj)
+    wyniki: dict[str, dict] = {}
+    for r in db().execute(
+            "SELECT u.*, w.rodzaj_obszaru, w.nazwa_obszaru, w.teryt AS teryt_obszaru, w.uwagi AS uwagi_obszaru "
+            "FROM urzedy_wlasciwosc_miejscowa w JOIN urzedy u ON u.id=w.urzad_id "
+            f"WHERE {' AND '.join(warunki)} ORDER BY {KOLEJNOSC_URZEDOW}", arg):
+        if r["id"] not in wyniki:
+            if len(wyniki) >= limit:
+                break
+            wyniki[r["id"]] = {**skrot_urzedu(r), "obszary": []}
+        wyniki[r["id"]]["obszary"].append(
+            _bez_pustych(r, ("rodzaj_obszaru", "nazwa_obszaru", "teryt_obszaru", "uwagi_obszaru")))
+    return {"miejsce": miejsce, "teryt": teryt, "liczba": len(wyniki), "urzedy": list(wyniki.values())}
 
 
 TRASY = {"/stan": lambda d: stan(), "/szukaj": szukaj, "/jednostka": jednostka,
          "/wydzialy": wydzialy, "/wlasciwosc": wlasciwosc, "/komornicy": komornicy,
-         "/przegladaj": przegladaj, "/slowniki": lambda d: slowniki(d)}
+         "/przegladaj": przegladaj, "/slowniki": lambda d: slowniki(d),
+         "/urzedy": urzedy, "/urzad": urzad, "/wlasciwosc_urzedow": wlasciwosc_urzedow}
 
 
 def obsluz(sciezka: str, dane: dict) -> dict:
@@ -801,7 +997,7 @@ class Obsluga(BaseHTTPRequestHandler):
 def main() -> None:
     if not os.environ.get("DANACO_INSTYTUCJE_TOKEN", ""):
         sys.exit("BŁĄD KONFIGURACJI: zmienna DANACO_INSTYTUCJE_TOKEN nie jest ustawiona. "
-                 "Usługa odmawia startu (fail-closed). Ustaw ją w /srv/danaco/danaco-instytucje/.env.")
+                 "Usługa odmawia startu (fail-closed). Ustaw ją w /etc/danaco/instytucje-api.env.")
     if not os.path.exists(SCIEZKA_BAZY):
         sys.exit(f"BŁĄD KONFIGURACJI: brak bazy {SCIEZKA_BAZY}")
     adres = os.environ.get("DANACO_INSTYTUCJE_ADRES", "10.66.0.2")
