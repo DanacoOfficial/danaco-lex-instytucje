@@ -75,7 +75,7 @@ wyłącznie czynności z białej listy; trasy urzędów wymagają dopisania tam 
 więc bieg pominięty przy wyłączonym serwerze wykonuje się po starcie. Okno nocne
 jest wspólne z bazą prawa, dlatego instytucje stoją w jego drugiej połowie.
 
-Łańcuch: odświeżenie źródeł → złożenie wytworu → kontrola podglądu → budowa bazy
+Łańcuch: odświeżenie źródeł → świeżość źródeł urzędów → złożenie wytworu → kontrola podglądu → budowa bazy
 odpytywanej → wejście przez przedsionek → powiadomienie listem.
 
 **Wyłącznik awaryjny:** plik `produkcja/STOP` wstrzymuje bieg przed pobraniem.
@@ -128,7 +128,11 @@ dokładają katalog do `PATH` — bez tego wypchnięcie przerwałoby się na bra
 ## Czego brakuje
 
 - **Zakres aktualizacji** — bieg odświeża 3 rodzaje z 81 (sądy, prokuratury,
-  komornicy). Pozostałe 78 nie mają w potoku źródła i czekają na rozszerzenie.
+  komornicy). Dla pozostałych 78 bieg tylko sprawdza świeżość:
+  `kod/aktualizacja/sprawdz_swiezosc.py` pyta dane.gov.pl o najnowszy zasób każdego
+  z 14 zbiorów w `zrodla.tsv` i wpisuje do listu te, które są nowsze niż baza.
+  Pobieranie i przekształcanie tych zbiorów w `urzedy.tsv` nie ma programu w tym
+  projekcie — komplet wykazów z 14.09.2026 powstał jednorazowo.
 - **Poczta** — `msmtp` nie jest zainstalowany, a `lex_poczta` wskazuje na
   nieistniejącą ścieżkę `/srv/danaco`. Powiadomienie powstaje mimo to i ląduje
   w `produkcja/aktualizacje/poczta-<bieg>.txt`; brakuje samej wysyłki.

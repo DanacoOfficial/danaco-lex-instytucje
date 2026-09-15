@@ -39,6 +39,13 @@ if [ -x produkcja/usluga/aktualizuj_instytucje.py ] || [ -f produkcja/usluga/akt
   zapisz "odświeżenie zakończone kodem $?"
 fi
 
+# 1a. Świeżość źródeł pozostałych 78 rodzajów — tylko odczyt dat wydawców, bez
+#     pobierania danych. Wynik idzie do listu, kod wyjścia biegu się nie zmienia.
+zapisz "świeżość źródeł urzędów (dane.gov.pl)"
+python3 kod/aktualizacja/sprawdz_swiezosc.py \
+        --wynik "produkcja/aktualizacje/swiezosc-${BIEG}.json" >>"$DZIENNIK" 2>&1 \
+  || zapisz "sprawdzenie świeżości zakończone kodem $?"
+
 # 2. Złożenie wytworu od nowa — sekcje, scalenie, podgląd, baza odpytywana.
 zapisz "składanie sekcji S9"
 robocza/etapy/S9/zbuduj_s9.sh >>"$DZIENNIK" 2>&1 || zapisz "S9 zakończone kodem $?"

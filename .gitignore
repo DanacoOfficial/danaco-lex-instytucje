@@ -7,6 +7,7 @@ produkcja/przedsionek/
 produkcja/kopia-bezpieczenstwa/
 produkcja/aktualizacje/dodane/
 produkcja/aktualizacje/cofniete/
+produkcja/aktualizacje/swiezosc-*.json
 
 # Artefakty.
 __pycache__/

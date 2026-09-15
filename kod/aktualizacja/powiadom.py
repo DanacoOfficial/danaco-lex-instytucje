@@ -54,6 +54,25 @@ def pozycje_listu(wpis: dict) -> list[str]:
     return poz
 
 
+def pozycje_swiezosci(bieg: str) -> list[str]:
+    """Źródła, dla których wydawca opublikował dane nowsze niż stan bazy."""
+    plik = KORZEN / "produkcja" / "aktualizacje" / f"swiezosc-{bieg}.json"
+    if not plik.exists():
+        return []
+    try:
+        wynik = json.loads(plik.read_text(encoding="utf-8"))
+    except ValueError:
+        return [f"świeżość źródeł: nieczytelny wynik {plik.name}"]
+    pod = wynik.get("podsumowanie", {})
+    poz = [(f"świeżość źródeł: aktualne {pod.get('aktualne', 0)}, nowsze u wydawcy "
+            f"{pod.get('nowsze', 0)}, błędy odczytu {pod.get('blad', 0)}")]
+    for p in wynik.get("pozycje", []):
+        if p.get("status") == "nowsze":
+            poz.append(f"nowsze źródło: {p['zrodlo']} — w bazie {p['stan_w_bazie']}, "
+                       f"u wydawcy {p['dostepne']}")
+    return poz
+
+
 def tekst_listu(bieg: str, wpis: dict, pozycje: list[str]) -> str:
     return "\n".join([f"Bieg aktualizacji bazy instytucji {bieg}", "", *pozycje])
 
@@ -96,7 +115,7 @@ def main() -> int:
                 "pusty": "bez zmian — nic nie weszło",
                 "czerwony": "aktualizacja odrzucona przez test"}.get(werdykt, werdykt)
 
-    pozycje = pozycje_listu(wpis)
+    pozycje = pozycje_listu(wpis) + pozycje_swiezosci(a.bieg)
     tekst = tekst_listu(a.bieg, wpis, pozycje)
 
     # Treść zapisujemy zawsze, niezależnie od tego, czy poczta zadziała.
