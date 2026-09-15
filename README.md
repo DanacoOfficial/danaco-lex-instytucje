@@ -100,6 +100,22 @@ Bieg, który nic nie wniósł, nie robi kopii i nie rusza produkcji.
 i liczbami w manifeście. Sprawdzenie odtworzeniem jest częścią biegu: kopia,
 której nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
 
+## Zdalna synchronizacja
+
+Repozytorium ma ustawione zdalne `git@github.com:DanacoGroup/DanacoLexInstytucje.git`
+i jest gotowe do wypchnięcia: `kod/aktualizacja/zsynchronizuj_zdalne.sh`.
+
+**Brakuje jednego kroku po stronie GitHuba** — repozytorium tam jeszcze nie
+istnieje. Klucz SSH `~/.ssh/id_ed25519_github` uwierzytelnia się jako
+`DanacoGroup` i wystarcza do wypchnięcia, ale samo SSH nie zakłada repozytoriów,
+a `gh` nie jest w tym środowisku zainstalowany ani nie ma tokenu API. Po
+założeniu pustego repozytorium (bez README i bez `.gitignore`) jedno uruchomienie
+skryptu domyka sprawę.
+
+Uwaga techniczna: `git-lfs` leży w `/danaco/programy/narzedzia`, poza domyślną
+ścieżką. Filtry LFS mają w konfiguracji repozytorium ścieżkę bezwzględną, a hooki
+dokładają katalog do `PATH` — bez tego wypchnięcie przerwałoby się na braku programu.
+
 ## Czego brakuje
 
 - **Zakres aktualizacji** — bieg odświeża 3 rodzaje z 81 (sądy, prokuratury,
