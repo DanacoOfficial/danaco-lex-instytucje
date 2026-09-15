@@ -53,14 +53,62 @@ python3 kod/skladanie/zbuduj_sqlite.py       --baza wytwor/baza --zawody robocza
 python3 kod/kontrola/kontrola_bazy.py        --przed robocza/zrodla/2026-09-14-wykazy --po wytwor/baza --raport wytwor/baza/KONTROLA-BAZY.md
 ```
 
-## Produkcja
+## Produkcja i automatyka
 
 Usługa `danaco-instytucje-api.service` czyta `produkcja/biezaca/instytucje.db`
 (127.0.0.1:8772, token w `/etc/danaco/instytucje-api.env`). Klienci: most
-e-kancelarii i sekcja repozytorium instytucji na danaco-lex.pl.
+e-kancelarii i sekcja repozytorium instytucji na danaco-lex.pl. Kopia jednostki
+leży w `produkcja/usluga/danaco-instytucje-api.service`.
 
-Wejście na produkcję prowadzi przez przedsionek: baza kandydująca trafia do
-`produkcja/przedsionek/`, przechodzi test, dopiero potem podmienia bieżącą.
+### Bieg cotygodniowy
+
+`danaco-instytucje-aktualizacja.timer` — **niedziela 04:00**, `Persistent=true`,
+więc bieg pominięty przy wyłączonym serwerze wykonuje się po starcie. Okno nocne
+jest wspólne z bazą prawa, dlatego instytucje stoją w jego drugiej połowie.
+
+Łańcuch: odświeżenie źródeł → złożenie wytworu → kontrola podglądu → budowa bazy
+odpytywanej → wejście przez przedsionek → powiadomienie listem.
+
+**Wyłącznik awaryjny:** plik `produkcja/STOP` wstrzymuje bieg przed pobraniem.
+
+### Wejście przez przedsionek
+
+`kod/aktualizacja/wejscie_na_produkcje.py` — kolejność twarda i w środku
+nieodwracalna:
+
+1. kandydat do `produkcja/przedsionek/`, produkcja jeszcze nietknięta;
+2. `test_bazy.py` — werdykt **zielony**, **pusty** albo **czerwony**;
+3. kopia bezpieczeństwa — **tylko przy zielonym**, tuż przed podmianą;
+4. podmiana bazy pod zatrzymaną usługą;
+5. potwierdzenie na bazie już serwowanej; niepowodzenie cofa z kopii;
+6. źródło do `aktualizacje/dodane/<bieg>` albo `cofniete/<bieg>` i wiersz
+   w `aktualizacje/dziennik.jsonl`.
+
+Bieg, który nic nie wniósł, nie robi kopii i nie rusza produkcji.
+
+### Co sprawdza test
+
+| Grupa | Co |
+|---|---|
+| sprawność | `integrity_check`, komplet tabel i widoków, których żąda API |
+| poprawność wpięcia | zero bytów osieroconych, zero rekordów bez źródła, spadek liczebności poniżej 2 % |
+| wyświetlanie i wyszukiwanie | pięć zapytań odpowiadających trasom API oraz indeks pełnotekstowy bez znaków diakrytycznych, każde w czasie poniżej 1,5 s |
+
+### Kopia bezpieczeństwa
+
+`kod/aktualizacja/kopia_bezpieczenstwa.py` — jedna kopia, nadpisywana, z datą
+i liczbami w manifeście. Sprawdzenie odtworzeniem jest częścią biegu: kopia,
+której nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
+
+## Czego brakuje
+
+- **Zakres aktualizacji** — bieg odświeża 3 rodzaje z 81 (sądy, prokuratury,
+  komornicy). Pozostałe 78 nie mają w potoku źródła i czekają na rozszerzenie.
+- **Poczta** — `msmtp` nie jest zainstalowany, a `lex_poczta` wskazuje na
+  nieistniejącą ścieżkę `/srv/danaco`. Powiadomienie powstaje mimo to i ląduje
+  w `produkcja/aktualizacje/poczta-<bieg>.txt`; brakuje samej wysyłki.
+- **Zasięg API** — usługa czyta wyłącznie tabelę `jednostki`, więc 19 023 urzędów
+  jest niewidocznych dla klientów. Baza je ma; udostępnienie wymaga zmiany w API.
 
 ---
 

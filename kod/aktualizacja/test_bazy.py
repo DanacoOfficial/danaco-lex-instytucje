@@ -1,0 +1,208 @@
+"""Test bazy kandydującej — sprawność, poprawność wpięcia, wyświetlanie i wyszukiwanie.
+
+Uruchamiany na pliku z przedsionka, zanim ten wejdzie na produkcję. Nie dotyka
+bazy bieżącej i niczego nie zapisuje poza własnym wynikiem.
+
+Trzy grupy kontroli, wedle zlecenia Operatora:
+
+* **sprawność** — plik się otwiera, ma wszystkie tabele i widoki, których żąda
+  `api_instytucje.py`, a zapytania wracają w czasie znośnym dla usługi;
+* **poprawność wpięcia** — zero bytów osieroconych, zero rekordów bez źródła,
+  liczby nie spadły wobec bazy bieżącej poniżej progu;
+* **poprawność wyświetlania i wyszukiwania** — zapytania odpowiadające trasom API
+  (`/szukaj`, `/jednostka`, `/komornicy`, `/wlasciwosc`) zwracają wynik, a indeks
+  pełnotekstowy odpowiada na zapytanie bez znaków diakrytycznych.
+
+Werdykt: `zielony` (wolno synchronizować), `czerwony` (pogorszenie — cofnąć),
+`pusty` (kandydat nie różni się od bieżącej — nie ma czego wpuszczać).
+
+    python3 test_bazy.py --kandydat produkcja/przedsionek/instytucje.db \
+                         --biezaca produkcja/biezaca/instytucje.db
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+# Obiekty, o które pyta `api_instytucje.py` i `instytucje_db.py`. Baza bez
+# któregokolwiek z nich nie da się podmienić pod działającą usługą.
+WYMAGANE = (
+    "jednostki", "wydzialy", "osoby_funkcyjne", "wlasciwosc_miejscowa",
+    "komornicy_dodatkowe", "izby_komornicze", "zakres_spraw_jednostki",
+    "slownik_wlasciwosci_rzeczowej", "biegi_aktualizacji",
+    "v_komornicy", "v_wydzialy_pelne",
+)
+
+# Ubytek liczby rekordów, powyżej którego bieg uznajemy za pogorszenie. Próg niższy
+# niż w biegu miesięcznym (0,20): przy 22 tysiącach instytucji dwadzieścia procent
+# to ponad cztery tysiące zniknięć bez alarmu.
+PROG_SPADKU = 0.02
+
+# Sufit czasu jednego zapytania wyszukiwarki. Usługa odpowiada klientom na żywo,
+# więc kandydat wolniejszy od tego progu jest wadliwy, choćby dane miał dobre.
+SUFIT_ZAPYTANIA_S = 1.5
+
+
+def polacz(sciezka: Path) -> sqlite3.Connection:
+    return sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True)
+
+
+def obiekty(pol: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in pol.execute(
+        "select name from sqlite_master where type in ('table','view')")}
+
+
+def licz(pol: sqlite3.Connection, tabela: str) -> int:
+    try:
+        return int(pol.execute(f'select count(*) from "{tabela}"').fetchone()[0])
+    except sqlite3.Error:
+        return -1
+
+
+def sprawnosc(pol: sqlite3.Connection) -> list[str]:
+    zarzuty = []
+    maja = obiekty(pol)
+    brak = [o for o in WYMAGANE if o not in maja]
+    if brak:
+        zarzuty.append(f"brak obiektów wymaganych przez usługę: {', '.join(brak)}")
+    try:
+        wynik = pol.execute("pragma integrity_check").fetchone()[0]
+        if wynik != "ok":
+            zarzuty.append(f"integrity_check: {wynik}")
+    except sqlite3.Error as blad:
+        zarzuty.append(f"integrity_check nie przeszedł: {blad}")
+    return zarzuty
+
+
+def wpiecie(pol: sqlite3.Connection) -> list[str]:
+    zarzuty = []
+    sieroty = pol.execute("""
+        select (select count(*) from wydzialy w
+                 where not exists (select 1 from jednostki j where j.id = w.jednostka_id))
+             + (select count(*) from osoby_funkcyjne o
+                 where coalesce(o.tabela, 'jednostki') = 'jednostki'
+                   and not exists (select 1 from jednostki j where j.id = o.jednostka_id))
+    """).fetchone()[0]
+    if sieroty:
+        zarzuty.append(f"wydziały albo osoby bez jednostki: {sieroty}")
+    bez_zrodla = pol.execute("""
+        select count(*) from jednostki
+         where coalesce(zrodlo_url, '') = '' or coalesce(pobrano, '') = ''
+    """).fetchone()[0]
+    if bez_zrodla:
+        zarzuty.append(f"jednostki bez źródła albo daty pobrania: {bez_zrodla}")
+    return zarzuty
+
+
+def wyswietlanie(pol: sqlite3.Connection) -> tuple[list[str], dict]:
+    """Zapytania odpowiadające trasom API. Każde ma wrócić z wynikiem i w czasie."""
+    zarzuty, czasy = [], {}
+    proby = {
+        "szukaj-nazwa": ("select id, nazwa from jednostki where nazwa like '%Białogard%' limit 5", 1),
+        "jednostka-karta": ("""select j.id, j.nazwa, count(w.id) from jednostki j
+                               left join wydzialy w on w.jednostka_id = j.id
+                              where j.rodzaj = 'sad' group by j.id limit 5""", 1),
+        "komornicy": ("select jednostka_id, imie_nazwisko from v_komornicy limit 5", 1),
+        "wlasciwosc": ("""select jednostka_id, nazwa_obszaru from wlasciwosc_miejscowa
+                           where nazwa_norm = 'bialogard' limit 5""", 1),
+        "wydzialy": ("select wydzial_id, wydzial from v_wydzialy_pelne limit 5", 1),
+    }
+    for nazwa, (sql, minimum) in proby.items():
+        start = time.time()
+        try:
+            wiersze = pol.execute(sql).fetchall()
+        except sqlite3.Error as blad:
+            zarzuty.append(f"{nazwa}: zapytanie się nie wykonało ({blad})")
+            continue
+        czasy[nazwa] = round(time.time() - start, 3)
+        if len(wiersze) < minimum:
+            zarzuty.append(f"{nazwa}: zero wyników, a oczekiwano co najmniej {minimum}")
+        if czasy[nazwa] > SUFIT_ZAPYTANIA_S:
+            zarzuty.append(f"{nazwa}: {czasy[nazwa]} s, sufit {SUFIT_ZAPYTANIA_S} s")
+
+    if "szukaj" in obiekty(pol):
+        start = time.time()
+        try:
+            # Indeks jest znormalizowany bez znaków diakrytycznych — zapytanie
+            # „lodz" ma znaleźć Łódź. To jedyna kontrola, która sprawdza sam
+            # indeks, a nie tabelę pod nim.
+            ile = len(pol.execute(
+                "select rodzaj from szukaj where szukaj match 'bialogard' limit 5"
+            ).fetchall())
+            czasy["pelnotekstowe"] = round(time.time() - start, 3)
+            if not ile:
+                zarzuty.append("indeks pełnotekstowy: zero wyników na „bialogard”")
+        except sqlite3.Error as blad:
+            zarzuty.append(f"indeks pełnotekstowy nie odpowiada: {blad}")
+    return zarzuty, czasy
+
+
+def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None) -> tuple[list[str], dict, bool]:
+    """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
+    zarzuty, liczby = [], {}
+    tabele = [t for t in WYMAGANE if not t.startswith("v_")]
+    bez_zmian = True
+    for t in tabele:
+        nowa = licz(kandydat, t)
+        stara = licz(biezaca, t) if biezaca is not None else None
+        liczby[t] = {"kandydat": nowa, "biezaca": stara}
+        if stara is None or stara <= 0:
+            bez_zmian = False
+            continue
+        if nowa != stara:
+            bez_zmian = False
+        if nowa < stara * (1 - PROG_SPADKU):
+            zarzuty.append(
+                f"{t}: {stara} → {nowa} (spadek ponad {int(PROG_SPADKU * 100)} %)")
+    return zarzuty, liczby, bez_zmian
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--kandydat", required=True)
+    ap.add_argument("--biezaca", default=None)
+    ap.add_argument("--wynik", default=None, help="gdzie zapisać werdykt w JSON")
+    a = ap.parse_args()
+
+    kandydat_p = Path(a.kandydat)
+    if not kandydat_p.exists():
+        print(json.dumps({"werdykt": "czerwony",
+                          "zarzuty": [f"nie ma pliku {kandydat_p}"]}, ensure_ascii=False))
+        return 2
+
+    pol_k = polacz(kandydat_p)
+    pol_b = None
+    if a.biezaca and Path(a.biezaca).exists():
+        pol_b = polacz(Path(a.biezaca))
+
+    zarzuty = sprawnosc(pol_k)
+    zarzuty += wpiecie(pol_k)
+    zarzuty_w, czasy = wyswietlanie(pol_k)
+    zarzuty += zarzuty_w
+    zarzuty_p, liczby, pusty = porownanie(pol_k, pol_b)
+    zarzuty += zarzuty_p
+
+    werdykt = "czerwony" if zarzuty else ("pusty" if pusty else "zielony")
+    wynik = {
+        "kandydat": str(kandydat_p),
+        "biezaca": a.biezaca,
+        "werdykt": werdykt,
+        "zarzuty": zarzuty,
+        "liczby": liczby,
+        "czasy_zapytan_s": czasy,
+        "sprawdzono": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    }
+    tekst = json.dumps(wynik, ensure_ascii=False, indent=1)
+    if a.wynik:
+        Path(a.wynik).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.wynik).write_text(tekst + "\n", encoding="utf-8")
+    print(tekst)
+    return 0 if werdykt == "zielony" else (1 if werdykt == "pusty" else 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

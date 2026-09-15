@@ -1,0 +1,16 @@
+[Unit]
+Description=Baza instytucji — wyzwalacz biegu cotygodniowego (niedziela w nocy)
+
+[Timer]
+# Niedziela 04:00. Okno nocne 24:00–6:00 jest wspólne z bazą prawa, więc bieg
+# instytucji stoi w jego drugiej połowie i nie konkuruje z nią o procesor.
+OnCalendar=Sun *-*-* 04:00:00
+# Bieg pominięty przy wyłączonym serwerze wykonuje się po starcie — inaczej
+# tydzień bez prądu znaczyłby tydzień bez aktualizacji i nikt by tego nie zauważył.
+Persistent=true
+RandomizedDelaySec=15min
+AccuracySec=1min
+Unit=danaco-instytucje-aktualizacja.service
+
+[Install]
+WantedBy=timers.target
