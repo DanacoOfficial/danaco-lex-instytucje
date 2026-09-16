@@ -222,6 +222,25 @@ def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
     return zarzuty, czasy
 
 
+def odcisk_katalogu(polaczenie) -> int:
+    """Suma liczników rodzajów — tanie znamię zmiany niewidocznej w liczbie wierszy."""
+    try:
+        return polaczenie.execute("SELECT COALESCE(SUM(liczba), -1) FROM katalog").fetchone()[0]
+    except sqlite3.DatabaseError:
+        return -1
+
+
+def rozjazd_licznikow(polaczenie) -> int:
+    """Ile rodzajów katalogu podaje inną liczbę, niż wynika z kart."""
+    try:
+        return polaczenie.execute(
+            "SELECT COUNT(*) FROM katalog k "
+            "WHERE k.liczba <> (SELECT COUNT(*) FROM karty WHERE karty.tree = k.tree)"
+        ).fetchone()[0]
+    except sqlite3.DatabaseError:
+        return 0
+
+
 def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None) -> tuple[list[str], dict, bool]:
     """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
     zarzuty, liczby = [], {}
@@ -239,6 +258,18 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
         if nowa < stara * (1 - PROG_SPADKU):
             zarzuty.append(
                 f"{t}: {stara} → {nowa} (spadek ponad {int(PROG_SPADKU * 100)} %)")
+    # Bieg bywa niepusty, choć liczby wierszy się nie zmieniły — poprawka może
+    # dotyczyć wartości w kolumnie. Liczniki katalogu prowadzą drzewo do klikania,
+    # więc ich rozjazd jest zmianą, a nie brakiem zmiany.
+    liczniki_k = odcisk_katalogu(kandydat)
+    liczniki_b = odcisk_katalogu(biezaca) if biezaca is not None else None
+    liczby["katalog_liczniki"] = {"kandydat": liczniki_k, "biezaca": liczniki_b}
+    if liczniki_b is not None and liczniki_k != liczniki_b:
+        bez_zmian = False
+    rozjazd = rozjazd_licznikow(kandydat)
+    if rozjazd:
+        zarzuty.append(f"liczniki katalogu rozjechane z liczbą kart: {rozjazd} rodzajów")
+
     for tabela, podloga in PODLOGI.items():
         ile = liczby.get(tabela, {}).get("kandydat", -1)
         if ile < podloga:

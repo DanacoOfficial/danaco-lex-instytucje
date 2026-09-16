@@ -43,6 +43,17 @@ def nanies(sciezka_bazy, tylko=()):
         print("%-22s %s" % (nazwa, json.dumps(liczby, ensure_ascii=False)), flush=True)
         for uwaga in uwagi:
             print("%-22s zastrzeżenie: %s" % ("", uwaga), flush=True)
+    # Liczniki katalogu opisują stan sprzed korekt: scalenie dubletów i usunięcie
+    # bytów nieistniejących zmienia liczebność rodzajów, a drzewo do klikania
+    # czyta właśnie te liczby. Przeliczamy na końcu, po wszystkich modułach.
+    przed = baza.execute(
+        "SELECT COUNT(*) FROM katalog k WHERE k.liczba <> (SELECT COUNT(*) FROM karty WHERE karty.tree = k.tree)"
+    ).fetchone()[0]
+    baza.execute(
+        "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
+    )
+    dziennik["liczniki_katalogu"] = {"opis": "przeliczenie liczebności rodzajów", "liczby": {"poprawionych": przed}}
+    print("%-22s %s" % ("liczniki_katalogu", json.dumps({"poprawionych": przed}, ensure_ascii=False)), flush=True)
     baza.commit()
     baza.close()
     return dziennik, zastrzezenia

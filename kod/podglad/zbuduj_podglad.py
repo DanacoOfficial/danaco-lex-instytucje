@@ -63,9 +63,15 @@ main { display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
 .karta .rodzaj { font-size:13px; opacity:.7; margin-bottom:8px; }
 .wykaz li { margin:4px 0; }
 .wykaz a { color:var(--akcent); }
-.strony { margin-top:12px; display:flex; gap:6px; flex-wrap:wrap; }
-.strony button { background:transparent; border:1px solid var(--ramka); color:var(--tekst); }
+.strony { margin-top:14px; display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+.strony button { background:transparent; border:1px solid var(--ramka); color:var(--tekst);
+  min-width:2rem; padding:.35rem .5rem; font-size:14px; }
+.strony button:hover:not(:disabled) { border-color:var(--akcent); color:var(--akcent); }
 .strony button.biezaca { background:var(--akcent); color:#fff; border-color:var(--akcent); }
+.strony button.strzalka { border:0; font-size:18px; line-height:1; padding:.2rem .4rem; }
+.strony button:disabled { opacity:.3; cursor:default; }
+.strony .przerwa { padding:0 .2rem; opacity:.5; }
+.strony .opis-stron { margin-left:.8rem; font-size:13px; opacity:.6; }
 .komorka { border-top:1px solid var(--ramka); padding-top:8px; margin-top:8px; font-size:14px; }
 table { border-collapse:collapse; font-size:14px; table-layout:fixed; width:100%; }
 td { padding:2px 12px 2px 0; vertical-align:top; }
@@ -195,6 +201,60 @@ async function pokazLisc(tree, strona) {
 
 const NA_STRONIE = 25;
 
+function numeryStron(ile, biezaca) {
+  // Skrócone stronicowanie: pierwsza, ostatnia, bieżąca z sąsiadami, reszta
+  // zwinięta w wielokropek. Trzynaście przycisków w rzędzie nikomu nie służy.
+  const SASIEDZI = 1;
+  const wybrane = new Set([0, ile - 1]);
+  for (let n = biezaca - SASIEDZI; n <= biezaca + SASIEDZI; n++) {
+    if (n >= 0 && n < ile) wybrane.add(n);
+  }
+  const numery = [...wybrane].sort((a, b) => a - b);
+  const wynik = [];
+  numery.forEach((n, i) => {
+    if (i > 0 && n - numery[i - 1] > 1) wynik.push('…');
+    wynik.push(n);
+  });
+  return wynik;
+}
+
+function stronicowanie(ile, biezaca, przejdz) {
+  const pasek = document.createElement('div');
+  pasek.className = 'strony';
+
+  const strzalka = (znak, cel, czynna) => {
+    const przycisk = document.createElement('button');
+    przycisk.textContent = znak;
+    przycisk.className = 'strzalka';
+    przycisk.disabled = !czynna;
+    if (czynna) przycisk.onclick = () => przejdz(cel);
+    return przycisk;
+  };
+
+  pasek.append(strzalka('‹', biezaca - 1, biezaca > 0));
+  numeryStron(ile, biezaca).forEach(pozycja => {
+    if (pozycja === '…') {
+      const przerwa = document.createElement('span');
+      przerwa.className = 'przerwa';
+      przerwa.textContent = '…';
+      pasek.append(przerwa);
+      return;
+    }
+    const przycisk = document.createElement('button');
+    przycisk.textContent = pozycja + 1;
+    if (pozycja === biezaca) przycisk.className = 'biezaca';
+    przycisk.onclick = () => przejdz(pozycja);
+    pasek.append(przycisk);
+  });
+  pasek.append(strzalka('›', biezaca + 1, biezaca < ile - 1));
+
+  const opis = document.createElement('span');
+  opis.className = 'opis-stron';
+  opis.textContent = 'strona ' + (biezaca + 1) + ' z ' + ile;
+  pasek.append(opis);
+  return pasek;
+}
+
 function wypiszWykaz(tytul, identyfikatory, strona, tree) {
   const tresc = document.getElementById('tresc');
   tresc.innerHTML = '';
@@ -215,17 +275,8 @@ function wypiszWykaz(tytul, identyfikatory, strona, tree) {
     lista.append(li);
   });
   tresc.append(lista);
-  const strony = document.createElement('div');
-  strony.className = 'strony';
   const ile = Math.ceil(identyfikatory.length / NA_STRONIE);
-  for (let n = 0; n < ile && ile > 1; n++) {
-    const przycisk = document.createElement('button');
-    przycisk.textContent = n + 1;
-    if (n === strona) przycisk.className = 'biezaca';
-    przycisk.onclick = () => wypiszWykaz(tytul, identyfikatory, n, tree);
-    strony.append(przycisk);
-  }
-  tresc.append(strony);
+  if (ile > 1) tresc.append(stronicowanie(ile, strona, n => wypiszWykaz(tytul, identyfikatory, n, tree)));
 }
 
 function wiersz(etykieta, wartosc) {
