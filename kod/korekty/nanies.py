@@ -22,6 +22,7 @@ KOLEJNOSC = (
     ("odwolawczosc", "droga odwoławcza i nadrzędność"),
     ("katalog_i_wlodarze", "etykiety katalogu i organy wykonawcze gmin"),
     ("kierownictwo_sadow", "kierownictwo sądów"),
+    ("pochodzenie", "odpad po pobraniu i znaki obcego wydawcy"),
 )
 
 

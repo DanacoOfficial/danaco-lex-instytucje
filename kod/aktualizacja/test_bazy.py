@@ -58,11 +58,12 @@ SUFIT_ZAPYTANIA_S = 1.5
 # bieżącą i milknie, gdy bieżącej nie ma albo jest sama okrojona; podłoga trzyma
 # wtedy wartę. Wartości to około 80 % stanu z 16.09.2026 (karty 24 637,
 # słowa 1 051 314) — niżej kandydat nie jest już tą samą bazą.
-# Podłogi liczności — wartości brane z rzędu wielkości po korektach audytowych
-# (23 913 kart, 588 985 wpisów indeksu), obniżone o jedną piątą. Indeks schudł
-# celowo: odsiew szumu z treści stron zdjął z niego 44 % wpisów bez straty
-# trafności, więc dawna podłoga 800 000 opisywała już nieistniejący stan.
-PODLOGI = {"karty": 19000, "slowa": 470000}
+# Podłogi liczności — wartości brane z rzędu wielkości po korektach (23 913 kart,
+# 452 793 wpisy indeksu), obniżone o jedną piątą. Indeks chudł dwa razy z zamysłu:
+# odsiew szumu z treści stron, a potem zdjęcie odpadu po pobraniu z pola `tekst`.
+# Podłoga opisuje stan bieżący, nie historyczny — inaczej broniłaby liczby, której
+# już nie ma, i zatrzymywałaby każde wydanie po oczyszczeniu.
+PODLOGI = {"karty": 19000, "slowa": 360000}
 
 # Zapytania przepuszczane przez `silnik.szukaj()`. Stary indeks `szukaj` obsługuje
 # warstwę zastaną; wyszukiwarka na 8773 czyta warstwę scaloną własnym silnikiem
