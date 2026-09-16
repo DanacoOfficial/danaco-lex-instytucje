@@ -603,7 +603,12 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
 
     for pozycja in katalog:
         karty = []
-        for wiersz in baza.execute("SELECT * FROM karty WHERE tree = ? ORDER BY nazwa", (pozycja["tree"],)):
+        # Gałąź czytamy z tablicy przynależności: jednostka bywa w dwóch
+        # gałęziach naraz i ma tam stać, mimo że karta jest jedna.
+        for wiersz in baza.execute(
+            "SELECT k.* FROM karty k JOIN karty_katalog kk ON kk.karta_id = k.id"
+            " WHERE kk.tree = ? ORDER BY k.nazwa", (pozycja["tree"],)
+        ):
             karta = dict(wiersz)
             for pole in ("tekst", "nazwa_norm", "miejscowosc_norm", "zrodla", "zrodlo_url",
                          "id_zastany", "tabela_zastana", "zrodlo_id", "kind"):

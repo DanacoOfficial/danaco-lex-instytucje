@@ -183,6 +183,7 @@ class Polaczenie:
         self._rygiel = threading.Lock()
         self._otwartych = 0
         self._skroty = None
+        self._galezie = None
         self._liczba_kart = None
         self._dlugosc_klucza = None
         self._idf = {}
@@ -259,6 +260,25 @@ class Polaczenie:
                 zmierzona = self.execute("SELECT MAX(LENGTH(klucz)) FROM slowa").fetchone()[0]
                 self._dlugosc_klucza = int(zmierzona or DLUGOSC_KLUCZA)
         return self._dlugosc_klucza
+
+    def galezie_dodatkowe(self):
+        """Karty należące do gałęzi innej niż własna — zwykle kilkanaście.
+
+        Izba komornicza stoi w katalogu pod „Sądy i komornicy" i pod organami
+        korporacji zawodowych, Sąd Najwyższy pod własnym rodzajem i pod
+        urzędami centralnymi. Karta jest jedna, przynależności dwie, więc filtr
+        gałęzi musi patrzeć poza kolumnę `tree` samej karty.
+        """
+        if self._galezie is None:
+            with _zamek:
+                slownik = {}
+                with contextlib.suppress(sqlite3.Error):
+                    for karta_id, tree in self.execute(
+                        "SELECT karta_id, tree FROM karty_katalog WHERE glowna = 0"
+                    ):
+                        slownik.setdefault(karta_id, set()).add(tree)
+                self._galezie = slownik
+        return self._galezie
 
     def nazwy(self, identyfikatory):
         """Nazwy wskazanych kart — potrzebne do sprawdzenia sąsiedztwa członów."""
@@ -571,10 +591,15 @@ def _fraza_w_cudzyslowie(zapytanie):
     return ""
 
 
-def _spelnia(wiersz, filtry):
+def _spelnia(wiersz, filtry, galezie=None):
     for nazwa, wartosc in filtry.items():
-        if (wiersz[FILTRY[nazwa]] or "") != wartosc:
-            return False
+        if (wiersz[FILTRY[nazwa]] or "") == wartosc:
+            continue
+        # Gałąź katalogu to jedyny filtr, który karta może spełniać poza własną
+        # kolumną — przez przynależność dodatkową.
+        if nazwa == "tree" and wartosc in (galezie or {}).get(wiersz["id"], ()):
+            continue
+        return False
     return True
 
 
@@ -598,6 +623,13 @@ def _przegladaj(baza, filtry, limit, offset):
     warunki = []
     parametry = []
     for nazwa, wartosc in filtry.items():
+        if nazwa == "tree":
+            # Przynależność dodatkowa: karta bywa w gałęzi, której nie ma
+            # w jej własnej kolumnie.
+            warunki.append(
+                "(tree = ? OR id IN (SELECT karta_id FROM karty_katalog WHERE tree = ?))")
+            parametry.extend([wartosc, wartosc])
+            continue
         warunki.append("%s = ?" % FILTRY[nazwa])
         parametry.append(wartosc)
     gdzie = (" WHERE " + " AND ".join(warunki)) if warunki else ""
@@ -654,7 +686,11 @@ def szukaj(baza, zapytanie, limit=25, offset=0, **filtry):
         return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
 
     wiersze = _wiersze_doboru(baza, oceny)
-    pasujace = [wiersze[i] for i in oceny if i in wiersze and _spelnia(wiersze[i], czynne)]
+    galezie = baza.galezie_dodatkowe() if "tree" in czynne else None
+    pasujace = [
+        wiersze[i] for i in oceny
+        if i in wiersze and _spelnia(wiersze[i], czynne, galezie)
+    ]
     if not pasujace:
         return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
 

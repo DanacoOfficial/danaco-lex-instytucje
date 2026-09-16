@@ -40,14 +40,14 @@ jest wysyłane.
 
 ## Stan
 
-**Baza scalona: <!--liczba:karty-->23 913<!--/liczba--> kart w <!--liczba:rodzaje-->153<!--/liczba--> rodzajach katalogowych**,
+**Baza scalona: <!--liczba:karty-->23 900<!--/liczba--> kart w <!--liczba:rodzaje-->153<!--/liczba--> rodzajach katalogowych**,
 <!--liczba:komorki-->2 554<!--/liczba--> komórek organizacyjnych,
-<!--liczba:osoby-->10 021<!--/liczba--> osób funkcyjnych
-(<!--liczba:z-kierownictwem-->8 539<!--/liczba--> jednostek ze wskazanym kierownictwem),
-<!--liczba:z-nadrzedna-->13 456<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
+<!--liczba:osoby-->10 001<!--/liczba--> osób funkcyjnych
+(<!--liczba:z-kierownictwem-->8 535<!--/liczba--> jednostek ze wskazanym kierownictwem),
+<!--liczba:z-nadrzedna-->13 475<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
 <!--liczba:wlasciwosc-->23 309<!--/liczba--> obszarów właściwości,
-<!--liczba:powiazania-->127 838<!--/liczba--> powiązań, 0 zerwanych.
-Indeks słowny: <!--liczba:slowa-->452 771<!--/liczba--> wpisów.
+<!--liczba:powiazania-->127 843<!--/liczba--> powiązań, 0 zerwanych.
+Indeks słowny: <!--liczba:slowa-->452 536<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
 Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.
 

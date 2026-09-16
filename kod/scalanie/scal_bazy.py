@@ -26,8 +26,9 @@ KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo)\b")
 GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
 WARSTWA_SCALONA = (
-    "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
-    "metryka", "skroty", "slowa", "slowa_pelne", "karty_szukaj",
+    "katalog", "karty", "karty_katalog", "komorki", "osoby", "wlasciwosc",
+    "rachunki", "powiazania", "metryka", "skroty", "slowa", "slowa_pelne",
+    "karty_szukaj",
 )
 
 FUNKCJE_KIERUJACE = (
@@ -62,6 +63,12 @@ CREATE TABLE katalog (
     tree TEXT PRIMARY KEY, grupa TEXT, podgrupa TEXT, rodzaj TEXT,
     kolejnosc INTEGER, liczba INTEGER, zrodlo TEXT
 );
+CREATE TABLE karty_katalog (
+    karta_id INTEGER NOT NULL,
+    tree TEXT NOT NULL,
+    glowna INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (karta_id, tree)
+) WITHOUT ROWID;
 CREATE TABLE karty (
     id INTEGER PRIMARY KEY, tree TEXT, rodzaj_zastany TEXT, szczebel TEXT, kategoria TEXT,
     nazwa TEXT, nazwa_glowna TEXT, nazwa_norm TEXT, nazwa_skrocona TEXT,

@@ -42,8 +42,8 @@ WYMAGANE = (
     "slownik_wlasciwosci_rzeczowej", "biegi_aktualizacji",
     "urzedy", "urzedy_wlasciwosc_miejscowa", "urzedy_rachunki", "szukaj",
     # Warstwa scalona — na niej stoi wyszukiwarka; bez tych tabel baza jest okrojona.
-    "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
-    "slowa", "slowa_pelne", "karty_szukaj",
+    "katalog", "karty", "karty_katalog", "komorki", "osoby", "wlasciwosc",
+    "rachunki", "powiazania", "slowa", "slowa_pelne", "karty_szukaj",
     "v_komornicy", "v_wydzialy_pelne",
 )
 
@@ -256,13 +256,19 @@ def zarzuty_trafnosci(kandydat: Path) -> list[str]:
             % (PROG_MRR * 100, PROG_P5 * 100, " | ".join(ogon[-3:]) or "brak wyjaśnienia")]
 
 
-def zarzuty_dokumentacji() -> list[str]:
-    """Czy dokumentacja podaje liczby zgodne z bazą, którą właśnie wdrażamy."""
+def zarzuty_dokumentacji(kandydat: Path) -> list[str]:
+    """Czy dokumentacja podaje liczby zgodne z bazą, którą właśnie wdrażamy.
+
+    Odniesieniem jest kandydat, nie baza serwowana — inaczej kontrola mierzy
+    dokumentację wobec stanu, który za chwilę przestanie obowiązywać, i przy
+    każdej zmianie liczebności odrzuca wdrożenie mimo poprawnej dokumentacji.
+    """
     if not ODSWIEZ_LICZBY.exists():
         return []
     pliki = [KORZEN / "README.md", KORZEN / "dokumentacja" / "WYSZUKIWARKA.md"]
     proces = subprocess.run(
-        [sys.executable, str(ODSWIEZ_LICZBY), "--na-sucho", *[str(p) for p in pliki if p.exists()]],
+        [sys.executable, str(ODSWIEZ_LICZBY), "--baza", str(kandydat), "--na-sucho",
+         *[str(p) for p in pliki if p.exists()]],
         capture_output=True, text=True, check=False,
     )
     if proces.returncode == 0:
@@ -321,11 +327,22 @@ def odcisk_katalogu(polaczenie) -> int:
 
 
 def rozjazd_licznikow(polaczenie) -> int:
-    """Ile rodzajów katalogu podaje inną liczbę, niż wynika z kart."""
+    """Ile rodzajów katalogu podaje inną liczbę, niż wynika z przynależności.
+
+    Jednostka bywa w dwóch gałęziach naraz (izba komornicza stoi i pod
+    „Sądy i komornicy", i pod korporacjami zawodowymi), więc liczby biorą się
+    z tablicy `karty_katalog`, a nie z kolumny `tree` samej karty. Gdy tablicy
+    nie ma — baza starszego pokolenia — liczymy po staremu.
+    """
+    try:
+        polaczenie.execute("SELECT 1 FROM karty_katalog LIMIT 1").fetchone()
+        zrodlo = ("SELECT COUNT(*) FROM karty_katalog"
+                  " WHERE karty_katalog.tree = k.tree")
+    except sqlite3.DatabaseError:
+        zrodlo = "SELECT COUNT(*) FROM karty WHERE karty.tree = k.tree"
     try:
         return polaczenie.execute(
-            "SELECT COUNT(*) FROM katalog k "
-            "WHERE k.liczba <> (SELECT COUNT(*) FROM karty WHERE karty.tree = k.tree)"
+            "SELECT COUNT(*) FROM katalog k WHERE k.liczba <> (%s)" % zrodlo
         ).fetchone()[0]
     except sqlite3.DatabaseError:
         return 0
@@ -430,7 +447,7 @@ def main() -> int:
     zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
     zarzuty += zarzuty_s
     zarzuty += zarzuty_trafnosci(kandydat_p)
-    zarzuty += zarzuty_dokumentacji()
+    zarzuty += zarzuty_dokumentacji(kandydat_p)
     czasy.update(czasy_s)
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p

@@ -87,6 +87,9 @@ def _ta_sama_nazwa(z_wykazu, z_karty):
 class Wykaz:
     """Wykaz TERYT wczytany z plików pełnych TERC i SIMC."""
 
+    class Brak(Exception):
+        """Wykaz TERYT nie jest na dysku — moduł nie ma z czym porównywać."""
+
     def __init__(self, katalog=KATALOG_WYKAZU):
         self.wojewodztwa = {}
         self.powiaty = collections.defaultdict(list)
@@ -94,6 +97,12 @@ class Wykaz:
         self.gminy_powiatu = collections.defaultdict(list)
         self.kody = set()
         self.miejscowosci = collections.defaultdict(list)
+        # Wykaz GUS bywa niepobrany — waży kilkadziesiąt megabajtów i nie leży
+        # w repozytorium. Brak pliku ma zatrzymać ten moduł, a nie cały łańcuch
+        # korekt: jedna niepobrana paczka blokowała dotąd wszystkie poprawki.
+        for sciezka in (os.path.join(katalog, PLIK_TERC), os.path.join(katalog, PLIK_SIMC)):
+            if not os.path.exists(sciezka):
+                raise Wykaz.Brak(sciezka)
         self._wczytaj_terc(os.path.join(katalog, PLIK_TERC))
         self._wczytaj_simc(os.path.join(katalog, PLIK_SIMC))
 
@@ -352,7 +361,10 @@ def zastosuj(baza):
 
     baza.row_factory = sqlite3.Row
     dopisane = _dopisz_kolumny(baza)
-    wykaz = Wykaz()
+    try:
+        wykaz = Wykaz()
+    except Wykaz.Brak as brak:
+        return {"pominiety": 1, "powod": "brak wykazu TERYT: %s" % brak}
     kolumny = _kolumny(baza)
 
     liczby = {
@@ -497,7 +509,11 @@ def sprawdz(baza):
     if ile:
         zastrzezenia.append("urzędy gmin: %d kart bez TERYT jednostki" % ile)
 
-    wykaz = Wykaz()
+    try:
+        wykaz = Wykaz()
+    except Wykaz.Brak as brak:
+        zastrzezenia.append("kontrola wobec wykazu TERYT pominięta: %s" % brak)
+        return zastrzezenia
     obce = [
         w[0]
         for w in baza.execute(

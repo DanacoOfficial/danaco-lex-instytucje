@@ -8,6 +8,7 @@ ostateczne i karty już scalone.
 """
 
 import argparse
+import contextlib
 import importlib
 import json
 import sqlite3
@@ -23,6 +24,10 @@ KOLEJNOSC = (
     ("katalog_i_wlodarze", "etykiety katalogu i organy wykonawcze gmin"),
     ("kierownictwo_sadow", "kierownictwo sądów"),
     ("pochodzenie", "odpad po pobraniu i znaki obcego wydawcy"),
+    ("higiena_pol", "zapis adresów, poczty, witryn i telefonów"),
+    ("porzadek_osob", "odpad parsera i dublety w wykazie osób"),
+    ("wielokrotny_katalog", "przynależność jednostki do kilku gałęzi"),
+    ("hierarchia_i_teryt", "zwierzchnictwo sądów i tożsamość terytorialna"),
 )
 
 
@@ -47,14 +52,33 @@ def nanies(sciezka_bazy, tylko=()):
     # Liczniki katalogu opisują stan sprzed korekt: scalenie dubletów i usunięcie
     # bytów nieistniejących zmienia liczebność rodzajów, a drzewo do klikania
     # czyta właśnie te liczby. Przeliczamy na końcu, po wszystkich modułach.
+    # Jednostka bywa w dwóch gałęziach naraz, więc liczby biorą się z tablicy
+    # przynależności; baza starszego pokolenia jej nie ma i liczy po kolumnie.
+    try:
+        baza.execute("SELECT 1 FROM karty_katalog LIMIT 1").fetchone()
+        zrodlo = "SELECT COUNT(*) FROM karty_katalog WHERE karty_katalog.tree = %s"
+    except sqlite3.DatabaseError:
+        zrodlo = "SELECT COUNT(*) FROM karty WHERE karty.tree = %s"
     przed = baza.execute(
-        "SELECT COUNT(*) FROM katalog k WHERE k.liczba <> (SELECT COUNT(*) FROM karty WHERE karty.tree = k.tree)"
+        "SELECT COUNT(*) FROM katalog k WHERE k.liczba <> (%s)" % (zrodlo % "k.tree")
     ).fetchone()[0]
     baza.execute(
-        "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
+        "UPDATE katalog SET liczba = (%s)" % (zrodlo % "katalog.tree")
     )
     dziennik["liczniki_katalogu"] = {"opis": "przeliczenie liczebności rodzajów", "liczby": {"poprawionych": przed}}
     print("%-22s %s" % ("liczniki_katalogu", json.dumps({"poprawionych": przed}, ensure_ascii=False)), flush=True)
+    # Zastrzeżenia modułów zapisujemy w samej bazie. Dotąd kończyły w wydruku
+    # i w pliku dziennika, do którego bramka nie sięga — moduł zgłaszający
+    # wątpliwość nie różnił się niczym od modułu czystego.
+    with contextlib.suppress(sqlite3.DatabaseError):
+        baza.execute(
+            "INSERT OR REPLACE INTO metryka(klucz, wartosc) VALUES (?, ?)",
+            ("korekty_zastrzezenia", str(sum(len(u) for u in zastrzezenia.values()))),
+        )
+        baza.execute(
+            "INSERT OR REPLACE INTO metryka(klucz, wartosc) VALUES (?, ?)",
+            ("korekty_moduly_z_uwagami", ",".join(sorted(zastrzezenia))),
+        )
     baza.commit()
     baza.close()
     return dziennik, zastrzezenia

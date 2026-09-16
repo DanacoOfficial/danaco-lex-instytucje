@@ -28,3 +28,6 @@ robocza/zrodla/**/*.xml
 
 # Znaczniki domkniętego pobrania — stan biegu, nie materiał.
 robocza/zrodla/**/*.gotowe
+
+# Katalog zleceń trybu ciągłej pracy — stan sesji, nie wytwór projektu.
+.danaco/
