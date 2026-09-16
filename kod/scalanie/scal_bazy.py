@@ -79,7 +79,8 @@ CREATE TABLE karty (
     telefon TEXT, faks TEXT, email TEXT, www TEXT, epuap TEXT,
     edoreczenia TEXT, nip TEXT, regon TEXT, rachunki TEXT, uwagi TEXT,
     jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,
-    zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT
+    zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT,
+    szerokosc REAL, dlugosc REAL, dokladnosc_polozenia TEXT, zrodlo_polozenia TEXT
 );
 CREATE TABLE komorki (
     id INTEGER PRIMARY KEY, instytucja_id INTEGER, numer TEXT, nazwa TEXT, nazwa_norm TEXT,
@@ -119,6 +120,7 @@ CREATE INDEX i_inst_tree ON karty(tree);
 CREATE INDEX i_inst_miejsce ON karty(miejscowosc_norm);
 CREATE INDEX i_inst_nadrzedna ON karty(jednostka_nadrzedna_id);
 CREATE INDEX i_inst_zastany ON karty(tabela_zastana, id_zastany);
+CREATE INDEX i_inst_polozenie ON karty(szerokosc, dlugosc);
 CREATE INDEX i_kom_inst ON komorki(instytucja_id);
 CREATE INDEX i_osoby_inst ON osoby(instytucja_id);
 CREATE INDEX i_osoby_nazwisko ON osoby(nazwisko);
@@ -362,6 +364,22 @@ def wykaz_zastanych(baza):
     return zastane
 
 
+# Kolumny wypełniane przy scaleniu, wymienione z nazwy. Zapis pozycyjny
+# („INSERT INTO karty VALUES") wiązał kolejność wstawiania z kolejnością
+# kolumn w tabeli, więc każda kolumna dopisana na końcu — dziś położenie —
+# wywracała scalenie. Kolumny spoza tego wykazu wypełniają kolejne kroki biegu.
+POLA_KARTY_SCALANE = (
+    "id", "tree", "rodzaj_zastany", "szczebel", "kategoria",
+    "nazwa", "nazwa_glowna", "nazwa_norm", "nazwa_skrocona",
+    "grupa", "podgrupa", "rodzaj",
+    "ulica", "kod_pocztowy", "miejscowosc", "miejscowosc_norm",
+    "wojewodztwo", "powiat", "gmina", "teryt_siedziby",
+    "telefon", "faks", "email", "www", "epuap", "edoreczenia",
+    "nip", "regon", "rachunki", "uwagi",
+    "jednostka_nadrzedna_id", "tabela_zastana", "id_zastany",
+    "zrodlo_id", "kind", "zrodlo_url", "zrodla", "tekst",
+)
+
 POLA_ZASTANE = (
     "tabela", "id", "rodzaj", "szczebel", "kategoria", "nazwa", "nazwa_skrocona", "ulica",
     "nr_domu", "kod_pocztowy", "miejscowosc", "wojewodztwo", "powiat", "gmina", "telefon",
@@ -537,7 +555,8 @@ def zapisz_karty(baza, karty_scalone, mapa):
             zrodla.append("baza zastana: %s/%s" % (zastany["tabela"], zastany["id"]))
 
         baza.execute(
-            "INSERT INTO karty VALUES (%s)" % ",".join("?" * 39),
+            "INSERT INTO karty(%s) VALUES (%s)"
+            % (", ".join(POLA_KARTY_SCALANE), ",".join("?" * len(POLA_KARTY_SCALANE))),
             (
                 numer,
                 karta["tree"],
@@ -961,6 +980,12 @@ def przenies_wlasciwosc(baza, klucze_zastanych):
     return numer
 
 
+# Kolejność ma znaczenie wyłącznie porządkujące: wedle niej układa się wykaz
+# organów przy karcie. Wykaz nie jest zamknięty — `rodzaje_wlasciwe` dokłada do
+# niego każdy rodzaj, który ma w `wlasciwosc` obszar gminny. Zamknięty odcinał
+# rolę „właściwa dla siedziby" od sądów okręgowych, prokuratur okręgowych,
+# regionalnych, apelacyjnych i urzędów dzielnic — czyli od pięciu rodzajów,
+# o których baza wiedziała wszystko, a karta gminy milczała.
 RODZAJE_WLASCIWE = (
     "Sądy rejonowe",
     "Prokuratury rejonowe",
@@ -976,6 +1001,26 @@ RODZAJE_WLASCIWE = (
     "Powiatowe inspektoraty nadzoru budowlanego",
     "Samorządowe kolegia odwoławcze",
 )
+
+
+def rodzaje_wlasciwe(baza):
+    """Rodzaje organów, dla których wolno wystawić odesłanie właściwości.
+
+    Podstawą jest obecność obszaru gminnego w `wlasciwosc`: rodzaj, o którego
+    właściwości baza nic nie wie, nie ma prawa trafić do wykazu przy karcie
+    gminy. Rodzaje spoza wykazu porządkującego idą na koniec, alfabetycznie.
+    """
+    z_bazy = {
+        w[0]
+        for w in baza.execute(
+            """
+            SELECT DISTINCT k.rodzaj FROM wlasciwosc AS w JOIN karty AS k ON k.id = w.instytucja_id
+             WHERE w.rodzaj_obszaru IN ('gmina', 'miejscowość', 'dzielnica') AND k.rodzaj <> ''
+            """
+        )
+    }
+    kolejnosc = list(RODZAJE_WLASCIWE) + sorted(z_bazy - set(RODZAJE_WLASCIWE))
+    return {rodzaj: numer for numer, rodzaj in enumerate(kolejnosc) if rodzaj in z_bazy}
 
 
 def zwiaz_obszary(baza, prog=0.6, sufit=16):
@@ -1003,6 +1048,7 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
 
     rodzaje = dict(baza.execute("SELECT id, rodzaj FROM karty"))
     nazwy = dict(baza.execute("SELECT id, nazwa FROM karty"))
+    waga = rodzaje_wlasciwe(baza)
     zwiazanych = 0
     for instytucja_id, klucze in obszary.items():
         wspolne = {}
@@ -1010,7 +1056,6 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
             for sasiad in wedle_terytu.get(klucz, ()):
                 if sasiad != instytucja_id:
                     wspolne[sasiad] = wspolne.get(sasiad, 0) + 1
-        waga = {rodzaj: numer for numer, rodzaj in enumerate(RODZAJE_WLASCIWE)}
         zbiezne = []
         nadrzedne_obszarem = []
         for sasiad, ile in wspolne.items():
@@ -1049,7 +1094,6 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
         """
     ).fetchall():
         klucz = (teryt or "")[:7] or bez_znakow(gmina)
-        waga = {rodzaj: numer for numer, rodzaj in enumerate(RODZAJE_WLASCIWE)}
         wlasciwe = sorted(
             (
                 x

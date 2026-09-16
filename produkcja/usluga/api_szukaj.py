@@ -16,6 +16,7 @@ Trasy (GET z parametrami w adresie):
                miejscowosc, limit, offset
     /podpowiedz q, limit           podpowiedzi nazw do pola wyszukiwania
     /instytucja id                 karta wraz z komórkami i powiązaniami
+    /wlasciwe  teryt, gmina, kod   komplet organów właściwych dla miejsca
 
 Nieznany parametr kończy się odpowiedzią 400 z jego nazwą — parametr nie ginie
 po cichu. `/szukaj` bez `q` i bez filtru odmawia wydania całego wykazu.
@@ -51,6 +52,7 @@ KATALOG = os.path.dirname(os.path.abspath(__file__))
 KOD_SZUKAJ = os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "szukaj"))
 sys.path.insert(0, KOD_SZUKAJ)
 import silnik  # noqa: E402
+import wlasciwosc  # noqa: E402
 
 SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje.db"))
 TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
@@ -77,6 +79,7 @@ PARAMETRY = {
     "/szukaj": {"q", "limit", "offset"} | set(FILTRY_SZUKANIA),
     "/podpowiedz": {"q", "limit"},
     "/instytucja": {"id"},
+    "/wlasciwe": {"teryt", "gmina", "kod"},
     "/katalog": set(),
     "/stan": set(),
     "/zdrowie": set(),
@@ -208,6 +211,19 @@ class Obsluga(BaseHTTPRequestHandler):
             "fasety": fasety,
         }
 
+    def obsluz_wlasciwe(self, parametry):
+        """Komplet organów dla miejsca — po kodzie TERYT, nazwie gminy albo kodzie pocztowym.
+
+        Nazwa gminy i kod pocztowy bywają rozpięte na kilka gmin. Silnik zwraca
+        wtedy sam wykaz kandydatów; trasa tego nie prostuje, bo wybór jednej
+        gminy za pytającego oznaczałby wskazanie organu, który może nie być
+        właściwy dla jego adresu.
+        """
+        wskazania = {n: pierwszy(parametry, n) for n in ("teryt", "gmina", "kod")}
+        if not any(wskazania.values()):
+            raise ValueError("podaj teryt, gmina albo kod")
+        return wlasciwosc.wlasciwe_dla_zapytania(baza(), **wskazania)
+
     def do_HEAD(self):
         self.do_GET()
 
@@ -267,6 +283,8 @@ class Obsluga(BaseHTTPRequestHandler):
                 liczba(pierwszy(parametry, "limit"), "limit", 10, 50),
             )
             self.odpowiedz(200, {"podpowiedzi": podpowiedzi})
+        elif sciezka == "/wlasciwe":
+            self.odpowiedz(200, self.obsluz_wlasciwe(parametry))
         elif sciezka == "/instytucja":
             ident = pierwszy(parametry, "id")
             if ident is None:

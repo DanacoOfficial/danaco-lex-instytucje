@@ -76,3 +76,89 @@ def baza(tmp_path):
     polaczenie.commit()
     polaczenie.close()
     return sciezka
+
+
+# Karty do prób właściwości miejscowej: dwie gminy jednego powiatu, miasto
+# podzielone między dwa sądy rejonowe oraz organy szczebla powiatowego
+# i wojewódzkiego. Kody TERYT są prawdziwe co do budowy, nie co do treści.
+KARTY_WLASCIWE = (
+    # id, nazwa, rodzaj, teryt_jednostki, teryt_siedziby, kod_pocztowy, miejscowosc
+    (101, "Urząd Gminy Bolesławiec", "Urzędy gmin", "0201022", "0201022", "59-700", "Bolesławiec"),
+    (102, "Sąd Rejonowy w Bolesławcu", "Sądy rejonowe", "", "0201011", "59-700", "Bolesławiec"),
+    (103, "Prokuratura Rejonowa w Bolesławcu", "Prokuratury rejonowe", "", "0201011",
+     "59-700", "Bolesławiec"),
+    (104, "Sąd Okręgowy w Jeleniej Górze", "Sądy okręgowe", "", "0261011", "58-500",
+     "Jelenia Góra"),
+    (105, "Starostwo Powiatowe w Bolesławcu", "Starostwa powiatowe", "0201", "0201011",
+     "59-700", "Bolesławiec"),
+    (106, "Wojewódzki Sąd Administracyjny we Wrocławiu", "Sądy Administracyjne", "",
+     "0264011", "50-001", "Wrocław"),
+    (107, "Powiatowy Inspektorat Nadzoru Budowlanego w Bolesławcu",
+     "Powiatowe inspektoraty nadzoru budowlanego", "", "0201011", "59-700", "Bolesławiec"),
+    (108, "Powiatowy Urząd Pracy w Bolesławcu", "Powiatowe Urzędy Pracy", "", "0201011",
+     "59-700", "Bolesławiec"),
+    (109, "Komornik Sądowy przy Sądzie Rejonowym w Bolesławcu", "Komornicy sądowi", "",
+     "0201011", "59-700", "Bolesławiec"),
+    (110, "Urząd Skarbowy w Bolesławcu", "Urzędy skarbowe", "", "0201011", "59-700",
+     "Bolesławiec"),
+    (111, "Sąd Rejonowy dla Wrocławia-Fabrycznej", "Sądy rejonowe", "", "0264011",
+     "50-046", "Wrocław"),
+    (112, "Sąd Rejonowy dla Wrocławia-Krzyków", "Sądy rejonowe", "", "0264011",
+     "50-046", "Wrocław"),
+    (113, "Urząd Miejski Wrocławia", "Urzędy miast na prawach powiatu", "0264011",
+     "0264011", "50-141", "Wrocław"),
+    (114, "Samorządowe Kolegium Odwoławcze we Wrocławiu", "Samorządowe kolegia odwoławcze",
+     "", "0264011", "50-153", "Wrocław"),
+)
+
+WLASCIWOSC_PROBNA = (
+    (101, "Bolesławiec", "gmina", "0201022"),
+    (102, "Bolesławiec", "gmina", "0201022"),
+    (103, "Bolesławiec", "gmina", "0201022"),
+    (104, "Bolesławiec", "gmina", "0201022"),
+    (105, "bolesławiecki", "powiat", "0201"),
+    (106, "dolnośląskie", "województwo", "02"),
+    (110, "Bolesławiec", "gmina", "0201022"),
+    (111, "Wrocław", "gmina", "0264011"),
+    (112, "Wrocław", "gmina", "0264011"),
+    (113, "Wrocław", "gmina", "0264011"),
+)
+
+POWIAZANIA_PROBNE = (
+    (101, 110, "właściwa dla obszaru", "Urząd Skarbowy w Bolesławcu"),
+)
+
+
+@pytest.fixture
+def baza_wlasciwa(tmp_path):
+    """Baza do prób `wlasciwosc.wlasciwe` — z obszarami właściwości i powiązaniami.
+
+    Osobna od `baza`, bo tamta opisuje dobór słowny i nie ma ani jednego kodu
+    TERYT. Trzymanie obu przypadków w jednej bazie zaciemniałoby, która kolumna
+    czemu służy.
+    """
+    import scal_bazy
+    from normalizacja import bez_znakow
+
+    sciezka = tmp_path / "wlasciwa.db"
+    polaczenie = sqlite3.connect(sciezka)
+    polaczenie.executescript(scal_bazy.SCHEMAT)
+    # `teryt_jednostki` dokładają warstwy późniejsze niż schemat scalenia, a na
+    # produkcji kolumna jest. Dokładamy ją tu wprost, żeby próba stała na tym
+    # samym kształcie tablicy co baza wydawana użytkownikowi.
+    if "teryt_jednostki" not in {w[1] for w in polaczenie.execute("PRAGMA table_info(karty)")}:
+        polaczenie.execute("ALTER TABLE karty ADD COLUMN teryt_jednostki TEXT")
+    for ident, nazwa, rodzaj, teryt_jednostki, teryt_siedziby, kod, miejscowosc in KARTY_WLASCIWE:
+        polaczenie.execute(
+            "INSERT INTO karty(id, nazwa, nazwa_norm, rodzaj, grupa, podgrupa, miejscowosc,"
+            " miejscowosc_norm, kod_pocztowy, teryt_siedziby, teryt_jednostki, tekst)"
+            " VALUES (?,?,?,?,'','',?,?,?,?,?,'')",
+            (ident, nazwa, bez_znakow(nazwa), rodzaj, miejscowosc, bez_znakow(miejscowosc),
+             kod, teryt_siedziby, teryt_jednostki or None),
+        )
+    polaczenie.execute("UPDATE karty SET jednostka_nadrzedna_id = 102 WHERE id = 109")
+    polaczenie.executemany("INSERT INTO wlasciwosc VALUES (?,?,?,?,'')", WLASCIWOSC_PROBNA)
+    polaczenie.executemany("INSERT INTO powiazania VALUES (?,?,?,?)", POWIAZANIA_PROBNE)
+    polaczenie.commit()
+    polaczenie.close()
+    return sciezka
