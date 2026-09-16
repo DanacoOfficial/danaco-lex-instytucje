@@ -16,6 +16,7 @@ __pycache__/
 
 # Pamięć podręczna narzędzi.
 .ruff_cache/
+.pytest_cache/
 
 # Znaczniki domkniętego pobrania — stan biegu, nie materiał.
 robocza/zrodla/**/*.gotowe
