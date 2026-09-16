@@ -11,6 +11,13 @@ dopasowanie dokładne po pełnym słowie, które silnik ocenia osobno i wyżej.
 import re
 import unicodedata
 
+# Wersja reguł rdzeniowania. Podbij ją przy każdej zmianie `KONCOWKI`,
+# `NIETYKALNE` albo `DLUGOSC_KLUCZA` — indeks zbudowany starymi regułami
+# przestaje wtedy pasować do silnika. Bez tego znamienia usługa wstawała
+# na niedopasowanym indeksie, odpowiadała kodem 200 i po cichu wyszukiwała
+# gorzej: najgorszy rodzaj awarii, bo niewidoczny.
+WERSJA_REGUL = "1"
+
 DIAKRYTYKI = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 PODZIAL = re.compile(r"[^0-9a-z]+")
 

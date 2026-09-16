@@ -66,6 +66,7 @@ _dziennik = logging.getLogger("danaco-szukaj-api")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 _baza = None
+KLUCZE_WYDAWCY = frozenset({"wydawca", "prawa", "witryna", "produkt", "stan_na"})
 _WYDAWCA = None
 _zamek = threading.Lock()
 _przepustka = threading.BoundedSemaphore(max(1, RUCH_JEDNOCZESNY))
@@ -138,7 +139,11 @@ class Obsluga(BaseHTTPRequestHandler):
         global _WYDAWCA
         if _WYDAWCA is None:
             try:
-                _WYDAWCA = dict(baza().execute("SELECT klucz, wartosc FROM metryka").fetchall())
+                wszystko = dict(baza().execute("SELECT klucz, wartosc FROM metryka").fetchall())
+                # Metryka niesie też zapisy warsztatowe — znamię reguł indeksu,
+                # liczbę zastrzeżeń korekt. To stan naszej kuchni, nie znak
+                # wydawcy; klientowi wydajemy wyłącznie oznaczenie pochodzenia.
+                _WYDAWCA = {k: w for k, w in wszystko.items() if k in KLUCZE_WYDAWCY}
             except Exception:  # noqa: BLE001
                 _WYDAWCA = {}
         return _WYDAWCA
@@ -217,7 +222,14 @@ class Obsluga(BaseHTTPRequestHandler):
             # monitoring i krok potwierdzenia wdrożenia widziałyby wtedy zdrowie
             # tam, gdzie go nie ma.
             try:
-                baza().execute("SELECT 1").fetchone()
+                polaczenie = baza()
+                polaczenie.execute("SELECT 1").fetchone()
+                # Niedopasowanie reguł indeksu to awaria cicha: usługa działa,
+                # a wyszukuje gorzej. Kontrola zdrowia ma ją widzieć.
+                niezgodnosc = silnik.sprawdz_zgodnosc_indeksu(polaczenie)
+                if niezgodnosc:
+                    self.odpowiedz(503, {"stan": "niesprawna", "przyczyna": niezgodnosc})
+                    return
                 self.odpowiedz(200, {"stan": "sprawna", "czas_pracy_s": round(time.time() - START)})
             except Exception as blad:  # noqa: BLE001
                 _dziennik.exception("kontrola zdrowia nie sięgnęła bazy")

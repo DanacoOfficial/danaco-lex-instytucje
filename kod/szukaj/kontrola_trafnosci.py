@@ -137,6 +137,9 @@ def main():
     parser.add_argument("--prog-p5", type=float, default=0.0)
     parser.add_argument("--zapisz", default="")
     parser.add_argument("--odniesienie", default="")
+    parser.add_argument(
+        "--luz", type=float, default=0.01,
+        help="dopuszczalny spadek wobec odniesienia; domyślnie jeden punkt procentowy")
     parser.add_argument("--szczegoly", action="store_true")
     argumenty = parser.parse_args()
 
@@ -163,7 +166,12 @@ def main():
             if nowa is None or dawna is None:
                 continue
             print("  %-10s %.3f → %.3f (%+.3f)" % (miara, dawna, nowa, nowa - dawna))
-            if nowa < dawna - 0.001:
+            # Luz na jedno zapytanie kontrolne: zbiór ma kilkadziesiąt pozycji,
+            # więc pojedyncze przesunięcie w rankingu to ułamek punktu i nie
+            # jest regresją. Dopiero spadek ponad luz znaczy, że coś się zepsuło.
+            if nowa < dawna - argumenty.luz:
+                print("    spadek ponad dopuszczalny luz %.3f" % argumenty.luz,
+                      file=sys.stderr)
                 spadek = True
 
     if podsumowanie["mrr"] is not None and podsumowanie["mrr"] < argumenty.prog_mrr:

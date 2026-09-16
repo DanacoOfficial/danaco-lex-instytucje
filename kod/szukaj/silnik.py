@@ -24,6 +24,7 @@ jest współdzielona, więc równoległe żądania nie mieszają sobie wyników.
 """
 
 import contextlib
+import hashlib
 import math
 import os
 import sqlite3
@@ -34,7 +35,10 @@ import threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from normalizacja import (  # noqa: E402
     DLUGOSC_KLUCZA,
+    KONCOWKI,
     NAJKROTSZY_PRZEDROSTEK,
+    NIETYKALNE,
+    WERSJA_REGUL,
     bez_znakow,
     klucz,
     przedrostki,
@@ -184,6 +188,7 @@ class Polaczenie:
         self._otwartych = 0
         self._skroty = None
         self._galezie = None
+        self._karty = None
         self._liczba_kart = None
         self._dlugosc_klucza = None
         self._idf = {}
@@ -261,6 +266,27 @@ class Polaczenie:
                 self._dlugosc_klucza = int(zmierzona or DLUGOSC_KLUCZA)
         return self._dlugosc_klucza
 
+    def karty_doboru(self):
+        """Wiersze doboru wszystkich kart, wczytane raz na proces.
+
+        Dobór sięga `SUFIT_KANDYDATOW` kart, więc każde szerokie zapytanie
+        („sąd", „urząd") ciągnęło z bazy kilkanaście tysięcy wierszy po
+        jedenaście kolumn — to był najdroższy krok zapytania i całe źródło
+        ogona ponad medianą. Cały zbiór waży kilka megabajtów i nie zmienia
+        się w czasie życia procesu: usługa otwiera bazę tylko do odczytu,
+        a po wejściu nowej bazy na produkcję i tak jest wznawiana.
+        """
+        if self._karty is None:
+            with _zamek:
+                if self._karty is None:
+                    slownik = {}
+                    for wiersz in self.execute(
+                        "SELECT %s FROM karty" % ", ".join(KOLUMNY_DOBORU)
+                    ):
+                        slownik[wiersz["id"]] = dict(wiersz)
+                    self._karty = slownik
+        return self._karty
+
     def galezie_dodatkowe(self):
         """Karty należące do gałęzi innej niż własna — zwykle kilkanaście.
 
@@ -282,16 +308,10 @@ class Polaczenie:
 
     def nazwy(self, identyfikatory):
         """Nazwy wskazanych kart — potrzebne do sprawdzenia sąsiedztwa członów."""
-        wynik = {}
-        for poczatek in range(0, len(identyfikatory), 500):
-            partia = identyfikatory[poczatek:poczatek + 500]
-            wiersze = self.execute(
-                "SELECT id, nazwa FROM karty WHERE id IN (%s)" % ",".join("?" * len(partia)),
-                partia,
-            )
-            for wiersz in wiersze:
-                wynik[wiersz[0]] = wiersz[1]
-        return wynik
+        wszystkie = self.karty_doboru()
+        return {
+            i: wszystkie[i]["nazwa"] for i in identyfikatory if i in wszystkie
+        }
 
     def skroty(self):
         """Słownik skrótów z tabeli `skroty`; wbudowany zestaw, gdy tabeli brak."""
@@ -528,18 +548,43 @@ def _oceny_frazy(baza, fraza):
     return _po_fts(baza, '"%s"' % " ".join(czlony), SUFIT_DOKLADNYCH), znaczace or czlony
 
 
+def sprawdz_zgodnosc_indeksu(baza):
+    """Czy indeks zbudowano tymi samymi regułami, którymi pyta silnik.
+
+    Zmiana `KONCOWKI` albo `DLUGOSC_KLUCZA` bez przebudowy indeksu daje usługę,
+    która wstaje, odpowiada kodem 200 i wyszukuje gorzej — awaria niewidoczna
+    dla żadnego czujnika. Zamiast tego odmawiamy głośno.
+    """
+    try:
+        wiersz = baza.execute(
+            "SELECT wartosc FROM metryka WHERE klucz = 'indeks_wersja'"
+        ).fetchone()
+    except sqlite3.DatabaseError:
+        return ""
+    if not wiersz:
+        # Baza starszego pokolenia nie niesie znamienia — nie mamy z czym
+        # porównywać, więc nie zatrzymujemy usługi.
+        return ""
+    zapisana = wiersz[0]
+    biezaca = wersja_regul()
+    if zapisana != biezaca:
+        return ("indeks zbudowano innymi regułami niż te, którymi pyta silnik"
+                " (indeks %s, silnik %s) — przebuduj indeks" % (zapisana, biezaca))
+    return ""
+
+
+def wersja_regul():
+    """Znamię reguł rdzeniowania — musi zgadzać się ze składaniem bazy."""
+    return hashlib.sha256(
+        ("%s|%d|%s|%s" % (WERSJA_REGUL, DLUGOSC_KLUCZA,
+                          ",".join(sorted(KONCOWKI)), ",".join(sorted(NIETYKALNE))
+                          )).encode("utf-8")
+    ).hexdigest()[:12]
+
+
 def _wiersze_doboru(baza, identyfikatory):
-    wynik = {}
-    kolumny = ", ".join(KOLUMNY_DOBORU)
-    lista = list(identyfikatory)
-    for poczatek in range(0, len(lista), 900):
-        partia = lista[poczatek : poczatek + 900]
-        znaki = ",".join("?" * len(partia))
-        for wiersz in baza.execute(
-            "SELECT %s FROM karty WHERE id IN (%s)" % (kolumny, znaki), partia
-        ):
-            wynik[wiersz["id"]] = wiersz
-    return wynik
+    wszystkie = baza.karty_doboru()
+    return {i: wszystkie[i] for i in identyfikatory if i in wszystkie}
 
 
 def _premie_dokladne(wiersz, czlony, oczekiwana_nazwa):

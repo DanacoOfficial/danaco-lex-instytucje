@@ -14,6 +14,7 @@ mapy `mapa_rodzajow.json`.
 import argparse
 import glob
 import json
+import hashlib
 import os
 import re
 import sqlite3
@@ -1176,6 +1177,17 @@ def zindeksuj(baza):
     return len(wagi_slow)
 
 
+def wersja_regul():
+    from normalizacja import DLUGOSC_KLUCZA, KONCOWKI, NIETYKALNE, WERSJA_REGUL
+
+    odcisk = hashlib.sha256(
+        ("%s|%d|%s|%s" % (WERSJA_REGUL, DLUGOSC_KLUCZA,
+                          ",".join(sorted(KONCOWKI)), ",".join(sorted(NIETYKALNE))
+                          )).encode("utf-8")
+    ).hexdigest()[:12]
+    return odcisk
+
+
 WYDAWCA = (
     ("wydawca", "Danaco LEX"),
     ("prawa", "© Danaco Holding Group"),
@@ -1193,6 +1205,8 @@ def zasil_metryke(baza, dzien=""):
     indeksowa pozostaje czysta.
     """
     baza.executemany("INSERT OR REPLACE INTO metryka VALUES (?,?)", WYDAWCA)
+    baza.execute(
+        "INSERT OR REPLACE INTO metryka VALUES ('indeks_wersja', ?)", (wersja_regul(),))
     if dzien:
         baza.execute("INSERT OR REPLACE INTO metryka VALUES ('stan_na', ?)", (dzien,))
 

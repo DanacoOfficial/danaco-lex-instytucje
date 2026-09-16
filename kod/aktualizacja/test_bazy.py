@@ -27,6 +27,7 @@ import argparse
 import json
 import sqlite3
 import hashlib
+import os
 import subprocess
 import sys
 import time
@@ -80,6 +81,7 @@ PROBY_SILNIKA = ("bialogard", "sąd rejonowy wrocław", "prokuratura")
 PROG_MRR = 0.92
 PROG_P5 = 0.94
 KONTROLA_TRAFNOSCI = KORZEN / "kod" / "szukaj" / "kontrola_trafnosci.py"
+ODNIESIENIE_TRAFNOSCI = KORZEN / "kod" / "szukaj" / "odniesienie-trafnosci.json"
 ODSWIEZ_LICZBY = KORZEN / "kod" / "dokumentacja" / "odswiez_liczby.py"
 
 
@@ -244,16 +246,45 @@ def zarzuty_trafnosci(kandydat: Path) -> list[str]:
     """
     if not KONTROLA_TRAFNOSCI.exists():
         return ["brak miernika trafności: %s" % KONTROLA_TRAFNOSCI]
-    proces = subprocess.run(
-        [sys.executable, str(KONTROLA_TRAFNOSCI), "--baza", str(kandydat),
-         "--prog-mrr", str(PROG_MRR), "--prog-p5", str(PROG_P5)],
-        capture_output=True, text=True, check=False,
-    )
+    polecenie = [sys.executable, str(KONTROLA_TRAFNOSCI), "--baza", str(kandydat),
+                 "--prog-mrr", str(PROG_MRR), "--prog-p5", str(PROG_P5)]
+    if ODNIESIENIE_TRAFNOSCI.exists():
+        # Próg bezwzględny się starzeje: po podniesieniu MRR do 98 % nadal
+        # przepuściłby spadek do 92 %. Odniesienie broni poziomu osiągniętego,
+        # a nie liczby wymyślonej kiedyś przy pisaniu bramki.
+        polecenie += ["--odniesienie", str(ODNIESIENIE_TRAFNOSCI)]
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
     if proces.returncode == 0:
         return []
     ogon = (proces.stdout + proces.stderr).strip().splitlines()
     return ["miernik trafności poniżej progu (MRR %.0f %%, P@5 %.0f %%): %s"
             % (PROG_MRR * 100, PROG_P5 * 100, " | ".join(ogon[-3:]) or "brak wyjaśnienia")]
+
+
+PYTEST = "/danaco/programy/srodowiska/narzedzia/bin/pytest"
+KATALOGI_TESTOW = ("kod/szukaj/testy", "kod/aktualizacja/testy")
+
+
+def zarzuty_testow() -> list[str]:
+    """Testy jednostkowe jako warta bramki.
+
+    Zestaw testów stał obok potoku i nikt go nie uruchamiał: przez jedną
+    poprawkę indeksu był czerwony przez cały cykl audytowy i nikt się nie
+    dowiedział. Test, którego nie uruchamia bramka, jest dokumentacją, nie wartą.
+    """
+    if not os.path.exists(PYTEST):
+        return []
+    katalogi = [str(KORZEN / k) for k in KATALOGI_TESTOW if (KORZEN / k).exists()]
+    if not katalogi:
+        return []
+    proces = subprocess.run(
+        [PYTEST, *katalogi, "-q", "--no-header"],
+        capture_output=True, text=True, check=False, cwd=str(KORZEN),
+    )
+    if proces.returncode == 0:
+        return []
+    ogon = (proces.stdout + proces.stderr).strip().splitlines()
+    return ["testy jednostkowe czerwone: %s" % (ogon[-1] if ogon else "bez wyjaśnienia")]
 
 
 def zarzuty_dokumentacji(kandydat: Path) -> list[str]:
@@ -447,6 +478,7 @@ def main() -> int:
     zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
     zarzuty += zarzuty_s
     zarzuty += zarzuty_trafnosci(kandydat_p)
+    zarzuty += zarzuty_testow()
     zarzuty += zarzuty_dokumentacji(kandydat_p)
     czasy.update(czasy_s)
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)

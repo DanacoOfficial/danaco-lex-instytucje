@@ -1,0 +1,1221 @@
+{
+ "podsumowanie": {
+  "zapytan": 92,
+  "mrr": 0.9662790697674418,
+  "p5": 0.9883720930232558,
+  "czystosc": 1.0,
+  "cisza": 1.0,
+  "czas_mediana_ms": 3.1,
+  "czas_max_ms": 106.9
+ },
+ "wyniki": [
+  {
+   "zapytanie": "SR Warszawa",
+   "rodzina": "brzegowy-skrot",
+   "liczba": 16,
+   "czas_ms": 106.9,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy dla Warszawy-Woli w Warszawie",
+    "Sąd Rejonowy dla Warszawy-Mokotowa w Warszawie",
+    "Sąd Rejonowy dla Warszawy-Żoliborza w Warszawie"
+   ],
+   "rr": 1.0,
+   "p5": 1,
+   "czystosc": 1
+  },
+  {
+   "zapytanie": "Kowalski",
+   "rodzina": "brzegowy-nazwisko",
+   "liczba": 41,
+   "czas_ms": 0.6,
+   "ranga": 2,
+   "czolo": [
+    "Kancelaria notarialna: Kowalski Mateusz",
+    "Komornik Sądowy przy Sądzie Rejonowym w Łowiczu Piotr Kowalski Kancelaria Komornicza nr IV w Łowiczu",
+    "Komornik Sądowy przy Sądzie Rejonowym w Żorach Marcin Kowalski Kancelaria Komornicza nr III w Żorach"
+   ],
+   "rr": 0.5,
+   "p5": 1,
+   "czystosc": 1
+  },
+  {
+   "zapytanie": "kolegium",
+   "rodzina": "brzegowy-rdzen",
+   "liczba": 50,
+   "czas_ms": 0.5,
+   "ranga": 1,
+   "czolo": [
+    "Samorządowe Kolegium Odwoławcze w Pile",
+    "Samorządowe Kolegium Odwoławcze w Opolu",
+    "Samorządowe Kolegium Odwoławcze w Łodzi"
+   ],
+   "rr": 1.0,
+   "p5": 1,
+   "czystosc": 1
+  },
+  {
+   "zapytanie": "sadek",
+   "rodzina": "brzegowy-cisza",
+   "liczba": 4,
+   "czas_ms": 0.1,
+   "ranga": 0,
+   "czolo": [
+    "Sądecki Urząd Pracy",
+    "Kancelaria notarialna: Sądel-Bendkowska Ilona, Perczyńska Agata, Konończuk Patrycja, Żuława Wojciech (spółka partnerska)",
+    "Komisariat Policji w Czchowie"
+   ],
+   "cisza": 1
+  },
+  {
+   "zapytanie": "marszalkowska",
+   "rodzina": "brzegowy-ulica",
+   "liczba": 145,
+   "czas_ms": 1.5,
+   "ranga": 2,
+   "czolo": [
+    "Kancelaria notarialna: Marszałkowska Sylwia",
+    "Biuro Rady Fiskalnej",
+    "Kancelaria notarialna: Winiczenko Ewa"
+   ],
+   "rr": 0.5,
+   "p5": 1
+  },
+  {
+   "zapytanie": "skarbówka",
+   "rodzina": "brzegowy-potoczne",
+   "liczba": 3479,
+   "czas_ms": 27.8,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Skarbowy w Ełku",
+    "Urząd Skarbowy w Kole",
+    "Urząd Skarbowy w Pile"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "WSA Kraków",
+   "rodzina": "brzegowy-skrot",
+   "liczba": 1,
+   "czas_ms": 3.5,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urzad skarbowy wrocalw",
+   "rodzina": "brzegowy-literowka",
+   "liczba": 37,
+   "czas_ms": 6.6,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Skarbowy Wrocław-Krzyki",
+    "Urząd Skarbowy Wrocław-Fabryczna",
+    "Urząd Skarbowy Wrocław-Psie Pole"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sąd rejonowy cieszyn",
+   "rodzina": "brzegowy-nazwa-miasto",
+   "liczba": 12,
+   "czas_ms": 3.1,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Jarek Kancelaria Komornicza nr II w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Krzysztof Biel Kancelaria Komornicza nr I w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "prokuratura rejonowa cieszyn",
+   "rodzina": "brzegowy-nazwa-miasto",
+   "liczba": 1,
+   "czas_ms": 1.9,
+   "ranga": 1,
+   "czolo": [
+    "Prokuratura Rejonowa w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "SO Gdańsk",
+   "rodzina": "skrot",
+   "liczba": 3,
+   "czas_ms": 3.0,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Okręgowy w Gdańsku",
+    "I Opiniodawczy Zespół Sądowych Specjalistów Sądu Okręgowego w Gdańsku",
+    "Ii Opiniodawczy Zespół Sądowych Specjalistów Sądu Okręgowego w Gdańsku z Siedzibą Starogardzie Gdańskim"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "SA Kraków",
+   "rodzina": "skrot",
+   "liczba": 2,
+   "czas_ms": 1.6,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Apelacyjny w Krakowie",
+    "Sąd Apelacyjny w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "SR Cieszyn",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 45.5,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "SR Kraków-Podgórze",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 46.4,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy dla Krakowa-Podgórza w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "WSA Gliwice",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 3.2,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Gliwicach"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "WSA Poznań",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 3.4,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Poznaniu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "SO Warszawa-Praga",
+   "rodzina": "skrot",
+   "liczba": 2,
+   "czas_ms": 3.7,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Okręgowy Warszawa-Praga w Warszawie",
+    "Opiniodawczy Zespół Sądowych Specjalistów Sądu Okręgowego Warszawa-Praga w Warszawie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "SN",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 1.1,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Najwyższy"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "NSA",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 2.6,
+   "ranga": 1,
+   "czolo": [
+    "Naczelny Sąd Administracyjny"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "KRUS Wrocław",
+   "rodzina": "skrot",
+   "liczba": 3,
+   "czas_ms": 4.9,
+   "ranga": 1,
+   "czolo": [
+    "Kasa Rolniczego Ubezpieczenia Społecznego Oddział Regionalny we Wrocławiu",
+    "Kasa Rolniczego Ubezpieczenia Społecznego Placówka Terenowa w Górze",
+    "Kasa Rolniczego Ubezpieczenia Społecznego Placówka Terenowa w Gostyniu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "ZUS Kraków",
+   "rodzina": "skrot",
+   "liczba": 13,
+   "czas_ms": 7.4,
+   "ranga": 10,
+   "czolo": [
+    "Oddział ZUS w Krakowie Inspektorat Kraków-Podgórze",
+    "Oddział ZUS w Krakowie Inspektorat Kraków-Krowodrza",
+    "Oddział ZUS w Krakowie Inspektorat Kraków-Nowa Huta"
+   ],
+   "rr": 0.1,
+   "p5": 0
+  },
+  {
+   "zapytanie": "IAS Katowice",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 3.3,
+   "ranga": 1,
+   "czolo": [
+    "Izba Administracji Skarbowej w Katowicach"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "IAS Wrocław",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 3.4,
+   "ranga": 1,
+   "czolo": [
+    "Izba Administracji Skarbowej we Wrocławiu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "US Cieszyn",
+   "rodzina": "skrot",
+   "liczba": 1,
+   "czas_ms": 20.1,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Skarbowy w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "PIP",
+   "rodzina": "skrot",
+   "liczba": 60,
+   "czas_ms": 2.1,
+   "ranga": 1,
+   "czolo": [
+    "Państwowa Inspekcja Pracy Główny Inspektorat Pracy",
+    "Państwowa Inspekcja Pracy Okręgowy Inspektorat Pracy w Opolu",
+    "Państwowa Inspekcja Pracy Okręgowy Inspektorat Pracy w Łodzi"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "KRS",
+   "rodzina": "brzegowy-cisza",
+   "liczba": 1,
+   "czas_ms": 2.5,
+   "ranga": 0,
+   "czolo": [
+    "Powiatowy Urząd Pracy w Suchej Beskidzkiej"
+   ],
+   "cisza": 1
+  },
+  {
+   "zapytanie": "ratusz Kraków",
+   "rodzina": "potoczne",
+   "liczba": 12,
+   "czas_ms": 17.9,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Krakowa",
+    "Urząd Miejski w Słomnikach",
+    "Urząd Miasta i Gminy w Skale"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "ratusz Warszawa",
+   "rodzina": "potoczne",
+   "liczba": 23,
+   "czas_ms": 18.7,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Stołecznego Warszawy",
+    "Komornik Sądowy przy Sądzie Rejonowym dla Warszawy Pragi-Północ Dariusz Piłka Kancelaria Komornicza nr XXIX w Warszawie",
+    "Urząd Miejski w Błoniu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "skarbówka Kraków",
+   "rodzina": "potoczne",
+   "liczba": 72,
+   "czas_ms": 22.6,
+   "ranga": 1,
+   "czolo": [
+    "Drugi Urząd Skarbowy Kraków",
+    "Urząd Skarbowy Kraków-Prądnik",
+    "Pierwszy Urząd Skarbowy Kraków"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Sąd Rejonowy w Cieszynie",
+   "rodzina": "nazwa-pelna",
+   "liczba": 12,
+   "czas_ms": 3.2,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Jarek Kancelaria Komornicza nr II w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Pinocy Kancelaria Komornicza nr VI w Skoczowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sad rejonowy w cieszynie",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 12,
+   "czas_ms": 3.2,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Jarek Kancelaria Komornicza nr II w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Pinocy Kancelaria Komornicza nr VI w Skoczowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Sąd Okręgowy w Gdańsku",
+   "rodzina": "nazwa-pelna",
+   "liczba": 5,
+   "czas_ms": 1.9,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Okręgowy w Gdańsku",
+    "Sąd Arbitrażowy przy Okręgowej Izbie Radców Prawnych w Gdańsku",
+    "I Opiniodawczy Zespół Sądowych Specjalistów Sądu Okręgowego w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sad okregowy w gdansku",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 5,
+   "czas_ms": 1.9,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Okręgowy w Gdańsku",
+    "Sąd Arbitrażowy przy Okręgowej Izbie Radców Prawnych w Gdańsku",
+    "I Opiniodawczy Zespół Sądowych Specjalistów Sądu Okręgowego w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Sąd Apelacyjny w Krakowie",
+   "rodzina": "nazwa-pelna",
+   "liczba": 2,
+   "czas_ms": 1.6,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Apelacyjny w Krakowie",
+    "Sąd Apelacyjny w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sad apelacyjny w krakowie",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 2,
+   "czas_ms": 1.6,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Apelacyjny w Krakowie",
+    "Sąd Apelacyjny w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Wojewódzki Sąd Administracyjny w Krakowie",
+   "rodzina": "nazwa-pelna",
+   "liczba": 1,
+   "czas_ms": 3.6,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "wojewodzki sad administracyjny w krakowie",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 1,
+   "czas_ms": 3.6,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Wojewódzki Sąd Administracyjny we Wrocławiu",
+   "rodzina": "nazwa-pelna",
+   "liczba": 1,
+   "czas_ms": 3.9,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny we Wrocławiu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "wojewodzki sad administracyjny we wroclawiu",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 1,
+   "czas_ms": 3.9,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny we Wrocławiu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Prokuratura Rejonowa w Cieszynie",
+   "rodzina": "nazwa-pelna",
+   "liczba": 1,
+   "czas_ms": 2.0,
+   "ranga": 1,
+   "czolo": [
+    "Prokuratura Rejonowa w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "prokuratura rejonowa w cieszynie",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 1,
+   "czas_ms": 2.0,
+   "ranga": 1,
+   "czolo": [
+    "Prokuratura Rejonowa w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Urząd Miasta Krakowa",
+   "rodzina": "nazwa-pelna",
+   "liczba": 22,
+   "czas_ms": 5.7,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Krakowa",
+    "Urząd Miasta i Gminy w Skale",
+    "Urząd Miasta i Gminy w Skawinie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urzad miasta krakowa",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 22,
+   "czas_ms": 5.6,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Krakowa",
+    "Urząd Miasta i Gminy w Skale",
+    "Urząd Miasta i Gminy w Skawinie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Urząd Miasta Stołecznego Warszawy",
+   "rodzina": "nazwa-pelna",
+   "liczba": 2,
+   "czas_ms": 6.0,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Stołecznego Warszawy",
+    "Urząd Pracy Miasta Stołecznego Warszawy"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urzad miasta stolecznego warszawy",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 2,
+   "czas_ms": 6.1,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Stołecznego Warszawy",
+    "Urząd Pracy Miasta Stołecznego Warszawy"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Izba Administracji Skarbowej w Gdańsku",
+   "rodzina": "nazwa-pelna",
+   "liczba": 1,
+   "czas_ms": 3.6,
+   "ranga": 1,
+   "czolo": [
+    "Izba Administracji Skarbowej w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "izba administracji skarbowej w gdansku",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 1,
+   "czas_ms": 3.6,
+   "ranga": 1,
+   "czolo": [
+    "Izba Administracji Skarbowej w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Naczelny Sąd Administracyjny",
+   "rodzina": "nazwa-pelna",
+   "liczba": 1,
+   "czas_ms": 2.9,
+   "ranga": 1,
+   "czolo": [
+    "Naczelny Sąd Administracyjny"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "naczelny sad administracyjny",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 1,
+   "czas_ms": 2.9,
+   "ranga": 1,
+   "czolo": [
+    "Naczelny Sąd Administracyjny"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Kasa Rolniczego Ubezpieczenia Społecznego Oddział Regionalny w Łodzi",
+   "rodzina": "nazwa-pelna",
+   "liczba": 1,
+   "czas_ms": 4.1,
+   "ranga": 1,
+   "czolo": [
+    "Kasa Rolniczego Ubezpieczenia Społecznego Oddział Regionalny w Łodzi"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "kasa rolniczego ubezpieczenia spolecznego oddzial regionalny w lodzi",
+   "rodzina": "nazwa-bez-znakow",
+   "liczba": 1,
+   "czas_ms": 3.9,
+   "ranga": 1,
+   "czolo": [
+    "Kasa Rolniczego Ubezpieczenia Społecznego Oddział Regionalny w Łodzi"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sądu rejonowego w cieszynie",
+   "rodzina": "odmiana",
+   "liczba": 12,
+   "czas_ms": 3.0,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Jarek Kancelaria Komornicza nr II w Cieszynie",
+    "Komornik Sądowy przy Sądzie Rejonowym w Cieszynie Jacek Pinocy Kancelaria Komornicza nr VI w Skoczowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sądowi okręgowemu w gdańsku",
+   "rodzina": "odmiana",
+   "liczba": 5,
+   "czas_ms": 2.3,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Okręgowy w Gdańsku",
+    "Sąd Arbitrażowy przy Okręgowej Izbie Radców Prawnych w Gdańsku",
+    "I Opiniodawczy Zespół Sądowych Specjalistów Sądu Okręgowego w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "prokuraturze rejonowej w cieszynie",
+   "rodzina": "odmiana",
+   "liczba": 1,
+   "czas_ms": 1.8,
+   "ranga": 1,
+   "czolo": [
+    "Prokuratura Rejonowa w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "wojewódzkiego sądu administracyjnego w krakowie",
+   "rodzina": "odmiana",
+   "liczba": 1,
+   "czas_ms": 3.4,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urzędu miasta krakowa",
+   "rodzina": "odmiana",
+   "liczba": 11,
+   "czas_ms": 3.8,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Krakowa",
+    "Urząd Miasta i Gminy w Skale",
+    "Urząd Miasta i Gminy w Skawinie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sad rejonowy ciesyzn",
+   "rodzina": "literowka",
+   "liczba": 22,
+   "czas_ms": 3.3,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Cieszynie",
+    "Sąd Rejonowy w Miliczu",
+    "Sąd Rejonowy w Lubaczowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "prokuratura rejonwa cieszyn",
+   "rodzina": "literowka",
+   "liczba": 1,
+   "czas_ms": 1.9,
+   "ranga": 1,
+   "czolo": [
+    "Prokuratura Rejonowa w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urzad miasta krakow",
+   "rodzina": "literowka",
+   "liczba": 23,
+   "czas_ms": 5.9,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Krakowa",
+    "Urząd Skarbowy Kraków-Stare Miasto",
+    "Urząd Miasta i Gminy w Skale"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "wojewodzki sad administracyjny krakow",
+   "rodzina": "literowka",
+   "liczba": 1,
+   "czas_ms": 3.9,
+   "ranga": 1,
+   "czolo": [
+    "Wojewódzki Sąd Administracyjny w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urząd skarbowy Kraków",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 69,
+   "czas_ms": 7.8,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Skarbowy Kraków-Prądnik",
+    "Urząd Skarbowy Kraków-Podgórze",
+    "Urząd Skarbowy Kraków-Krowodrza"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "prokuratura rejonowa Kraków",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 16,
+   "czas_ms": 2.6,
+   "ranga": 1,
+   "czolo": [
+    "Prokuratura Rejonowa Kraków-Podgórze w Krakowie",
+    "Prokuratura Rejonowa Kraków-Krowodrza w Krakowie",
+    "Prokuratura Rejonowa Kraków-Nowa Huta w Krakowie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "komenda policji Cieszyn",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 6,
+   "czas_ms": 1.7,
+   "ranga": 1,
+   "czolo": [
+    "Komenda Powiatowa Policji w Cieszynie",
+    "Komisariat Policji w Wiśle",
+    "Komisariat Policji w Ustroniu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urząd pracy Wrocław",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 12,
+   "czas_ms": 5.9,
+   "ranga": 1,
+   "czolo": [
+    "Powiatowy Urząd Pracy we Wrocławiu",
+    "Wojewódzki Urząd Pracy we Wrocławiu",
+    "Wojewódzki Urząd Pracy w Wałbrzychu - Filia we Wrocławiu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "starostwo powiatowe Cieszyn",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 1,
+   "czas_ms": 2.5,
+   "ranga": 1,
+   "czolo": [
+    "Starostwo Powiatowe w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "inspektorat weterynarii Poznań",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 6,
+   "czas_ms": 1.6,
+   "ranga": 1,
+   "czolo": [
+    "Powiatowy Inspektorat Weterynarii w Poznaniu",
+    "Wojewódzki Inspektorat Weterynarii w Poznaniu",
+    "Powiatowy Inspektorat Weterynarii w Górze"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "straż pożarna Lublin",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 3,
+   "czas_ms": 1.0,
+   "ranga": 1,
+   "czolo": [
+    "Komenda Miejska Państwowej Straży Pożarnej w Lublinie",
+    "Komenda Wojewódzka Państwowej Straży Pożarnej w Lublinie",
+    "Komenda Powiatowa Państwowej Straży Pożarnej w Lublińcu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "nadzór budowlany Radom",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 2,
+   "czas_ms": 0.7,
+   "ranga": 1,
+   "czolo": [
+    "Powiatowy Inspektorat Nadzoru Budowlanego w Radomiu",
+    "Powiatowy Inspektorat Nadzoru Budowlanego w Mieście Radomiu"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urząd stanu cywilnego Sopot",
+   "rodzina": "rodzaj-miasto",
+   "liczba": 1,
+   "czas_ms": 10.0,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Stanu Cywilnego Sopot"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "sądy rejonowe",
+   "rodzina": "rodzaj",
+   "liczba": 3076,
+   "czas_ms": 10.4,
+   "ranga": 1,
+   "czolo": [
+    "Sąd Rejonowy w Ełku",
+    "Sąd Rejonowy w Kole",
+    "Sąd Rejonowy w Pile"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "samorządowe kolegium odwoławcze",
+   "rodzina": "rodzaj",
+   "liczba": 49,
+   "czas_ms": 0.8,
+   "ranga": 1,
+   "czolo": [
+    "Samorządowe Kolegium Odwoławcze w Pile",
+    "Samorządowe Kolegium Odwoławcze w Opolu",
+    "Samorządowe Kolegium Odwoławcze w Łodzi"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "kancelaria notarialna",
+   "rodzina": "rodzaj",
+   "liczba": 3578,
+   "czas_ms": 12.7,
+   "ranga": 1,
+   "czolo": [
+    "Kancelaria notarialna: Fujak Iga",
+    "Kancelaria notarialna: Traut Ewa",
+    "Kancelaria notarialna: Poswa Anna"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "powiatowy urząd pracy",
+   "rodzina": "rodzaj",
+   "liczba": 495,
+   "czas_ms": 10.4,
+   "ranga": 1,
+   "czolo": [
+    "Powiatowy Urząd Pracy w Ełku",
+    "Powiatowy Urząd Pracy w Kole",
+    "Powiatowy Urząd Pracy w Pile"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "izba administracji skarbowej",
+   "rodzina": "rodzaj",
+   "liczba": 17,
+   "czas_ms": 3.5,
+   "ranga": 1,
+   "czolo": [
+    "Izba Administracji Skarbowej w Opolu",
+    "Izba Administracji Skarbowej w Łodzi",
+    "Izba Administracji Skarbowej w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "archiwum państwowe",
+   "rodzina": "rodzaj",
+   "liczba": 72,
+   "czas_ms": 0.9,
+   "ranga": 1,
+   "czolo": [
+    "Archiwum Państwowe w Opolu",
+    "Archiwum Państwowe w Łodzi",
+    "Archiwum Państwowe w Płocku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "kuratorium oświaty",
+   "rodzina": "rodzaj",
+   "liczba": 65,
+   "czas_ms": 0.7,
+   "ranga": 1,
+   "czolo": [
+    "Kuratorium Oświaty w Opolu",
+    "Kuratorium Oświaty w Łodzi",
+    "Kuratorium Oświaty w Gdańsku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "zakład karny",
+   "rodzina": "rodzaj",
+   "liczba": 123,
+   "czas_ms": 2.0,
+   "ranga": 1,
+   "czolo": [
+    "Zakład Karny w Jaśle",
+    "Zakład Karny w Jaśle",
+    "Zakład Karny w Nysie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "straż miejska",
+   "rodzina": "rodzaj",
+   "liczba": 461,
+   "czas_ms": 5.3,
+   "ranga": 1,
+   "czolo": [
+    "Straż Miejska Oława",
+    "Straż Miejska Grójec",
+    "Straż Miejska w Ełku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "urząd gminy",
+   "rodzina": "rodzaj",
+   "liczba": 2947,
+   "czas_ms": 13.7,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Gminy Liw",
+    "Urząd Gminy Gdów",
+    "Urząd Gminy Koło"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Cieszyn",
+   "rodzina": "miejscowosc",
+   "liczba": 98,
+   "czas_ms": 1.0,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Stanu Cywilnego Cieszyn",
+    "Nadzór Wodny w Cieszynie",
+    "Sąd Rejonowy w Cieszynie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Sopot",
+   "rodzina": "miejscowosc",
+   "liczba": 32,
+   "czas_ms": 0.4,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Stanu Cywilnego Sopot",
+    "Urząd Miasta Sopotu",
+    "Sąd Rejonowy w Sopocie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Zakopane",
+   "rodzina": "miejscowosc",
+   "liczba": 40,
+   "czas_ms": 0.5,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Miasta Zakopane",
+    "Urząd Stanu Cywilnego Zakopane",
+    "Nadzór Wodny w Zakopanem"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Gniezno",
+   "rodzina": "miejscowosc",
+   "liczba": 85,
+   "czas_ms": 0.9,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Gminy Gniezno",
+    "Urząd Stanu Cywilnego Gniezno",
+    "Nadzór Wodny w Gnieźnie"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Malbork",
+   "rodzina": "miejscowosc",
+   "liczba": 42,
+   "czas_ms": 0.5,
+   "ranga": 1,
+   "czolo": [
+    "Urząd Gminy Malbork",
+    "Urząd Stanu Cywilnego Malbork",
+    "Nadzór Wodny w Malborku"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Kowalski",
+   "rodzina": "nazwisko",
+   "liczba": 41,
+   "czas_ms": 0.5,
+   "ranga": 2,
+   "czolo": [
+    "Kancelaria notarialna: Kowalski Mateusz",
+    "Komornik Sądowy przy Sądzie Rejonowym w Łowiczu Piotr Kowalski Kancelaria Komornicza nr IV w Łowiczu",
+    "Komornik Sądowy przy Sądzie Rejonowym w Żorach Marcin Kowalski Kancelaria Komornicza nr III w Żorach"
+   ],
+   "rr": 0.5,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Nowak",
+   "rodzina": "nazwisko",
+   "liczba": 96,
+   "czas_ms": 1.1,
+   "ranga": 1,
+   "czolo": [
+    "Kancelaria notarialna: Nowak Anna",
+    "Kancelaria notarialna: Nowak Aneta",
+    "Kancelaria notarialna: Nowak Iwona"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Wiśniewski",
+   "rodzina": "nazwisko",
+   "liczba": 33,
+   "czas_ms": 0.4,
+   "ranga": 1,
+   "czolo": [
+    "Kancelaria notarialna: Wiśniewski Bartłomiej",
+    "Komornik Sądowy przy Sądzie Rejonowym w Rybniku Tomasz Wiśniewski Kancelaria Komornicza nr XI w Rybniku",
+    "Komornik Sądowy przy Sądzie Rejonowym w Limanowej Łukasz Wiśniewski Kancelaria Komornicza nr II w Limanowej"
+   ],
+   "rr": 1.0,
+   "p5": 1
+  },
+  {
+   "zapytanie": "Zieliński",
+   "rodzina": "nazwisko",
+   "liczba": 38,
+   "czas_ms": 0.5,
+   "ranga": 2,
+   "czolo": [
+    "Kancelaria notarialna: Zieliński Jan",
+    "Kancelaria notarialna: Zieliński Wojciech",
+    "Kancelaria notarialna: Jan Marek Zieliński"
+   ],
+   "rr": 0.5,
+   "p5": 1
+  },
+  {
+   "zapytanie": "https",
+   "rodzina": "szum",
+   "liczba": 0,
+   "czas_ms": 0.0,
+   "ranga": 0,
+   "czolo": [],
+   "cisza": 1
+  },
+  {
+   "zapytanie": "www",
+   "rodzina": "szum",
+   "liczba": 0,
+   "czas_ms": 0.0,
+   "ranga": 0,
+   "czolo": [],
+   "cisza": 1
+  },
+  {
+   "zapytanie": "48",
+   "rodzina": "szum",
+   "liczba": 220,
+   "czas_ms": 2.2,
+   "ranga": 0,
+   "czolo": [
+    "Bank Hiszpanii",
+    "Urząd Gminy Pątnów",
+    "Urząd Gminy Kawęczyn"
+   ],
+   "cisza": 1
+  },
+  {
+   "zapytanie": "com",
+   "rodzina": "szum",
+   "liczba": 1,
+   "czas_ms": 0.1,
+   "ranga": 0,
+   "czolo": [
+    "Narodowy Bank Portugalii"
+   ],
+   "cisza": 1
+  }
+ ]
+}
