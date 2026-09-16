@@ -385,13 +385,34 @@ def wlasciwe(baza, teryt):
     for wykaz in organy.values():
         wykaz.sort(key=lambda w: (-WAGA_PODSTAWY[w["podstawa"]], w["nazwa"]))
 
+    # „Nie ma danych" i „nie dotyczy tego obszaru" to dwie różne odpowiedzi.
+    # W mieście na prawach powiatu nie ma urzędu gminy ani starostwa, bo ich
+    # zadania wykonuje urząd miasta — czytelnik, któremu powiemy „brak danych",
+    # zacznie szukać nieistniejącego organu.
+    opis = opis_gminy(baza, kod)
+    miasto_na_prawach = kod[2:4] >= "61"
+    warszawa = kod.startswith("1465")
+    nie_dotyczy = {}
+    if miasto_na_prawach:
+        nie_dotyczy["Urzędy gmin"] = (
+            "miasto na prawach powiatu — zadania gminy wykonuje urząd miasta")
+        nie_dotyczy["Starostwa powiatowe"] = (
+            "miasto na prawach powiatu — zadania powiatu wykonuje urząd miasta")
+    else:
+        nie_dotyczy["Urzędy miast na prawach powiatu"] = (
+            "gmina spoza miast na prawach powiatu")
+    if not warszawa:
+        nie_dotyczy["Urzędy dzielnic"] = "urzędy dzielnic działają wyłącznie w Warszawie"
+
     brak = [
-        {"rodzaj": rodzaj, "przyczyna": PRZYCZYNA_BRAKU}
+        {"rodzaj": rodzaj,
+         "przyczyna": nie_dotyczy.get(rodzaj, PRZYCZYNA_BRAKU),
+         "rodzaj_braku": "nie dotyczy" if rodzaj in nie_dotyczy else "brak danych"}
         for rodzaj in RODZAJE_KOMPLETU
         if rodzaj not in organy
     ]
     return {
-        "obszar": opis_gminy(baza, kod),
+        "obszar": opis,
         "organy": organy,
         "brak_danych": brak,
         "liczba_organow": len(zebrane),

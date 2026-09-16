@@ -181,6 +181,16 @@ def starostwa(sciezka_bazy):
 
 
 def osrodki_ruchu_drogowego(katalog):
+    # Nazwa oddziału nie zawsze powtarza nazwę ośrodka dosłownie — ośrodek olsztyński
+    # występuje w niej z członem „Regionalne Centrum Bezpieczeństwa Ruchu Drogowego”.
+    # Dlatego oddział przypisujemy do ośrodka z tego samego województwa, po podobieństwie.
+    osrodki = {}
+    for wiersz in katalog:
+        if (wiersz["Typ podmiotu"], wiersz["Podtyp podmiotu"]) == ("ośrodki ruchu drogowego", "wojewódzkie"):
+            wojewodztwo = (wiersz["Województwo siedziby"] or "").strip().lower()
+            osrodki.setdefault(wojewodztwo, {})[klucz(wiersz["Nazwa podmiotu"])] = nazwa_wlasna(
+                wiersz["Nazwa podmiotu"]
+            )
     rekordy = []
     for wiersz in katalog:
         if wiersz["Typ podmiotu"] != "ośrodki ruchu drogowego":
@@ -198,6 +208,10 @@ def osrodki_ruchu_drogowego(katalog):
             macierzysty = nazwa_wlasna(
                 re.split(r"[,]?\s+ODDZIA[ŁL]\s|[,]?\s+Oddzia[łl]\s", wiersz["Nazwa podmiotu"])[0].strip()
             )
+            wojewodzkie = osrodki.get(wojewodztwo, {})
+            trafienie = difflib.get_close_matches(klucz(macierzysty), list(wojewodzkie), n=1, cutoff=0.6)
+            if trafienie:
+                macierzysty = wojewodzkie[trafienie[0]]
             rekord["komorka_w"] = macierzysty
             rekord["obszar"] = f"oddział terenowy ośrodka: {macierzysty}"
         rekordy.append(rekord)
@@ -433,10 +447,20 @@ def main():
         katalog, {klucz(r["nazwa"]) for r in rekordy_muzea}
     )
 
+    # Ten sam podmiot bywa w Katalogu dwa razy, pod dwoma numerami KPPID. Zbiór oddajemy
+    # bez powtórzeń: rozstrzyga nazwa w obrębie rodzaju, tak jak w module wczytującym.
+    widziane = set()
+    powtorzenia = 0
     with open(args.wyjscie, "w", encoding="utf-8") as plik:
         for rekord in rekordy:
+            znamie = (rekord["rodzaj"], klucz(rekord["nazwa"]), rekord.get("komorka_w", ""))
+            if znamie in widziane:
+                powtorzenia += 1
+                continue
+            widziane.add(znamie)
             plik.write(json.dumps(rekord, ensure_ascii=False) + "\n")
-    print("rekordów:", len(rekordy), file=sys.stderr)
+    print("rekordów:", len(widziane), file=sys.stderr)
+    print("powtórzenia odsiane:", powtorzenia, file=sys.stderr)
     print("muzea rejestrowe bez dopasowania w Katalogu:", len(braki), file=sys.stderr)
     print("muzea dopasowane przybliżeniem nazwy:", przyblizone, file=sys.stderr)
     for nazwa in braki:

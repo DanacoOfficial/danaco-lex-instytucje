@@ -13,10 +13,11 @@ Trasy (GET z parametrami w adresie):
     /stan                          liczby kart, rodzajów i wpisów indeksu
     /katalog                       drzewo katalogowe: grupa, podgrupa, rodzaj, liczba
     /szukaj    q, tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat,
-               miejscowosc, limit, offset
+               miejscowosc, limit, offset, szer, dl, porzadek
     /podpowiedz q, limit           podpowiedzi nazw do pola wyszukiwania
     /instytucja id                 karta wraz z komórkami i powiązaniami
     /wlasciwe  teryt, gmina, kod   komplet organów właściwych dla miejsca
+    /najblizej szer, dl albo teryt gminy, rodzaj, ile — karty wedle odległości
 
 Nieznany parametr kończy się odpowiedzią 400 z jego nazwą — parametr nie ginie
 po cichu. `/szukaj` bez `q` i bez filtru odmawia wydania całego wykazu.
@@ -67,8 +68,17 @@ RUCH_JEDNOCZESNY = int(os.environ.get("DANACO_SZUKAJ_RUCH", "1"))
 _dziennik = logging.getLogger("danaco-szukaj-api")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
+ZASTRZEZENIE_ODLEGLOSCI = (
+    "Odległość nie rozstrzyga właściwości. Dla ZUS-u, KRUS-u, ARiMR-u, urzędów"
+    " pracy i jednostek Policji właściwość bywa faktyczna i „najbliższy” jest"
+    " odpowiedzią właściwą; dla sądów, prokuratur i urzędów skarbowych"
+    " właściwość wynika z rozporządzenia — sprawdź ją na trasie /wlasciwe."
+    " Pole dokladnosc_polozenia mówi, na czym stoi współrzędna karty:"
+    " współrzędna na poziomie miejscowości potrafi mylić o kilka kilometrów."
+)
+
 _baza = None
-KLUCZE_WYDAWCY = frozenset({"wydawca", "prawa", "witryna", "produkt", "stan_na"})
+KLUCZE_WYDAWCY =frozenset({"wydawca", "prawa", "witryna", "produkt", "stan_na"})
 _WYDAWCA = None
 _zamek = threading.Lock()
 _przepustka = threading.BoundedSemaphore(max(1, RUCH_JEDNOCZESNY))
@@ -110,6 +120,25 @@ def z_pamieci(nazwa, wytworz):
 def pierwszy(parametry, nazwa, domyslna=None):
     wartosc = parametry.get(nazwa, [domyslna])[0]
     return wartosc if wartosc not in (None, "") else domyslna
+
+
+def ulamek(wartosc, nazwa):
+    """Liczba dziesiętna z parametru adresu; przecinek dziesiętny też przyjmujemy."""
+    if wartosc in (None, ""):
+        return None
+    try:
+        return float(str(wartosc).replace(",", "."))
+    except (TypeError, ValueError):
+        raise ValueError("parametr %s musi być liczbą" % nazwa) from None
+
+
+def polozenie_z_parametrow(parametry):
+    """Para (szerokość, długość) z parametrów `szer` i `dl`, albo (None, None)."""
+    szerokosc = ulamek(pierwszy(parametry, "szer"), "szer")
+    dlugosc = ulamek(pierwszy(parametry, "dl"), "dl")
+    if (szerokosc is None) != (dlugosc is None):
+        raise ValueError("położenie wymaga i szer, i dl")
+    return szerokosc, dlugosc
 
 
 def liczba(wartosc, nazwa, domyslna, sufit):
@@ -201,8 +230,11 @@ class Obsluga(BaseHTTPRequestHandler):
         if zadany > silnik.MAKS_LIMIT:
             raise ValueError("parametr limit ponad dopuszczalne %d" % silnik.MAKS_LIMIT)
         offset = liczba(pierwszy(parametry, "offset"), "offset", 0, silnik.MAKS_OFFSET)
+        szerokosc, dlugosc = polozenie_z_parametrow(parametry)
         ile, wiersze, fasety = silnik.szukaj(
-            baza(), fraza, limit=zadany or 25, offset=offset, **filtry
+            baza(), fraza, limit=zadany or 25, offset=offset,
+            szerokosc=szerokosc, dlugosc=dlugosc,
+            porzadek=pierwszy(parametry, "porzadek"), **filtry
         )
         return {
             "liczba": ile,
@@ -210,6 +242,38 @@ class Obsluga(BaseHTTPRequestHandler):
             "offset": offset,
             "wyniki": wiersze,
             "fasety": fasety,
+        }
+
+    def obsluz_najblizej(self, parametry):
+        """Karty najbliższe punktowi — po współrzędnych albo po TERYT gminy.
+
+        Trasa nie zgaduje rodzaju. Odległość jest odpowiedzią właściwą tam,
+        gdzie właściwość placówki jest faktyczna (ZUS, KRUS, ARiMR, urzędy
+        pracy, jednostki Policji); tam, gdzie wynika z rozporządzenia, „bliżej"
+        nie znaczy „właściwy" — dlatego odpowiedź niesie ostrzeżenie, a nie samą
+        listę, i dlatego przy każdej karcie stoi dokładność jej współrzędnej.
+        """
+        szerokosc, dlugosc = polozenie_z_parametrow(parametry)
+        teryt = pierwszy(parametry, "teryt")
+        odniesienie = None
+        if szerokosc is None and teryt is None:
+            raise ValueError("podaj szer i dl albo teryt gminy")
+        if szerokosc is None:
+            odniesienie = silnik.polozenie_gminy(baza(), teryt)
+            if odniesienie is None:
+                raise ValueError("nie ma umiejscowionego urzędu gminy o TERYT %s" % teryt)
+            szerokosc, dlugosc = odniesienie["szerokosc"], odniesienie["dlugosc"]
+        wyniki = silnik.najblizsze(
+            baza(), szerokosc, dlugosc,
+            rodzaj=parametry.get("rodzaj") or None,
+            ile=liczba(pierwszy(parametry, "ile"), "ile", 10, silnik.MAKS_NAJBLIZSZYCH),
+        )
+        return {
+            "punkt": {"szerokosc": szerokosc, "dlugosc": dlugosc},
+            "odniesienie": odniesienie,
+            "zastrzezenie": ZASTRZEZENIE_ODLEGLOSCI,
+            "liczba": len(wyniki),
+            "wyniki": wyniki,
         }
 
     def obsluz_wlasciwe(self, parametry):
@@ -284,6 +348,8 @@ class Obsluga(BaseHTTPRequestHandler):
                 liczba(pierwszy(parametry, "limit"), "limit", 10, 50),
             )
             self.odpowiedz(200, {"podpowiedzi": podpowiedzi})
+        elif sciezka == "/najblizej":
+            self.odpowiedz(200, self.obsluz_najblizej(parametry))
         elif sciezka == "/wlasciwe":
             self.odpowiedz(200, self.obsluz_wlasciwe(parametry))
         elif sciezka == "/instytucja":
