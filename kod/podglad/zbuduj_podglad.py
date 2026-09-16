@@ -16,6 +16,10 @@ STRONA = """<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="copyright" content="© Danaco Holding Group" />
+<meta name="author" content="Danaco LEX" />
+<meta name="publisher" content="Danaco LEX — danaco-lex.pl" />
+<link rel="license" href="https://danaco-lex.pl/licencja" />
 <title>Repozytorium instytucji — Danaco LEX</title>
 <link rel="stylesheet" href="styl.css" />
 </head>
@@ -198,7 +202,10 @@ function zaznacz(tree) {
 }
 
 async function kartyLiscia(tree) {
-  if (!karty.has(tree)) karty.set(tree, await (await fetch('dane/karty/' + tree + '.json')).json());
+  if (!karty.has(tree)) {
+    const plik = await (await fetch('dane/karty/' + tree + '.json')).json();
+    karty.set(tree, Array.isArray(plik) ? plik : plik.karty);
+  }
   return karty.get(tree);
 }
 
@@ -401,7 +408,9 @@ async function pokazKarte(id) {
       k.jednostki_podlegle.map(p => '<li>' + odnosnikKarty(p.id, p.nazwa) + '</li>').join('') + '</ul></details>';
   }
 
-  html += '<p class="rodzaj">stan na ' + stan.pobrano + '</p>';
+  html += '<p class="rodzaj znak">' + (k.prawa || '© Danaco Holding Group') + ' · ' +
+    (k.wydawca || 'Danaco LEX') + ' · ' + (k.witryna || 'danaco-lex.pl') +
+    ' · stan na ' + stan.pobrano + '</p>';
   html += '</div>';
 
   const tresc = document.getElementById('tresc');
@@ -538,6 +547,15 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
     with open(os.path.join(katalog_wyjscia, "podglad.js"), "w", encoding="utf-8") as plik:
         plik.write(SKRYPT)
 
+    try:
+        wpisy = dict(baza.execute("SELECT klucz, wartosc FROM metryka").fetchall())
+    except sqlite3.DatabaseError:
+        wpisy = {}
+    znak = {
+        "prawa": wpisy.get("prawa", "© Danaco Holding Group"),
+        "wydawca": wpisy.get("wydawca", "Danaco LEX"),
+        "witryna": wpisy.get("witryna", "danaco-lex.pl"),
+    }
     katalog = [
         dict(w)
         for w in baza.execute("SELECT * FROM katalog WHERE liczba > 0 ORDER BY kolejnosc")
@@ -562,16 +580,18 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
                          "id_zastany", "tabela_zastana", "zrodlo_id", "kind"):
                 karta.pop(pole, None)
             karta.update(szczegoly(baza, karta["id"]))
+            karta.update(znak)
             karty.append(karta)
         with open(
             os.path.join(katalog_wyjscia, "dane", "karty", "%s.json" % pozycja["tree"]), "w", encoding="utf-8"
         ) as plik:
-            json.dump(karty, plik, ensure_ascii=False)
+            # Znak wydawcy w każdym pliku danych — kto pobierze plik, pobierze znak.
+            json.dump(
+                {"prawa": znak["prawa"], "wydawca": znak["wydawca"],
+                 "witryna": znak["witryna"], "karty": karty},
+                plik, ensure_ascii=False,
+            )
 
-    try:
-        znak = dict(baza.execute("SELECT klucz, wartosc FROM metryka").fetchall())
-    except sqlite3.DatabaseError:
-        znak = {}
     metryka = {
         "instytucje": baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0],
         "komorki": baza.execute("SELECT COUNT(*) FROM komorki").fetchone()[0],

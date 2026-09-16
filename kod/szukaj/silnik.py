@@ -698,6 +698,19 @@ def podpowiedzi(baza, zapytanie, limit=10):
     ]
 
 
+def znak_wydawcy(baza):
+    """Znak wydawcy z metryki bazy — dokładany do każdej wydawanej karty.
+
+    Kto pobierze kartę, pobierze razem z nią oznaczenie pochodzenia. Znak nie
+    wchodzi do indeksu: nota powielona w treści 24 tysięcy kart zwracałaby całą
+    bazę na zapytanie o nazwę wydawcy — tak właśnie wpadł poprzedni wydawca.
+    """
+    try:
+        return dict(baza.execute("SELECT klucz, wartosc FROM metryka").fetchall())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def karta(baza, ident):
     """Pełna karta: dane jednostki, komórki, osoby, właściwość, rachunki, powiązania."""
     wiersz = baza.execute("SELECT * FROM karty WHERE id = ?", (int(ident),)).fetchone()
@@ -759,6 +772,10 @@ def karta(baza, ident):
             (ident,),
         )
     ]
+    znak = znak_wydawcy(baza)
+    rekord["prawa"] = znak.get("prawa", "© Danaco Holding Group")
+    rekord["wydawca"] = znak.get("wydawca", "Danaco LEX")
+    rekord["witryna"] = znak.get("witryna", "danaco-lex.pl")
     rekord["rachunki_wykaz"] = [
         dict(r)
         for r in baza.execute(
