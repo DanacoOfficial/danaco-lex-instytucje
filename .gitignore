@@ -5,6 +5,7 @@ wytwor/
 produkcja/biezaca/
 produkcja/przedsionek/*
 !produkcja/przedsionek/README.md
+produkcja/podglad/
 produkcja/kopia-bezpieczenstwa/*
 !produkcja/kopia-bezpieczenstwa/README.md
 produkcja/aktualizacje/

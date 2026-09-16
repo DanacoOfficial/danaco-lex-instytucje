@@ -58,6 +58,7 @@ Poza repozytorium (`.gitignore`), bo powstaje jednym poleceniem:
 | `biezaca/` | `instytucje.db` serwowana przez obie usługi | nie — stan |
 | `przedsionek/` | kandydat i werdykt testu, przed wejściem | nie — stan |
 | `kopia-bezpieczenstwa/` | ostatni stan sprawdzony wraz z manifestem | nie — stan |
+| `podglad/` | podgląd kandydata wystawiany na test.danaco-lex.pl | nie — stan |
 | `aktualizacje/` | dziennik biegów, listy, źródła przyjęte i cofnięte | nie — stan |
 
 ### 4. `kod/` — programy, katalog na zadanie
@@ -89,6 +90,27 @@ Poza repozytorium (`.gitignore`), bo powstaje jednym poleceniem:
 
 Bieg, który nic nie wniósł (werdykt **pusty**), nie zdejmuje kopii i nie rusza
 produkcji.
+
+## Podgląd przedsionka w przeglądarce
+
+Kandydat przed wejściem na produkcję jest do obejrzenia pod
+**https://test.danaco-lex.pl** — ten sam podgląd do klikania, co na produkcji,
+tyle że złożony z bazy stojącej w przedsionku, a nie z serwowanej.
+
+Witryna jest **zamknięta domyślnie**. Otwiera ją wyłącznie polecenie Operatora:
+
+```
+kod/aktualizacja/podglad_przedsionka.sh wlacz    # złóż podgląd i otwórz witrynę
+kod/aktualizacja/podglad_przedsionka.sh wylacz   # zamknij
+kod/aktualizacja/podglad_przedsionka.sh stan     # co jest otwarte i z czego złożone
+```
+
+Zamknięcie polega na tym, że plik witryny nosi rozszerzenie `.caddy.wylaczony`,
+którego brama nie wciąga — poza pracami nazwa hosta nie ma certyfikatu i nie
+odpowiada. Witryna stoi za hasłem i nagłówkiem `X-Robots-Tag: noindex`;
+podgląd niesie plik `PRZEDSIONEK.json` ze znacznikiem warstwy, datą złożenia,
+liczbą kart i wersją danych, żeby z przeglądarki było widać, że to materiał
+przed przyjęciem, a nie produkcja.
 
 ## Cofnięcie do stanu sprawdzonego
 
