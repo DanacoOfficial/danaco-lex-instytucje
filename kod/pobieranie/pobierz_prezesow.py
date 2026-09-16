@@ -3,6 +3,12 @@
 Dla każdego sądu program szuka strony z kierownictwem, a na niej funkcji prezesa,
 wiceprezesa i dyrektora wraz z imieniem i nazwiskiem. Zapisuje wyłącznie odczyty
 pewne — funkcja i nazwisko w jednym miejscu tekstu — wraz z adresem strony.
+
+Odczyt prowadzony jest wierszami treści, nie oknem znaków. Blok metryki biuletynu
+(„Wytworzył", „Opublikował", „Rejestr zmian" i pokrewne) zostaje wycięty z tekstu
+przed szukaniem osób, ponieważ niesie nazwiska redaktorów strony, nie kierownictwa.
+Nazwisko przyjmowane jest wyłącznie wtedy, gdy stoi przy samej nazwie funkcji —
+w tym samym wierszu albo w najbliższych wierszach poniżej.
 """
 
 import argparse
@@ -10,8 +16,10 @@ import html
 import json
 import os
 import re
+import shutil
 import sqlite3
 import ssl
+import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -24,7 +32,7 @@ NAGLOWKI = {
 }
 ETYKIETY = re.compile(
     r"(?i)(kierownictw|prezes|wiceprezes|struktur|o[\s\-]s[aą]dzie|informacje[\s\-]o[\s\-]s[aą]dzie"
-    r"|w[lł]adze|dyrektor|kadra)"
+    r"|w[lł]adze|dyrektor|kadra|organy)"
 )
 SCIEZKI = (
     "/kierownictwo",
@@ -32,27 +40,77 @@ SCIEZKI = (
     "/o-sadzie/kierownictwo",
     "/sad/kierownictwo",
     "/informacje/kierownictwo",
+    "/organy-sadu",
     "/prezes",
+    "/prezes-sadu",
     "/o-sadzie",
     "/informacje-o-sadzie",
+    "/struktura-organizacyjna",
 )
-OGON_NAZWY = r"(?:\s+(?:[a-ząćęłńóśźż]+|[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]*(?=\s+(?:w|we)\b)))*"
-FUNKCJE = (
-    ("prezes", r"(?i:(?<!wice)prezes\s+s[aą]du)" + OGON_NAZWY),
-    ("wiceprezes", r"(?i:wiceprezes\s+s[aą]du)" + OGON_NAZWY),
-    ("dyrektor", r"(?i:dyrektor\s+s[aą]du)" + OGON_NAZWY),
+
+# Wiersz metryki biuletynu — nazwiska w takim wierszu należą do redakcji strony.
+METRYKA = re.compile(
+    r"(?i)^[\W\d]{0,3}("
+    r"wytworzy[łl]|wytworzenie|opublikowa[łl]|publikacja|zmodyfikowa[łl]|modyfikacja"
+    r"|podmiot\s+(udost[eę]pniaj[aą]cy|odpowiedzialny|publikuj[aą]cy)"
+    r"|osoba\s+(odpowiedzialna|publikuj[aą]ca|wytwarzaj[aą]ca|udost[eę]pniaj[aą]ca)"
+    r"|data\s+(wytworzenia|publikacji|modyfikacji|udost[eę]pnienia|ostatniej)"
+    r"|rejestr\s+zmian|rozwi[nń]\s+rejestr|metryka|metryczka|informacje\s+o\s+(artykule|dokumencie|publikacji)"
+    r"|autor(\s+informacji)?|redaktor|wprowadzi[łl]|udost[eę]pni[łl]|zatwierdzi[łl]"
+    r"|dokument\s+z\s+dnia|liczba\s+(wy[sś]wietle[nń]|ods[lł]on)|ods[lł]on|zmiany|podejrzyj"
+    r"|drukuj\s+informacj|wersja\s+do\s+druku"
+    r")\b\s*:?\s*"
 )
-CZLON = r"[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]{2,}(?:-[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+)?"
-OSOBA = re.compile(r"\b(%s)\s+(%s)(?:\s+(%s))?\b" % (CZLON, CZLON, CZLON))
+# Wiersz przerywający szukanie osoby poniżej nazwy funkcji.
+PRZERWA = re.compile(
+    r"(?i)^[\W\d]{0,3}("
+    r"sekretariat|tel|fax|faks|e[\-\s]?mail|godziny|przyj[eę]cia|adres|ul\.|al\.|pl\.|pok"
+    r"|dane\s+kontaktowe|zakres\s+czynno[sś]ci|podzia[lł]\s+czynno[sś]ci|kompetencj"
+    r"|zadania|obowi[aą]zki|skarg|wnios|kontakt|struktura|wydzia[lł]|oddzia[lł]|biuro"
+    r"|kierownik|przewodnicz|rzecznik|inspektor|g[lł][oó]wny\s+ksi[eę]gowy|audytor"
+    r")\b"
+)
+ROLA = re.compile(
+    r"(?i)^[\W\d]{0,3}(?:p\.?\s*o\.?\s+)?(wiceprezes|prezes|dyrektor)(?:a|em|i|ow[iy]|[oó]w)?\b"
+)
+# Dopowiedzenie urzędowe po nazwie funkcji: „Sądu Okręgowego w Olsztynie".
+DOPOWIEDZENIE = re.compile(
+    r"(?i)^\s*s[aą]d(?:u|em|owi)?"
+    r"(?:\s+(?:okr[eę]gowego|rejonowego|apelacyjnego|wojew[oó]dzkiego|najwy[zż]szego"
+    r"|administracyjnego|garnizonowego|wojskowego|okr[eę]gowym|rejonowym))?"
+)
+MIEJSCE = re.compile(r"^\s*(?:w|we|dla)\s+([A-ZĄĆĘŁŃÓŚŹŻ][\w\-]*)((?:\s+[A-ZĄĆĘŁŃÓŚŹŻ][\w\-]*)?)")
+ZAKRES = re.compile(r"(?i)^\s*(?:ds\.|do\s+spraw|d/s)\b[^\n]{0,90}")
 ZNACZNIK = re.compile(r"<[^>]+>")
-KONTEKST = 140
+CZLON = r"[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]{1,}(?:-[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]+)*"
+WYRAZ = re.compile(CZLON)
+TYTULY = {"SSO", "SSA", "SSR", "SR", "SO", "SA", "Sędzia", "sędzia", "Pan", "Pani", "dr", "prof"}
+FUNKCJE_NAZWY = {
+    "prezes": "Prezes Sądu",
+    "wiceprezes": "Wiceprezes Sądu",
+    "dyrektor": "Dyrektor Sądu",
+}
+OKNO_WIERSZY = 4
+OKNO_ZNAKOW = 220
 NIE_NAZWISKO = {
-    "dane", "sad", "sadu", "sady", "wydzial", "biuro", "kontakt", "kontaktowe", "informacje",
-    "adres", "telefon", "sekretariat", "oddzial", "referat", "godziny", "strona", "portal",
-    "ogloszenia", "konta", "rachunki", "skargi", "wnioski", "zespol", "obslugi", "interesantow",
-    "okregowego", "rejonowego", "apelacyjnego", "sprawy", "pomoc", "prawna", "deklaracja",
-    "dostepnosc", "dostepnosci", "menu", "serwisu", "mapa", "ochrona", "danych", "osobowych",
-    "elektroniczna", "skrzynka", "podawcza", "zamowienia", "publiczne", "praca", "oferty",
+    "dane", "sad", "sadu", "sady", "sadem", "wydzial", "biuro", "kontakt", "kontaktowe",
+    "informacje", "adres", "telefon", "sekretariat", "oddzial", "referat", "godziny",
+    "strona", "portal", "ogloszenia", "konta", "rachunki", "skargi", "wnioski", "zespol",
+    "obslugi", "interesantow", "okregowego", "rejonowego", "apelacyjnego", "okregowy",
+    "rejonowy", "apelacyjny", "wojewodzki", "wojewodzkiego", "administracyjny",
+    "administracyjnego", "najwyzszy", "najwyzszego", "sprawy", "pomoc", "prawna",
+    "deklaracja", "dostepnosc", "dostepnosci", "menu", "serwisu", "mapa", "ochrona",
+    "danych", "osobowych", "elektroniczna", "skrzynka", "podawcza", "zamowienia",
+    "publiczne", "praca", "oferty", "prezes", "wiceprezes", "dyrektor", "kierownik",
+    "przewodniczacy", "rzecznik", "sedzia", "sedziego", "zastepca", "pelnomocnik",
+    "wizytator", "kurator", "komornik", "notariusz", "struktura", "organizacyjna",
+    "kierownictwo", "organy", "witamy", "aktualnosci", "komunikat", "komunikaty",
+    "zarzadzenie", "obwieszczenie", "ogloszenie", "pdf", "plik", "pliku", "rozmiar",
+    "czynnosci", "zakres", "podzial", "wykaz", "lista", "listy", "poniedzialek",
+    "wtorek", "sroda", "czwartek", "piatek", "budynek", "pietro", "pokoj", "gmach",
+    "sekcja", "sekcji", "samodzielna", "samodzielny", "kolegium", "zgromadzenie",
+    "samorzad", "delegatura", "archiwum", "ksiegowosc", "kadry", "statystyka",
+    "finansowy", "gospodarczy", "wizytacyjny", "cywilny", "karny", "rodzinny",
 }
 
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "imiona.json"), encoding="utf-8") as _plik:
@@ -62,32 +120,106 @@ _luzny = ssl.create_default_context()
 _luzny.check_hostname = False
 _luzny.verify_mode = ssl.CERT_NONE
 
+_PRZEGLADARKA = os.environ.get("DANACO_PRZEGLADARKA", "")
+
+
+def _uprosc(wyraz):
+    return wyraz.lower().translate(str.maketrans("ąćęłńóśźż", "acelnoszz"))
+
+
+def _rozkoduj(dane, typ):
+    """Rozkodowuje treść strony wedle nagłówka, znacznika meta i próby kolejnych stron kodowych."""
+    kodowania = []
+    dopasowanie = re.search(r"(?i)charset=[\"']?([\w\-]+)", typ or "")
+    if dopasowanie:
+        kodowania.append(dopasowanie.group(1))
+    dopasowanie = re.search(rb"(?i)charset=[\"']?([\w\-]+)", dane[:4096])
+    if dopasowanie:
+        kodowania.append(dopasowanie.group(1).decode("ascii", "ignore"))
+    kodowania += ["utf-8", "cp1250", "iso-8859-2"]
+    for kodowanie in kodowania:
+        try:
+            return dane.decode(kodowanie)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return dane.decode("utf-8", "replace")
+
 
 def pobierz(adres, limit_b=900_000):
     zadanie = urllib.request.Request(adres, headers=NAGLOWKI)
     for kontekst in (None, _luzny):
         try:
-            with urllib.request.urlopen(zadanie, timeout=25, context=kontekst) as odp:
+            with urllib.request.urlopen(zadanie, timeout=12, context=kontekst) as odp:
                 typ = odp.headers.get("Content-Type", "")
                 if "html" not in typ and typ:
                     return ""
                 dane = odp.read(limit_b)
-            return dane.decode("utf-8", "replace")
+            return _rozkoduj(dane, typ)
         except (urllib.error.URLError, OSError, ValueError):
             continue
     return ""
 
 
+def pobierz_przegladarka(adres):
+    """Droga zapasowa — strona budowana skryptem, pobrana sterowaną przeglądarką."""
+    if not _PRZEGLADARKA:
+        return ""
+    try:
+        wynik = subprocess.run(
+            [_PRZEGLADARKA, adres],
+            capture_output=True,
+            timeout=35,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    if wynik.returncode != 0:
+        return ""
+    return wynik.stdout.decode("utf-8", "replace")
+
+
 def na_tekst(strona):
-    tresc = re.sub(r"(?is)<(script|style|nav|footer).*?</\1>", " ", strona)
-    tresc = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h\d|td|tr)>", "\n", tresc)
+    """Zamienia stronę na wiersze treści z wyciętym blokiem metryki biuletynu."""
+    tresc = re.sub(r"(?is)<(script|style|nav|footer|head).*?</\1>", " ", strona)
+    tresc = re.sub(r"(?is)<!--.*?-->", " ", tresc)
+    tresc = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h\d|td|tr|dt|dd|span|a|strong|b)>", "\n", tresc)
     tresc = ZNACZNIK.sub(" ", tresc)
     tresc = html.unescape(tresc)
-    return re.sub(r"[ \t\u00a0]+", " ", tresc)
+    tresc = re.sub(r"[ \t\u00a0]+", " ", tresc)
+    wiersze = [w.strip(" \t\r\n\u00a0") for w in tresc.split("\n")]
+    # Wiersz bez litery i bez cyfry nie niesie treści — same kreski, przecinki, znaki podziału.
+    return bez_metryki([w for w in wiersze if re.search(r"\w", w)])
+
+
+def bez_metryki(wiersze):
+    """Usuwa wiersze metryki wraz z wartościami i ucina ogonowy blok rejestru zmian."""
+    metryczne = [i for i, w in enumerate(wiersze) if METRYKA.match(w)]
+    koniec = len(wiersze)
+    for i in metryczne:
+        # Zbity blok metryki — trzy etykiety w bliskim sąsiedztwie — kończy treść strony.
+        if sum(1 for j in metryczne if i < j <= i + 14) >= 3:
+            koniec = i
+            break
+    wiersze = wiersze[:koniec]
+
+    wynik = []
+    pomin = False
+    for wiersz in wiersze:
+        dopasowanie = METRYKA.match(wiersz)
+        if dopasowanie:
+            # Etykieta bez wartości w tym samym wierszu — wartość stoi w następnym.
+            pomin = not wiersz[dopasowanie.end():].strip(" :-–—")
+            continue
+        if pomin:
+            pomin = False
+            continue
+        wynik.append(wiersz)
+    return wynik
 
 
 def odnosniki(strona, adres):
     wynik = []
+    wagi = {}
     for dopasowanie in re.finditer(
         r"<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>(.{0,400}?)</a>", strona, re.S | re.I
     ):
@@ -97,82 +229,141 @@ def odnosniki(strona, adres):
         cel = urllib.parse.urljoin(adres, dopasowanie.group(1))
         if urllib.parse.urlparse(cel).netloc != urllib.parse.urlparse(adres).netloc:
             continue
-        if cel not in wynik:
+        if cel.lower().endswith((".pdf", ".doc", ".docx", ".jpg", ".png", ".zip")):
+            continue
+        if cel not in wagi:
+            wagi[cel] = waga_odnosnika(cel, etykieta)
             wynik.append(cel)
-    return wynik
+    return [(wagi[cel], cel) for cel in sorted(wynik, key=lambda cel: wagi[cel])]
+
+
+def waga_odnosnika(cel, etykieta):
+    """Im niższa waga, tym wcześniej odnośnik trafia do kolejki.
+
+    Wiadomości i zarządzenia noszą w adresie słowo „prezesa", a bywa ich na stronie
+    głównej kilkadziesiąt — bez uszeregowania zasłaniają odnośnik do kierownictwa.
+    """
+    tekst = (cel + " " + etykieta).lower()
+    if re.search(r"(?i),new,|komunikat|og[lł]oszenie|zarz[aą]dzenie|aktualno|wiadomo|archiwum", tekst):
+        return 3
+    if re.search(r"(?i)kierownictw|organy[\-\s]s[aą]du|w[lł]adze|prezes[\-\s]s[aą]du|prezesi", tekst):
+        return 0
+    if re.search(r"(?i)struktur|o[\-\s]s[aą]dzie|informacje[\-\s]o[\-\s]s[aą]dzie|kadra|dyrektor", tekst):
+        return 1
+    return 2
 
 
 def poprawne_nazwisko(nazwisko):
-    uproszczone = (
-        nazwisko.lower()
-        .translate(str.maketrans("ąćęłńóśźż", "acelnoszz"))
-        .split("-")[0]
-    )
-    return uproszczone not in NIE_NAZWISKO
+    """Odrzuca wyrazy pospolite i człony za krótkie, by być nazwiskiem."""
+    czlon = nazwisko.split("-")[0]
+    if len(czlon) < 3 or len(nazwisko) < 3:
+        return False
+    uproszczone = _uprosc(czlon)
+    if uproszczone in NIE_NAZWISKO:
+        return False
+    return _uprosc(nazwisko) not in NIE_NAZWISKO
 
 
-def osoba_w_oknie(okno):
-    """Pierwsza para „imię nazwisko” w oknie tekstu, imię z wykazu imion."""
-    for dopasowanie in OSOBA.finditer(okno):
-        czlony = [c for c in dopasowanie.groups() if c]
-        if czlony[0] not in IMIONA:
+def osoba_w_wierszu(wiersz):
+    """Zwraca pierwszą parę „imię nazwisko" w wierszu; imię musi stać w wykazie imion.
+
+    Wyrazy są przeglądane pojedynczo, więc wyraz stojący przed imieniem nie zasłania
+    pary, a nazwisko brane jest w całości — nie do granicy okna znaków.
+    """
+    wyrazy = [w.group(0) for w in WYRAZ.finditer(wiersz)]
+    for i, wyraz in enumerate(wyrazy):
+        if wyraz not in IMIONA or i + 1 >= len(wyrazy):
             continue
-        nazwisko = czlony[2] if len(czlony) == 3 and czlony[1] in IMIONA else czlony[1]
-        if not poprawne_nazwisko(nazwisko):
-            continue
-        return czlony[0], nazwisko
+        nastepny = wyrazy[i + 1]
+        # Drugie imię — nazwisko stoi o wyraz dalej.
+        if nastepny in IMIONA and i + 2 < len(wyrazy) and poprawne_nazwisko(wyrazy[i + 2]):
+            return wyraz, wyrazy[i + 2]
+        if poprawne_nazwisko(nastepny):
+            return wyraz, nastepny
     return None
 
 
-def wyczytaj_osoby(tekst, adres):
-    """Wyszukuje funkcje kierownicze wraz z osobą, która je pełni."""
+def obetnij_dopowiedzenie(reszta):
+    """Zdejmuje z wiersza urzędowe dopowiedzenie funkcji, zostawiając miejsce na nazwisko."""
+    dopasowanie = DOPOWIEDZENIE.match(reszta)
+    if dopasowanie:
+        reszta = reszta[dopasowanie.end():]
+        miejsce = MIEJSCE.match(reszta)
+        if miejsce:
+            # Drugi wyraz nazwy miejscowej bierzemy tylko wtedy, gdy nie jest imieniem.
+            koniec = miejsce.end() if miejsce.group(2).strip() not in IMIONA else miejsce.end(1)
+            reszta = reszta[koniec:]
+    zakres = ZAKRES.match(reszta)
+    if zakres:
+        reszta = reszta[zakres.end():]
+    return reszta.lstrip(" \t-–—:,.·•|/")
+
+
+def wyczytaj_osoby(wiersze, adres):
+    """Wyszukuje funkcje kierownicze wraz z osobą, która je pełni.
+
+    Nazwisko musi stać przy nazwie funkcji: w tym samym wierszu albo w kilku wierszach
+    poniżej, zanim padnie inna funkcja albo wiersz z danymi kontaktowymi.
+    """
+    role = [(i, ROLA.match(w)) for i, w in enumerate(wiersze)]
+    role = [(i, m.group(1).lower()) for i, m in role if m]
+    numery_rol = {i for i, _ in role}
+
     znalezione = {}
-    for rola, wzorzec in FUNKCJE:
-        for dopasowanie in re.finditer(wzorzec, tekst):
-            po = tekst[dopasowanie.end() : dopasowanie.end() + KONTEKST]
-            po = re.split(r"(?i)\b(wiceprezes|prezes|dyrektor|kierownik|przewodnicz|rzecznik)", po)[0]
-            osoba = osoba_w_oknie(po)
-            if osoba is None:
-                przed = tekst[max(0, dopasowanie.start() - KONTEKST) : dopasowanie.start()]
-                przed = re.split(r"(?i)\b(wiceprezes|prezes|dyrektor|kierownik|przewodnicz|rzecznik)", przed)[-1]
-                osoba = osoba_w_oknie(przed[::-1][:KONTEKST][::-1])
-            if osoba is None or rola in znalezione:
-                continue
-            if any(
-                (wpis["imie"], wpis["nazwisko"]) == osoba for wpis in znalezione.values()
-            ):
-                continue
-            znalezione[rola] = {
-                "funkcja": {
-                    "prezes": "Prezes Sądu",
-                    "wiceprezes": "Wiceprezes Sądu",
-                    "dyrektor": "Dyrektor Sądu",
-                }[rola],
-                "imie": osoba[0],
-                "nazwisko": osoba[1],
-                "zrodlo_url": adres,
-            }
-    return list(znalezione.values())
+    for numer, rola in role:
+        if rola in znalezione:
+            continue
+        wiersz = wiersze[numer]
+        reszta = obetnij_dopowiedzenie(wiersz[ROLA.match(wiersz).end():])
+        osoba = osoba_w_wierszu(reszta) if reszta else None
+        if osoba is None and not reszta:
+            # Wiersz jest samą nazwą funkcji — nazwisko może stać poniżej.
+            zebrane = 0
+            for dalej in range(numer + 1, min(numer + 1 + OKNO_WIERSZY, len(wiersze))):
+                nastepny = wiersze[dalej]
+                if dalej in numery_rol or PRZERWA.match(nastepny) or zebrane > OKNO_ZNAKOW:
+                    break
+                zebrane += len(nastepny)
+                osoba = osoba_w_wierszu(nastepny)
+                if osoba:
+                    break
+        if osoba is None:
+            continue
+        if any((wpis["imie"], wpis["nazwisko"]) == osoba for wpis in znalezione.values()):
+            continue
+        znalezione[rola] = {
+            "funkcja": FUNKCJE_NAZWY[rola],
+            "imie": osoba[0],
+            "nazwisko": osoba[1],
+            "zrodlo_url": adres,
+        }
+    return [znalezione[r] for r in ("prezes", "wiceprezes", "dyrektor") if r in znalezione]
 
 
-def zbadaj_sad(nazwa, www, odstep):
+def zbadaj_sad(nazwa, www, odstep, przegladarka=False):
     """Przechodzi stronę sądu i podstrony z kierownictwem, aż znajdzie prezesa."""
     if not www:
-        return []
+        return [], "brak adresu"
     adres = www if www.startswith("http") else "https://" + www
     strona = pobierz(adres)
+    if not strona and przegladarka:
+        strona = pobierz_przegladarka(adres)
     if not strona:
-        return []
+        return [], "strona nie odpowiada"
     odwiedzone = {adres}
     osoby = wyczytaj_osoby(na_tekst(strona), adres)
     if any(o["funkcja"] == "Prezes Sądu" for o in osoby):
-        return osoby
+        return osoby, ""
 
-    korzen = "%s://%s" % (urllib.parse.urlparse(adres).scheme, urllib.parse.urlparse(adres).netloc)
-    kolejka = odnosniki(strona, adres)[:10] + [korzen + s for s in SCIEZKI]
-    glebokosc = {cel: 1 for cel in kolejka}
-    while kolejka and len(odwiedzone) <= 18:
-        cel = kolejka.pop(0)
+    rozbior = urllib.parse.urlparse(adres)
+    korzen = "%s://%s" % (rozbior.scheme, rozbior.netloc)
+    kolejka = odnosniki(strona, adres)[:14] + [(2, korzen + s) for s in SCIEZKI]
+    glebokosc = {cel: 1 for _, cel in kolejka}
+    # Kolejka jest uszeregowana wagą, nie kolejnością znalezienia: strona kierownictwa
+    # znaleziona o poziom głębiej wyprzedza wiadomość ze strony głównej.
+    while kolejka and len(odwiedzone) <= 16:
+        kolejka.sort(key=lambda para: para[0])
+        waga, cel = kolejka.pop(0)
         if cel in odwiedzone:
             continue
         odwiedzone.add(cel)
@@ -185,12 +376,12 @@ def zbadaj_sad(nazwa, www, odstep):
                 osoby.append(znaleziona)
         if any(o["funkcja"] == "Prezes Sądu" for o in osoby):
             break
-        if glebokosc.get(cel, 1) < 2:
-            for dalszy in odnosniki(podstrona, cel)[:6]:
+        if glebokosc.get(cel, 1) < 3:
+            for waga_dalej, dalszy in odnosniki(podstrona, cel)[:8]:
                 if dalszy not in odwiedzone and dalszy not in glebokosc:
                     glebokosc[dalszy] = glebokosc.get(cel, 1) + 1
-                    kolejka.append(dalszy)
-    return osoby
+                    kolejka.append((waga_dalej, dalszy))
+    return osoby, "" if osoby else "nie znaleziono kierownictwa"
 
 
 def main():
@@ -200,7 +391,12 @@ def main():
     parser.add_argument("--odstep", type=float, default=0.3)
     parser.add_argument("--udzial", default="")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--tylko", default="", help="wykaz identyfikatorów kart po przecinku")
+    parser.add_argument("--przegladarka", action="store_true", help="droga zapasowa przez Playwright")
     argumenty = parser.parse_args()
+
+    if argumenty.przegladarka and not shutil.which(_PRZEGLADARKA or "nie-ma"):
+        parser.error("brak uruchamiacza przeglądarki — ustaw DANACO_PRZEGLADARKA")
 
     baza = sqlite3.connect("file:%s?mode=ro" % argumenty.baza, uri=True)
     sady = baza.execute(
@@ -212,6 +408,9 @@ def main():
     ).fetchall()
     baza.close()
 
+    if argumenty.tylko:
+        wybrane = {int(x) for x in argumenty.tylko.split(",")}
+        sady = [s for s in sady if s[0] in wybrane]
     if argumenty.udzial:
         numer, ile = (int(x) for x in argumenty.udzial.split("/"))
         sady = [s for i, s in enumerate(sady) if i % ile == numer]
@@ -221,10 +420,10 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(argumenty.wyjscie)), exist_ok=True)
     with open(argumenty.wyjscie, "w", encoding="utf-8") as wyjscie:
         for ident, nazwa, www in sady:
-            osoby = zbadaj_sad(nazwa, www, argumenty.odstep)
+            osoby, powod = zbadaj_sad(nazwa, www, argumenty.odstep, argumenty.przegladarka)
             wyjscie.write(
                 json.dumps(
-                    {"karta_id": ident, "nazwa": nazwa, "www": www, "osoby": osoby},
+                    {"karta_id": ident, "nazwa": nazwa, "www": www, "osoby": osoby, "powod": powod},
                     ensure_ascii=False,
                 )
                 + "\n"
@@ -234,7 +433,8 @@ def main():
                 "%-60s %s"
                 % (
                     nazwa[:60],
-                    ", ".join("%s: %s %s" % (o["funkcja"], o["imie"], o["nazwisko"]) for o in osoby) or "—",
+                    ", ".join("%s: %s %s" % (o["funkcja"], o["imie"], o["nazwisko"]) for o in osoby)
+                    or "— %s" % powod,
                 ),
                 flush=True,
             )

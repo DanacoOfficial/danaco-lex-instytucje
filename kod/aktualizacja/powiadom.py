@@ -39,9 +39,24 @@ def ostatni_wpis(bieg: str) -> dict:
     return wpisy[-1] if wpisy else {}
 
 
+# Zakres biegu, ustalony przez Operatora. Stoi w liście na stałe, żeby czytający
+# nie musiał zgadywać, czy brak nowych jednostek to wynik biegu, czy jego granica.
+ZAKRES = ("zakres biegu: wyłącznie treść pól (adres, telefon, faks, poczta, strona,"
+          " ePUAP, e-Doręczenia, obsada stanowisk kierowniczych); kart nie zakłada"
+          " i nie kasuje — to robi człowiek, na podstawie raportu zmian")
+
+
 def pozycje_listu(wpis: dict) -> list[str]:
-    poz = [f"werdykt testu: {wpis.get('werdykt', '—')}",
+    poz = [ZAKRES,
+           f"werdykt testu: {wpis.get('werdykt', '—')}",
            f"decyzja: {wpis.get('decyzja', '—')}"]
+    stempel = wpis.get("stempel") or {}
+    if stempel:
+        poz.append(f"wersja danych (user_version): {stempel.get('user_version', '—')};"
+                   f" tryb dziennika: {stempel.get('journal_mode', '—')};"
+                   f" pól zmienionych w biegu: {stempel.get('zmian_pol', 0)}")
+    for nazwa, stan in (wpis.get("zdrowie") or {}).items():
+        poz.append(f"usługa {nazwa}: {stan}")
     liczby = (wpis.get("liczby") or {})
     for tabela, para in liczby.items():
         k, b = para.get("kandydat"), para.get("biezaca")

@@ -52,12 +52,14 @@ python3 kod/aktualizacja/odswiez_pola.py --baza "$KANDYDAT" --zrodla "$ZRODLA" \
 
 # 4. Wejście przez przedsionek. Tu i tylko tu produkcja może się zmienić.
 zapisz "wejście na produkcję przez przedsionek"
-python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$KANDYDAT" >>"$DZIENNIK" 2>&1
-zapisz "wejście zakończone kodem $?"
+python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$KANDYDAT" --bieg "$BIEG" \
+  --zmiany-pol "produkcja/aktualizacje/zmiany-pol-$BIEG.jsonl" >>"$DZIENNIK" 2>&1
+KOD=$?
+zapisz "wejście zakończone kodem $KOD"
 
-# 5. Powiadomienie listem — zakres zmian i decyzja.
-python3 kod/aktualizacja/powiadom.py --dziennik "$DZIENNIK" \
-  --wyjscie "produkcja/aktualizacje/poczta-$BIEG.txt" >/dev/null 2>&1 \
-  || zapisz "powiadomienie zakończone kodem $?"
+# 5. Powiadomienie listem — zakres zmian i decyzja. Numer biegu musi się zgadzać
+#    z tym, którym `wejscie_na_produkcje.py` podpisało wiersz w dzienniku biegów.
+python3 kod/aktualizacja/powiadom.py --bieg "$BIEG" --dziennik "$DZIENNIK" --kod "$KOD" \
+  >/dev/null 2>&1 || zapisz "powiadomienie zakończone kodem $?"
 
 zapisz "bieg kwartalny domknięty"

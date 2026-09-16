@@ -8,11 +8,18 @@ Kolejność jest twarda i w środku nieodwracalna:
    albo `czerwony` kończy bieg **przed** dotknięciem produkcji;
 3. **kopia bezpieczeństwa** — dopiero po werdykcie zielonym, tuż przed podmianą;
    **nie powstaje przy biegu pustym**, bo nie ma czego chronić;
-4. **podmiana** — usługa w dół, plik na miejsce, usługa w górę;
-5. **potwierdzenie** — skrót testu na bazie już serwowanej; niepowodzenie cofa
-   produkcję z kopii zdjętej w kroku 3;
-6. **zapis** — źródło do `aktualizacje/dodane/<data>` albo `cofniete/<data>`
-   i wiersz w dzienniku biegów.
+4. **ostemplowanie** — kandydatowi w przedsionku, gdy nikt go jeszcze nie czyta,
+   nadajemy `journal_mode=WAL` i `user_version` z numerem biegu; obie wartości
+   siedzą w nagłówku pliku, więc przechodzą z kopią na produkcję;
+5. **podmiana** — **obie** usługi w dół (API 8772 i wyszukiwarka 8773), plik
+   na miejsce, obie usługi w górę; pod czytającym procesem plik się nie zmienia;
+6. **potwierdzenie** — skrót testu na bazie już serwowanej oraz odpytanie
+   `/zdrowie` obu usług; niepowodzenie cofa produkcję z kopii zdjętej w kroku 3;
+7. **zapis** — źródło do `aktualizacje/dodane/<data>` albo `cofniete/<data>`,
+   wiersz w dzienniku biegów i wiersz w tabeli `biegi_aktualizacji`.
+
+WAL ustawiamy tutaj, a nie w składaniu: `VACUUM` w `scal_bazy.py` przywraca tryb
+domyślny (`delete`), więc cokolwiek by tam ustawiono, i tak by zginęło.
 
 Kopia bezpieczeństwa jest jedna i nadpisywana, z datą w manifeście — tak jak przy
 bazie prawa. Poprzednie pokolenie zostaje obok do następnego udanego biegu.
@@ -26,9 +33,12 @@ import argparse
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[2]
@@ -38,7 +48,29 @@ KOPIA = KORZEN / "produkcja" / "kopia-bezpieczenstwa"
 AKTUALIZACJE = KORZEN / "produkcja" / "aktualizacje"
 DZIENNIK = AKTUALIZACJE / "dziennik.jsonl"
 TEST = Path(__file__).resolve().parent / "test_bazy.py"
-USLUGA = "danaco-instytucje-api.service"
+
+# Obie usługi czytają ten sam plik bazy. Zatrzymanie samego API zostawiałoby
+# wyszukiwarkę z otwartym uchwytem do pliku, który właśnie znika spod niej.
+USLUGI = ("danaco-instytucje-api.service", "danaco-instytucje-szukaj.service")
+
+# Trasy `/zdrowie` obu usług — potwierdzenie, że po podmianie nie tylko proces
+# żyje, ale i odpowiada. Adres nasłuchu API bierze się ze zmiennej środowiskowej
+# i bywa różny (łącze prywatne danaco-data albo pętla zwrotna), więc pytamy pod
+# każdym możliwym i wystarczy jedna odpowiedź.
+ZDROWIE = {
+    "danaco-instytucje-api.service": ("http://127.0.0.1:8772/zdrowie",
+                                      "http://10.66.0.2:8772/zdrowie"),
+    "danaco-instytucje-szukaj.service": ("http://127.0.0.1:8773/zdrowie",),
+}
+
+# API wymaga na trasach żetonu, więc na `/zdrowie` bez żetonu odpowiada 401.
+# Dla tej kontroli to odpowiedź dobra: proces stoi, słucha i obsługuje HTTP.
+# Dopiero brak połączenia albo 5xx oznacza usługę niesprawną.
+STATUS_ZYWEJ = range(200, 500)
+
+# Usługa po starcie wczytuje bazę, więc pierwsze pytanie bywa za wczesne.
+PROB_ZDROWIA = 5
+ODSTEP_PROBY_S = 2
 
 
 def teraz() -> str:
@@ -51,14 +83,87 @@ def dopisz_dziennik(wpis: dict) -> None:
         f.write(json.dumps(wpis, ensure_ascii=False) + "\n")
 
 
-def usluga(co: str) -> int:
-    return subprocess.run(["sudo", "-n", "systemctl", co, USLUGA],
+def usluga(co: str, nazwa: str) -> int:
+    return subprocess.run(["sudo", "-n", "systemctl", co, nazwa],
                           capture_output=True, check=False).returncode
 
 
-def usluga_zywa() -> bool:
-    return subprocess.run(["systemctl", "is-active", "--quiet", USLUGA],
-                          check=False).returncode == 0
+def uslugi(co: str) -> dict[str, int]:
+    """Zatrzymanie idzie w kolejności podanej, uruchomienie — w odwrotnej.
+
+    Najpierw milknie API, potem wyszukiwarka; wstaje najpierw wyszukiwarka,
+    która wczytuje bazę dłużej, a API — jako ostatnie — dopiero gdy tamta stoi.
+    """
+    kolejnosc = USLUGI if co == "stop" else tuple(reversed(USLUGI))
+    return {n: usluga(co, n) for n in kolejnosc}
+
+
+def usluga_zywa(nazwa: str | None = None) -> bool:
+    nazwy = (nazwa,) if nazwa else USLUGI
+    return all(
+        subprocess.run(["systemctl", "is-active", "--quiet", n], check=False).returncode == 0
+        for n in nazwy)
+
+
+def odpytaj_zdrowie() -> dict[str, str]:
+    """Trasa `/zdrowie` każdej usługi. Żywy proces to jeszcze nie działająca usługa."""
+    wynik = {}
+    for nazwa, adresy in ZDROWIE.items():
+        powody = []
+        for proba in range(PROB_ZDROWIA):
+            for adres in adresy:
+                try:
+                    with urllib.request.urlopen(adres, timeout=3) as odpowiedz:
+                        status = odpowiedz.status
+                except urllib.error.HTTPError as odpowiedz:
+                    status = odpowiedz.code
+                except (urllib.error.URLError, OSError, TimeoutError) as blad:
+                    powody.append(f"{adres}: {blad}")
+                    continue
+                if status in STATUS_ZYWEJ:
+                    wynik[nazwa] = "ok" if status == 200 else f"ok (http {status})"
+                    break
+                powody.append(f"{adres}: http {status}")
+            if nazwa in wynik:
+                break
+            if proba + 1 < PROB_ZDROWIA:
+                time.sleep(ODSTEP_PROBY_S)
+        wynik.setdefault(nazwa, "bez odpowiedzi — " + "; ".join(powody[-len(adresy):]))
+    return wynik
+
+
+def ostempluj(baza: Path, bieg: str, zmian_pol: int) -> dict:
+    """Nadaje kandydatowi WAL, numer wersji danych i wiersz w `biegi_aktualizacji`.
+
+    Robimy to na pliku w przedsionku, którego nie czyta jeszcze żaden proces.
+    Numerem wersji jest data biegu (`YYYYMMDD`) — klient porównuje ją z własną
+    i wie, czy ma sięgać po nowe dane.
+    """
+    wersja = int(bieg[:8])
+    polaczenie = sqlite3.connect(baza)
+    tryb = polaczenie.execute("pragma journal_mode=wal").fetchone()[0]
+    polaczenie.execute(f"pragma user_version = {wersja}")
+    polaczenie.execute(
+        "INSERT INTO biegi_aktualizacji (id, rodzaj, start, koniec, nowe, zmienione,"
+        " usuniete, blad, uwagi) VALUES (?,?,?,?,?,?,?,?,?)",
+        (bieg, "odswiezenie-pol", teraz(), teraz(), "0", str(zmian_pol), "0", "",
+         "bieg kwartalny — wyłącznie treść pól; kart nie zakładano i nie kasowano"))
+    polaczenie.commit()
+    polaczenie.execute("pragma wal_checkpoint(truncate)")
+    polaczenie.close()
+    for ogon in ("-wal", "-shm"):
+        resztka = baza.with_name(baza.name + ogon)
+        if resztka.exists():
+            resztka.unlink()
+    return {"journal_mode": tryb, "user_version": wersja, "zmian_pol": zmian_pol}
+
+
+def policz_zmiany_pol(sciezka: str | None) -> int:
+    """Ile pól bieg zmienił — z dziennika `odswiez_pola.py`, wiersz na zmianę."""
+    if not sciezka or not Path(sciezka).exists():
+        return 0
+    with Path(sciezka).open(encoding="utf-8") as plik:
+        return sum(1 for wiersz in plik if wiersz.strip())
 
 
 def uruchom_test(kandydat: Path, wynik: Path) -> tuple[str, dict]:
@@ -88,26 +193,33 @@ def zdejmij_kopie(bieg: str) -> Path:
     return cel
 
 
-def podmien(kandydat: Path) -> None:
-    usluga("stop")
+def podmien(kandydat: Path) -> dict[str, int]:
+    zatrzymane = uslugi("stop")
     tymczasowy = BIEZACA.with_name(BIEZACA.name + ".nowa")
     shutil.copy2(kandydat, tymczasowy)
     os.replace(tymczasowy, BIEZACA)
+    # Resztki po poprzednim pokoleniu; nowy plik przynosi własny nagłówek WAL.
     for ogon in ("-wal", "-shm"):
         resztka = BIEZACA.with_name(BIEZACA.name + ogon)
         if resztka.exists():
             resztka.unlink()
-    usluga("start")
+    uruchomione = uslugi("start")
     time.sleep(3)
+    return {**{f"stop:{k}": v for k, v in zatrzymane.items()},
+            **{f"start:{k}": v for k, v in uruchomione.items()}}
 
 
 def odtworz_z_kopii() -> bool:
     zrodlo = KOPIA / "instytucje.db"
     if not zrodlo.exists():
         return False
-    usluga("stop")
+    uslugi("stop")
     shutil.copy2(zrodlo, BIEZACA)
-    usluga("start")
+    for ogon in ("-wal", "-shm"):
+        resztka = BIEZACA.with_name(BIEZACA.name + ogon)
+        if resztka.exists():
+            resztka.unlink()
+    uslugi("start")
     time.sleep(3)
     return usluga_zywa()
 
@@ -117,9 +229,14 @@ def main() -> int:
     ap.add_argument("--kandydat", required=True)
     ap.add_argument("--na-sucho", action="store_true",
                     help="przeprowadź test w przedsionku, nie dotykaj produkcji")
+    ap.add_argument("--bieg", default=None,
+                    help="numer biegu; bez niego brany jest czas uruchomienia")
+    ap.add_argument("--zmiany-pol", default=None,
+                    help="dziennik jsonl z odswiez_pola.py — wiersz na zmienione pole")
     a = ap.parse_args()
 
-    bieg = time.strftime("%Y%m%dT%H%M%S")
+    # Numer biegu podaje wołający, żeby dziennik, stempel bazy i list nosiły ten sam.
+    bieg = a.bieg or time.strftime("%Y%m%dT%H%M%S")
     kandydat_zrodlowy = Path(a.kandydat)
     if not kandydat_zrodlowy.exists():
         print(f"nie ma pliku {kandydat_zrodlowy}", file=sys.stderr)
@@ -157,24 +274,29 @@ def main() -> int:
         dopisz_dziennik(wpis)
         return 2
 
-    # 3-4. Kopia bezpieczeństwa i podmiana
+    # 3-5. Kopia bezpieczeństwa, ostemplowanie kandydata i podmiana
     kopia = zdejmij_kopie(bieg)
-    podmien(w_przedsionku)
+    stempel = ostempluj(w_przedsionku, bieg, policz_zmiany_pol(a.zmiany_pol))
+    kody = podmien(w_przedsionku)
 
-    # 5. Potwierdzenie na bazie już serwowanej
+    # 6. Potwierdzenie na bazie już serwowanej
     werdykt_po, wynik_po = uruchom_test(BIEZACA, PRZEDSIONEK / "WYNIK-POTWIERDZENIA.json")
     zywa = usluga_zywa()
-    if not zywa or werdykt_po == "czerwony":
+    zdrowie = odpytaj_zdrowie()
+    # Usługa za żetonem odpowiada „ok (http 401)" — liczy się przedrostek, nie treść.
+    chore = [n for n, s in zdrowie.items() if not s.startswith("ok")]
+    if not zywa or chore or werdykt_po == "czerwony":
         odtworzona = odtworz_z_kopii()
         cel = AKTUALIZACJE / "cofniete" / bieg
         cel.mkdir(parents=True, exist_ok=True)
         shutil.copy2(w_przedsionku, cel / "instytucje.db")
         (cel / "POWOD.json").write_text(json.dumps(
-            {"etap": "potwierdzenie po podmianie", "usluga_zywa": zywa,
+            {"etap": "potwierdzenie po podmianie", "uslugi_zywe": zywa,
+             "zdrowie": zdrowie, "kody_systemctl": kody,
              "wynik": wynik_po, "odtworzono_z_kopii": odtworzona},
             ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         wpis.update({"decyzja": f"cofnięty po podmianie → {cel}",
-                     "odtworzono_z_kopii": odtworzona})
+                     "zdrowie": zdrowie, "odtworzono_z_kopii": odtworzona})
         dopisz_dziennik(wpis)
         return 2
 
@@ -185,9 +307,12 @@ def main() -> int:
                                           + "\n", encoding="utf-8")
     (cel / "ZRODLO.txt").write_text(str(kandydat_zrodlowy.resolve()) + "\n", encoding="utf-8")
     wpis.update({"decyzja": f"weszła na produkcję, kopia w {kopia}",
-                 "potwierdzenie": werdykt_po})
+                 "potwierdzenie": werdykt_po, "stempel": stempel,
+                 "zdrowie": zdrowie})
     dopisz_dziennik(wpis)
-    print(f"weszła na produkcję; kopia bezpieczeństwa: {kopia}")
+    print(f"weszła na produkcję; kopia bezpieczeństwa: {kopia}; "
+          f"wersja danych {stempel['user_version']}, tryb {stempel['journal_mode']}, "
+          f"pól zmienionych {stempel['zmian_pol']}")
     return 0
 
 

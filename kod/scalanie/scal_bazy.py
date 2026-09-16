@@ -27,7 +27,7 @@ SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo
 GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
 WARSTWA_SCALONA = (
     "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
-    "slowa", "slowa_pelne", "karty_szukaj",
+    "skroty", "slowa", "slowa_pelne", "karty_szukaj",
 )
 
 FUNKCJE_KIERUJACE = (
@@ -93,6 +93,10 @@ CREATE TABLE rachunki (
 CREATE TABLE powiazania (
     instytucja_id INTEGER, cel_id INTEGER, rola TEXT, cel_nazwa TEXT
 );
+CREATE TABLE skroty (
+    skrot TEXT NOT NULL, rozwiniecie TEXT NOT NULL, uwaga TEXT,
+    PRIMARY KEY (skrot, rozwiniecie)
+) WITHOUT ROWID;
 CREATE TABLE slowa (
     klucz TEXT, instytucja_id INTEGER, waga INTEGER,
     PRIMARY KEY (klucz, instytucja_id)
@@ -1079,6 +1083,24 @@ def przenies_rachunki(baza, klucze_zastanych, karty_scalone):
 
 WAGI = {"nazwa": 8, "rodzaj": 5, "grupa": 3, "miejscowosc": 6, "adres": 2, "osoba": 4, "tekst": 1}
 
+SZUM_TEKSTU = {
+    "https", "http", "www", "com", "pl", "eu", "org", "net", "gov", "html", "htm", "php",
+    "tel", "fax", "faks", "email", "mail", "gmail", "src", "href", "img", "script", "style",
+    "new", "var", "function", "document", "window", "async", "await", "return", "true", "false",
+    "google", "analytics", "gtag", "copyright", "cookie", "cookies", "javascript", "css",
+    "48", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023",
+    "katalogowego", "drzewa", "spoza", "instytucje",
+}
+ADRES_SIECIOWY = re.compile(r"^(?:[0-9a-f]{6,}|[0-9]{4,}|[a-z]{1,2}[0-9]+)$")
+
+
+def smiec(slowo, pole):
+    """Pole `tekst` to zlepek treści stron: krótkie żetony są w nim resztkami
+    znaczników i skryptów, nigdy nazwą, po której ktoś szuka."""
+    if pole != "tekst":
+        return False
+    return len(slowo) < 4 or slowo in SZUM_TEKSTU or bool(ADRES_SIECIOWY.match(slowo))
+
 
 def zindeksuj(baza):
     """Indeks słowny i pełnotekstowy nad scalonymi kartami."""
@@ -1121,11 +1143,11 @@ def zindeksuj(baza):
         for tresc, pole in zrodla:
             waga = WAGI[pole]
             for slowo in set(slowa(tresc)):
-                if len(slowo) < 2:
+                if len(slowo) < 2 or smiec(slowo, pole):
                     continue
                 para = (klucz(slowo), ident)
                 wagi_slow[para] = max(wagi_slow.get(para, 0), waga)
-                if pole in ("nazwa", "miejscowosc", "rodzaj", "osoba"):
+                if pole in ("nazwa", "miejscowosc", "rodzaj", "osoba", "adres"):
                     pelne.add((slowo, ident))
         baza.execute(
             "INSERT INTO karty_szukaj(rowid, nazwa, miejscowosc, rodzaj, osoby, tresc) VALUES (?,?,?,?,?,?)",
@@ -1141,6 +1163,14 @@ def zindeksuj(baza):
     baza.executemany("INSERT INTO slowa VALUES (?,?,?)", [(k, i, w) for (k, i), w in wagi_slow.items()])
     baza.executemany("INSERT INTO slowa_pelne VALUES (?,?)", sorted(pelne))
     return len(wagi_slow)
+
+
+def zasil_skroty(baza):
+    """Przenosi wykaz skrótów z silnika do bazy, żeby nie było dwóch prawd."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
+    from silnik import SKROTY_WBUDOWANE  # noqa: PLC0415
+
+    baza.executemany("INSERT OR IGNORE INTO skroty VALUES (?,?,'')", SKROTY_WBUDOWANE)
 
 
 def main():
@@ -1173,6 +1203,7 @@ def main():
         "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
     )
     wpisow = zindeksuj(baza)
+    zasil_skroty(baza)
     baza.commit()
     baza.execute("VACUUM")
     baza.close()

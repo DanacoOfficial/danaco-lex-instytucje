@@ -226,7 +226,9 @@ def main():
         # Indeks niesie odpis pól karty, więc po ich zmianie trzeba go złożyć na nowo.
         baza.execute("DELETE FROM slowa")
         baza.execute("DELETE FROM slowa_pelne")
-        baza.execute("DELETE FROM karty_szukaj")
+        # `karty_szukaj` jest indeksem FTS5 bez własnej treści (content=''), więc
+        # zwykłe DELETE go nie czyści — czyści go polecenie 'delete-all'.
+        baza.execute("INSERT INTO karty_szukaj(karty_szukaj) VALUES ('delete-all')")
         wpisy_indeksu = zindeksuj(baza)
     baza.commit()
     baza.close()

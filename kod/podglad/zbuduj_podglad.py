@@ -52,6 +52,7 @@ main { display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
 #drzewo ul { list-style:none; margin:0; padding-left:14px; }
 #drzewo > ul { padding-left:0; }
 #drzewo .grupa { font-weight:600; cursor:pointer; display:block; padding:3px 0; }
+#drzewo .podgrupa { font-weight:500; opacity:.85; }
 #drzewo a { color:var(--akcent); text-decoration:none; display:block; padding:2px 0; }
 #drzewo a:hover, #drzewo a.wybrany { text-decoration:underline; }
 #drzewo .liczba { opacity:.6; font-size:12px; }
@@ -73,6 +74,15 @@ td.etykieta { font-weight:600; opacity:.85; width:190px; word-break:break-word; 
 details { margin-top:10px; font-size:14px; }
 summary { cursor:pointer; color:var(--akcent); }
 .karta a { color:var(--akcent); }
+.rachunek { margin-bottom:.5rem; }
+.rachunek .przeznaczenie { display:block; font-size:13px; opacity:.75; }
+.rachunek .numer { font-variant-numeric:tabular-nums; }
+.rachunek .liczba { margin-left:.4rem; }
+details.komorka { border-top:1px solid var(--ramka); padding-top:6px; margin-top:6px; }
+details.komorka > summary { list-style:none; }
+details.komorka > summary::-webkit-details-marker { display:none; }
+details.komorka > summary::before { content:'▸ '; color:var(--akcent); }
+details.komorka[open] > summary::before { content:'▾ '; }
 @media (max-width:800px) { main { flex-direction:column; } #drzewo { flex:1 1 auto; } }
 """
 
@@ -125,8 +135,9 @@ function zbudujDrzewo() {
     const li = document.createElement('li');
     const naglowek = document.createElement('span');
     naglowek.className = 'grupa';
-    naglowek.textContent = '− ' + nazwaGrupy;
+    naglowek.textContent = '+ ' + nazwaGrupy;
     const lista = document.createElement('ul');
+    lista.style.display = 'none';
     naglowek.onclick = () => {
       const schowana = lista.style.display === 'none';
       lista.style.display = schowana ? '' : 'none';
@@ -137,9 +148,15 @@ function zbudujDrzewo() {
       if (nazwaPodgrupy) {
         const pod = document.createElement('li');
         const etykieta = document.createElement('span');
-        etykieta.className = 'grupa';
-        etykieta.textContent = nazwaPodgrupy;
+        etykieta.className = 'grupa podgrupa';
+        etykieta.textContent = '+ ' + nazwaPodgrupy;
         gniazdo = document.createElement('ul');
+        gniazdo.style.display = 'none';
+        etykieta.onclick = () => {
+          const schowana = gniazdo.style.display === 'none';
+          gniazdo.style.display = schowana ? '' : 'none';
+          etykieta.textContent = (schowana ? '− ' : '+ ') + nazwaPodgrupy;
+        };
         pod.append(etykieta, gniazdo);
         lista.append(pod);
       }
@@ -267,9 +284,11 @@ async function pokazKarte(id) {
     html += wiersz(p.rola, p.cel_id ? odnosnikKarty(p.cel_id, p.cel_nazwa) : p.cel_nazwa);
   });
   if ((k.rachunki_wykaz || []).length) {
-    k.rachunki_wykaz.forEach(r => {
-      html += wiersz(r.rodzaj_rachunku, r.numer + (r.opis ? ' <span class="liczba">(' + r.opis + ')</span>' : ''));
-    });
+    const konta = k.rachunki_wykaz.map(r =>
+      '<div class="rachunek"><span class="przeznaczenie">' + r.rodzaj_rachunku + '</span>' +
+      '<span class="numer">' + r.numer + '</span>' +
+      (r.opis ? '<span class="liczba">' + r.opis + '</span>' : '') + '</div>').join('');
+    html += wiersz('rachunki', konta);
   } else if (k.rachunki) {
     html += wiersz('rachunki', k.rachunki.replace(/\n/g, '<br />'));
   }
@@ -282,8 +301,12 @@ async function pokazKarte(id) {
     html += '</table></details>';
   }
 
+  if ((k.komorki || []).length) {
+    html += '<details><summary>Wydziały i komórki organizacyjne (' + k.komorki.length + ')</summary>';
+  }
   (k.komorki || []).forEach(x => {
-    html += '<div class="komorka"><strong>' + [x.numer && !x.nazwa.startsWith(x.numer) ? x.numer : '', x.nazwa].filter(Boolean).join(' ') + '</strong><table>';
+    const tytul = [x.numer && !x.nazwa.startsWith(x.numer) ? x.numer : '', x.nazwa].filter(Boolean).join(' ');
+    html += '<details class="komorka"><summary><strong>' + tytul + '</strong></summary><table>';
     html += wiersz('adres', [x.ulica, [x.kod_pocztowy, x.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />'));
     html += wiersz('tel.', x.telefon);
     html += wiersz('faks', x.faks);
@@ -296,8 +319,9 @@ async function pokazKarte(id) {
     else if (x.jednostka_odwolawcza)
       html += wiersz('sąd odwoławczy', x.jednostka_odwolawcza);
     if (x.uwagi) html += wiersz('uwagi', x.uwagi);
-    html += '</table></div>';
+    html += '</table></details>';
   });
+  if ((k.komorki || []).length) html += '</details>';
 
   if (k.wlasciwosc && k.wlasciwosc.length) {
     html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +

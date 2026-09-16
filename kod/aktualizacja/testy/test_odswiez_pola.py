@@ -1,0 +1,155 @@
+"""Testy odświeżenia pól — programu, który jako jedyny pisze do bazy produkcyjnej.
+
+Sprawdzamy dokładnie to, co Operator zapisał jako granicę biegu: bieg odświeża
+treść pól, nie zakłada kart i nie kasuje kart. Reszta to konsekwencje tej zasady
+— łączenie pól wielokrotnych i bezruch przy powtórzeniu na tych samych źródłach.
+"""
+
+import json
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+from conftest import zapisz_zrodla
+
+KORZEN = Path(__file__).resolve().parents[3]
+PROGRAM = KORZEN / "kod" / "aktualizacja" / "odswiez_pola.py"
+
+
+def odswiez(baza: Path, zrodla: Path, kierownictwo: Path | None = None,
+            indeks: bool = False) -> dict:
+    """Uruchamia program tak, jak robi to bieg kwartalny — osobnym procesem."""
+    dziennik = baza.parent / "zmiany.jsonl"
+    polecenie = [sys.executable, str(PROGRAM), "--baza", str(baza),
+                 "--zrodla", str(zrodla), "--dziennik", str(dziennik)]
+    if not indeks:
+        polecenie.append("--bez-indeksu")
+    if kierownictwo is not None:
+        polecenie += ["--kierownictwo", str(kierownictwo)]
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
+    assert proces.returncode == 0, proces.stderr
+    wpisy = [json.loads(w) for w in dziennik.read_text(encoding="utf-8").splitlines() if w.strip()]
+    return {"podsumowanie": json.loads(proces.stdout), "wpisy": wpisy}
+
+
+def karty(baza: Path) -> dict[int, tuple]:
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    wynik = {w[0]: w for w in polaczenie.execute(
+        "SELECT id, kind, zrodlo_id, nazwa, telefon, faks, email, www, epuap FROM karty")}
+    polaczenie.close()
+    return wynik
+
+
+def test_odswiezenie_nie_zaklada_i_nie_kasuje_kart(baza, zrodla):
+    przed = karty(baza)
+    odswiez(baza, zrodla)
+    po = karty(baza)
+    assert set(przed) == set(po), "skład kart zmienił się — bieg nie ma do tego prawa"
+    assert len(po) == 2
+
+
+def test_nowa_jednostka_u_wydawcy_nie_zaklada_karty(baza, tmp_path):
+    """Rekord bez odpowiednika w bazie ma zostać policzony i pominięty, nie wstawiony."""
+    zrodla = zapisz_zrodla(tmp_path / "nowe", [
+        {"kind": "sady", "zrodlo_id": 999, "tree": "wsr_1", "nazwa": "Sąd Rejonowy w Nowem",
+         "miejscowosc": "Nowe", "telefon": "11 111 11 11", "uwagi": []},
+    ])
+    wynik = odswiez(baza, zrodla)
+    assert len(karty(baza)) == 2
+    assert wynik["podsumowanie"]["rekordów_źródła_bez_karty_w_bazie"] == 1
+
+
+def test_brak_karty_w_pobraniu_nie_kasuje_jej_z_bazy(baza, zrodla):
+    """Pobranie widzi tylko kartę 101; karta 202 ma przetrwać nietknięta."""
+    przed = karty(baza)[2]
+    odswiez(baza, zrodla)
+    assert karty(baza)[2] == przed
+
+
+def test_pola_wielokrotne_sa_laczone_a_nie_nadpisywane(baza, zrodla):
+    odswiez(baza, zrodla)
+    karta = karty(baza)[1]
+    email, www, epuap = karta[6], karta[7], karta[8]
+    assert "stary@sr.gov.pl" in email and "nowy@sr.gov.pl" in email
+    assert "https://stary.example" in www and "https://nowy.example" in www
+    assert "/sr-bialogard/SkrytkaESP" in epuap and "/sr-bialogard/skrytka" in epuap
+
+
+def test_pole_pojedyncze_jest_nadpisywane(baza, zrodla):
+    odswiez(baza, zrodla)
+    assert karty(baza)[1][4] == "94 999 99 99"
+
+
+def test_puste_pole_zrodla_nie_kasuje_wartosci(baza, tmp_path):
+    """Wydawca bez telefonu nie może wyczyścić telefonu, który baza już ma."""
+    zrodla = zapisz_zrodla(tmp_path / "puste", [
+        {"kind": "sady", "zrodlo_id": 101, "tree": "wsr_1",
+         "nazwa": "Sąd Rejonowy w Białogardzie", "telefon": "", "email": [], "uwagi": []},
+    ])
+    odswiez(baza, zrodla)
+    assert karty(baza)[1][4] == "94 111 11 11"
+    assert karty(baza)[1][6] == "stary@sr.gov.pl"
+
+
+def test_powtorzony_bieg_niczego_nie_zmienia(baza, zrodla):
+    pierwszy = odswiez(baza, zrodla)
+    stan = karty(baza)
+    drugi = odswiez(baza, zrodla)
+    assert pierwszy["wpisy"], "pierwszy bieg miał coś zmienić"
+    assert drugi["wpisy"] == [], "drugi bieg na tych samych źródłach zmienił pola"
+    assert karty(baza) == stan
+
+
+def test_kierownictwo_poprawia_obsade_bez_dokladania_duplikatu(baza, zrodla, tmp_path):
+    kierownictwo = zapisz_zrodla(tmp_path / "kierownictwo", [
+        {"karta_id": 1, "nazwa": "Sąd Rejonowy w Białogardzie",
+         "osoby": [{"funkcja": "Prezes Sądu", "imie": "Jan", "nazwisko": "Nowak",
+                    "zrodlo_url": "https://bialogard.sr.gov.pl"}]},
+    ], "sady.jsonl")
+    odswiez(baza, zrodla, kierownictwo)
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    osoby = polaczenie.execute(
+        "SELECT imie, nazwisko FROM osoby WHERE instytucja_id = 1 AND funkcja = 'Prezes Sądu'"
+    ).fetchall()
+    polaczenie.close()
+    assert osoby == [("Jan", "Nowak")], "obsada ma być poprawiona, nie zdublowana"
+
+
+def test_dziennik_zmian_opisuje_stan_przed_i_po(baza, zrodla):
+    wynik = odswiez(baza, zrodla)
+    telefon = [w for w in wynik["wpisy"] if w["pole"] == "telefon"]
+    assert telefon and telefon[0]["przed"] == "94 111 11 11"
+    assert telefon[0]["po"] == "94 999 99 99"
+    assert all({"karta_id", "pole", "przed", "po", "zrodlo"} <= set(w) for w in wynik["wpisy"])
+
+
+def test_przebudowa_indeksu_konczy_sie_powodzeniem(baza, zrodla):
+    """`karty_szukaj` jest indeksem FTS5 bez treści — czyści się go poleceniem,
+
+    nie kasowaniem wierszy. Bieg kwartalny przebudowuje indeks po każdej zmianie
+    pola, więc ta droga musi działać na schemacie produkcyjnym, a nie tylko
+    z pominięciem indeksu.
+    """
+    wynik = odswiez(baza, zrodla, indeks=True)
+    assert wynik["podsumowanie"]["wpisów_indeksu"] > 0
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    trafienia = polaczenie.execute(
+        "SELECT rowid FROM karty_szukaj WHERE karty_szukaj MATCH 'Białogard'").fetchall()
+    slowa = polaczenie.execute("SELECT COUNT(*) FROM slowa").fetchone()[0]
+    polaczenie.close()
+    assert trafienia, "indeks pełnotekstowy nie zna karty, którą właśnie odświeżono"
+    assert slowa > 0
+
+
+def test_przebudowany_indeks_nie_dubluje_wpisow(baza, zrodla):
+    """Dwa biegi pod rząd mają zostawić indeks tej samej wielkości, nie podwójny."""
+    pierwszy = odswiez(baza, zrodla, indeks=True)["podsumowanie"]["wpisów_indeksu"]
+    # Drugi bieg nie zmienia pól, więc indeksu nie tyka; zmieniamy je ręcznie,
+    # żeby wymusić ponowną przebudowę na już zapełnionym indeksie.
+    polaczenie = sqlite3.connect(baza)
+    polaczenie.execute("UPDATE karty SET telefon = '94 000 00 00' WHERE id = 1")
+    polaczenie.commit()
+    polaczenie.close()
+    drugi = odswiez(baza, zrodla, indeks=True)["podsumowanie"]["wpisów_indeksu"]
+    assert drugi == pierwszy

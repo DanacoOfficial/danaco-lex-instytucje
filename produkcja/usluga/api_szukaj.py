@@ -12,26 +12,37 @@ Trasy (GET z parametrami w adresie):
     /zdrowie                       kontrola procesu, bez dotykania bazy
     /stan                          liczby kart, rodzajów i wpisów indeksu
     /katalog                       drzewo katalogowe: grupa, podgrupa, rodzaj, liczba
-    /szukaj    q, tree, grupa, miejscowosc, limit, offset
+    /szukaj    q, tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat,
+               miejscowosc, limit, offset
     /podpowiedz q, limit           podpowiedzi nazw do pola wyszukiwania
     /instytucja id                 karta wraz z komórkami i powiązaniami
+
+Nieznany parametr kończy się odpowiedzią 400 z jego nazwą — parametr nie ginie
+po cichu. `/szukaj` bez `q` i bez filtru odmawia wydania całego wykazu.
+
+Warstwa HTTP: HTTP/1.1 z podtrzymaniem połączenia, kompresja gzip przy
+`Accept-Encoding`, `ETag` i `Cache-Control` dla odpowiedzi niezmiennych.
+`/katalog` i `/stan` liczone raz i podawane z pamięci przez `OKRES_PAMIECI`.
 
 Uwierzytelnienie: nagłówek X-Danaco-Szukaj-Token = DANACO_SZUKAJ_TOKEN.
 Pusty token w środowisku oznacza tryb otwarty — dopuszczalny wyłącznie przy
 nasłuchu na 127.0.0.1.
 
 Zmienne środowiskowe:
-    DANACO_SZUKAJ_DB     ścieżka bazy (domyślnie instytucje-szukaj.db obok programu)
+    DANACO_SZUKAJ_DB     ścieżka bazy (domyślnie instytucje.db obok programu)
     DANACO_SZUKAJ_ADRES  adres nasłuchu (domyślnie 127.0.0.1)
     DANACO_SZUKAJ_PORT   port (domyślnie 8773)
     DANACO_SZUKAJ_TOKEN  token dostępu
 """
 
+import gzip
+import hashlib
 import hmac
 import json
 import logging
 import os
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -44,16 +55,50 @@ import silnik  # noqa: E402
 SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje.db"))
 TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
 START = time.time()
+OKRES_PAMIECI = 300
+PROG_GZIP = 1024
+# Praca silnika jest w całości pythonowa, więc blokada interpretera i tak ją
+# szereguje; równoległe wątki dokładają wyłącznie przełączeń. Zmierzone przy
+# 32 wątkach klienta: sufit 1 — 88 żądań/s i p95 388 ms, sufit 4 — 26 żądań/s
+# i 1537 ms, bez sufitu — 11 żądań/s i 7053 ms. Sufit zamienia tłok na kolejkę.
+RUCH_JEDNOCZESNY = int(os.environ.get("DANACO_SZUKAJ_RUCH", "1"))
 _dziennik = logging.getLogger("danaco-szukaj-api")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
+
 _baza = None
+_zamek = threading.Lock()
+_przepustka = threading.BoundedSemaphore(max(1, RUCH_JEDNOCZESNY))
+_pamiec = {}
+
+FILTRY_SZUKANIA = ("tree", "grupa", "podgrupa", "rodzaj", "wojewodztwo", "powiat", "miejscowosc")
+PARAMETRY = {
+    "/szukaj": {"q", "limit", "offset"} | set(FILTRY_SZUKANIA),
+    "/podpowiedz": {"q", "limit"},
+    "/instytucja": {"id"},
+    "/katalog": set(),
+    "/stan": set(),
+    "/zdrowie": set(),
+}
 
 
 def baza():
     global _baza
     if _baza is None:
-        _baza = silnik.polacz(SCIEZKA_BAZY)
+        with _zamek:
+            if _baza is None:
+                _baza = silnik.polacz(SCIEZKA_BAZY)
     return _baza
+
+
+def z_pamieci(nazwa, wytworz):
+    """Odpowiedź liczona raz na `OKRES_PAMIECI` — `/katalog` i `/stan` się nie zmieniają."""
+    teraz = time.time()
+    wpis = _pamiec.get(nazwa)
+    if wpis and teraz - wpis[0] < OKRES_PAMIECI:
+        return wpis[1]
+    tresc = wytworz()
+    _pamiec[nazwa] = (teraz, tresc)
+    return tresc
 
 
 def pierwszy(parametry, nazwa, domyslna=None):
@@ -61,19 +106,84 @@ def pierwszy(parametry, nazwa, domyslna=None):
     return wartosc if wartosc not in (None, "") else domyslna
 
 
+def liczba(wartosc, nazwa, domyslna, sufit):
+    if wartosc is None:
+        return domyslna
+    try:
+        wynik = int(wartosc)
+    except (TypeError, ValueError):
+        raise ValueError("parametr %s musi być liczbą całkowitą" % nazwa) from None
+    if wynik < 0:
+        raise ValueError("parametr %s nie może być ujemny" % nazwa)
+    if wynik > sufit:
+        raise ValueError("parametr %s ponad dopuszczalne %d" % (nazwa, sufit))
+    return wynik
+
+
 class Obsluga(BaseHTTPRequestHandler):
-    server_version = "danaco-szukaj/1.0"
+    server_version = "danaco-szukaj/2.0"
+    protocol_version = "HTTP/1.1"
 
     def log_message(self, wzor, *argumenty):
         _dziennik.info("%s %s", self.address_string(), wzor % argumenty)
 
-    def odpowiedz(self, kod, tresc):
+    def odpowiedz(self, kod, tresc, trwala=False):
         dane = json.dumps(tresc, ensure_ascii=False).encode("utf-8")
+        znacznik = '"%s"' % hashlib.blake2b(dane, digest_size=16).hexdigest()
+        if self.headers.get("If-None-Match") == znacznik:
+            self.send_response(304)
+            self.send_header("ETag", znacznik)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        naglowki = [("Content-Type", "application/json; charset=utf-8"), ("ETag", znacznik)]
+        naglowki.append(
+            ("Cache-Control", "public, max-age=%d" % OKRES_PAMIECI if trwala else "no-cache")
+        )
+        if len(dane) >= PROG_GZIP and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            dane = gzip.compress(dane, 6)
+            naglowki.append(("Content-Encoding", "gzip"))
+            naglowki.append(("Vary", "Accept-Encoding"))
+
         self.send_response(kod)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        for nazwa, wartosc in naglowki:
+            self.send_header(nazwa, wartosc)
         self.send_header("Content-Length", str(len(dane)))
         self.end_headers()
         self.wfile.write(dane)
+
+    def sprawdz_parametry(self, sciezka, parametry):
+        dopuszczalne = PARAMETRY.get(sciezka)
+        if dopuszczalne is None:
+            return
+        nieznane = sorted(set(parametry) - dopuszczalne)
+        if nieznane:
+            raise ValueError("nieznany parametr: %s" % ", ".join(nieznane))
+
+    def obsluz_szukaj(self, parametry):
+        fraza = pierwszy(parametry, "q", "") or ""
+        filtry = {n: pierwszy(parametry, n) for n in FILTRY_SZUKANIA}
+        filtry = {n: w for n, w in filtry.items() if w}
+        if not fraza.strip() and not filtry:
+            raise ValueError("podaj q albo co najmniej jeden filtr")
+        zadany = liczba(pierwszy(parametry, "limit"), "limit", 25, 1000)
+        if zadany > silnik.MAKS_LIMIT:
+            raise ValueError("parametr limit ponad dopuszczalne %d" % silnik.MAKS_LIMIT)
+        offset = liczba(pierwszy(parametry, "offset"), "offset", 0, silnik.MAKS_OFFSET)
+        ile, wiersze, fasety = silnik.szukaj(
+            baza(), fraza, limit=zadany or 25, offset=offset, **filtry
+        )
+        return {
+            "liczba": ile,
+            "limit": zadany or 25,
+            "offset": offset,
+            "wyniki": wiersze,
+            "fasety": fasety,
+        }
+
+    def do_HEAD(self):
+        self.do_GET()
 
     def do_GET(self):
         adres = urlsplit(self.path)
@@ -88,46 +198,44 @@ class Obsluga(BaseHTTPRequestHandler):
             return
 
         try:
-            if sciezka == "/stan":
-                self.odpowiedz(200, silnik.stan(baza()))
-            elif sciezka == "/katalog":
-                self.odpowiedz(200, {"katalog": silnik.katalog(baza())})
-            elif sciezka == "/szukaj":
-                ile, wiersze, fasety = silnik.szukaj(
-                    baza(),
-                    pierwszy(parametry, "q", "") or "",
-                    tree=pierwszy(parametry, "tree"),
-                    grupa=pierwszy(parametry, "grupa"),
-                    miejscowosc=pierwszy(parametry, "miejscowosc"),
-                    limit=pierwszy(parametry, "limit", "25"),
-                    offset=pierwszy(parametry, "offset", "0"),
-                )
-                self.odpowiedz(200, {"liczba": ile, "wyniki": wiersze, "fasety": fasety})
-            elif sciezka == "/podpowiedz":
-                self.odpowiedz(
-                    200,
-                    {
-                        "podpowiedzi": silnik.podpowiedzi(
-                            baza(),
-                            pierwszy(parametry, "q", "") or "",
-                            pierwszy(parametry, "limit", "10"),
-                        )
-                    },
-                )
-            elif sciezka == "/instytucja":
-                ident = pierwszy(parametry, "id")
-                rekord = silnik.karta(baza(), ident) if ident else None
-                if rekord is None:
-                    self.odpowiedz(404, {"blad": "nie znaleziono"})
-                else:
-                    self.odpowiedz(200, rekord)
-            else:
-                self.odpowiedz(404, {"blad": "nieznana trasa"})
+            self.sprawdz_parametry(sciezka, parametry)
+            with _przepustka:
+                self.obsluz(sciezka, parametry)
         except ValueError as blad:
             self.odpowiedz(400, {"blad": str(blad)})
-        except Exception as blad:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             _dziennik.exception("awaria obsługi %s", sciezka)
-            self.odpowiedz(500, {"blad": "awaria usługi", "szczegol": str(blad)})
+            self.odpowiedz(500, {"blad": "awaria usługi"})
+
+    def obsluz(self, sciezka, parametry):
+        if sciezka == "/stan":
+            self.odpowiedz(200, z_pamieci("stan", lambda: silnik.stan(baza())), trwala=True)
+        elif sciezka == "/katalog":
+            self.odpowiedz(
+                200,
+                z_pamieci("katalog", lambda: {"katalog": silnik.katalog(baza())}),
+                trwala=True,
+            )
+        elif sciezka == "/szukaj":
+            self.odpowiedz(200, self.obsluz_szukaj(parametry))
+        elif sciezka == "/podpowiedz":
+            podpowiedzi = silnik.podpowiedzi(
+                baza(),
+                pierwszy(parametry, "q", "") or "",
+                liczba(pierwszy(parametry, "limit"), "limit", 10, 50),
+            )
+            self.odpowiedz(200, {"podpowiedzi": podpowiedzi})
+        elif sciezka == "/instytucja":
+            ident = pierwszy(parametry, "id")
+            if ident is None:
+                raise ValueError("brak parametru id")
+            rekord = silnik.karta(baza(), liczba(ident, "id", 0, 10**9))
+            if rekord is None:
+                self.odpowiedz(404, {"blad": "nie znaleziono"})
+            else:
+                self.odpowiedz(200, rekord)
+        else:
+            self.odpowiedz(404, {"blad": "nieznana trasa"})
 
 
 def main():
@@ -138,6 +246,7 @@ def main():
     if not os.path.exists(SCIEZKA_BAZY):
         raise SystemExit("brak bazy indeksu: %s" % SCIEZKA_BAZY)
     serwer = ThreadingHTTPServer((adres, port), Obsluga)
+    serwer.daemon_threads = True
     _dziennik.info("wyszukiwarka instytucji: %s:%d, baza %s", adres, port, SCIEZKA_BAZY)
     serwer.serve_forever()
 

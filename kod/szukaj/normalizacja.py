@@ -2,6 +2,10 @@
 
 Każde słowo zapytania jest osobnym kluczem. Słowo sprowadzamy do rdzenia bez
 znaków diakrytycznych, żeby „sądy”, „sąd” i „sądowi” trafiały w ten sam wpis.
+
+Klucz indeksu jest tępym narzędziem: skraca rdzeń do stałej długości, więc
+„marszałkowska” i „marszałkowski” dają ten sam wpis. Odróżnia je dopiero
+dopasowanie dokładne po pełnym słowie, które silnik ocenia osobno i wyżej.
 """
 
 import re
@@ -28,7 +32,6 @@ KONCOWKI = (
     "ej",
     "ych",
     "imi",
-    "ami",
     "em",
     "u",
     "y",
@@ -36,7 +39,6 @@ KONCOWKI = (
     "a",
     "e",
     "o",
-    "ę",
 )
 
 NIETYKALNE = {
@@ -82,18 +84,40 @@ def rdzenie(tekst):
     return [rdzen(s) for s in slowa(tekst)]
 
 
-DLUGOSC_KLUCZA = 6
+DLUGOSC_KLUCZA = 8
+NAJKROTSZY_PRZEDROSTEK = 4
 
 
-def klucz(slowo):
-    """Klucz indeksu: rdzeń obcięty do stałej długości, żeby zniosł oboczności."""
-    return rdzen(slowo)[:DLUGOSC_KLUCZA]
+def klucz(slowo, dlugosc=None):
+    """Klucz indeksu: rdzeń obcięty do stałej długości, żeby zniósł oboczności."""
+    return rdzen(slowo)[: dlugosc or DLUGOSC_KLUCZA]
 
 
-def klucze(tekst):
-    return [klucz(s) for s in slowa(tekst)]
+def klucze(tekst, dlugosc=None):
+    return [klucz(s, dlugosc) for s in slowa(tekst)]
 
 
-def przedrostki(klucz_slowa, najkrotszy=3):
-    """Przedrostki klucza — indeks dopuszcza dopasowanie krótszego rdzenia."""
-    return [klucz_slowa[:n] for n in range(najkrotszy, len(klucz_slowa))]
+def przedrostki(klucz_slowa, najkrotszy=NAJKROTSZY_PRZEDROSTEK):
+    """Przedrostki klucza od najdłuższego — wyłącznie dla członów dość długich.
+
+    Poniżej czterech znaków przedrostek przestaje odróżniać słowa: „sr” wchodzi
+    w „src” z atrybutów HTML, a „sad” zgarnia wszystkie sądy przy zapytaniu
+    „sadek”. Dlatego zakres zaczyna się dopiero od czterech znaków.
+    """
+    if len(klucz_slowa) <= najkrotszy:
+        return []
+    return [klucz_slowa[:n] for n in range(len(klucz_slowa) - 1, najkrotszy - 1, -1)]
+
+
+def zakres(przedrostek):
+    """Granice zakresu przedrostkowego dla `klucz >= ? AND klucz < ?`.
+
+    Zwraca `None`, gdy przedrostek jest pusty albo jego ostatni znak nie ma
+    następnika — wtedy zakres nie istnieje i trzeba porównać dokładnie.
+    """
+    if not przedrostek:
+        return None
+    ostatni = ord(przedrostek[-1])
+    if ostatni >= 0x10FFFF:
+        return None
+    return przedrostek, przedrostek[:-1] + chr(ostatni + 1)

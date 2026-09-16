@@ -11,8 +11,9 @@ Trzy grupy kontroli, wedle zlecenia Operatora:
   liczby nie spadły wobec bazy bieżącej poniżej progu;
 * **poprawność wyświetlania i wyszukiwania** — zapytania odpowiadające trasom API
   (`/szukaj`, `/jednostka`, `/komornicy`, `/wlasciwosc`, `/urzedy`, `/urzad`,
-  `/wlasciwosc_urzedow`) zwracają wynik, a indeks
-  pełnotekstowy odpowiada na zapytanie bez znaków diakrytycznych.
+  `/wlasciwosc_urzedow`) zwracają wynik, indeks pełnotekstowy odpowiada na
+  zapytanie bez znaków diakrytycznych, a `silnik.szukaj()` — ten sam kod, który
+  obsługuje wyszukiwarkę na 8773 — zwraca trafienia i kartę pierwszego z nich.
 
 Werdykt: `zielony` (wolno synchronizować), `czerwony` (pogorszenie — cofnąć),
 `pusty` (kandydat nie różni się od bieżącej — nie ma czego wpuszczać).
@@ -28,6 +29,8 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+
+KORZEN = Path(__file__).resolve().parents[2]
 
 # Obiekty, o które pyta `api_instytucje.py` i `instytucje_db.py`. Baza bez
 # któregokolwiek z nich nie da się podmienić pod działającą usługą.
@@ -50,6 +53,17 @@ PROG_SPADKU = 0.02
 # Sufit czasu jednego zapytania wyszukiwarki. Usługa odpowiada klientom na żywo,
 # więc kandydat wolniejszy od tego progu jest wadliwy, choćby dane miał dobre.
 SUFIT_ZAPYTANIA_S = 1.5
+
+# Podłogi liczności warstwy scalonej. Próg spadku porównuje kandydata z bazą
+# bieżącą i milknie, gdy bieżącej nie ma albo jest sama okrojona; podłoga trzyma
+# wtedy wartę. Wartości to około 80 % stanu z 16.09.2026 (karty 24 637,
+# słowa 1 051 314) — niżej kandydat nie jest już tą samą bazą.
+PODLOGI = {"karty": 20000, "slowa": 800000}
+
+# Zapytania przepuszczane przez `silnik.szukaj()`. Stary indeks `szukaj` obsługuje
+# warstwę zastaną; wyszukiwarka na 8773 czyta warstwę scaloną własnym silnikiem
+# i to jego trzeba sprawdzić, bo to on odpowiada klientom.
+PROBY_SILNIKA = ("bialogard", "sąd rejonowy wrocław", "prokuratura")
 
 
 def polacz(sciezka: Path) -> sqlite3.Connection:
@@ -162,6 +176,48 @@ def wyswietlanie(pol: sqlite3.Connection) -> tuple[list[str], dict]:
     return zarzuty, czasy
 
 
+def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
+    """Kontrola przez `silnik.szukaj()` — tą samą drogą, którą idzie usługa 8773.
+
+    Kandydat z nienaruszonym indeksem `szukaj`, ale pustą albo rozjechaną warstwą
+    `slowa`/`karty` przechodziłby poprzednie kontrole i dopiero na produkcji
+    okazywał się niemy. Tu pyta go ten sam kod, co klienta.
+    """
+    zarzuty, czasy = [], {}
+    sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
+    try:
+        import silnik
+    except ImportError as blad:
+        return [f"silnik wyszukiwarki nie daje się wczytać: {blad}"], czasy
+    try:
+        polaczenie = silnik.polacz(kandydat)
+    except sqlite3.Error as blad:
+        return [f"silnik nie otworzył kandydata: {blad}"], czasy
+    for zapytanie in PROBY_SILNIKA:
+        start = time.time()
+        try:
+            ile, wiersze, _ = silnik.szukaj(polaczenie, zapytanie, limit=5)
+        except (sqlite3.Error, KeyError, TypeError, ValueError) as blad:
+            zarzuty.append(f"silnik.szukaj('{zapytanie}'): {blad}")
+            continue
+        czasy[f"silnik:{zapytanie}"] = round(time.time() - start, 3)
+        if not ile or not wiersze:
+            zarzuty.append(f"silnik.szukaj('{zapytanie}'): zero wyników")
+        if czasy[f"silnik:{zapytanie}"] > SUFIT_ZAPYTANIA_S:
+            zarzuty.append(
+                f"silnik.szukaj('{zapytanie}'): {czasy[f'silnik:{zapytanie}']} s,"
+                f" sufit {SUFIT_ZAPYTANIA_S} s")
+    # Karta pierwszego trafienia — usługa podaje ją zaraz po liście wyników.
+    try:
+        _, wiersze, _ = silnik.szukaj(polaczenie, PROBY_SILNIKA[0], limit=1)
+        if wiersze and silnik.karta(polaczenie, wiersze[0]["id"]) is None:
+            zarzuty.append("silnik.karta: pierwsze trafienie nie ma karty")
+    except (sqlite3.Error, KeyError, TypeError, ValueError) as blad:
+        zarzuty.append(f"silnik.karta: {blad}")
+    polaczenie.close()
+    return zarzuty, czasy
+
+
 def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None) -> tuple[list[str], dict, bool]:
     """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
     zarzuty, liczby = [], {}
@@ -179,6 +235,10 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
         if nowa < stara * (1 - PROG_SPADKU):
             zarzuty.append(
                 f"{t}: {stara} → {nowa} (spadek ponad {int(PROG_SPADKU * 100)} %)")
+    for tabela, podloga in PODLOGI.items():
+        ile = liczby.get(tabela, {}).get("kandydat", -1)
+        if ile < podloga:
+            zarzuty.append(f"{tabela}: {ile} wierszy, podłoga {podloga}")
     return zarzuty, liczby, bez_zmian
 
 
@@ -204,6 +264,9 @@ def main() -> int:
     zarzuty += wpiecie(pol_k)
     zarzuty_w, czasy = wyswietlanie(pol_k)
     zarzuty += zarzuty_w
+    zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
+    zarzuty += zarzuty_s
+    czasy.update(czasy_s)
     zarzuty_p, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p
 

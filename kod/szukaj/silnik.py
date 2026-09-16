@@ -1,16 +1,45 @@
 """Silnik wyszukiwarki instytucji — dobór, ocena trafności i stronicowanie.
 
-Każde słowo zapytania jest osobnym kluczem i musi trafić w kartę. Klucze łączy
-się przedrostkowo, więc „sądy” trafia w „Sąd Rejonowy”, a „wrocław” w każdą
-instytucję z Wrocławia — niezależnie od przypadka i znaków diakrytycznych.
+Zapytanie rozkładamy na człony. Każdy człon dopasowujemy trzema torami, o
+malejącej pewności i malejącej wadze:
+
+    dokładnie   pełne słowo z `slowa_pelne` albo z pól dobranej karty  (×3)
+    rdzeniowo   klucz indeksu, czyli rdzeń obcięty do stałej długości  (×1)
+    przedrostkowo  krótszy przedrostek klucza, wyłącznie gdy dwa
+                   poprzednie tory nic nie dały                        (×0,3)
+
+Tor przedrostkowy nie schodzi poniżej czterech znaków: niżej przestaje
+odróżniać słowa i to on zamieniał „SR Warszawa” w wykaz urzędów skarbowych.
+
+Wagę pola mnożymy przez odwrotną częstość członu w korpusie, więc słowo
+obecne na kilkunastu tysiącach kart nie waży tyle, co nazwisko. Człony
+pospolite przestają zawężać dobór — dokładają tylko punkty.
+
+Skróty („SR”, „US”, „ZUS”, „skarbówka”, „ratusz”) czyta tabela `skroty`
+w bazie. Rozwinięcie nie zastępuje oryginału: staje się jego wariantem
+z premią, a karta trafia do wyniku, gdy pasuje do któregokolwiek wariantu.
+
+Połączenie z bazą jest osobne dla każdego wątku; żadna tabela tymczasowa nie
+jest współdzielona, więc równoległe żądania nie mieszają sobie wyników.
 """
 
+import contextlib
+import math
 import os
 import sqlite3
 import sys
+import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from normalizacja import bez_znakow, klucz, przedrostki, slowa  # noqa: E402
+from normalizacja import (  # noqa: E402
+    DLUGOSC_KLUCZA,
+    NAJKROTSZY_PRZEDROSTEK,
+    bez_znakow,
+    klucz,
+    przedrostki,
+    slowa,
+    zakres,
+)
 
 KOLUMNY_SKROTU = (
     "id",
@@ -27,107 +56,461 @@ KOLUMNY_SKROTU = (
     "email",
     "www",
 )
+KOLUMNY_DOBORU = (
+    "id",
+    "tree",
+    "nazwa",
+    "nazwa_norm",
+    "grupa",
+    "rodzaj",
+    "miejscowosc",
+    "miejscowosc_norm",
+    "wojewodztwo",
+    "powiat",
+    "ulica",
+)
+
 MAKS_LIMIT = 200
+MAKS_OFFSET = 10000
+SUFIT_KANDYDATOW = 20000
+SUFIT_DOKLADNYCH = 400
+PROG_POSPOLITOSCI = 0.30
+WAGA_POLA_SMIECIOWEGO = 2
+
+MNOZNIK_DOKLADNY = 3.0
+MNOZNIK_RDZENIA = 1.0
+MNOZNIK_PRZEDROSTKA = 0.3
+PREMIA_WARIANTU = 1.2
+
+PREMIA_POCZATEK_NAZWY = 14.0
+PREMIA_PELNA_NAZWA = 26.0
+PREMIA_KOMPLET_W_NAZWIE = 10.0
+WAGA_FTS = 12.0
+GLEBOKOSC_FTS = 300
+
+WAGI_POL_DOKLADNYCH = {"nazwa_norm": 9.0, "miejscowosc_norm": 7.0, "rodzaj": 5.0, "ulica": 4.0}
+
+FASETY = (("grupa", "grupy"), ("rodzaj", "rodzaje"), ("miejscowosc", "miejscowosci"))
+FILTRY = {
+    "tree": "tree",
+    "grupa": "grupa",
+    "rodzaj": "rodzaj",
+    "podgrupa": "podgrupa",
+    "wojewodztwo": "wojewodztwo",
+    "powiat": "powiat",
+    "miejscowosc": "miejscowosc_norm",
+}
+FILTRY_UPROSZCZONE = {"miejscowosc"}
+
+SKROTY_WBUDOWANE = (
+    ("sr", "sad rejonowy"),
+    ("so", "sad okregowy"),
+    ("sa", "sad apelacyjny"),
+    ("sn", "sad najwyzszy"),
+    ("nsa", "naczelny sad administracyjny"),
+    ("wsa", "wojewodzki sad administracyjny"),
+    ("sko", "samorzadowe kolegium odwolawcze"),
+    ("pr", "prokuratura rejonowa"),
+    ("po", "prokuratura okregowa"),
+    ("pk", "prokuratura krajowa"),
+    ("us", "urzad skarbowy"),
+    ("ias", "izba administracji skarbowej"),
+    ("kas", "krajowa administracja skarbowa"),
+    ("skarbowka", "urzad skarbowy"),
+    ("zus", "zaklad ubezpieczen spolecznych"),
+    ("krus", "kasa rolniczego ubezpieczenia spolecznego"),
+    ("nfz", "narodowy fundusz zdrowia"),
+    ("krs", "krajowy rejestr sadowy"),
+    ("krk", "krajowy rejestr karny"),
+    ("krrp", "krajowa rada radcow prawnych"),
+    ("pup", "powiatowy urzad pracy"),
+    ("wup", "wojewodzki urzad pracy"),
+    ("mops", "miejski osrodek pomocy spolecznej"),
+    ("gops", "gminny osrodek pomocy spolecznej"),
+    ("pcpr", "powiatowe centrum pomocy rodzinie"),
+    ("psp", "panstwowa straz pozarna"),
+    ("kpp", "komenda powiatowa policji"),
+    ("kmp", "komenda miejska policji"),
+    ("kwp", "komenda wojewodzka policji"),
+    ("pinb", "powiatowy inspektorat nadzoru budowlanego"),
+    ("wsse", "wojewodzka stacja sanitarno epidemiologiczna"),
+    ("psse", "powiatowa stacja sanitarno epidemiologiczna"),
+    ("arimr", "agencja restrukturyzacji i modernizacji rolnictwa"),
+    ("pip", "panstwowa inspekcja pracy"),
+    ("ipn", "instytut pamieci narodowej"),
+    ("usc", "urzad stanu cywilnego"),
+    ("um", "urzad miasta"),
+    ("ug", "urzad gminy"),
+    ("ratusz", "urzad miasta"),
+    ("ratusz", "urzad miejski"),
+    ("magistrat", "urzad miasta"),
+    ("sady", "sad"),
+)
+
+_zamek = threading.Lock()
+
+
+class Polaczenie:
+    """Uchwyt bazy: osobne połączenie SQLite w każdym wątku, wspólny słownik skrótów.
+
+    Dawny silnik trzymał jedno połączenie z `check_same_thread=False` i wspólną
+    tabelę tymczasową, którą czyścił przy każdym zapytaniu. Pod
+    `ThreadingHTTPServer` kończyło się to awariami i — groźniej — cudzymi
+    wynikami w odpowiedziach z kodem 200.
+    """
+
+    def __init__(self, sciezka):
+        self.sciezka = sciezka
+        self._lokalne = threading.local()
+        self._skroty = None
+        self._liczba_kart = None
+        self._dlugosc_klucza = None
+        self._idf = {}
+
+    def polaczenie(self):
+        baza = getattr(self._lokalne, "baza", None)
+        if baza is None:
+            baza = sqlite3.connect("file:%s?mode=ro" % self.sciezka, uri=True)
+            baza.row_factory = sqlite3.Row
+            baza.execute("PRAGMA cache_size = -65536")
+            baza.execute("PRAGMA mmap_size = 1073741824")
+            baza.execute("PRAGMA temp_store = MEMORY")
+            baza.execute("PRAGMA query_only = 1")
+            self._lokalne.baza = baza
+        return baza
+
+    def execute(self, zapytanie, parametry=()):
+        return self.polaczenie().execute(zapytanie, parametry)
+
+    def close(self):
+        baza = getattr(self._lokalne, "baza", None)
+        if baza is not None:
+            baza.close()
+            self._lokalne.baza = None
+
+    def liczba_kart(self):
+        if self._liczba_kart is None:
+            with _zamek:
+                self._liczba_kart = self.execute("SELECT COUNT(*) FROM karty").fetchone()[0] or 1
+        return self._liczba_kart
+
+    def dlugosc_klucza(self):
+        """Długość klucza faktycznie zbudowanego indeksu, nie ta z kodu.
+
+        Indeks bywa starszy od silnika. Gdy klucze mają sześć znaków, a silnik
+        liczyłby osiem, żadne dłuższe słowo nie trafiłoby w nic.
+        """
+        if self._dlugosc_klucza is None:
+            with _zamek:
+                zmierzona = self.execute("SELECT MAX(LENGTH(klucz)) FROM slowa").fetchone()[0]
+                self._dlugosc_klucza = int(zmierzona or DLUGOSC_KLUCZA)
+        return self._dlugosc_klucza
+
+    def skroty(self):
+        """Słownik skrótów z tabeli `skroty`; wbudowany zestaw, gdy tabeli brak."""
+        if self._skroty is None:
+            with _zamek:
+                pary = list(SKROTY_WBUDOWANE)
+                with contextlib.suppress(sqlite3.Error):
+                    pary = [
+                        (w[0], w[1])
+                        for w in self.execute(
+                            "SELECT skrot, rozwiniecie FROM skroty WHERE rozwiniecie <> ''"
+                        )
+                    ] or pary
+                slownik = {}
+                for skrot, rozwiniecie in pary:
+                    slownik.setdefault(bez_znakow(skrot), []).append(slowa(rozwiniecie))
+                self._skroty = slownik
+        return self._skroty
+
+    def idf(self, czlon, liczba_trafien):
+        """Odwrotna częstość członu, w przedziale (0; 1]."""
+        zapamietana = self._idf.get(czlon)
+        if zapamietana is None:
+            wszystkie = self.liczba_kart()
+            zapamietana = math.log((wszystkie + 1.0) / (liczba_trafien + 1.0)) / math.log(wszystkie + 1.0)
+            zapamietana = max(0.02, min(1.0, zapamietana))
+            self._idf[czlon] = zapamietana
+        return zapamietana
 
 
 def polacz(sciezka):
-    baza = sqlite3.connect("file:%s?mode=ro" % sciezka, uri=True, check_same_thread=False)
-    baza.row_factory = sqlite3.Row
-    return baza
+    return Polaczenie(sciezka)
 
 
-def _trafienia_slowa(baza, slowo):
-    kl = klucz(slowo)
+def _po_kluczu(baza, kl, dokladnie):
+    """Karty spod klucza indeksu: dokładnie albo zakresem przedrostkowym."""
+    if not kl:
+        return {}
+    if dokladnie:
+        wiersze = baza.execute(
+            "SELECT instytucja_id, waga FROM slowa WHERE klucz = ?", (kl,)
+        )
+    else:
+        granice = zakres(kl)
+        if granice is None:
+            return {}
+        wiersze = baza.execute(
+            "SELECT instytucja_id, MAX(waga) FROM slowa WHERE klucz >= ? AND klucz < ? GROUP BY instytucja_id",
+            granice,
+        )
     wynik = {}
-    zakres = baza.execute(
-        "SELECT instytucja_id, MAX(waga) FROM slowa WHERE klucz >= ? AND klucz < ? GROUP BY instytucja_id",
-        (kl, kl[:-1] + chr(ord(kl[-1]) + 1) if kl else "￿"),
-    )
-    for ident, waga in zakres:
-        wynik[ident] = max(wynik.get(ident, 0), waga)
-    krotsze = przedrostki(kl)
-    if krotsze:
-        znaki = ",".join("?" * len(krotsze))
-        for ident, waga in baza.execute(
-            "SELECT instytucja_id, MAX(waga) FROM slowa WHERE klucz IN (%s) GROUP BY instytucja_id" % znaki,
-            krotsze,
-        ):
-            wynik[ident] = max(wynik.get(ident, 0), waga)
+    for ident, waga in wiersze:
+        if waga > wynik.get(ident, 0):
+            wynik[ident] = waga
     return wynik
 
 
-def szukaj(baza, zapytanie, tree=None, grupa=None, miejscowosc=None, limit=25, offset=0):
-    """Zwraca (liczba_wszystkich, wiersze, fasety) dla zapytania słownego."""
-    limit = max(1, min(int(limit or 25), MAKS_LIMIT))
-    offset = max(0, int(offset or 0))
-    czlony = [s for s in slowa(zapytanie) if len(s) >= 2]
+def _po_pelnym(baza, slowo):
+    """Karty, na których pada dokładnie to słowo — bez skracania rdzenia."""
+    return {
+        w[0]: 1
+        for w in baza.execute("SELECT instytucja_id FROM slowa_pelne WHERE slowo = ?", (slowo,))
+    }
 
-    if czlony:
-        oceny = None
-        for slowo in czlony:
-            trafienia = _trafienia_slowa(baza, slowo)
-            if oceny is None:
-                oceny = trafienia
-            else:
-                oceny = {
-                    ident: oceny[ident] + waga
-                    for ident, waga in trafienia.items()
-                    if ident in oceny
-                }
-            if not oceny:
+
+def _dopasuj_slowo(baza, slowo):
+    """Trzy tory dopasowania jednego słowa. Zwraca (punkty kart, najwyższa waga pola)."""
+    dlugosc = baza.dlugosc_klucza()
+    kl = klucz(slowo, dlugosc)
+    punkty = {}
+    najwyzsza = 0
+
+    def dodaj(trafienia, mnoznik):
+        wierzch = 0
+        for ident, waga in trafienia.items():
+            ocena = waga * mnoznik
+            if ocena > punkty.get(ident, 0.0):
+                punkty[ident] = ocena
+            wierzch = max(wierzch, waga)
+        return wierzch
+
+    dokladnie = len(kl) < NAJKROTSZY_PRZEDROSTEK or len(kl) >= dlugosc
+    najwyzsza = max(najwyzsza, dodaj(_po_kluczu(baza, kl, dokladnie), MNOZNIK_RDZENIA))
+
+    for ident in _po_pelnym(baza, slowo):
+        punkty[ident] = max(punkty.get(ident, 0.0), 8 * MNOZNIK_DOKLADNY)
+        najwyzsza = max(najwyzsza, 8)
+
+    if not punkty:
+        for przedrostek in przedrostki(kl):
+            krotsze = _po_kluczu(baza, przedrostek, dokladnie=False)
+            if krotsze:
+                najwyzsza = max(najwyzsza, dodaj(krotsze, MNOZNIK_PRZEDROSTKA))
                 break
-        oceny = oceny or {}
-    else:
-        oceny = None
+    return punkty, najwyzsza
 
+
+class Czlon:
+    """Jeden człon zapytania wraz z wariantami rozwinięcia skrótu."""
+
+    def __init__(self, tekst):
+        self.tekst = tekst
+        self.karty = {}
+        self.najwyzsza_waga = 0
+        self.pospolity = False
+        self.smieciowy = False
+
+    def dolicz(self, karty, wspolczynnik):
+        for ident, punkty in karty.items():
+            self.karty[ident] = self.karty.get(ident, 0.0) + punkty * wspolczynnik
+
+
+def _zloz_czlon(baza, tekst, skroty):
+    czlon = Czlon(tekst)
+    warianty = [([tekst], 1.0)]
+    for rozwiniecie in skroty.get(tekst, []):
+        if rozwiniecie and rozwiniecie != [tekst]:
+            warianty.append((rozwiniecie, PREMIA_WARIANTU))
+
+    for skladniki, premia in warianty:
+        czesciowe = None
+        for slowo in skladniki:
+            punkty, najwyzsza = _dopasuj_slowo(baza, slowo)
+            czlon.najwyzsza_waga = max(czlon.najwyzsza_waga, najwyzsza)
+            if czesciowe is None:
+                czesciowe = punkty
+            else:
+                czesciowe = {i: czesciowe[i] + p for i, p in punkty.items() if i in czesciowe}
+            if not czesciowe:
+                break
+        if czesciowe:
+            czlon.dolicz(czesciowe, premia / max(1, len(skladniki)))
+    return czlon
+
+
+def _oceny_zapytania(baza, zapytanie):
+    """Zwraca słownik karta → ocena wstępna albo None, gdy zapytanie puste."""
+    czlony_tekstu = [s for s in slowa(zapytanie) if len(s) >= 2]
+    if not czlony_tekstu:
+        return None, []
+
+    skroty = baza.skroty()
+    wszystkie = baza.liczba_kart()
+    czlony = [_zloz_czlon(baza, tekst, skroty) for tekst in czlony_tekstu]
+    for czlon in czlony:
+        czlon.pospolity = len(czlon.karty) > wszystkie * PROG_POSPOLITOSCI
+        # Człon pospolity, który pada wyłącznie w polu `tekst` albo w adresie,
+        # to resztka indeksu — `https`, `www`, `com`, prefiks telefoniczny `48`.
+        czlon.smieciowy = czlon.pospolity and czlon.najwyzsza_waga <= WAGA_POLA_SMIECIOWEGO
+    if all(c.smieciowy for c in czlony if c.karty) and any(c.karty for c in czlony):
+        return {}, czlony_tekstu
+    czlony = [c for c in czlony if not c.smieciowy]
+    if not czlony:
+        return {}, czlony_tekstu
+
+    zawezajace = [c for c in czlony if c.karty and not c.pospolity]
+    if not zawezajace:
+        zawezajace = [c for c in czlony if c.karty]
+    if not zawezajace:
+        return {}, czlony_tekstu
+
+    zbior = None
+    for czlon in sorted(zawezajace, key=lambda c: len(c.karty)):
+        zbior = set(czlon.karty) if zbior is None else (zbior & set(czlon.karty))
+        if not zbior:
+            break
+    if not zbior:
+        # Literówka albo człon spoza zasobu: schodzimy do najliczniejszego
+        # podzbioru, zamiast oddawać pustkę.
+        licznik = {}
+        for czlon in zawezajace:
+            for ident in czlon.karty:
+                licznik[ident] = licznik.get(ident, 0) + 1
+        if not licznik:
+            return _po_fts(baza, " AND ".join('"%s"*' % c for c in czlony_tekstu)), czlony_tekstu
+        najlepsze = max(licznik.values())
+        if najlepsze < 2 and len(zawezajace) > 1:
+            return {}, czlony_tekstu
+        zbior = {i for i, n in licznik.items() if n == najlepsze}
+
+    if len(zbior) > SUFIT_KANDYDATOW:
+        zbior = set(sorted(zbior, key=lambda i: -sum(c.karty.get(i, 0) for c in czlony))[:SUFIT_KANDYDATOW])
+
+    oceny = dict.fromkeys(zbior, 0.0)
+    for czlon in czlony:
+        waga_czlonu = baza.idf(czlon.tekst, len(czlon.karty) or wszystkie)
+        for ident in zbior:
+            punkty = czlon.karty.get(ident)
+            if punkty:
+                oceny[ident] += punkty * waga_czlonu
+    return oceny, czlony_tekstu
+
+
+def _oceny_frazy(baza, fraza):
+    """Dobór po frazie w podanej kolejności — wyłącznie torem pełnotekstowym."""
+    czlony = [s for s in slowa(fraza) if len(s) >= 2]
+    if not czlony:
+        return None, []
+    return _po_fts(baza, '"%s"' % " ".join(czlony), SUFIT_DOKLADNYCH), czlony
+
+
+def _wiersze_doboru(baza, identyfikatory):
+    wynik = {}
+    kolumny = ", ".join(KOLUMNY_DOBORU)
+    lista = list(identyfikatory)
+    for poczatek in range(0, len(lista), 900):
+        partia = lista[poczatek : poczatek + 900]
+        znaki = ",".join("?" * len(partia))
+        for wiersz in baza.execute(
+            "SELECT %s FROM karty WHERE id IN (%s)" % (kolumny, znaki), partia
+        ):
+            wynik[wiersz["id"]] = wiersz
+    return wynik
+
+
+def _premie_dokladne(wiersz, czlony, oczekiwana_nazwa):
+    """Premia za dosłowne wystąpienie członów w polach samej karty."""
+    punkty = 0.0
+    nazwa_norm = wiersz["nazwa_norm"] or ""
+    slowa_nazwy = set(slowa(nazwa_norm))
+    slowa_pol = [(waga, set(slowa(wiersz[pole] or ""))) for pole, waga in WAGI_POL_DOKLADNYCH.items()]
+    trafione_w_nazwie = 0
+    for czlon in czlony:
+        for waga, zbior in slowa_pol:
+            if czlon in zbior:
+                punkty += waga
+        if czlon in slowa_nazwy:
+            trafione_w_nazwie += 1
+    if trafione_w_nazwie == len(czlony):
+        punkty += PREMIA_KOMPLET_W_NAZWIE
+    if nazwa_norm.startswith(czlony[0]):
+        punkty += PREMIA_POCZATEK_NAZWY
+    if nazwa_norm == oczekiwana_nazwa:
+        punkty += PREMIA_PELNA_NAZWA
+    return punkty
+
+
+def _po_fts(baza, wyrazenie, glebokosc=GLEBOKOSC_FTS):
+    """Karty z indeksu pełnotekstowego, w porządku BM25.
+
+    `karty_szukaj` był zbudowany i nigdy nieodpytywany. Umie to, czego indeks
+    słowny nie umie: dopasować frazę w podanej kolejności. Silnik sięga po
+    niego w dwóch miejscach — przy zapytaniu ujętym w cudzysłów i wtedy, gdy
+    tor słowny nie dobrał niczego.
+    """
+    try:
+        wiersze = baza.execute(
+            "SELECT rowid FROM karty_szukaj WHERE karty_szukaj MATCH ? "
+            "ORDER BY bm25(karty_szukaj, 10.0, 6.0, 4.0, 3.0, 1.0) LIMIT ?",
+            (wyrazenie, glebokosc),
+        ).fetchall()
+    except sqlite3.Error:
+        return {}
+    return {w[0]: WAGA_FTS / (1.0 + miejsce / 12.0) for miejsce, w in enumerate(wiersze, 1)}
+
+
+def _fraza_w_cudzyslowie(zapytanie):
+    """Zapytanie ujęte w cudzysłów w całości — żądanie dopasowania frazy."""
+    oczyszczone = (zapytanie or "").strip()
+    if len(oczyszczone) > 2 and oczyszczone[0] in '"„' and oczyszczone[-1] in '"”':
+        return oczyszczone[1:-1].strip()
+    return ""
+
+
+def _spelnia(wiersz, filtry):
+    for nazwa, wartosc in filtry.items():
+        if (wiersz[FILTRY[nazwa]] or "") != wartosc:
+            return False
+    return True
+
+
+def _fasety_z_wierszy(wiersze):
+    fasety = {}
+    for pole, nazwa in FASETY:
+        licznik = {}
+        for wiersz in wiersze:
+            wartosc = wiersz[pole]
+            if wartosc:
+                licznik[wartosc] = licznik.get(wartosc, 0) + 1
+        fasety[nazwa] = [
+            {"wartosc": w, "liczba": n}
+            for w, n in sorted(licznik.items(), key=lambda p: (-p[1], p[0]))[:20]
+        ]
+    return fasety
+
+
+def _przegladaj(baza, filtry, limit, offset):
+    """Ścieżka bez zapytania słownego — wykaz wedle filtrów."""
     warunki = []
     parametry = []
-    if tree:
-        warunki.append("tree = ?")
-        parametry.append(tree)
-    if grupa:
-        warunki.append("grupa = ?")
-        parametry.append(grupa)
-    if miejscowosc:
-        warunki.append("miejscowosc_norm = ?")
-        parametry.append(bez_znakow(miejscowosc))
-
-    if oceny is not None:
-        if not oceny:
-            return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
-        identyfikatory = list(oceny)
-        baza.execute("CREATE TEMP TABLE IF NOT EXISTS trafienia (id INTEGER PRIMARY KEY, ocena INTEGER)")
-        baza.execute("DELETE FROM trafienia")
-        baza.executemany("INSERT INTO trafienia VALUES (?,?)", oceny.items())
-        baza.execute(
-            """
-            UPDATE trafienia SET ocena = ocena + 5
-             WHERE id IN (SELECT id FROM karty WHERE nazwa_norm LIKE ? || '%')
-            """,
-            (czlony[0],),
-        )
-        zrodlo = "karty JOIN trafienia ON trafienia.id = karty.id"
-        porzadek = "trafienia.ocena DESC, LENGTH(karty.nazwa), karty.nazwa"
-        del identyfikatory
-    else:
-        zrodlo = "karty"
-        porzadek = "karty.rodzaj, karty.nazwa"
-
+    for nazwa, wartosc in filtry.items():
+        warunki.append("%s = ?" % FILTRY[nazwa])
+        parametry.append(wartosc)
     gdzie = (" WHERE " + " AND ".join(warunki)) if warunki else ""
-    ile = baza.execute("SELECT COUNT(*) FROM %s%s" % (zrodlo, gdzie), parametry).fetchone()[0]
+    ile = baza.execute("SELECT COUNT(*) FROM karty" + gdzie, parametry).fetchone()[0]
     wiersze = baza.execute(
-        "SELECT %s FROM %s%s ORDER BY %s LIMIT ? OFFSET ?"
-        % (", ".join("karty." + k for k in KOLUMNY_SKROTU), zrodlo, gdzie, porzadek),
+        "SELECT %s FROM karty%s ORDER BY rodzaj, nazwa LIMIT ? OFFSET ?"
+        % (", ".join(KOLUMNY_SKROTU), gdzie),
         parametry + [limit, offset],
     ).fetchall()
-
     fasety = {}
-    for pole, nazwa in (("grupa", "grupy"), ("rodzaj", "rodzaje"), ("miejscowosc", "miejscowosci")):
+    for pole, nazwa in FASETY:
         fasety[nazwa] = [
             {"wartosc": w[0], "liczba": w[1]}
             for w in baza.execute(
-                "SELECT karty.%s, COUNT(*) FROM %s%s GROUP BY 1 ORDER BY 2 DESC LIMIT 20"
-                % (pole, zrodlo, gdzie),
+                "SELECT %s, COUNT(*) FROM karty%s GROUP BY 1 ORDER BY 2 DESC LIMIT 20" % (pole, gdzie),
                 parametry,
             )
             if w[0]
@@ -135,21 +518,124 @@ def szukaj(baza, zapytanie, tree=None, grupa=None, miejscowosc=None, limit=25, o
     return ile, [dict(w) for w in wiersze], fasety
 
 
+def szukaj(baza, zapytanie, limit=25, offset=0, **filtry):
+    """Zwraca (liczba_wszystkich, wiersze, fasety) dla zapytania słownego.
+
+    Filtry: tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat, miejscowosc.
+    Nieznana nazwa filtru kończy się `ValueError` — parametr nie może ginąć
+    po cichu, jak działo się z `wojewodztwo`.
+    """
+    limit = max(1, min(int(limit or 25), MAKS_LIMIT))
+    offset = max(0, min(int(offset or 0), MAKS_OFFSET))
+
+    czynne = {}
+    for nazwa, wartosc in filtry.items():
+        if nazwa not in FILTRY:
+            raise ValueError("nieznany parametr filtru: %s" % nazwa)
+        if wartosc in (None, ""):
+            continue
+        czynne[nazwa] = bez_znakow(wartosc) if nazwa in FILTRY_UPROSZCZONE else wartosc
+
+    fraza = _fraza_w_cudzyslowie(zapytanie)
+    if fraza:
+        oceny, czlony = _oceny_frazy(baza, fraza)
+    else:
+        oceny, czlony = _oceny_zapytania(baza, zapytanie)
+    if oceny is None:
+        return _przegladaj(baza, czynne, limit, offset)
+    if not oceny:
+        return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
+
+    wiersze = _wiersze_doboru(baza, oceny)
+    pasujace = [wiersze[i] for i in oceny if i in wiersze and _spelnia(wiersze[i], czynne)]
+    if not pasujace:
+        return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
+
+    pasujace.sort(key=lambda w: -oceny[w["id"]])
+    oczekiwana_nazwa = " ".join(czlony)
+    koncowe = dict(oceny)
+    for wiersz in pasujace[:SUFIT_DOKLADNYCH]:
+        koncowe[wiersz["id"]] += _premie_dokladne(wiersz, czlony, oczekiwana_nazwa)
+
+    pasujace.sort(key=lambda w: (-koncowe[w["id"]], len(w["nazwa"] or ""), w["nazwa"] or ""))
+    widoczne = pasujace[offset : offset + limit]
+    identyfikatory = [w["id"] for w in widoczne]
+    pelne = _wiersze_pelne(baza, identyfikatory)
+    return len(pasujace), [pelne[i] for i in identyfikatory if i in pelne], _fasety_z_wierszy(pasujace)
+
+
+def _wiersze_pelne(baza, identyfikatory):
+    if not identyfikatory:
+        return {}
+    znaki = ",".join("?" * len(identyfikatory))
+    return {
+        w["id"]: dict(w)
+        for w in baza.execute(
+            "SELECT %s FROM karty WHERE id IN (%s)" % (", ".join(KOLUMNY_SKROTU), znaki),
+            list(identyfikatory),
+        )
+    }
+
+
 def podpowiedzi(baza, zapytanie, limit=10):
+    """Podpowiedzi nazw: przedrostek ostatniego członu, uporządkowany trafnością.
+
+    Dawny porządek po długości nazwy stawiał na czele „BondSpot S.A.”, bo była
+    najkrótsza. Teraz liczy się, czy słowo zaczyna nazwę, jak rzadkie jest
+    w korpusie i czy wcześniejsze człony zapytania też pasują.
+    """
+    limit = max(1, min(int(limit or 10), 50))
     czlony = slowa(zapytanie)
     if not czlony:
         return []
     ostatnie = czlony[-1]
-    wiersze = baza.execute(
-        """
-        SELECT karty.nazwa, karty.miejscowosc, karty.rodzaj, karty.id
-        FROM slowa_pelne JOIN karty ON karty.id = slowa_pelne.instytucja_id
-        WHERE slowa_pelne.slowo >= ? AND slowa_pelne.slowo < ?
-        GROUP BY karty.id ORDER BY LENGTH(karty.nazwa) LIMIT ?
-        """,
-        (ostatnie, ostatnie[:-1] + chr(ord(ostatnie[-1]) + 1), int(limit)),
-    )
-    return [dict(w) for w in wiersze]
+    granice = zakres(ostatnie)
+    if granice is None:
+        return []
+
+    kandydaci = [
+        w[0]
+        for w in baza.execute(
+            "SELECT DISTINCT instytucja_id FROM slowa_pelne WHERE slowo >= ? AND slowo < ? LIMIT ?",
+            (granice[0], granice[1], 4000),
+        )
+    ]
+    if not kandydaci:
+        return []
+
+    poprzednie = czlony[:-1]
+    wiersze = _wiersze_doboru(baza, kandydaci)
+    oceny = {}
+    for ident, wiersz in wiersze.items():
+        nazwa_norm = wiersz["nazwa_norm"] or ""
+        slowa_nazwy = slowa(nazwa_norm)
+        punkty = 0.0
+        if nazwa_norm.startswith(ostatnie):
+            punkty += 12.0
+        if any(s.startswith(ostatnie) for s in slowa_nazwy):
+            punkty += 6.0
+        if (wiersz["miejscowosc_norm"] or "").startswith(ostatnie):
+            punkty += 4.0
+        for czlon in poprzednie:
+            if czlon in slowa_nazwy:
+                punkty += 8.0
+            elif czlon in slowa(wiersz["miejscowosc_norm"] or ""):
+                punkty += 6.0
+            else:
+                punkty -= 6.0
+        oceny[ident] = punkty
+    najlepsze = sorted(
+        oceny, key=lambda i: (-oceny[i], len(wiersze[i]["nazwa"] or ""), wiersze[i]["nazwa"] or "")
+    )[:limit]
+    return [
+        {
+            "nazwa": wiersze[i]["nazwa"],
+            "miejscowosc": wiersze[i]["miejscowosc"],
+            "rodzaj": wiersze[i]["rodzaj"],
+            "id": i,
+        }
+        for i in najlepsze
+    ]
 
 
 def karta(baza, ident):
@@ -229,7 +715,7 @@ def katalog(baza):
 
 def stan(baza):
     liczby = {
-        "karty": baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0],
+        "karty": baza.liczba_kart(),
         "komorki": baza.execute("SELECT COUNT(*) FROM komorki").fetchone()[0],
         "powiazania": baza.execute("SELECT COUNT(*) FROM powiazania").fetchone()[0],
         "rodzaje": baza.execute("SELECT COUNT(*) FROM katalog").fetchone()[0],
@@ -238,6 +724,7 @@ def stan(baza):
         "osoby": baza.execute("SELECT COUNT(*) FROM osoby").fetchone()[0],
         "kierownictwo": baza.execute("SELECT COUNT(*) FROM osoby WHERE kieruje = 1").fetchone()[0],
         "obszary_wlasciwosci": baza.execute("SELECT COUNT(*) FROM wlasciwosc").fetchone()[0],
+        "dlugosc_klucza_indeksu": baza.dlugosc_klucza(),
     }
     liczby["grupy"] = [
         {"grupa": w[0], "liczba": w[1]}
