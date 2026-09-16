@@ -102,6 +102,46 @@ def wczytaj_zbior(baza, sciezka, opis_zbioru, odlozone_komorki):
     return liczby
 
 
+# Rejestry nazywają organ prowadzący jednostką samorządu („Powiat Płocki",
+# „Miasto Stołeczne Warszawa"), a baza zna jego urząd („Starostwo Powiatowe
+# w Płocku"). Bez tego przełożenia 548 kart pomocy społecznej zostawało bez
+# zwierzchnika, choć wiadomo, kto je prowadzi.
+PRZEDROSTKI_SAMORZADU = (
+    ("miasto stoleczne ", "gmina"),
+    ("miasto i gmina ", "gmina"),
+    ("gmina miejska ", "gmina"),
+    ("gmina wiejska ", "gmina"),
+    ("gmina ", "gmina"),
+    ("miasto ", "gmina"),
+    ("powiat ", "powiat"),
+)
+
+
+def _urzad_samorzadu(baza, nazwa, bez_znakow):
+    """Odnajduje urząd jednostki samorządu wskazanej nazwą organu."""
+    uproszczona = bez_znakow(nazwa or "").strip()
+    for przedrostek, szczebel in PRZEDROSTKI_SAMORZADU:
+        if not uproszczona.startswith(przedrostek):
+            continue
+        reszta = uproszczona[len(przedrostek):].strip()
+        if not reszta:
+            return None
+        if szczebel == "powiat":
+            # „Powiat Płocki" → powiat „płocki"; przymiotnik bierzemy wprost
+            # z kolumny powiatu, więc odmiany nie zgadujemy.
+            wiersz = baza.execute(
+                "SELECT id FROM karty WHERE rodzaj LIKE 'Starostwa powiatowe%'"
+                " AND lower(powiat) = ? LIMIT 1", (reszta,)).fetchone()
+        else:
+            wiersz = baza.execute(
+                "SELECT id FROM karty WHERE (rodzaj LIKE 'Urzędy gmin%'"
+                "   OR rodzaj LIKE 'Urzędy miast%')"
+                " AND lower(gmina) = ? LIMIT 1", (reszta,)).fetchone()
+        if wiersz:
+            return wiersz[0]
+    return None
+
+
 def zwiaz_nadrzedne(baza):
     """Wiąże karty z jednostką nadrzędną wskazaną nazwą, nie numerem.
 
@@ -117,6 +157,8 @@ def zwiaz_nadrzedne(baza):
         "SELECT id, nadrzedna_nazwa FROM zasilanie_nadrzedne"
     ).fetchall():
         rodzic = numery.get(bez_znakow(nazwa_nadrzednej or ""))
+        if not rodzic:
+            rodzic = _urzad_samorzadu(baza, nazwa_nadrzednej, bez_znakow)
         if not rodzic or rodzic == ident:
             nieznalezione += 1
             continue

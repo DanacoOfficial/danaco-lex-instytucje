@@ -11,16 +11,18 @@ i dopasowanie po niej podstawiałoby dane pod niewłaściwą jednostkę.
 """
 
 import argparse
+import contextlib
 import glob
 import json
 import os
 import sqlite3
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scalanie"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
 from normalizacja import bez_znakow  # noqa: E402
-from scal_bazy import klucz_nazwy, rozbierz_skrzynki, zindeksuj  # noqa: E402
+from scal_bazy import klucz_nazwy, rozbierz_skrzynki, wersja_regul, zindeksuj  # noqa: E402
 
 POLA_ODSWIEZANE = (
     "ulica",
@@ -205,6 +207,21 @@ def odswiez_kierownictwo(baza, katalog_zrodel, dziennik):
     return zmienionych, dolozonych
 
 
+def _sklad(baza):
+    """Znamię składu bazy: liczba kart, komórek i przynależności katalogowych.
+
+    Tabeli przynależności nie ma w bazach starszego pokolenia, a bieg kwartalny
+    musi działać i na nich — brak tabeli liczy się jako zero, nie jako awaria.
+    """
+    znamie = []
+    for tabela in ("karty", "komorki", "karty_katalog"):
+        try:
+            znamie.append(baza.execute("SELECT COUNT(*) FROM %s" % tabela).fetchone()[0])
+        except sqlite3.DatabaseError:
+            znamie.append(0)
+    return tuple(znamie)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--baza", required=True, help="baza kandydująca — kopia produkcyjnej")
@@ -217,6 +234,10 @@ def main():
     argumenty = parser.parse_args()
 
     baza = sqlite3.connect(argumenty.baza)
+    # Wymaganie Operatora, od którego nie ma odstępstwa: bieg kwartalny zmienia
+    # treść pól, a nigdy składu kart. Liczymy stan przed i po, żeby złamanie tej
+    # zasady zatrzymało bieg tutaj, a nie dopiero na bramce wejścia.
+    sklad_przed = _sklad(baza)
     dziennik = []
     kart, pominietych = odswiez_karty(baza, argumenty.zrodla, dziennik)
     obsady, nowych_osob = odswiez_kierownictwo(baza, argumenty.kierownictwo, dziennik)
@@ -230,6 +251,25 @@ def main():
         # zwykłe DELETE go nie czyści — czyści go polecenie 'delete-all'.
         baza.execute("INSERT INTO karty_szukaj(karty_szukaj) VALUES ('delete-all')")
         wpisy_indeksu = zindeksuj(baza)
+    sklad_po = _sklad(baza)
+    if sklad_po != sklad_przed:
+        baza.rollback()
+        baza.close()
+        raise SystemExit(
+            "bieg zmienił skład bazy, a zmieniać go nie ma prawa: %s → %s"
+            % (sklad_przed, sklad_po))
+
+    if dziennik:
+        # Znamię reguł indeksowania i data stanu idą razem z przebudową indeksu.
+        # Baza odświeżona nowymi regułami, a ostemplowana starym znamieniem,
+        # wstawałaby na produkcji i po cichu wyszukiwała gorzej.
+        with contextlib.suppress(sqlite3.DatabaseError):
+            baza.execute(
+                "INSERT OR REPLACE INTO metryka VALUES ('indeks_wersja', ?)",
+                (wersja_regul(),))
+            baza.execute(
+                "INSERT OR REPLACE INTO metryka VALUES ('stan_na', ?)",
+                (time.strftime("%Y-%m-%d"),))
     baza.commit()
     baza.close()
 

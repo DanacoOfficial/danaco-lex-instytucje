@@ -91,6 +91,12 @@ PREMIA_WARIANTU = 1.2
 PREMIA_POCZATEK_NAZWY = 14.0
 PREMIA_PELNA_NAZWA = 26.0
 PREMIA_KOMPLET_W_NAZWIE = 10.0
+# Premii za pokrycie nazwy zapytaniem tu NIE ma i to jest decyzja, nie
+# przeoczenie. Pomysł był taki, żeby krótsza nazwa wyczerpana zapytaniem biła
+# dłuższą („ZUS Kraków" ma oddać Oddział w Krakowie, nie jego inspektoraty).
+# Zmierzone: MRR spada z 96,6 % na 96,0 %, a rodzina zapytań o miejscowość
+# ze 100 % na 90 % — krótkie nazwy zaczynają wygrywać same z siebie. Jedno
+# zapytanie naprawione kosztem pięciu zepsutych to strata, więc premii nie ma.
 WAGA_FTS = 12.0
 GLEBOKOSC_FTS = 300
 

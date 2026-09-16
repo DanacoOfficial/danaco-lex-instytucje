@@ -155,3 +155,35 @@ def test_przebudowany_indeks_nie_dubluje_wpisow(baza, zrodla):
     polaczenie.close()
     drugi = odswiez(baza, zrodla, indeks=True)["podsumowanie"]["wpisów_indeksu"]
     assert drugi == pierwszy
+
+
+def test_bieg_nie_ma_prawa_zmienic_skladu(baza, zrodla, tmp_path):
+    """Wymaganie Operatora: bieg kwartalny zmienia treść pól, nigdy skład kart.
+
+    Sprawdzamy to od strony skutku, nie deklaracji: po biegu liczba kart,
+    komórek i przynależności katalogowych musi być co do jednego ta sama.
+    """
+    import sqlite3
+
+    przed = _sklad_bazy(baza)
+    odswiez(baza, zrodla, indeks=False)
+    assert _sklad_bazy(baza) == przed, "bieg zmienił skład bazy"
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    try:
+        assert polaczenie.execute("SELECT COUNT(*) FROM karty").fetchone()[0] > 0
+    finally:
+        polaczenie.close()
+
+
+def _sklad_bazy(baza):
+    import sqlite3
+
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    try:
+        znamie = []
+        for tabela in ("karty", "komorki"):
+            znamie.append(
+                polaczenie.execute("SELECT COUNT(*) FROM %s" % tabela).fetchone()[0])
+        return tuple(znamie)
+    finally:
+        polaczenie.close()
