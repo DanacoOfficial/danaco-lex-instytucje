@@ -24,7 +24,7 @@ import urllib.request
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[2]
-ZRODLA = KORZEN / "robocza" / "zrodla" / "2026-09-14-wykazy" / "zrodla.tsv"
+ZRODLA = KORZEN / "kod" / "aktualizacja" / "zrodla.tsv"
 API = "https://api.dane.gov.pl/1.4/datasets/{}/resources?sort=-created&per_page=20"
 LIMIT_S = 20
 DATA = re.compile(r"\d{4}-\d{2}-\d{2}")

@@ -21,15 +21,14 @@ jest wysyłane.
 | `kod/podglad/` | budowa podglądu do klikania | tak |
 | `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
-| `kod/kontrola/` | kontrola podglądu, pokrycie pól, stan sekcji | tak |
+| `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
 | `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu | tak |
-| `kod/zastane/` | odtworzenie warstwy zastanej od zera — poza biegiem kwartalnym | tak |
 | `kod/aktualizacja/` | bieg cotygodniowy, test, synchronizacja, cofanie | tak |
 | `dokumentacja/` | opis pakietu, metryka, umowa sekcji, zasady składania | tak |
 | `robocza/zrodla/` | materiał źródłowy, katalog na dzień pobrania | tak (Git LFS) |
+| `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
 | `wytwor/szukaj/` | warstwa katalogowa, wykazy TSV, raporty kontrolne | nie — odtwarzalne |
 | `wytwor/scalona/` | baza scalona i kontrola scalenia | nie — odtwarzalna |
-| `robocza/etapy/` | wyjście dziewięciu sekcji weryfikacji S1–S9 | tak (Git LFS) |
 | `robocza/zaniechane/` | pokolenia, do których nie sięga żadne narzędzie | tak |
 | `wytwor/baza/` | TSV, SQLite, dziennik zmian, kontrola pokrycia | nie — odtwarzalne |
 | `wytwor/podglad/` | podgląd HTML do klikania | nie — odtwarzalny |
@@ -74,15 +73,6 @@ kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
 
 ## Jak odtworzyć wytwór
 
-```
-cd /danaco/projekty/danaco-lex-instytucje
-robocza/etapy/S9/zbuduj_s9.sh
-python3 kod/zastane/scal_sekcje.py           --wykazy robocza/zrodla/2026-09-14-wykazy --sekcje robocza/etapy --wyjscie wytwor/baza
-python3 kod/zastane/zbuduj_repozytorium.py   --wykazy wytwor/baza --zawody robocza/zrodla/2026-09-14-uzupelnienia --wyjscie wytwor/podglad-zastany
-python3 kod/zastane/sprawdz_repozytorium.py  --repo wytwor/podglad-zastany   # kod 0 = gotowe
-python3 kod/zastane/zbuduj_sqlite.py         --baza wytwor/baza --zawody robocza/zrodla/2026-09-14-uzupelnienia --plik wytwor/baza/instytucje.db
-python3 kod/zastane/kontrola_bazy.py         --przed robocza/zrodla/2026-09-14-wykazy --po wytwor/baza --raport wytwor/baza/KONTROLA-BAZY.md
-```
 
 ## Produkcja i automatyka
 

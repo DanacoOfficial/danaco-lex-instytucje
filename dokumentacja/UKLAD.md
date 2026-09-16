@@ -33,7 +33,6 @@ w przedsionku, tam przechodzi test, i dopiero zielony werdykt otwiera podmianę.
 | Katalog | Zawartość |
 |---|---|
 | `zrodla/<dzień>-<zbiór>/` | to, co pobrano od wydawcy danego dnia; katalog na dzień pobrania |
-| `etapy/S1…S9/` | wyjście dziewięciu sekcji weryfikacji warstwy zastanej |
 
 Materiał źródłowy idzie przez Git LFS i **nigdy nie jest nadpisywany** — nowe
 pobranie zakłada nowy katalog z nową datą. Dzięki temu każdy wytwór da się
@@ -72,7 +71,6 @@ Poza repozytorium (`.gitignore`), bo powstaje jednym poleceniem:
 | `podglad/` | budowa podglądu do klikania |
 | `kontrola/` | kontrole wytworu — indeks, pokrycie, scalenie |
 | `aktualizacja/` | bieg kwartalny, przedsionek, wejście na produkcję, cofanie |
-| `zastane/` | odtworzenie warstwy zastanej od zera; poza biegiem kwartalnym |
 
 ## Standard przedsionka
 
