@@ -53,7 +53,11 @@ def _wytnij(tekst, poczatek, koniec):
 
 
 def _wykaz(fragment, numeracja, nazwa, zakonczenie):
-    wzorzec = re.compile(r"%s\s*(%s.*?)\s+%s" % (numeracja, nazwa, zakonczenie))
+    # Odstęp po rodzaju organu jest wymagany, bo nazwa własna bywa zbudowana
+    # z tego samego słowa co zakończenie wykazu: „Prokuraturę Rejonową dla
+    # Wrocławia-Fabryczna we Wrocławiu dla części miasta…". Bez niego wzorzec
+    # kończyłby nazwę na pierwszym „dla" i zwracał sam rodzaj organu.
+    wzorzec = re.compile(r"%s\s*(%s\s+.*?)\s+%s" % (numeracja, nazwa, zakonczenie))
     return {re.sub(r"\s+", " ", x).strip() for x in wzorzec.findall(fragment)}
 
 

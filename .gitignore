@@ -31,3 +31,7 @@ robocza/zrodla/**/*.gotowe
 
 # Katalog zleceń trybu ciągłej pracy — stan sesji, nie wytwór projektu.
 .danaco/
+
+# Wykaz podmiotów publicznych — 40 MB materiału pobranego, odtwarzalny
+# poleceniem z `kod/aktualizacja/zrodla.tsv`. Nie trzymamy go w repozytorium.
+robocza/zrodla/2026-09-17-kpp/
