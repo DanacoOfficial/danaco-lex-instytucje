@@ -271,7 +271,7 @@ async function pokazKarte(id) {
   html += '</table>';
 
   if ((k.osoby || []).length) {
-    html += '<h3>osoby funkcyjne</h3><table>';
+    html += '<h3>Osoby funkcyjne</h3><table>';
     k.osoby.forEach(o => { html += wiersz(o.funkcja, nazwaOsoby(o)); });
     html += '</table>';
   }
@@ -294,12 +294,12 @@ async function pokazKarte(id) {
   });
 
   if (k.wlasciwosc && k.wlasciwosc.length) {
-    html += '<details><summary>właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
+    html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
       k.wlasciwosc.map(o => o.obszar + (o.rodzaj_obszaru ? ' <span class="liczba">(' + o.rodzaj_obszaru + ')</span>' : '')).join(', ') +
       '</p></details>';
   }
   if (k.jednostki_podlegle && k.jednostki_podlegle.length) {
-    html += '<details><summary>jednostki podległe (' + k.jednostki_podlegle.length + ')</summary><ul class="wykaz">' +
+    html += '<details><summary>Jednostki podległe (' + k.jednostki_podlegle.length + ')</summary><ul class="wykaz">' +
       k.jednostki_podlegle.map(p => '<li>' + odnosnikKarty(p.id, p.nazwa) + '</li>').join('') + '</ul></details>';
   }
 

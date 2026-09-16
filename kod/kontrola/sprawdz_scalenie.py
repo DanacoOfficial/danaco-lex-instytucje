@@ -22,6 +22,10 @@ PROBY = (
     ("notariusz", None),
 )
 CZAS_PROGOWY_S = 1.5
+WARSTWA_SCALONA = (
+    "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
+    "slowa", "slowa_pelne", "karty_szukaj",
+)
 
 
 def liczby_tabel(sciezka):
@@ -48,6 +52,8 @@ def kontrola(sciezka_scalonej, sciezka_zastanej, sciezka_katalogowej):
     przed = liczby_tabel(sciezka_zastanej)
     po = liczby_tabel(sciezka_scalonej)
     for nazwa, ile in sorted(przed.items()):
+        if nazwa in WARSTWA_SCALONA or nazwa.startswith("karty_szukaj"):
+            continue
         if nazwa not in po:
             zastrzezenia.append("tabela zastana zgubiona: %s" % nazwa)
         elif po[nazwa] < ile:

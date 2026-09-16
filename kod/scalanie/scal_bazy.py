@@ -606,6 +606,18 @@ def nazwa_spraw(kod):
     return NAZWY_SPRAW.get((kod or "").strip(), (kod or "").replace("_", " "))
 
 
+def popraw_rodzaj_spraw(kod, nazwa_komorki):
+    """Zdejmuje przypisanie odwoławcze z wydziału, który odwoławczy nie jest.
+
+    Baza zastana oznacza tak część wydziałów pierwszej instancji; rozstrzyga
+    nazwa własna wydziału, bo to ona mówi, czy wydział rozpoznaje odwołania.
+    """
+    kod = (kod or "").strip()
+    if kod.startswith("odwolawczy_") and "odwolaw" not in bez_znakow(nazwa_komorki or ""):
+        return kod[len("odwolawczy_") :]
+    return kod
+
+
 ODWOLAWCZE = {
     "cywilny": ("cywilny odwolawczy", "cywilny"),
     "rodzinny": ("cywilny odwolawczy", "rodzinny"),
@@ -688,6 +700,7 @@ def zloz_komorki(baza, karty_scalone, klucze_zastanych):
 
         for komorka in wedle_nazwy.values():
             numer_komorki += 1
+            komorka["rodzaj_spraw"] = popraw_rodzaj_spraw(komorka["rodzaj_spraw"], komorka["nazwa"])
             baza.execute(
                 "INSERT INTO komorki VALUES (%s)" % ",".join("?" * 19),
                 (
