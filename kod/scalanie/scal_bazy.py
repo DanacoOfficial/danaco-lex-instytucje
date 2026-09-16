@@ -1,0 +1,878 @@
+"""Scalenie warstwy katalogowej z bazą zastaną w jedną bazę instytucji.
+
+Baza wynikowa niesie obie warstwy: tabele zastane bez zmian (API repozytorium
+korzysta z nich dalej) oraz warstwę scaloną — karty ułożone wedle drzewa
+katalogowego, wzbogacone identyfikatorami, właściwością, wydziałami, osobami
+funkcyjnymi i jednostką nadrzędną z bazy zastanej.
+
+Dopasowanie kart: klucz z nazwy i miejscowości sprowadzonych do postaci bez
+znaków diakrytycznych, z pominięciem wyrazów pobocznych i z posortowanymi
+członami. Rekord zastany bez odpowiednika w katalogu wchodzi do rodzaju wedle
+mapy `mapa_rodzajow.json`.
+"""
+
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
+from normalizacja import bez_znakow  # noqa: E402
+
+KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
+SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo)\b")
+GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
+WARSTWA_SCALONA = (
+    "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
+    "slowa", "slowa_pelne", "karty_szukaj",
+)
+
+FUNKCJE_KIERUJACE = (
+    "prokurator rejonowy",
+    "prokurator okregowy",
+    "prokurator regionalny",
+    "prokurator krajowy",
+    "prezes sadu",
+    "prezes",
+    "naczelnik urzedu skarbowego",
+    "naczelnik",
+    "dyrektor izby administracji skarbowej",
+    "dyrektor",
+    "kierownik",
+    "starosta",
+    "prezydent miasta",
+    "burmistrz",
+    "wojt",
+    "marszalek wojewodztwa",
+    "wojewoda",
+    "komendant",
+    "dziekan rady",
+    "przewodniczacy",
+    "przewodnicząca",
+    "rzecznik",
+    "notariusz",
+    "komornik",
+)
+
+SCHEMAT = """
+CREATE TABLE katalog (
+    tree TEXT PRIMARY KEY, grupa TEXT, podgrupa TEXT, rodzaj TEXT,
+    kolejnosc INTEGER, liczba INTEGER, zrodlo TEXT
+);
+CREATE TABLE karty (
+    id INTEGER PRIMARY KEY, tree TEXT, rodzaj_zastany TEXT, szczebel TEXT, kategoria TEXT,
+    nazwa TEXT, nazwa_glowna TEXT, nazwa_norm TEXT, nazwa_skrocona TEXT,
+    grupa TEXT, podgrupa TEXT, rodzaj TEXT,
+    ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT, miejscowosc_norm TEXT,
+    wojewodztwo TEXT, powiat TEXT, gmina TEXT, teryt_siedziby TEXT,
+    telefon TEXT, faks TEXT, email TEXT, www TEXT, epuap TEXT,
+    nip TEXT, regon TEXT, krs TEXT, rachunki TEXT, uwagi TEXT,
+    jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,
+    zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT
+);
+CREATE TABLE komorki (
+    id INTEGER PRIMARY KEY, instytucja_id INTEGER, numer TEXT, nazwa TEXT, nazwa_norm TEXT,
+    rodzaj_spraw TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT,
+    telefon TEXT, faks TEXT, email TEXT, www TEXT, przewodniczacy TEXT,
+    uwagi TEXT, jednostka_odwolawcza_id INTEGER, komorka_odwolawcza_id INTEGER, zrodla TEXT
+);
+CREATE TABLE osoby (
+    id INTEGER PRIMARY KEY, instytucja_id INTEGER, funkcja TEXT, funkcja_norm TEXT,
+    kieruje INTEGER, tytul TEXT, imie TEXT, nazwisko TEXT, od_kiedy TEXT,
+    telefon TEXT, email TEXT, zrodlo_url TEXT
+);
+CREATE TABLE wlasciwosc (
+    instytucja_id INTEGER, obszar TEXT, rodzaj_obszaru TEXT, teryt TEXT, zakres TEXT
+);
+CREATE TABLE rachunki (
+    instytucja_id INTEGER, rodzaj_rachunku TEXT, numer TEXT, opis TEXT
+);
+CREATE TABLE powiazania (
+    instytucja_id INTEGER, cel_id INTEGER, rola TEXT, cel_nazwa TEXT
+);
+CREATE TABLE slowa (
+    klucz TEXT, instytucja_id INTEGER, waga INTEGER,
+    PRIMARY KEY (klucz, instytucja_id)
+) WITHOUT ROWID;
+CREATE TABLE slowa_pelne (
+    slowo TEXT, instytucja_id INTEGER, PRIMARY KEY (slowo, instytucja_id)
+) WITHOUT ROWID;
+CREATE INDEX i_inst_tree ON karty(tree);
+CREATE INDEX i_inst_miejsce ON karty(miejscowosc_norm);
+CREATE INDEX i_inst_nadrzedna ON karty(jednostka_nadrzedna_id);
+CREATE INDEX i_inst_zastany ON karty(tabela_zastana, id_zastany);
+CREATE INDEX i_kom_inst ON komorki(instytucja_id);
+CREATE INDEX i_osoby_inst ON osoby(instytucja_id);
+CREATE INDEX i_osoby_nazwisko ON osoby(nazwisko);
+CREATE INDEX i_wlasc_inst ON wlasciwosc(instytucja_id);
+CREATE INDEX i_rach_inst ON rachunki(instytucja_id);
+CREATE INDEX i_pow_inst ON powiazania(instytucja_id);
+CREATE VIRTUAL TABLE karty_szukaj USING fts5(
+    nazwa, miejscowosc, rodzaj, osoby, tresc,
+    content='', tokenize='unicode61 remove_diacritics 2'
+);
+"""
+
+
+WOJEWODZTWA = (
+    "dolnośląskie", "kujawsko-pomorskie", "lubelskie", "lubuskie", "łódzkie", "małopolskie",
+    "mazowieckie", "opolskie", "podkarpackie", "podlaskie", "pomorskie", "śląskie",
+    "świętokrzyskie", "warmińsko-mazurskie", "wielkopolskie", "zachodniopomorskie",
+)
+WEDLE_POSTACI_UPROSZCZONEJ = {bez_znakow(w): w for w in WOJEWODZTWA}
+PRZEDROSTEK_EPUAP = re.compile(r"^\s*(adres\s+)?(skrytki\s+na\s+)?e-?puap\s*:?\s*", re.I)
+
+
+def nazwa_wojewodztwa(wartosc):
+    """Sprowadza zapis województwa do postaci urzędowej z polskimi znakami."""
+    return WEDLE_POSTACI_UPROSZCZONEJ.get(bez_znakow(wartosc or "").strip(), wartosc or "")
+
+
+def czysty_epuap(wartosc):
+    """Usuwa powtórzoną etykietę z treści skrytki ePUAP."""
+    return PRZEDROSTEK_EPUAP.sub("", wartosc or "").strip()
+
+
+def klucz_nazwy(nazwa, miejscowosc=""):
+    tekst = bez_znakow("%s %s" % (nazwa or "", miejscowosc or ""))
+    tekst = re.sub(r"\([^)]*\)", " ", tekst)
+    tekst = re.sub(r"[^a-z0-9 ]+", " ", tekst)
+    tekst = SZUM.sub(" ", tekst)
+    return " ".join(sorted(set(tekst.split())))
+
+
+def wczytaj_mape():
+    with open(os.path.join(KATALOG_KODU, "mapa_rodzajow.json"), encoding="utf-8") as plik:
+        return json.load(plik)
+
+
+def tree_zastanego(mapa, rodzaj, szczebel):
+    wedle = mapa["wedle_szczebla"].get(rodzaj)
+    if wedle and szczebel in wedle:
+        return wedle[szczebel]
+    return (mapa["rodzaje"].get(rodzaj) or {}).get("tree", "")
+
+
+def kieruje(funkcja):
+    norm = bez_znakow(funkcja or "").replace("_", " ").strip(" -")
+    if norm.startswith("zastepca") or norm.startswith("wice"):
+        return 0, norm
+    return (1 if norm in FUNKCJE_KIERUJACE else 0), norm
+
+
+def przenies_zastane(baza, sciezka_zastanej):
+    """Kopiuje tabele bazy zastanej bez zmian — API repozytorium pracuje na nich dalej."""
+    baza.execute("ATTACH DATABASE ? AS zastana", (sciezka_zastanej,))
+    wpisy = baza.execute(
+        "SELECT name, sql FROM zastana.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchall()
+    wpisy = [
+        w for w in wpisy if w[0] not in WARSTWA_SCALONA and not w[0].startswith("karty_szukaj_")
+    ]
+    wirtualne = [w for w in wpisy if (w[1] or "").upper().startswith("CREATE VIRTUAL TABLE")]
+    cienie = set()
+    for nazwa, _ in wirtualne:
+        cienie.update(w[0] for w in wpisy if w[0].startswith(nazwa + "_"))
+    zwykle = [w for w in wpisy if w[0] not in cienie and w not in wirtualne]
+
+    tabele = []
+    for nazwa, budowa in zwykle:
+        baza.execute(budowa)
+        baza.execute('INSERT INTO "%s" SELECT * FROM zastana."%s"' % (nazwa, nazwa))
+        tabele.append(nazwa)
+    for nazwa, budowa in wirtualne:
+        baza.execute(budowa)
+        for cien in sorted(c for c in cienie if c.startswith(nazwa + "_")):
+            baza.execute('DELETE FROM "%s"' % cien)
+            baza.execute('INSERT INTO "%s" SELECT * FROM zastana."%s"' % (cien, cien))
+        tabele.append(nazwa)
+    for wiersz in baza.execute(
+        "SELECT sql FROM zastana.sqlite_master WHERE type IN ('index','view') AND sql IS NOT NULL"
+    ).fetchall():
+        try:
+            baza.execute(wiersz[0])
+        except sqlite3.OperationalError:
+            continue
+    return tabele
+
+
+def wczytaj_katalogowe(baza, sciezka_katalogowej):
+    baza.execute("ATTACH DATABASE ? AS katalogowa", (sciezka_katalogowej,))
+    for wiersz in baza.execute("SELECT * FROM katalogowa.katalog ORDER BY kolejnosc"):
+        baza.execute(
+            "INSERT INTO katalog VALUES (?,?,?,?,?,0,'drzewo katalogowe')",
+            (wiersz[0], wiersz[1], wiersz[2], wiersz[3], wiersz[4]),
+        )
+    karty = baza.execute(
+        """
+        SELECT id, tree, kind, zrodlo_id, nazwa, nazwa_glowna, wojewodztwo, powiat,
+               grupa, podgrupa, rodzaj, ulica, kod_pocztowy, miejscowosc, telefon, faks,
+               email, www, epuap, rachunki, uwagi, zrodlo_url, tekst
+          FROM katalogowa.instytucje ORDER BY id
+        """
+    ).fetchall()
+    komorki = {}
+    for wiersz in baza.execute(
+        """
+        SELECT instytucja_id, nazwa, ulica, kod_pocztowy, miejscowosc, telefon, faks,
+               email, www, uwagi FROM katalogowa.komorki ORDER BY id
+        """
+    ):
+        komorki.setdefault(wiersz[0], []).append(wiersz)
+    powiazania = {}
+    for wiersz in baza.execute(
+        "SELECT instytucja_id, cel_zrodlo_id, cel_kind, cel_nazwa FROM katalogowa.powiazania"
+    ):
+        powiazania.setdefault(wiersz[0], []).append(wiersz[1:])
+    return karty, komorki, powiazania
+
+
+def wykaz_zastanych(baza):
+    """Rekordy bazy zastanej w jednej postaci, zgrupowane kluczem nazwy."""
+    zastane = []
+    for wiersz in baza.execute(
+        """
+        SELECT 'jednostki', id, rodzaj, COALESCE(szczebel,''), '', nazwa, COALESCE(nazwa_skrocona,''),
+               ulica, COALESCE(nr_domu,''), kod_pocztowy, miejscowosc, COALESCE(wojewodztwo,''), '', '',
+               telefon, faks, email, www, COALESCE(epuap,''), COALESCE(nip,''), COALESCE(regon,''),
+               COALESCE(jednostka_nadrzedna_id,''), COALESCE(zrodlo_url,''), ''
+          FROM jednostki
+        """
+    ):
+        zastane.append(list(wiersz))
+    for wiersz in baza.execute(
+        """
+        SELECT 'urzedy', id, rodzaj, COALESCE(szczebel,''), COALESCE(kategoria,''), nazwa,
+               COALESCE(nazwa_skrocona,''), ulica, COALESCE(nr_domu,''), kod_pocztowy, miejscowosc,
+               COALESCE(wojewodztwo,''), COALESCE(powiat,''), COALESCE(gmina,''),
+               telefon, faks, email, www, COALESCE(epuap,''), COALESCE(nip,''), COALESCE(regon,''),
+               COALESCE(jednostka_nadrzedna_id,''), COALESCE(zrodlo_url,''), COALESCE(teryt_siedziby,'')
+          FROM urzedy
+        """
+    ):
+        zastane.append(list(wiersz))
+    for wiersz in baza.execute(
+        """
+        SELECT 'izby_komornicze', id, 'izba_komornicza', 'terenowy', '', nazwa, '', '', '',
+               kod_pocztowy, miejscowosc, '', '', '', telefon, '', email, www, '', '', '', '',
+               COALESCE(zrodlo_url,''), ''
+          FROM izby_komornicze
+        """
+    ):
+        zastane.append(list(wiersz))
+    return zastane
+
+
+POLA_ZASTANE = (
+    "tabela", "id", "rodzaj", "szczebel", "kategoria", "nazwa", "nazwa_skrocona", "ulica",
+    "nr_domu", "kod_pocztowy", "miejscowosc", "wojewodztwo", "powiat", "gmina", "telefon",
+    "faks", "email", "www", "epuap", "nip", "regon", "nadrzedna", "zrodlo_url", "teryt",
+)
+
+
+def slownik_zastanego(wiersz):
+    return dict(zip(POLA_ZASTANE, wiersz, strict=True))
+
+
+def adres_zastanego(rekord):
+    return " ".join(x for x in (rekord["ulica"], rekord["nr_domu"]) if x).strip()
+
+
+def pierwsze(*wartosci):
+    for wartosc in wartosci:
+        if wartosc:
+            return wartosc
+    return ""
+
+
+def zloz_karty(baza, mapa, karty, komorki_katalogu, powiazania_katalogu):
+    """Składa karty scalone: katalogowe wzbogacone o zastane, potem zastane bez pary."""
+    zastane = [slownik_zastanego(w) for w in wykaz_zastanych(baza)]
+    wedle_klucza = {}
+    for rekord in zastane:
+        wedle_klucza.setdefault(klucz_nazwy(rekord["nazwa"], rekord["miejscowosc"]), []).append(rekord)
+
+    zuzyte = set()
+    karty_scalone = []
+    for karta in karty:
+        (
+            stary_id, tree, kind, zrodlo_id, nazwa, nazwa_glowna, wojewodztwo, powiat,
+            grupa, podgrupa, rodzaj, ulica, kod, miejscowosc, telefon, faks, email, www,
+            epuap, rachunki, uwagi, zrodlo_url, tekst,
+        ) = karta
+        kandydaci = wedle_klucza.get(klucz_nazwy(nazwa_glowna or nazwa, miejscowosc), [])
+        wolni = [k for k in kandydaci if (k["tabela"], k["id"]) not in zuzyte]
+        wybrany = None
+        for kandydat in wolni:
+            if tree_zastanego(mapa, kandydat["rodzaj"], kandydat["szczebel"]) == tree:
+                wybrany = kandydat
+                break
+        if wybrany is None and wolni:
+            wybrany = wolni[0]
+        if wybrany is not None:
+            zuzyte.add((wybrany["tabela"], wybrany["id"]))
+        karty_scalone.append(
+            {
+                "katalog_id": stary_id,
+                "tree": tree,
+                "kind": kind,
+                "zrodlo_id": zrodlo_id,
+                "nazwa": nazwa,
+                "nazwa_glowna": nazwa_glowna or nazwa,
+                "wojewodztwo": nazwa_wojewodztwa(pierwsze(wojewodztwo, (wybrany or {}).get("wojewodztwo", ""))),
+                "powiat": pierwsze(powiat, (wybrany or {}).get("powiat", "")),
+                "grupa": grupa,
+                "podgrupa": podgrupa,
+                "rodzaj": rodzaj,
+                "ulica": pierwsze(ulica, adres_zastanego(wybrany) if wybrany else ""),
+                "kod_pocztowy": pierwsze(kod, (wybrany or {}).get("kod_pocztowy", "")),
+                "miejscowosc": pierwsze(miejscowosc, (wybrany or {}).get("miejscowosc", "")),
+                "telefon": pierwsze(telefon, (wybrany or {}).get("telefon", "")),
+                "faks": pierwsze(faks, (wybrany or {}).get("faks", "")),
+                "email": pierwsze(email, (wybrany or {}).get("email", "")),
+                "www": pierwsze(www, (wybrany or {}).get("www", "")),
+                "epuap": czysty_epuap(pierwsze(epuap, (wybrany or {}).get("epuap", ""))),
+                "rachunki": rachunki,
+                "uwagi": uwagi,
+                "zrodlo_url": zrodlo_url,
+                "tekst": tekst,
+                "zastany": wybrany,
+                "powiazania": powiazania_katalogu.get(stary_id, []),
+                "komorki": komorki_katalogu.get(stary_id, []),
+            }
+        )
+
+    for rekord in zastane:
+        if (rekord["tabela"], rekord["id"]) in zuzyte:
+            continue
+        tree = tree_zastanego(mapa, rekord["rodzaj"], rekord["szczebel"])
+        opis = mapa["rodzaje"].get(rekord["rodzaj"]) or {"nazwa": rekord["rodzaj"]}
+        if not tree:
+            tree = "poza_%s" % re.sub(r"[^a-z0-9]+", "_", bez_znakow(opis["nazwa"]))
+        karty_scalone.append(
+            {
+                "katalog_id": None,
+                "tree": tree,
+                "kind": "",
+                "zrodlo_id": None,
+                "nazwa": rekord["nazwa"],
+                "nazwa_glowna": rekord["nazwa"],
+                "wojewodztwo": nazwa_wojewodztwa(rekord["wojewodztwo"]),
+                "powiat": rekord["powiat"],
+                "grupa": "",
+                "podgrupa": "",
+                "rodzaj": opis["nazwa"],
+                "ulica": adres_zastanego(rekord),
+                "kod_pocztowy": rekord["kod_pocztowy"],
+                "miejscowosc": rekord["miejscowosc"],
+                "telefon": rekord["telefon"],
+                "faks": rekord["faks"],
+                "email": rekord["email"],
+                "www": rekord["www"],
+                "epuap": czysty_epuap(rekord["epuap"]),
+                "rachunki": "",
+                "uwagi": "",
+                "zrodlo_url": rekord["zrodlo_url"],
+                "tekst": "",
+                "zastany": rekord,
+                "powiazania": [],
+                "komorki": [],
+            }
+        )
+    return karty_scalone
+
+
+def zapisz_karty(baza, karty_scalone, mapa):
+    """Zapisuje karty, dokłada rodzaje spoza drzewa i identyfikatory z bazy zastanej."""
+    identyfikatory = {
+        w[0]: w[1:]
+        for w in baza.execute(
+            "SELECT jednostka_id, teryt_siedziby, krs FROM jednostki_identyfikatory"
+        )
+    }
+    kolejnosc = baza.execute("SELECT COALESCE(MAX(kolejnosc),0) FROM katalog").fetchone()[0]
+    znane = {w[0] for w in baza.execute("SELECT tree FROM katalog")}
+    klucze_zastanych = {}
+
+    for numer, karta in enumerate(karty_scalone, 1):
+        karta["id"] = numer
+        zastany = karta["zastany"]
+        if karta["tree"] not in znane:
+            kolejnosc += 1
+            baza.execute(
+                "INSERT INTO katalog VALUES (?,?,?,?,?,0,'baza zastana')",
+                (karta["tree"], GRUPA_SPOZA, "", karta["rodzaj"], kolejnosc),
+            )
+            znane.add(karta["tree"])
+        if not karta["grupa"]:
+            wiersz = baza.execute(
+                "SELECT grupa, podgrupa, rodzaj FROM katalog WHERE tree = ?", (karta["tree"],)
+            ).fetchone()
+            karta["grupa"], karta["podgrupa"], karta["rodzaj"] = wiersz
+
+        teryt = ""
+        krs = ""
+        if zastany:
+            klucze_zastanych[(zastany["tabela"], zastany["id"])] = numer
+            teryt = zastany.get("teryt") or ""
+            if zastany["tabela"] == "jednostki":
+                dodatkowe = identyfikatory.get(zastany["id"])
+                if dodatkowe:
+                    teryt = teryt or (dodatkowe[0] or "")
+                    krs = dodatkowe[1] or ""
+        zrodla = []
+        if karta["katalog_id"]:
+            zrodla.append("drzewo katalogowe")
+        if zastany:
+            zrodla.append("baza zastana: %s/%s" % (zastany["tabela"], zastany["id"]))
+
+        baza.execute(
+            "INSERT INTO karty VALUES (%s)" % ",".join("?" * 38),
+            (
+                numer,
+                karta["tree"],
+                (zastany or {}).get("rodzaj", ""),
+                (zastany or {}).get("szczebel", ""),
+                (zastany or {}).get("kategoria", ""),
+                karta["nazwa"],
+                karta["nazwa_glowna"],
+                bez_znakow(karta["nazwa"]),
+                (zastany or {}).get("nazwa_skrocona", ""),
+                karta["grupa"],
+                karta["podgrupa"],
+                karta["rodzaj"],
+                karta["ulica"],
+                karta["kod_pocztowy"],
+                karta["miejscowosc"],
+                bez_znakow(karta["miejscowosc"]),
+                karta["wojewodztwo"],
+                karta["powiat"],
+                (zastany or {}).get("gmina", ""),
+                teryt,
+                karta["telefon"],
+                karta["faks"],
+                karta["email"],
+                karta["www"],
+                karta["epuap"],
+                (zastany or {}).get("nip", ""),
+                (zastany or {}).get("regon", ""),
+                krs,
+                karta["rachunki"],
+                karta["uwagi"],
+                None,
+                (zastany or {}).get("tabela", ""),
+                (zastany or {}).get("id", ""),
+                karta["zrodlo_id"],
+                karta["kind"],
+                karta["zrodlo_url"],
+                "; ".join(zrodla),
+                karta["tekst"],
+            ),
+        )
+    return klucze_zastanych
+
+
+def zwiaz_nadrzedne(baza, karty_scalone, klucze_zastanych):
+    """Ustala jednostkę nadrzędną: najpierw wskazanie bazy zastanej, potem karta katalogu."""
+    wedle_zrodla = {
+        (k["kind"], k["zrodlo_id"]): k["id"] for k in karty_scalone if k["zrodlo_id"] is not None
+    }
+    zwiazane = 0
+    for karta in karty_scalone:
+        zastany = karta["zastany"]
+        cel = None
+        if zastany and zastany.get("nadrzedna"):
+            cel = klucze_zastanych.get((zastany["tabela"], zastany["nadrzedna"]))
+            if cel is None:
+                cel = klucze_zastanych.get(("jednostki", zastany["nadrzedna"]))
+            if cel is None:
+                cel = klucze_zastanych.get(("urzedy", zastany["nadrzedna"]))
+        for cel_zrodlo_id, cel_kind, cel_nazwa in karta["powiazania"]:
+            cel_katalogu = wedle_zrodla.get((cel_kind, cel_zrodlo_id))
+            baza.execute(
+                "INSERT INTO powiazania VALUES (?,?,?,?)",
+                (karta["id"], cel_katalogu, "jednostka odwoławcza", cel_nazwa),
+            )
+            if cel is None:
+                cel = cel_katalogu
+        if cel:
+            baza.execute("UPDATE karty SET jednostka_nadrzedna_id = ? WHERE id = ?", (cel, karta["id"]))
+            zwiazane += 1
+    baza.execute(
+        """
+        INSERT INTO powiazania (instytucja_id, cel_id, rola, cel_nazwa)
+        SELECT podrzedna.jednostka_nadrzedna_id, podrzedna.id, 'jednostka podległa', podrzedna.nazwa
+          FROM karty AS podrzedna WHERE podrzedna.jednostka_nadrzedna_id IS NOT NULL
+        """
+    )
+    return zwiazane
+
+
+ODWOLAWCZE = {
+    "cywilny": ("cywilny odwolawczy", "cywilny"),
+    "rodzinny": ("cywilny odwolawczy", "rodzinny"),
+    "pracy": ("pracy i ubezpieczen spolecznych", "pracy"),
+    "ubezpieczen": ("pracy i ubezpieczen spolecznych", "ubezpieczen"),
+    "karny": ("karny odwolawczy", "karny"),
+    "gospodarczy": ("gospodarczy odwolawczy", "gospodarczy"),
+    "ksiag_wieczystych": ("cywilny odwolawczy", "cywilny"),
+    "egzekucyjny": ("cywilny odwolawczy", "cywilny"),
+    "wykonawczy": ("karny odwolawczy", "karny"),
+}
+
+
+def zloz_komorki(baza, karty_scalone, klucze_zastanych):
+    """Scalá wydziały: komórki z katalogu i wydziały z bazy zastanej, po nazwie."""
+    wydzialy = {}
+    for wiersz in baza.execute(
+        """
+        SELECT jednostka_id, numer, nazwa, rodzaj_spraw, ulica, COALESCE(nr_domu,''),
+               kod_pocztowy, miejscowosc, telefon, faks, email, przewodniczacy
+          FROM wydzialy
+        """
+    ):
+        wydzialy.setdefault(wiersz[0], []).append(wiersz)
+
+    numer_komorki = 0
+    for karta in karty_scalone:
+        zastany = karta["zastany"]
+        z_bazy = wydzialy.get(zastany["id"], []) if zastany and zastany["tabela"] == "jednostki" else []
+        wedle_nazwy = {}
+        for komorka in karta["komorki"]:
+            klucz = bez_znakow(komorka[1]).replace("wydzial", "").strip()
+            wedle_nazwy[klucz] = {
+                "numer": "",
+                "nazwa": komorka[1],
+                "rodzaj_spraw": "",
+                "ulica": komorka[2],
+                "kod_pocztowy": komorka[3],
+                "miejscowosc": komorka[4],
+                "telefon": komorka[5],
+                "faks": komorka[6],
+                "email": komorka[7],
+                "www": komorka[8],
+                "przewodniczacy": "",
+                "uwagi": komorka[9],
+                "zrodla": "drzewo katalogowe",
+            }
+        for wiersz in z_bazy:
+            nazwa_pelna = ("%s %s" % (wiersz[1] or "", wiersz[2] or "")).strip()
+            klucz = bez_znakow(nazwa_pelna).replace("wydzial", "").strip()
+            istniejaca = wedle_nazwy.get(klucz)
+            if istniejaca is None:
+                for zapisany_klucz, zapisana in wedle_nazwy.items():
+                    if zapisany_klucz and (zapisany_klucz in klucz or klucz in zapisany_klucz):
+                        istniejaca = zapisana
+                        break
+            if istniejaca is None:
+                wedle_nazwy[klucz] = {
+                    "numer": wiersz[1] or "",
+                    "nazwa": nazwa_pelna,
+                    "rodzaj_spraw": wiersz[3] or "",
+                    "ulica": " ".join(x for x in (wiersz[4], wiersz[5]) if x).strip(),
+                    "kod_pocztowy": wiersz[6] or "",
+                    "miejscowosc": wiersz[7] or "",
+                    "telefon": wiersz[8] or "",
+                    "faks": wiersz[9] or "",
+                    "email": wiersz[10] or "",
+                    "www": "",
+                    "przewodniczacy": wiersz[11] or "",
+                    "uwagi": "",
+                    "zrodla": "baza zastana",
+                }
+            else:
+                istniejaca["numer"] = istniejaca["numer"] or (wiersz[1] or "")
+                istniejaca["rodzaj_spraw"] = istniejaca["rodzaj_spraw"] or (wiersz[3] or "")
+                istniejaca["przewodniczacy"] = istniejaca["przewodniczacy"] or (wiersz[11] or "")
+                istniejaca["telefon"] = istniejaca["telefon"] or (wiersz[8] or "")
+                istniejaca["email"] = istniejaca["email"] or (wiersz[10] or "")
+                istniejaca["zrodla"] = "drzewo katalogowe; baza zastana"
+
+        for komorka in wedle_nazwy.values():
+            numer_komorki += 1
+            baza.execute(
+                "INSERT INTO komorki VALUES (%s)" % ",".join("?" * 18),
+                (
+                    numer_komorki,
+                    karta["id"],
+                    komorka["numer"],
+                    komorka["nazwa"],
+                    bez_znakow(komorka["nazwa"]),
+                    komorka["rodzaj_spraw"],
+                    komorka["ulica"],
+                    komorka["kod_pocztowy"],
+                    komorka["miejscowosc"],
+                    komorka["telefon"],
+                    komorka["faks"],
+                    komorka["email"],
+                    komorka["www"],
+                    komorka["przewodniczacy"],
+                    komorka["uwagi"],
+                    None,
+                    None,
+                    komorka["zrodla"],
+                ),
+            )
+    return numer_komorki
+
+
+def wskaz_odwolawcze(baza):
+    """Dla wydziału sądu wskazuje wydział odwoławczy jednostki nadrzędnej."""
+    wskazane = 0
+    zapytanie = """
+        SELECT k.id, k.rodzaj_spraw, k.nazwa_norm, i.jednostka_nadrzedna_id,
+               k.miejscowosc, i.miejscowosc
+          FROM komorki AS k JOIN karty AS i ON i.id = k.instytucja_id
+         WHERE i.jednostka_nadrzedna_id IS NOT NULL AND i.rodzaj_zastany = 'sad'
+    """
+    for komorka_id, rodzaj_spraw, nazwa_norm, nadrzedna, miasto_komorki, miasto_sadu in baza.execute(
+        zapytanie
+    ).fetchall():
+        wzorce = ODWOLAWCZE.get(rodzaj_spraw or "")
+        if not wzorce:
+            for klucz, wartosc in ODWOLAWCZE.items():
+                if klucz.replace("_", " ") in (nazwa_norm or ""):
+                    wzorce = wartosc
+                    break
+        baza.execute(
+            "UPDATE komorki SET jednostka_odwolawcza_id = ? WHERE id = ?", (nadrzedna, komorka_id)
+        )
+        if not wzorce or bez_znakow(miasto_komorki or "") != bez_znakow(miasto_sadu or ""):
+            continue
+        cel = None
+        for wzorzec in wzorce:
+            cel = baza.execute(
+                """
+                SELECT id FROM komorki
+                 WHERE instytucja_id = ? AND nazwa_norm LIKE '%' || ? || '%'
+                 ORDER BY LENGTH(nazwa) LIMIT 1
+                """,
+                (nadrzedna, wzorzec),
+            ).fetchone()
+            if cel:
+                break
+        if cel:
+            baza.execute(
+                "UPDATE komorki SET komorka_odwolawcza_id = ? WHERE id = ?", (cel[0], komorka_id)
+            )
+            wskazane += 1
+    return wskazane
+
+
+def przenies_osoby(baza, klucze_zastanych):
+    numer = 0
+    for wiersz in baza.execute(
+        """
+        SELECT tabela, jednostka_id, funkcja, tytul, imie, nazwisko, od_kiedy, telefon, email, zrodlo_url
+          FROM osoby_funkcyjne
+        """
+    ).fetchall():
+        cel = klucze_zastanych.get((wiersz[0], wiersz[1]))
+        if cel is None:
+            continue
+        czy_kieruje, funkcja_norm = kieruje(wiersz[2])
+        numer += 1
+        baza.execute(
+            "INSERT INTO osoby VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                numer,
+                cel,
+                (wiersz[2] or "").replace("_", " "),
+                funkcja_norm,
+                czy_kieruje,
+                wiersz[3] or "",
+                wiersz[4] or "",
+                wiersz[5] or "",
+                wiersz[6] or "",
+                wiersz[7] or "",
+                wiersz[8] or "",
+                wiersz[9] or "",
+            ),
+        )
+    baza.execute(
+        """
+        DELETE FROM osoby WHERE id IN (
+            SELECT id FROM (
+                SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY instytucja_id, imie, nazwisko, kieruje ORDER BY LENGTH(funkcja) DESC
+                ) AS lp FROM osoby WHERE kieruje = 1
+            ) WHERE lp > 1
+        )
+        """
+    )
+    return numer
+
+
+def przenies_wlasciwosc(baza, klucze_zastanych):
+    numer = 0
+    zakresy = {
+        w[0]: (w[1], w[2])
+        for w in baza.execute("SELECT jednostka_id, zakres_spraw, rodzaje_spraw FROM zakres_spraw_jednostki")
+    }
+    for tabela, zapytanie in (
+        (
+            "jednostki",
+            "SELECT jednostka_id, rodzaj_obszaru, nazwa_obszaru, teryt FROM wlasciwosc_miejscowa",
+        ),
+        (
+            "urzedy",
+            "SELECT urzad_id, rodzaj_obszaru, nazwa_obszaru, teryt FROM urzedy_wlasciwosc_miejscowa",
+        ),
+    ):
+        for wiersz in baza.execute(zapytanie).fetchall():
+            cel = klucze_zastanych.get((tabela, wiersz[0]))
+            if cel is None:
+                continue
+            numer += 1
+            baza.execute(
+                "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
+                (cel, wiersz[2] or "", wiersz[1] or "", wiersz[3] or "", ""),
+            )
+    for jednostka_id, (zakres, rodzaje) in zakresy.items():
+        cel = klucze_zastanych.get(("jednostki", jednostka_id))
+        if cel is None:
+            continue
+        baza.execute(
+            "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
+            (cel, "", "zakres spraw", "", "%s %s" % (zakres or "", rodzaje or "")),
+        )
+    return numer
+
+
+def przenies_rachunki(baza, klucze_zastanych):
+    numer = 0
+    for wiersz in baza.execute(
+        "SELECT urzad_id, rodzaj_rachunku, numer_rachunku, nazwa_urzedu FROM urzedy_rachunki"
+    ).fetchall():
+        cel = klucze_zastanych.get(("urzedy", wiersz[0]))
+        if cel is None:
+            continue
+        numer += 1
+        baza.execute(
+            "INSERT INTO rachunki VALUES (?,?,?,?)", (cel, wiersz[1] or "", wiersz[2] or "", wiersz[3] or "")
+        )
+    return numer
+
+
+WAGI = {"nazwa": 8, "rodzaj": 5, "grupa": 3, "miejscowosc": 6, "adres": 2, "osoba": 4, "tekst": 1}
+
+
+def zindeksuj(baza):
+    """Indeks słowny i pełnotekstowy nad scalonymi kartami."""
+    from normalizacja import klucz, slowa  # noqa: PLC0415
+
+    wagi_slow = {}
+    pelne = set()
+    komorki = {}
+    for wiersz in baza.execute("SELECT instytucja_id, nazwa, rodzaj_spraw FROM komorki"):
+        komorki.setdefault(wiersz[0], []).append("%s %s" % (wiersz[1] or "", wiersz[2] or ""))
+    osoby = {}
+    for wiersz in baza.execute("SELECT instytucja_id, funkcja, imie, nazwisko FROM osoby"):
+        osoby.setdefault(wiersz[0], []).append(
+            "%s %s %s" % (wiersz[1] or "", wiersz[2] or "", wiersz[3] or "")
+        )
+    obszary = {}
+    for wiersz in baza.execute("SELECT instytucja_id, obszar FROM wlasciwosc WHERE obszar <> ''"):
+        obszary.setdefault(wiersz[0], []).append(wiersz[1])
+
+    zapytanie = """
+        SELECT id, nazwa, rodzaj, grupa, podgrupa, miejscowosc, wojewodztwo, powiat, gmina,
+               ulica, kod_pocztowy, telefon, email, www, nip, regon, teryt_siedziby, tekst
+          FROM karty
+    """
+    for wiersz in baza.execute(zapytanie).fetchall():
+        ident = wiersz[0]
+        tresc_osob = " ".join(osoby.get(ident, []))
+        zrodla = (
+            (wiersz[1], "nazwa"),
+            (wiersz[2], "rodzaj"),
+            ("%s %s" % (wiersz[3], wiersz[4]), "grupa"),
+            ("%s %s %s %s" % (wiersz[5], wiersz[6], wiersz[7], wiersz[8]), "miejscowosc"),
+            ("%s %s" % (wiersz[9], wiersz[10]), "adres"),
+            (tresc_osob, "osoba"),
+            (" ".join(komorki.get(ident, [])), "tekst"),
+            (" ".join(obszary.get(ident, [])), "tekst"),
+            ("%s %s %s %s %s %s" % (wiersz[11], wiersz[12], wiersz[13], wiersz[14], wiersz[15], wiersz[16]), "tekst"),
+            (wiersz[17], "tekst"),
+        )
+        for tresc, pole in zrodla:
+            waga = WAGI[pole]
+            for slowo in set(slowa(tresc)):
+                if len(slowo) < 2:
+                    continue
+                para = (klucz(slowo), ident)
+                wagi_slow[para] = max(wagi_slow.get(para, 0), waga)
+                if pole in ("nazwa", "miejscowosc", "rodzaj", "osoba"):
+                    pelne.add((slowo, ident))
+        baza.execute(
+            "INSERT INTO karty_szukaj(rowid, nazwa, miejscowosc, rodzaj, osoby, tresc) VALUES (?,?,?,?,?,?)",
+            (
+                ident,
+                wiersz[1],
+                "%s %s %s" % (wiersz[5], wiersz[7], wiersz[8]),
+                "%s %s %s" % (wiersz[2], wiersz[3], wiersz[4]),
+                tresc_osob,
+                "%s %s" % (" ".join(komorki.get(ident, [])), wiersz[17] or ""),
+            ),
+        )
+    baza.executemany("INSERT INTO slowa VALUES (?,?,?)", [(k, i, w) for (k, i), w in wagi_slow.items()])
+    baza.executemany("INSERT INTO slowa_pelne VALUES (?,?)", sorted(pelne))
+    return len(wagi_slow)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--katalogowa", required=True)
+    parser.add_argument("--zastana", required=True)
+    parser.add_argument("--baza", required=True)
+    argumenty = parser.parse_args()
+
+    for ogon in ("", "-wal", "-shm"):
+        if os.path.exists(argumenty.baza + ogon):
+            os.remove(argumenty.baza + ogon)
+    baza = sqlite3.connect(argumenty.baza)
+    baza.executescript(SCHEMAT)
+    mapa = wczytaj_mape()
+    przenies_zastane(baza, argumenty.zastana)
+    karty, komorki_katalogu, powiazania_katalogu = wczytaj_katalogowe(baza, argumenty.katalogowa)
+    karty_scalone = zloz_karty(baza, mapa, karty, komorki_katalogu, powiazania_katalogu)
+    klucze_zastanych = zapisz_karty(baza, karty_scalone, mapa)
+    zwiazane = zwiaz_nadrzedne(baza, karty_scalone, klucze_zastanych)
+    komorek = zloz_komorki(baza, karty_scalone, klucze_zastanych)
+    odwolawczych = wskaz_odwolawcze(baza)
+    osob = przenies_osoby(baza, klucze_zastanych)
+    obszarow = przenies_wlasciwosc(baza, klucze_zastanych)
+    rachunkow = przenies_rachunki(baza, klucze_zastanych)
+    baza.execute(
+        "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
+    )
+    wpisow = zindeksuj(baza)
+    baza.commit()
+    baza.execute("VACUUM")
+    baza.close()
+
+    z_obu = sum(1 for k in karty_scalone if k["katalog_id"] and k["zastany"])
+    print(
+        json.dumps(
+            {
+                "karty": len(karty_scalone),
+                "z_obu_warstw": z_obu,
+                "tylko_katalog": sum(1 for k in karty_scalone if k["katalog_id"] and not k["zastany"]),
+                "tylko_zastana": sum(1 for k in karty_scalone if not k["katalog_id"]),
+                "komorki": komorek,
+                "wydzialy_z_odwolawczym": odwolawczych,
+                "osoby": osob,
+                "obszary_wlasciwosci": obszarow,
+                "rachunki": rachunkow,
+                "jednostki_z_nadrzedna": zwiazane,
+                "wpisy_indeksu": wpisow,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

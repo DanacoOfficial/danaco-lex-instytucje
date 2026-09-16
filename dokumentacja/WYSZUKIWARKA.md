@@ -4,15 +4,28 @@ description: Repozytorium katalogowe instytucji i osobny silnik wyszukiwania —
 product: Danaco LEX — instytucje
 version: 1.0.0
 date: 16.09.2026
-mark: silnik odrębny od API repozytorium
+mark: jedna baza, dwie warstwy, osobny silnik wyszukiwania
 ---
 
 # Repozytorium katalogowe i wyszukiwarka instytucji
 
-Druga warstwa projektu, obok bazy odpytywanej z `produkcja/biezaca/instytucje.db`.
-Porządkuje instytucje wedle drzewa katalogowego (grupa → podgrupa → rodzaj) i daje
-im **własny silnik wyszukiwania**: własną bazę, własny indeks i własną usługę na
-porcie 8773. Nic z tego nie dotyka bazy prawa `danaco-lex` ani API na porcie 8772.
+Projekt prowadzi **jedną bazę** — `produkcja/biezaca/instytucje.db` — o dwóch
+warstwach w jednym pliku:
+
+| Warstwa | Tabele | Kto czyta |
+|---|---|---|
+| zastana | `jednostki`, `urzedy`, `wydzialy`, `osoby_funkcyjne`, `wlasciwosc_miejscowa`, `urzedy_*`, `szukaj` | API repozytorium na porcie 8772 (bez zmian) |
+| scalona | `katalog`, `karty`, `komorki`, `osoby`, `wlasciwosc`, `rachunki`, `powiazania`, `slowa`, `karty_szukaj` | wyszukiwarka na porcie 8773 |
+
+Warstwa scalona łączy karty drzewa katalogowego z rekordami warstwy zastanej:
+**24 637 kart**, z czego 7 173 powstało ze złożenia obu źródeł, 2 297 pochodzi
+wyłącznie z drzewa katalogowego, a 15 167 wyłącznie z bazy zastanej. Rodzaje bazy
+zastanej bez gałęzi w drzewie (kancelarie notarialne, USC, ośrodki pomocy
+społecznej, jednostki Policji i dalsze) tworzą grupę „Instytucje spoza drzewa
+katalogowego”. Przyporządkowanie prowadzi `kod/scalanie/mapa_rodzajow.json`.
+
+Silnik wyszukiwania pozostaje odrębny: własny indeks, własne trasy, własny port.
+Nic z tego nie dotyka bazy prawa `danaco-lex`.
 
 ## Układ katalogu
 
@@ -40,13 +53,25 @@ więzienna”, „Urzędy Pracy”) zachowują pośredni szczebel drzewa.
 
 ## Zakres karty
 
-Każda jednostka niesie: nazwę, rodzaj katalogowy wraz z grupą i podgrupą, adres
-(ulica, kod pocztowy, miejscowość), telefon, faks, adres poczty elektronicznej,
-adresy stron, skrytkę ePUAP, rachunki bankowe, uwagi, adres karty źródłowej oraz
-— gdy źródło je podaje — województwo i powiat wyłuskane z dopisku nazwy.
-Osobno zapisane są **komórki organizacyjne** (wydziały sądów, wydziały urzędów)
-z własnym adresem i łącznością oraz **powiązania** między jednostkami (na przykład
-sąd odwoławczy właściwy dla danego sądu).
+| Grupa pól | Zawartość |
+|---|---|
+| tożsamość | nazwa, nazwa skrócona, rodzaj katalogowy, grupa, podgrupa, rodzaj i szczebel warstwy zastanej |
+| adres i łączność | ulica, kod pocztowy, miejscowość, telefon, faks, poczta elektroniczna, strony, ePUAP |
+| identyfikatory | NIP, REGON, KRS, TERYT siedziby |
+| położenie | województwo, powiat, gmina |
+| pieniądze | rachunek bieżący i rachunki szczegółowe (1 977 rachunków urzędów skarbowych) |
+| ludzie | osoby funkcyjne, z wyróżnieniem kierującego jednostką — prokuratora rejonowego, naczelnika, starosty, dziekana rady |
+| struktura | komórki organizacyjne z własnym adresem, łącznością, rodzajem spraw i przewodniczącym |
+| zależności | jednostka nadrzędna, jednostki podległe, jednostka odwoławcza |
+| właściwość | obszar właściwości miejscowej wraz z kodem TERYT, zakres spraw |
+| pochodzenie | wykaz źródeł karty i adres karty źródłowej |
+
+**Odwołania wedle wydziału.** Dla wydziału sądu rejonowego wskazany jest nie tylko
+sąd okręgowy, lecz właściwy **wydział odwoławczy** tego sądu: sprawy cywilne
+i rodzinne — wydział cywilny odwoławczy, karne — karny odwoławczy, z zakresu pracy
+— wydział pracy i ubezpieczeń społecznych. Wskazania nie stawia się dla wydziałów
+zamiejscowych i e-Sądu, gdzie reguła ogólna nie rozstrzyga. Wskazanych wydziałów
+odwoławczych: 1 828.
 
 ## Silnik wyszukiwania
 
@@ -63,21 +88,25 @@ pozostała treść karty 1. Wagi trafionych słów sumują się, przy remisie wy
 nazwa krótsza. Obok indeksu słownego baza ma indeks pełnotekstowy FTS5 bez znaków
 diakrytycznych — do wyszukiwania frazy.
 
-### Tabele bazy `instytucje-szukaj.db`
+### Tabele warstwy scalonej
 
 | Tabela | Zawartość |
 |---|---|
-| `katalog` | drzewo katalogowe: grupa, podgrupa, rodzaj, kolejność, liczba kart |
-| `instytucje` | karty jednostek wraz z polami rozebranymi i treścią karty |
-| `komorki` | komórki organizacyjne przypisane do jednostki |
-| `powiazania` | odesłania między jednostkami |
+| `katalog` | drzewo katalogowe: grupa, podgrupa, rodzaj, kolejność, liczba kart, źródło gałęzi |
+| `karty` | karty jednostek — pola rozebrane, identyfikatory, wskazanie jednostki nadrzędnej |
+| `komorki` | komórki organizacyjne wraz ze wskazaniem jednostki i wydziału odwoławczego |
+| `osoby` | osoby funkcyjne, znacznik `kieruje` dla kierującego jednostką |
+| `wlasciwosc` | obszary właściwości miejscowej i zakres spraw |
+| `rachunki` | rachunki bankowe jednostki |
+| `powiazania` | odesłania między jednostkami wraz z rolą |
 | `slowa` | indeks słowny: klucz, jednostka, waga |
-| `slowa_pelne` | pełne słowa nazw, miejscowości i rodzajów — podpowiedzi |
-| `szukaj` | indeks pełnotekstowy FTS5 |
+| `slowa_pelne` | pełne słowa nazw, miejscowości, rodzajów i nazwisk — podpowiedzi |
+| `karty_szukaj` | indeks pełnotekstowy FTS5 |
 
 ## Usługa
 
-`danaco-instytucje-szukaj.service`, port 8773, nasłuch domyślnie na 127.0.0.1.
+`danaco-instytucje-szukaj.service`, port 8773, nasłuch domyślnie na 127.0.0.1,
+baza `produkcja/biezaca/instytucje.db` — ta sama, którą czyta API repozytorium.
 Token w nagłówku `X-Danaco-Szukaj-Token` (zmienna `DANACO_SZUKAJ_TOKEN`); pusty
 token dopuszczalny wyłącznie przy nasłuchu na pętli zwrotnej.
 
@@ -88,20 +117,25 @@ token dopuszczalny wyłącznie przy nasłuchu na pętli zwrotnej.
 | `/katalog` | drzewo katalogowe z liczbą kart w rodzaju |
 | `/szukaj` | wyniki wraz z fasetami: `q`, `tree`, `grupa`, `miejscowosc`, `limit`, `offset` |
 | `/podpowiedz` | podpowiedzi nazw do pola wyszukiwania |
-| `/instytucja` | karta wraz z komórkami i powiązaniami |
+| `/instytucja` | pełna karta: komórki, osoby, kierownictwo, nadrzędna, podległe, właściwość, rachunki |
 
 ## Jak odtworzyć
 
 ```
 cd /danaco/projekty/danaco-lex-instytucje
 python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
-kod/szukaj/zbuduj_wszystko.sh robocza/zrodla/<dzień>-lex-drzewo
+kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
 ```
 
 Pobranie jest wznawialne: liść z plikiem `<tree>.jsonl.gotowe` pomija się przy
-kolejnym uruchomieniu. `zbuduj_wszystko.sh` składa bazę indeksu, wykazy TSV,
-podgląd do klikania oraz dwa raporty kontrolne — pokrycia wobec bazy zastanej
-i sprawności samego indeksu.
+kolejnym uruchomieniu, a wykaz pozycji liścia zostaje w `<tree>.wykaz.json`.
+Duży liść wolno pobrać równolegle — `--udzial 2/6` bierze co szóstą pozycję,
+`scal_czesci.py` składa części w jeden plik.
+
+`zloz_baze.sh` przechodzi całą drogę: warstwa katalogowa → kontrola indeksu →
+kontrola pokrycia → scalenie z warstwą zastaną → kontrola scalenia → podgląd.
+Całość zajmuje około 25 sekund. Scalenie jest powtarzalne: czyta z bazy wejściowej
+wyłącznie tabele warstwy zastanej, więc wolno je puścić na bazie już scalonej.
 
 ## Podgląd
 

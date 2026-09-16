@@ -1,0 +1,348 @@
+{
+ "_opis": "Przyporządkowanie rodzajów bazy zastanej do rodzajów drzewa katalogowego. Pole tree puste oznacza rodzaj spoza drzewa — trafia do grupy „Instytucje spoza drzewa katalogowego” pod nazwą z pola nazwa.",
+ "wedle_szczebla": {
+  "sad": {
+   "rejonowy": "wsr_1",
+   "okregowy": "wso_2",
+   "apelacyjny": "wsa_3",
+   "wojewodzki": "sadyadmin_5",
+   "najwyzszy": "sn_4"
+  },
+  "prokuratura": {
+   "rejonowy": "prokrej_18",
+   "okregowy": "prokokr_19",
+   "regionalny": "prokapel_20",
+   "krajowy": "pg_21"
+  }
+ },
+ "rodzaje": {
+  "sad": {
+   "tree": "",
+   "nazwa": "Sądy — jednostki pozostałe"
+  },
+  "prokuratura": {
+   "tree": "",
+   "nazwa": "Prokuratury — jednostki pozostałe"
+  },
+  "kancelaria_komornicza": {
+   "tree": "rk_7",
+   "nazwa": "Komornicy sądowi"
+  },
+  "urzad_skarbowy": {
+   "tree": "us_23",
+   "nazwa": "Urzędy skarbowe"
+  },
+  "wyspecjalizowany_urzad_skarbowy": {
+   "tree": "dus_24",
+   "nazwa": "Wojewódzkie urzędy skarbowe"
+  },
+  "izba_administracji_skarbowej": {
+   "tree": "is_25",
+   "nazwa": "Izby administracji skarbowej"
+  },
+  "urzad_celno_skarbowy": {
+   "tree": "ic_27",
+   "nazwa": "Urzędy celno-skarbowe"
+  },
+  "oddzial_celny": {
+   "tree": "",
+   "nazwa": "Oddziały celne"
+  },
+  "krajowa_informacja_skarbowa": {
+   "tree": "",
+   "nazwa": "Krajowa Informacja Skarbowa"
+  },
+  "jednostka_kas_inna": {
+   "tree": "",
+   "nazwa": "Krajowa administracja skarbowa — jednostki pozostałe"
+  },
+  "urzad_gminy": {
+   "tree": "ug_29",
+   "nazwa": "Urzędy gmin"
+  },
+  "urzad_miasta_i_gminy": {
+   "tree": "ug_29",
+   "nazwa": "Urzędy gmin"
+  },
+  "urzad_miasta": {
+   "tree": "ug_29",
+   "nazwa": "Urzędy gmin"
+  },
+  "urzad_dzielnicy": {
+   "tree": "ud_30",
+   "nazwa": "Urzędy dzielnic"
+  },
+  "urzad_miasta_na_prawach_powiatu": {
+   "tree": "spm_31",
+   "nazwa": "Urzędy miast na prawach powiatu"
+  },
+  "starostwo_powiatowe": {
+   "tree": "sp_32",
+   "nazwa": "Starostwa powiatowe"
+  },
+  "urzad_marszalkowski": {
+   "tree": "um_33",
+   "nazwa": "Urzędy marszałkowskie"
+  },
+  "samorzadowe_kolegium_odwolawcze": {
+   "tree": "sko_34",
+   "nazwa": "Samorządowe kolegia odwoławcze"
+  },
+  "urzad_wojewodzki": {
+   "tree": "uw_35",
+   "nazwa": "Urząd wojewódzki"
+  },
+  "delegatura_urzedu_wojewodzkiego": {
+   "tree": "uw_35",
+   "nazwa": "Urząd wojewódzki"
+  },
+  "ministerstwo": {
+   "tree": "min_36",
+   "nazwa": "Ministerstwa"
+  },
+  "organ_centralny": {
+   "tree": "17_53",
+   "nazwa": "Urzędy centralne"
+  },
+  "delegatura_organu_centralnego": {
+   "tree": "17_53",
+   "nazwa": "Urzędy centralne"
+  },
+  "urzad_morski": {
+   "tree": "24_39",
+   "nazwa": "Urzędy morskie"
+  },
+  "regionalna_izba_obrachunkowa": {
+   "tree": "42_47",
+   "nazwa": "Regionalne izby obrachunkowe"
+  },
+  "centrum_pomocy_rodzinie": {
+   "tree": "323_45",
+   "nazwa": "Powiatowe Centra Pomocy Rodzinie"
+  },
+  "zus_oddzial": {
+   "tree": "zus_55",
+   "nazwa": "Zakład Ubezpieczeń Społecznych – jednostki terytorialne"
+  },
+  "zus_inspektorat": {
+   "tree": "zus_55",
+   "nazwa": "Zakład Ubezpieczeń Społecznych – jednostki terytorialne"
+  },
+  "zus_biuro_terenowe": {
+   "tree": "zus_55",
+   "nazwa": "Zakład Ubezpieczeń Społecznych – jednostki terytorialne"
+  },
+  "zus_punkt_obslugi": {
+   "tree": "zus_55",
+   "nazwa": "Zakład Ubezpieczeń Społecznych – jednostki terytorialne"
+  },
+  "inspektorat_pracy": {
+   "tree": "pip_57",
+   "nazwa": "Państwowa Inspekcja Pracy"
+  },
+  "wojewodzka_stacja_sanitarno_epidemiologiczna": {
+   "tree": "pis_60",
+   "nazwa": "Wojewódzkie Stacje Sanitarno-Epidemiologiczne"
+  },
+  "graniczna_stacja_sanitarno_epidemiologiczna": {
+   "tree": "113gs_59",
+   "nazwa": "Graniczne Stacje Sanitarno-Epidemiologiczne"
+  },
+  "powiatowa_stacja_sanitarno_epidemiologiczna": {
+   "tree": "",
+   "nazwa": "Powiatowe stacje sanitarno-epidemiologiczne"
+  },
+  "urzad_statystyczny": {
+   "tree": "ust_63",
+   "nazwa": "Urzędy statystyczne"
+  },
+  "wojewodzki_inspektorat_nadzoru_budowlanego": {
+   "tree": "187_68",
+   "nazwa": "Wojewódzkie Inspektoraty Nadzoru Budowlanego"
+  },
+  "powiatowy_inspektorat_nadzoru_budowlanego": {
+   "tree": "",
+   "nazwa": "Powiatowe inspektoraty nadzoru budowlanego"
+  },
+  "krus_oddzial": {
+   "tree": "132_71",
+   "nazwa": "Kasa Rolniczego Ubezpieczenia Społecznego"
+  },
+  "krus_placowka": {
+   "tree": "132_71",
+   "nazwa": "Kasa Rolniczego Ubezpieczenia Społecznego"
+  },
+  "urzad_pracy": {
+   "tree": "114_72",
+   "nazwa": "Powiatowe Urzędy Pracy"
+  },
+  "izba_adwokacka": {
+   "tree": "ora_78",
+   "nazwa": "Okręgowe rady adwokackie"
+  },
+  "izba_bieglych_rewidentow": {
+   "tree": "ropibr_80",
+   "nazwa": "Regionalne oddziały Polskiej Izby Biegłych Rewidentów"
+  },
+  "izba_doradcow_podatkowych": {
+   "tree": "rokidp_82",
+   "nazwa": "Regionalne oddziały Krajowej Izby Doradców Podatkowych"
+  },
+  "izba_notarialna": {
+   "tree": "in_84",
+   "nazwa": "Izby notarialne"
+  },
+  "izba_radcow_prawnych": {
+   "tree": "oirp_86",
+   "nazwa": "Okręgowe izby radców prawnych"
+  },
+  "areszt_sledczy": {
+   "tree": "138_92",
+   "nazwa": "Areszty śledcze"
+  },
+  "zaklad_karny": {
+   "tree": "139_93",
+   "nazwa": "Zakłady karne"
+  },
+  "inspektorat_sluzby_wieziennej": {
+   "tree": "136_94",
+   "nazwa": "Okręgowe Inspektoraty Służby Więziennej"
+  },
+  "nfz_oddzial": {
+   "tree": "126_127",
+   "nazwa": "Oddziały NFZ"
+  },
+  "inspektorat_farmaceutyczny": {
+   "tree": "121_125",
+   "nazwa": "Inspektoraty farmaceutyczne"
+  },
+  "zespol_orzekania_o_niepelnosprawnosci": {
+   "tree": "111_129",
+   "nazwa": "Powiatowe zespoły do spraw orzekania o stopniu niepełnosprawności"
+  },
+  "kancelaria_notarialna": {
+   "tree": "",
+   "nazwa": "Kancelarie notarialne"
+  },
+  "urzad_stanu_cywilnego": {
+   "tree": "",
+   "nazwa": "Urzędy stanu cywilnego"
+  },
+  "osrodek_pomocy_spolecznej": {
+   "tree": "",
+   "nazwa": "Ośrodki pomocy społecznej"
+  },
+  "centrum_uslug_spolecznych": {
+   "tree": "",
+   "nazwa": "Centra usług społecznych"
+  },
+  "jednostka_policji": {
+   "tree": "",
+   "nazwa": "Jednostki Policji — komendy powiatowe i komisariaty"
+  },
+  "straz_gminna": {
+   "tree": "",
+   "nazwa": "Straże gminne i miejskie"
+  },
+  "jednostka_strazy_granicznej": {
+   "tree": "",
+   "nazwa": "Jednostki Straży Granicznej"
+  },
+  "jednostka_abw": {
+   "tree": "",
+   "nazwa": "Jednostki ABW"
+  },
+  "komenda_panstwowej_strazy_pozarnej": {
+   "tree": "",
+   "nazwa": "Komendy Państwowej Straży Pożarnej"
+  },
+  "zaklad_dla_nieletnich": {
+   "tree": "",
+   "nazwa": "Zakłady poprawcze i schroniska dla nieletnich"
+  },
+  "zespol_kuratorskiej_sluzby": {
+   "tree": "",
+   "nazwa": "Zespoły kuratorskiej służby sądowej"
+  },
+  "opiniodawczy_zespol_specjalistow": {
+   "tree": "",
+   "nazwa": "Opiniodawcze zespoły sądowych specjalistów"
+  },
+  "jednostka_wod_polskich": {
+   "tree": "",
+   "nazwa": "Jednostki Wód Polskich"
+  },
+  "inspektorat_weterynarii": {
+   "tree": "",
+   "nazwa": "Inspektoraty weterynarii"
+  },
+  "inspektorat_ochrony_roslin": {
+   "tree": "",
+   "nazwa": "Inspektoraty ochrony roślin i nasiennictwa"
+  },
+  "inspektorat_ochrony_srodowiska": {
+   "tree": "",
+   "nazwa": "Inspektoraty ochrony środowiska"
+  },
+  "regionalna_dyrekcja_ochrony_srodowiska": {
+   "tree": "",
+   "nazwa": "Regionalne dyrekcje ochrony środowiska"
+  },
+  "inspekcja_handlowa": {
+   "tree": "",
+   "nazwa": "Inspekcja Handlowa"
+  },
+  "inspektorat_jakosci_handlowej": {
+   "tree": "",
+   "nazwa": "Inspektoraty jakości handlowej artykułów rolno-spożywczych"
+  },
+  "inspektorat_transportu_drogowego": {
+   "tree": "",
+   "nazwa": "Inspektoraty transportu drogowego"
+  },
+  "inspekcja_geodezyjna": {
+   "tree": "",
+   "nazwa": "Inspekcja geodezyjna i kartograficzna"
+  },
+  "wojewodzki_urzad_ochrony_zabytkow": {
+   "tree": "",
+   "nazwa": "Wojewódzkie urzędy ochrony zabytków"
+  },
+  "kuratorium_oswiaty": {
+   "tree": "",
+   "nazwa": "Kuratoria oświaty"
+  },
+  "delegatura_kuratorium_oswiaty": {
+   "tree": "",
+   "nazwa": "Kuratoria oświaty"
+  },
+  "archiwum_panstwowe": {
+   "tree": "",
+   "nazwa": "Archiwa państwowe"
+  },
+  "urzad_miar": {
+   "tree": "",
+   "nazwa": "Urzędy miar"
+  },
+  "urzad_gorniczy": {
+   "tree": "",
+   "nazwa": "Urzędy górnicze"
+  },
+  "oddzial_gddkia": {
+   "tree": "",
+   "nazwa": "Oddziały GDDKiA"
+  },
+  "oddzial_kowr": {
+   "tree": "",
+   "nazwa": "Oddziały KOWR"
+  },
+  "placowka_arimr": {
+   "tree": "",
+   "nazwa": "Placówki ARiMR"
+  },
+  "izba_komornicza": {
+   "tree": "ik_8",
+   "nazwa": "Izby komornicze"
+  }
+ }
+}

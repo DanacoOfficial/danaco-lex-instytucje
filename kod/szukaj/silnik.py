@@ -21,10 +21,11 @@ KOLUMNY_SKROTU = (
     "ulica",
     "kod_pocztowy",
     "miejscowosc",
+    "wojewodztwo",
+    "powiat",
     "telefon",
     "email",
     "www",
-    "liczba_komorek",
 )
 MAKS_LIMIT = 200
 
@@ -101,22 +102,22 @@ def szukaj(baza, zapytanie, tree=None, grupa=None, miejscowosc=None, limit=25, o
         baza.execute(
             """
             UPDATE trafienia SET ocena = ocena + 5
-             WHERE id IN (SELECT id FROM instytucje WHERE nazwa_norm LIKE ? || '%')
+             WHERE id IN (SELECT id FROM karty WHERE nazwa_norm LIKE ? || '%')
             """,
             (czlony[0],),
         )
-        zrodlo = "instytucje JOIN trafienia ON trafienia.id = instytucje.id"
-        porzadek = "trafienia.ocena DESC, LENGTH(instytucje.nazwa), instytucje.nazwa"
+        zrodlo = "karty JOIN trafienia ON trafienia.id = karty.id"
+        porzadek = "trafienia.ocena DESC, LENGTH(karty.nazwa), karty.nazwa"
         del identyfikatory
     else:
-        zrodlo = "instytucje"
-        porzadek = "instytucje.rodzaj, instytucje.nazwa"
+        zrodlo = "karty"
+        porzadek = "karty.rodzaj, karty.nazwa"
 
     gdzie = (" WHERE " + " AND ".join(warunki)) if warunki else ""
     ile = baza.execute("SELECT COUNT(*) FROM %s%s" % (zrodlo, gdzie), parametry).fetchone()[0]
     wiersze = baza.execute(
         "SELECT %s FROM %s%s ORDER BY %s LIMIT ? OFFSET ?"
-        % (", ".join("instytucje." + k for k in KOLUMNY_SKROTU), zrodlo, gdzie, porzadek),
+        % (", ".join("karty." + k for k in KOLUMNY_SKROTU), zrodlo, gdzie, porzadek),
         parametry + [limit, offset],
     ).fetchall()
 
@@ -125,7 +126,7 @@ def szukaj(baza, zapytanie, tree=None, grupa=None, miejscowosc=None, limit=25, o
         fasety[nazwa] = [
             {"wartosc": w[0], "liczba": w[1]}
             for w in baza.execute(
-                "SELECT instytucje.%s, COUNT(*) FROM %s%s GROUP BY 1 ORDER BY 2 DESC LIMIT 20"
+                "SELECT karty.%s, COUNT(*) FROM %s%s GROUP BY 1 ORDER BY 2 DESC LIMIT 20"
                 % (pole, zrodlo, gdzie),
                 parametry,
             )
@@ -141,10 +142,10 @@ def podpowiedzi(baza, zapytanie, limit=10):
     ostatnie = czlony[-1]
     wiersze = baza.execute(
         """
-        SELECT instytucje.nazwa, instytucje.miejscowosc, instytucje.rodzaj, instytucje.id
-        FROM slowa_pelne JOIN instytucje ON instytucje.id = slowa_pelne.instytucja_id
+        SELECT karty.nazwa, karty.miejscowosc, karty.rodzaj, karty.id
+        FROM slowa_pelne JOIN karty ON karty.id = slowa_pelne.instytucja_id
         WHERE slowa_pelne.slowo >= ? AND slowa_pelne.slowo < ?
-        GROUP BY instytucje.id ORDER BY LENGTH(instytucje.nazwa) LIMIT ?
+        GROUP BY karty.id ORDER BY LENGTH(karty.nazwa) LIMIT ?
         """,
         (ostatnie, ostatnie[:-1] + chr(ord(ostatnie[-1]) + 1), int(limit)),
     )
@@ -152,23 +153,70 @@ def podpowiedzi(baza, zapytanie, limit=10):
 
 
 def karta(baza, ident):
-    wiersz = baza.execute("SELECT * FROM instytucje WHERE id = ?", (int(ident),)).fetchone()
+    """Pełna karta: dane jednostki, komórki, osoby, właściwość, rachunki, powiązania."""
+    wiersz = baza.execute("SELECT * FROM karty WHERE id = ?", (int(ident),)).fetchone()
     if wiersz is None:
         return None
     rekord = dict(wiersz)
+
     rekord["komorki"] = [
-        dict(k) for k in baza.execute("SELECT * FROM komorki WHERE instytucja_id = ? ORDER BY id", (ident,))
+        dict(k)
+        for k in baza.execute(
+            """
+            SELECT k.*, jo.nazwa AS jednostka_odwolawcza, ko.nazwa AS komorka_odwolawcza
+              FROM komorki AS k
+              LEFT JOIN karty AS jo ON jo.id = k.jednostka_odwolawcza_id
+              LEFT JOIN komorki AS ko ON ko.id = k.komorka_odwolawcza_id
+             WHERE k.instytucja_id = ? ORDER BY k.id
+            """,
+            (ident,),
+        )
+    ]
+    rekord["osoby"] = [
+        dict(o)
+        for o in baza.execute(
+            """
+            SELECT funkcja, kieruje, tytul, imie, nazwisko, od_kiedy, telefon, email
+              FROM osoby WHERE instytucja_id = ? ORDER BY kieruje DESC, nazwisko
+            """,
+            (ident,),
+        )
+    ]
+    rekord["kierownictwo"] = [o for o in rekord["osoby"] if o["kieruje"]]
+
+    nadrzedna = None
+    if rekord.get("jednostka_nadrzedna_id"):
+        nadrzedna = baza.execute(
+            "SELECT id, nazwa, rodzaj, miejscowosc FROM karty WHERE id = ?",
+            (rekord["jednostka_nadrzedna_id"],),
+        ).fetchone()
+    rekord["jednostka_nadrzedna"] = dict(nadrzedna) if nadrzedna else None
+
+    rekord["jednostki_podlegle"] = [
+        dict(p)
+        for p in baza.execute(
+            "SELECT id, nazwa, rodzaj, miejscowosc FROM karty WHERE jednostka_nadrzedna_id = ? ORDER BY nazwa LIMIT 200",
+            (ident,),
+        )
     ]
     rekord["powiazania"] = [
         dict(p)
         for p in baza.execute(
-            """
-            SELECT powiazania.cel_nazwa AS nazwa, powiazania.cel_kind AS kind,
-                   (SELECT id FROM instytucje AS cel
-                     WHERE cel.zrodlo_id = powiazania.cel_zrodlo_id
-                       AND cel.kind = powiazania.cel_kind LIMIT 1) AS instytucja_id
-            FROM powiazania WHERE instytucja_id = ?
-            """,
+            "SELECT cel_id, rola, cel_nazwa FROM powiazania WHERE instytucja_id = ? AND rola <> 'jednostka podległa'",
+            (ident,),
+        )
+    ]
+    rekord["wlasciwosc"] = [
+        dict(w)
+        for w in baza.execute(
+            "SELECT obszar, rodzaj_obszaru, teryt, zakres FROM wlasciwosc WHERE instytucja_id = ? ORDER BY rodzaj_obszaru, obszar",
+            (ident,),
+        )
+    ]
+    rekord["rachunki_wykaz"] = [
+        dict(r)
+        for r in baza.execute(
+            "SELECT rodzaj_rachunku, numer, opis FROM rachunki WHERE instytucja_id = ? ORDER BY rodzaj_rachunku",
             (ident,),
         )
     ]
@@ -181,15 +229,18 @@ def katalog(baza):
 
 def stan(baza):
     liczby = {
-        "instytucje": baza.execute("SELECT COUNT(*) FROM instytucje").fetchone()[0],
+        "karty": baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0],
         "komorki": baza.execute("SELECT COUNT(*) FROM komorki").fetchone()[0],
         "powiazania": baza.execute("SELECT COUNT(*) FROM powiazania").fetchone()[0],
         "rodzaje": baza.execute("SELECT COUNT(*) FROM katalog").fetchone()[0],
         "wpisy_indeksu": baza.execute("SELECT COUNT(*) FROM slowa").fetchone()[0],
-        "miejscowosci": baza.execute("SELECT COUNT(DISTINCT miejscowosc_norm) FROM instytucje").fetchone()[0],
+        "miejscowosci": baza.execute("SELECT COUNT(DISTINCT miejscowosc_norm) FROM karty").fetchone()[0],
+        "osoby": baza.execute("SELECT COUNT(*) FROM osoby").fetchone()[0],
+        "kierownictwo": baza.execute("SELECT COUNT(*) FROM osoby WHERE kieruje = 1").fetchone()[0],
+        "obszary_wlasciwosci": baza.execute("SELECT COUNT(*) FROM wlasciwosc").fetchone()[0],
     }
     liczby["grupy"] = [
         {"grupa": w[0], "liczba": w[1]}
-        for w in baza.execute("SELECT grupa, COUNT(*) FROM instytucje GROUP BY 1 ORDER BY 2 DESC")
+        for w in baza.execute("SELECT grupa, COUNT(*) FROM karty GROUP BY 1 ORDER BY 2 DESC")
     ]
     return liczby

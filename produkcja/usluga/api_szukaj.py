@@ -2,9 +2,11 @@
 """API wyszukiwarki instytucji — osobna usługa nad własną bazą indeksu.
 
 Silnik jest odrębny od API repozytorium (`api_instytucje.py`, port 8772): ma
-własną bazę `instytucje-szukaj.db`, własny indeks słowny i własny port. Każde
-słowo zapytania jest osobnym kluczem, więc „sądy” zwraca wykaz sądów, a
-„wrocław” wszystkie instytucje z Wrocławia.
+własny indeks słowny, własne trasy i własny port, choć od scalenia obie usługi
+czytają tę samą bazę `produkcja/biezaca/instytucje.db` — API repozytorium warstwę
+zastaną, wyszukiwarka warstwę scaloną (`karty`). Każde słowo zapytania jest
+osobnym kluczem, więc „sądy” zwraca wykaz sądów, a „wrocław” wszystkie
+instytucje z Wrocławia.
 
 Trasy (GET z parametrami w adresie):
     /zdrowie                       kontrola procesu, bez dotykania bazy
@@ -39,7 +41,7 @@ KOD_SZUKAJ = os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "szukaj"))
 sys.path.insert(0, KOD_SZUKAJ)
 import silnik  # noqa: E402
 
-SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje-szukaj.db"))
+SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje.db"))
 TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
 START = time.time()
 _dziennik = logging.getLogger("danaco-szukaj-api")

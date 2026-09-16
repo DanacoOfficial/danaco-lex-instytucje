@@ -19,14 +19,15 @@ jest wysyłane.
 |---|---|---|
 | `kod/pobieranie/` | pobranie drzewa katalogowego i kart jednostek | tak |
 | `kod/skladanie/` | scalanie sekcji, budowa podglądu, budowa bazy SQLite | tak |
-| `kod/szukaj/` | indeks słowny, silnik wyszukiwarki, złożenie warstwy katalogowej | tak |
+| `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
+| `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
 | `kod/kontrola/` | kontrola podglądu, pokrycie pól, stan sekcji | tak |
 | `kod/domykanie/` | spinanie komórek z jednostką nadrzędną, dublety, dobór z katalogu | tak |
 | `kod/aktualizacja/` | bieg cotygodniowy, test, synchronizacja, cofanie | tak |
 | `dokumentacja/` | opis pakietu, metryka, umowa sekcji, zasady składania | tak |
 | `robocza/zrodla/` | materiał źródłowy, katalog na dzień pobrania | tak (Git LFS) |
-| `wytwor/szukaj/` | baza wyszukiwarki, wykazy TSV, raporty kontrolne | nie — odtwarzalne |
-| `wytwor/podglad-katalog/` | podgląd katalogu do klikania wraz z wyszukiwarką | nie — odtwarzalny |
+| `wytwor/szukaj/` | warstwa katalogowa, wykazy TSV, raporty kontrolne | nie — odtwarzalne |
+| `wytwor/scalona/` | baza scalona i kontrola scalenia | nie — odtwarzalna |
 | `robocza/etapy/` | wyjście dziewięciu sekcji weryfikacji S1–S9 | tak (Git LFS) |
 | `robocza/zaniechane/` | pokolenia, do których nie sięga żadne narzędzie | tak |
 | `wytwor/baza/` | TSV, SQLite, dziennik zmian, kontrola pokrycia | nie — odtwarzalne |
@@ -39,7 +40,11 @@ jest wysyłane.
 
 ## Stan
 
-22 329 instytucji w 81 rodzajach, 7 209 osób funkcyjnych, 0 zerwanych powiązań.
+**Baza scalona: 24 637 kart w 153 rodzajach katalogowych**, 2 873 komórki
+organizacyjne, 7 067 osób funkcyjnych (5 473 jednostki ze wskazanym kierownictwem),
+13 480 jednostek ze wskazaną jednostką nadrzędną, 23 309 obszarów właściwości,
+0 zerwanych powiązań. Warstwa zastana w tej samej bazie bez zmian: 22 329
+instytucji w 81 rodzajach.
 Podgląd: 22 340 kart, 0 sierot, 0 zerwanych odnośników. Baza odpytywana: 58,9 MB,
 indeks pełnotekstowy bez znaków diakrytycznych.
 
@@ -47,17 +52,23 @@ Pokrycie pól: `wytwor/baza/KONTROLA-BAZY.md`.
 
 ### Warstwa katalogowa i wyszukiwarka
 
-Druga warstwa: repozytorium ułożone wedle drzewa katalogowego (10 grup głównych,
-119 rodzajów) wraz z **osobnym silnikiem wyszukiwania** — własna baza
-`instytucje-szukaj.db`, własny indeks słowny i własna usługa na porcie 8773,
-niezależna od API repozytorium na 8772. Każde słowo zapytania jest osobnym
-kluczem: *sądy* zwraca wykaz sądów, *wrocław* wszystkie instytucje z Wrocławia.
+Jedna baza, dwie warstwy w jednym pliku. Warstwa zastana (`jednostki`, `urzedy`,
+`wydzialy`, …) zostaje nietknięta — API repozytorium na porcie 8772 pracuje na niej
+jak dotąd. Warstwa scalona (`karty`, `komorki`, `osoby`, `wlasciwosc`, `katalog`)
+układa instytucje wedle drzewa katalogowego (10 grup głównych, 119 rodzajów, plus
+grupa na rodzaje spoza drzewa) i dokłada wszystko, co niesie warstwa zastana:
+identyfikatory, właściwość miejscową, wydziały, osoby funkcyjne, jednostkę
+nadrzędną i wydział odwoławczy.
+
+Nad warstwą scaloną stoi **osobny silnik wyszukiwania** — własny indeks słowny
+i własna usługa na porcie 8773. Każde słowo zapytania jest osobnym kluczem:
+*sądy* zwraca wykaz sądów, *wrocław* wszystkie instytucje z Wrocławia.
 
 Opis warstwy: `dokumentacja/WYSZUKIWARKA.md`.
 
 ```
 python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
-kod/szukaj/zbuduj_wszystko.sh robocza/zrodla/<dzień>-lex-drzewo
+kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
 ```
 
 ## Jak odtworzyć wytwór

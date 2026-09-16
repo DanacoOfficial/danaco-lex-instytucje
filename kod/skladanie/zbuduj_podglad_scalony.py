@@ -66,11 +66,15 @@ main { display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
 .strony button.biezaca { background:var(--akcent); color:#fff; border-color:var(--akcent); }
 .komorka { border-top:1px solid var(--ramka); padding-top:8px; margin-top:8px; font-size:14px; }
 table { border-collapse:collapse; font-size:14px; }
-td { padding:2px 10px 2px 0; vertical-align:top; }
+td { padding:2px 12px 2px 0; vertical-align:top; }
+td.etykieta { font-weight:600; white-space:nowrap; opacity:.85; }
+details { margin-top:10px; font-size:14px; }
+summary { cursor:pointer; color:var(--akcent); }
+.karta a { color:var(--akcent); }
 @media (max-width:800px) { main { flex-direction:column; } #drzewo { flex:1 1 auto; } }
 """
 
-SKRYPT = """'use strict';
+SKRYPT = r"""'use strict';
 const DIAKRYTYKI = {'ą':'a','ć':'c','ę':'e','ł':'l','ń':'n','ó':'o','ś':'s','ź':'z','ż':'z'};
 const KONCOWKI = ['ego','emu','ich','ych','imi','ami','ach','iem','owi','ow','ie','iu','ia','ym','im','ej','em','u','y','i','a','e','o'];
 const NIETYKALNE = new Set(['sad','sn','nsa','us','zus','nfz','krus','ue','ipn','nik','gus','nbp','kas','pip','gis','abw']);
@@ -100,7 +104,7 @@ async function wczytaj() {
   });
   document.getElementById('metryka').textContent =
     stan.instytucje + ' instytucji w ' + stan.rodzaje + ' rodzajach, ' + stan.komorki +
-    ' komórek organizacyjnych; stan na ' + stan.pobrano;
+    ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych; stan na ' + stan.pobrano;
   zbudujDrzewo();
   pokazLisc(katalog[0].tree, 0);
 }
@@ -207,31 +211,107 @@ function wypiszWykaz(tytul, identyfikatory, strona, tree) {
 
 function wiersz(etykieta, wartosc) {
   if (!wartosc) return '';
-  return '<tr><td><strong>' + etykieta + '</strong></td><td>' + wartosc + '</td></tr>';
+  return '<tr><td class="etykieta">' + etykieta + ':</td><td>' + wartosc + '</td></tr>';
+}
+
+function poczta(adresy) {
+  if (!adresy) return '';
+  return adresy.split(/[;,]\s*/).filter(Boolean)
+    .map(a => '<a href="mailto:' + a.trim() + '">' + a.trim() + '</a>').join('<br />');
+}
+
+function strona(adresy) {
+  if (!adresy) return '';
+  return adresy.split(/[;\s]+/).filter(Boolean)
+    .map(a => '<a href="' + a + '" target="_blank" rel="noopener">' + a + '</a>').join('<br />');
+}
+
+function osoba(o) {
+  const tytul = o.tytul ? o.tytul + ' ' : '';
+  return o.funkcja + ' — ' + tytul + o.imie + ' ' + o.nazwisko;
+}
+
+function odnosnikKarty(id, tekst) {
+  return '<a href="#karta-' + id + '" data-karta="' + id + '">' + tekst + '</a>';
 }
 
 async function pokazKarte(id) {
   const w = skroty.find(s => s[0] === id);
   const dane = await kartyLiscia(w[4]);
-  const karta = dane.find(k => k.id === id);
+  const k = dane.find(x => x.id === id);
+  const adres = [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />');
+  const polozenie = [k.grupa, k.podgrupa, k.rodzaj].filter(Boolean).join(' · ');
+
+  let html = '<div class="karta"><h2>' + k.nazwa + '</h2>';
+  html += '<div class="rodzaj">' + polozenie + '</div><table>';
+  html += wiersz('adres', adres);
+  html += wiersz('tel.', k.telefon);
+  html += wiersz('faks', k.faks);
+  html += wiersz('e-mail', poczta(k.email));
+  html += wiersz('www', strona(k.www));
+  html += wiersz('ePUAP', k.epuap);
+  html += wiersz('NIP', k.nip);
+  html += wiersz('REGON', k.regon);
+  html += wiersz('KRS', k.krs);
+  html += wiersz('TERYT', k.teryt_siedziby);
+  html += wiersz('obszar', [k.wojewodztwo, k.powiat, k.gmina].filter(Boolean).join(', '));
+  if (k.kierownictwo && k.kierownictwo.length)
+    html += wiersz('kieruje', k.kierownictwo.map(osoba).join('<br />'));
+  if (k.jednostka_nadrzedna)
+    html += wiersz('jednostka nadrzędna', odnosnikKarty(k.jednostka_nadrzedna.id,
+      k.jednostka_nadrzedna.nazwa + ' (' + k.jednostka_nadrzedna.rodzaj + ')'));
+  (k.powiazania || []).forEach(p => {
+    html += wiersz(p.rola, p.cel_id ? odnosnikKarty(p.cel_id, p.cel_nazwa) : p.cel_nazwa);
+  });
+  if (k.rachunki) html += wiersz('rachunki', k.rachunki.replace(/\n/g, '<br />'));
+  (k.rachunki_wykaz || []).forEach(r => { html += wiersz(r.rodzaj_rachunku, r.numer); });
+  if (k.uwagi) html += wiersz('uwagi', k.uwagi);
+  html += '</table>';
+
+  const pozostali = (k.osoby || []).filter(o => !o.kieruje);
+  if (pozostali.length) {
+    html += '<details><summary>osoby funkcyjne (' + pozostali.length + ')</summary><table>';
+    pozostali.forEach(o => { html += wiersz(o.funkcja, [o.tytul, o.imie, o.nazwisko].filter(Boolean).join(' ')); });
+    html += '</table></details>';
+  }
+
+  (k.komorki || []).forEach(x => {
+    html += '<div class="komorka"><strong>' + [x.numer && !x.nazwa.startsWith(x.numer) ? x.numer : '', x.nazwa].filter(Boolean).join(' ') + '</strong><table>';
+    html += wiersz('adres', [x.ulica, [x.kod_pocztowy, x.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />'));
+    html += wiersz('tel.', x.telefon);
+    html += wiersz('faks', x.faks);
+    html += wiersz('e-mail', poczta(x.email));
+    html += wiersz('www', strona(x.www));
+    html += wiersz('przewodniczący', x.przewodniczacy);
+    html += wiersz('rodzaj spraw', x.rodzaj_spraw);
+    if (x.komorka_odwolawcza)
+      html += wiersz('odwołania rozpoznaje', x.komorka_odwolawcza + (x.jednostka_odwolawcza ? ' — ' + x.jednostka_odwolawcza : ''));
+    else if (x.jednostka_odwolawcza)
+      html += wiersz('sąd odwoławczy', x.jednostka_odwolawcza);
+    if (x.uwagi) html += wiersz('uwagi', x.uwagi);
+    html += '</table></div>';
+  });
+
+  if (k.wlasciwosc && k.wlasciwosc.length) {
+    html += '<details><summary>właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
+      k.wlasciwosc.map(o => o.obszar + (o.rodzaj_obszaru ? ' <span class="liczba">(' + o.rodzaj_obszaru + ')</span>' : '')).join(', ') +
+      '</p></details>';
+  }
+  if (k.jednostki_podlegle && k.jednostki_podlegle.length) {
+    html += '<details><summary>jednostki podległe (' + k.jednostki_podlegle.length + ')</summary><ul class="wykaz">' +
+      k.jednostki_podlegle.map(p => '<li>' + odnosnikKarty(p.id, p.nazwa) + '</li>').join('') + '</ul></details>';
+  }
+
+  html += '<p class="rodzaj">źródła: ' + (k.zrodla || '') +
+    (k.zrodlo_url ? ' · <a href="' + k.zrodlo_url + '" target="_blank" rel="noopener">karta źródłowa</a>' : '') + '</p>';
+  html += '</div>';
+
   const tresc = document.getElementById('tresc');
-  const adres = [karta.ulica, [karta.kod_pocztowy, karta.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />');
-  let html = '<div class="karta"><h2>' + karta.nazwa + '</h2>' +
-    '<div class="rodzaj">' + karta.grupa + (karta.podgrupa ? ' · ' + karta.podgrupa : '') + ' · ' + karta.rodzaj + '</div>' +
-    '<table>' + wiersz('adres', adres) + wiersz('tel', karta.telefon) + wiersz('faks', karta.faks) +
-    wiersz('email', karta.email) + wiersz('www', karta.www) + wiersz('ePUAP', karta.epuap) +
-    wiersz('rachunki', (karta.rachunki || '').replace(/\\n/g, '<br />')) +
-    wiersz('uwagi', karta.uwagi) + '</table>';
-  (karta.komorki || []).forEach(k => {
-    html += '<div class="komorka"><strong>' + k.nazwa + '</strong><table>' +
-      wiersz('adres', [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />')) +
-      wiersz('tel', k.telefon) + wiersz('email', k.email) + wiersz('uwagi', k.uwagi) + '</table></div>';
-  });
-  (karta.powiazania || []).forEach(p => {
-    html += '<div class="komorka">powiązanie: ' + p.nazwa + '</div>';
-  });
-  html += '<p class="rodzaj">źródło: <a href="' + karta.zrodlo_url + '">karta w wykazie urzędowym</a></p></div>';
   tresc.innerHTML = html;
+  tresc.querySelectorAll('a[data-karta]').forEach(a => {
+    a.onclick = zdarzenie => { zdarzenie.preventDefault(); pokazKarte(Number(a.dataset.karta)); };
+  });
+  window.scrollTo(0, 0);
 }
 
 function szukaj(zapytanie) {
@@ -267,6 +347,83 @@ wczytaj();
 """
 
 
+def szczegoly(baza, ident):
+    """Dokładki karty: komórki z odwołaniami, osoby, właściwość, rachunki, powiązania."""
+    komorki = [
+        dict(x)
+        for x in baza.execute(
+            """
+            SELECT k.numer, k.nazwa, k.rodzaj_spraw, k.ulica, k.kod_pocztowy, k.miejscowosc,
+                   k.telefon, k.faks, k.email, k.www, k.przewodniczacy, k.uwagi,
+                   jo.nazwa AS jednostka_odwolawcza, ko.nazwa AS komorka_odwolawcza
+              FROM komorki AS k
+              LEFT JOIN karty AS jo ON jo.id = k.jednostka_odwolawcza_id
+              LEFT JOIN komorki AS ko ON ko.id = k.komorka_odwolawcza_id
+             WHERE k.instytucja_id = ? ORDER BY k.id
+            """,
+            (ident,),
+        )
+    ]
+    osoby = [
+        dict(x)
+        for x in baza.execute(
+            """
+            SELECT funkcja, kieruje, tytul, imie, nazwisko, telefon, email
+              FROM osoby WHERE instytucja_id = ? ORDER BY kieruje DESC, nazwisko
+            """,
+            (ident,),
+        )
+    ]
+    nadrzedna = baza.execute(
+        """
+        SELECT nadrzedna.id, nadrzedna.nazwa, nadrzedna.rodzaj
+          FROM karty AS karta JOIN karty AS nadrzedna ON nadrzedna.id = karta.jednostka_nadrzedna_id
+         WHERE karta.id = ?
+        """,
+        (ident,),
+    ).fetchone()
+    return {
+        "komorki": komorki,
+        "osoby": osoby,
+        "kierownictwo": [o for o in osoby if o["kieruje"]],
+        "jednostka_nadrzedna": dict(nadrzedna) if nadrzedna else None,
+        "jednostki_podlegle": [
+            dict(x)
+            for x in baza.execute(
+                "SELECT id, nazwa FROM karty WHERE jednostka_nadrzedna_id = ? ORDER BY nazwa LIMIT 300",
+                (ident,),
+            )
+        ],
+        "powiazania": [
+            dict(x)
+            for x in baza.execute(
+                """
+                SELECT cel_id, rola, cel_nazwa FROM powiazania
+                 WHERE instytucja_id = ? AND rola <> 'jednostka podległa'
+                """,
+                (ident,),
+            )
+        ],
+        "wlasciwosc": [
+            dict(x)
+            for x in baza.execute(
+                """
+                SELECT obszar, rodzaj_obszaru FROM wlasciwosc
+                 WHERE instytucja_id = ? AND obszar <> '' ORDER BY rodzaj_obszaru, obszar
+                """,
+                (ident,),
+            )
+        ],
+        "rachunki_wykaz": [
+            dict(x)
+            for x in baza.execute(
+                "SELECT rodzaj_rachunku, numer FROM rachunki WHERE instytucja_id = ? ORDER BY rodzaj_rachunku",
+                (ident,),
+            )
+        ],
+    }
+
+
 def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
     baza = sqlite3.connect(sciezka_bazy)
     baza.row_factory = sqlite3.Row
@@ -281,35 +438,28 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
     with open(os.path.join(katalog_wyjscia, "podglad.js"), "w", encoding="utf-8") as plik:
         plik.write(SKRYPT)
 
-    katalog = [dict(w) for w in baza.execute("SELECT * FROM katalog ORDER BY kolejnosc")]
+    katalog = [
+        dict(w)
+        for w in baza.execute("SELECT * FROM katalog WHERE liczba > 0 ORDER BY kolejnosc")
+    ]
     with open(os.path.join(katalog_wyjscia, "dane", "katalog.json"), "w", encoding="utf-8") as plik:
         json.dump(katalog, plik, ensure_ascii=False)
 
     skroty = [
         [w["id"], w["nazwa"], w["miejscowosc"], w["rodzaj"], w["tree"], w["grupa"]]
-        for w in baza.execute("SELECT id, nazwa, miejscowosc, rodzaj, tree, grupa FROM instytucje ORDER BY id")
+        for w in baza.execute("SELECT id, nazwa, miejscowosc, rodzaj, tree, grupa FROM karty ORDER BY id")
     ]
     with open(os.path.join(katalog_wyjscia, "dane", "skroty.json"), "w", encoding="utf-8") as plik:
         json.dump(skroty, plik, ensure_ascii=False)
 
     for pozycja in katalog:
         karty = []
-        for wiersz in baza.execute("SELECT * FROM instytucje WHERE tree = ? ORDER BY nazwa", (pozycja["tree"],)):
+        for wiersz in baza.execute("SELECT * FROM karty WHERE tree = ? ORDER BY nazwa", (pozycja["tree"],)):
             karta = dict(wiersz)
             karta.pop("tekst", None)
             karta.pop("nazwa_norm", None)
             karta.pop("miejscowosc_norm", None)
-            karta["komorki"] = [
-                {k: v for k, v in dict(x).items() if k != "tekst"}
-                for x in baza.execute("SELECT * FROM komorki WHERE instytucja_id = ? ORDER BY id", (karta["id"],))
-            ]
-            karta["powiazania"] = [
-                dict(x)
-                for x in baza.execute(
-                    "SELECT cel_nazwa AS nazwa, cel_kind AS kind FROM powiazania WHERE instytucja_id = ?",
-                    (karta["id"],),
-                )
-            ]
+            karta.update(szczegoly(baza, karta["id"]))
             karty.append(karta)
         with open(
             os.path.join(katalog_wyjscia, "dane", "karty", "%s.json" % pozycja["tree"]), "w", encoding="utf-8"
@@ -317,10 +467,11 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
             json.dump(karty, plik, ensure_ascii=False)
 
     metryka = {
-        "instytucje": baza.execute("SELECT COUNT(*) FROM instytucje").fetchone()[0],
+        "instytucje": baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0],
         "komorki": baza.execute("SELECT COUNT(*) FROM komorki").fetchone()[0],
+        "osoby": baza.execute("SELECT COUNT(*) FROM osoby").fetchone()[0],
         "rodzaje": len(katalog),
-        "grupy": baza.execute("SELECT COUNT(DISTINCT grupa) FROM instytucje").fetchone()[0],
+        "grupy": baza.execute("SELECT COUNT(DISTINCT grupa) FROM karty").fetchone()[0],
         "pobrano": pobrano,
     }
     with open(os.path.join(katalog_wyjscia, "dane", "metryka.json"), "w", encoding="utf-8") as plik:

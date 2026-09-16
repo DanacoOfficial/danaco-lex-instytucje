@@ -1,0 +1,27 @@
+#!/bin/bash
+# Złożenie bazy instytucji: warstwa katalogowa, scalenie z warstwą zastaną,
+# indeks, wykazy TSV, podgląd do klikania i kontrole.
+set -euo pipefail
+KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ZRODLA="${1:?katalog źródeł, np. robocza/zrodla/2026-09-16-lex-drzewo}"
+ZASTANA="${2:-produkcja/biezaca/instytucje.db}"
+DZIEN="$(basename "$ZRODLA" | cut -d- -f1-3)"
+
+cd "$KORZEN"
+mkdir -p wytwor/szukaj wytwor/scalona
+
+python3 kod/szukaj/zbuduj_indeks.py --zrodla "$ZRODLA" \
+        --baza wytwor/szukaj/instytucje-szukaj.db --tsv wytwor/szukaj/wykazy
+python3 kod/kontrola/sprawdz_katalog.py --baza wytwor/szukaj/instytucje-szukaj.db \
+        --zrodla "$ZRODLA" --raport wytwor/szukaj/KONTROLA-INDEKSU.md
+python3 kod/kontrola/porownaj_z_katalogiem.py --katalog wytwor/szukaj/instytucje-szukaj.db \
+        --zastana "$ZASTANA" --raport wytwor/szukaj/KONTROLA-POKRYCIA.md \
+        --wykaz wytwor/szukaj/bez-odpowiednika.jsonl
+
+python3 kod/scalanie/scal_bazy.py --katalogowa wytwor/szukaj/instytucje-szukaj.db \
+        --zastana "$ZASTANA" --baza wytwor/scalona/instytucje.db
+python3 kod/kontrola/sprawdz_scalenie.py --scalona wytwor/scalona/instytucje.db \
+        --zastana "$ZASTANA" --katalogowa wytwor/szukaj/instytucje-szukaj.db \
+        --raport wytwor/scalona/KONTROLA-SCALENIA.md
+python3 kod/skladanie/zbuduj_podglad_scalony.py --baza wytwor/scalona/instytucje.db \
+        --wyjscie wytwor/podglad --pobrano "$DZIEN"

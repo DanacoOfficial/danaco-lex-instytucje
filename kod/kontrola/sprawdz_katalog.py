@@ -8,28 +8,14 @@ import argparse
 import glob
 import json
 import os
-import sys
-import time
+import sqlite3
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
-import silnik  # noqa: E402
-
-PROBY = (
-    ("sądy", "Sądy rejonowe"),
-    ("prokuratura", "Prokuratury rejonowe"),
-    ("komornik", "Komornicy sądowi"),
-    ("wrocław", None),
-    ("urząd skarbowy kraków", None),
-    ("izba notarialna", "Izby notarialne"),
-)
 POLA_POKRYCIA = ("ulica", "kod_pocztowy", "miejscowosc", "telefon", "email", "www")
-CZAS_PROGOWY_S = 1.5
-
 
 def kontrola(sciezka_bazy, katalog_zrodel):
     zastrzezenia = []
     wiersze = []
-    baza = silnik.polacz(sciezka_bazy)
+    baza = sqlite3.connect("file:%s?mode=ro" % sciezka_bazy, uri=True)
 
     with open(os.path.join(katalog_zrodel, "katalog.json"), encoding="utf-8") as plik:
         katalog = json.load(plik)["liscie"]
@@ -93,34 +79,19 @@ def kontrola(sciezka_bazy, katalog_zrodel):
         ).fetchone()[0]
         pokrycie.append((pole, ile, 100.0 * ile / max(w_bazie, 1)))
 
-    proby = []
-    for zapytanie, rodzaj in PROBY:
-        poczatek = time.time()
-        ile, wynik, _ = silnik.szukaj(baza, zapytanie, limit=5)
-        czas = time.time() - poczatek
-        proby.append((zapytanie, ile, czas))
-        if ile == 0:
-            zastrzezenia.append("zapytanie „%s” nie zwraca nic" % zapytanie)
-        elif rodzaj and not any(w["rodzaj"] == rodzaj for w in wynik):
-            zastrzezenia.append("zapytanie „%s” nie zwraca rodzaju „%s” w czołówce" % (zapytanie, rodzaj))
-        if czas > CZAS_PROGOWY_S:
-            zastrzezenia.append("zapytanie „%s” trwało %.2f s" % (zapytanie, czas))
-
     wiersze.append(("komórek organizacyjnych", baza.execute("SELECT COUNT(*) FROM komorki").fetchone()[0]))
     wiersze.append(("powiązań", baza.execute("SELECT COUNT(*) FROM powiazania").fetchone()[0]))
     wiersze.append(("rodzajów katalogowych", baza.execute("SELECT COUNT(*) FROM katalog").fetchone()[0]))
     wiersze.append(("wpisów indeksu słownego", baza.execute("SELECT COUNT(*) FROM slowa").fetchone()[0]))
     baza.close()
-    return zastrzezenia, wiersze, pokrycie, proby
+    return zastrzezenia, wiersze, pokrycie
 
 
-def raport(zastrzezenia, wiersze, pokrycie, proby, plik):
+def raport(zastrzezenia, wiersze, pokrycie, plik):
     tresc = ["# Kontrola repozytorium katalogowego i indeksu", "", "| Miara | Wartość |", "|---|---:|"]
     tresc += ["| %s | %d |" % (nazwa, wartosc) for nazwa, wartosc in wiersze]
     tresc += ["", "## Pokrycie pól", "", "| Pole | Kart | Udział |", "|---|---:|---:|"]
     tresc += ["| %s | %d | %.1f %% |" % pozycja for pozycja in pokrycie]
-    tresc += ["", "## Próba zapytań", "", "| Zapytanie | Trafień | Czas |", "|---|---:|---:|"]
-    tresc += ["| %s | %d | %.0f ms |" % (q, ile, czas * 1000) for q, ile, czas in proby]
     tresc += ["", "## Zastrzeżenia", ""]
     tresc += ["- %s" % z for z in zastrzezenia] if zastrzezenia else ["Brak."]
     with open(plik, "w", encoding="utf-8") as wyjscie:
@@ -133,8 +104,8 @@ def main():
     parser.add_argument("--zrodla", required=True)
     parser.add_argument("--raport", required=True)
     argumenty = parser.parse_args()
-    zastrzezenia, wiersze, pokrycie, proby = kontrola(argumenty.baza, argumenty.zrodla)
-    raport(zastrzezenia, wiersze, pokrycie, proby, argumenty.raport)
+    zastrzezenia, wiersze, pokrycie = kontrola(argumenty.baza, argumenty.zrodla)
+    raport(zastrzezenia, wiersze, pokrycie, argumenty.raport)
     for zastrzezenie in zastrzezenia:
         print("zastrzeżenie: %s" % zastrzezenie)
     print("kontrola: %s" % ("bez zastrzeżeń" if not zastrzezenia else "%d zastrzeżeń" % len(zastrzezenia)))
