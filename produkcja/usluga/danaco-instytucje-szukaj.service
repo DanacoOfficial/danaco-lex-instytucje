@@ -1,0 +1,19 @@
+[Unit]
+Description=Baza instytucji — wyszukiwarka katalogowa (osobny silnik, port 8773)
+Documentation=file:///danaco/projekty/danaco-lex-instytucje/dokumentacja/WYSZUKIWARKA.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=danaco-root
+Group=danaco-user
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/produkcja/usluga
+Environment=DANACO_SZUKAJ_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/biezaca/instytucje-szukaj.db
+EnvironmentFile=-/etc/danaco/instytucje-szukaj.env
+ExecStart=/usr/bin/python3 -u /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/api_szukaj.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
