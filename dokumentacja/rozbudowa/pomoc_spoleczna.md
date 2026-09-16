@@ -6,12 +6,12 @@ Klucz: `pomoc_spoleczna` · data: 2026-09-16 · autor: agent rozbudowy zasobu
 
 | Wytwór | Ścieżka |
 |---|---|
-| Zbiór danych | `robocza/zrodla/2026-09-17-rozbudowa/pomoc_spoleczna.jsonl` — 1 314 rekordów |
-| Wykaz źródeł | `robocza/zrodla/2026-09-17-rozbudowa/pomoc_spoleczna-zrodla.tsv` — 49 rejestrów |
+| Zbiór danych | `robocza/zrodla/2026-09-17-rozbudowa/pomoc_spoleczna.jsonl` — 1 318 rekordów |
+| Wykaz źródeł | 49 wierszy w `kod/aktualizacja/zrodla.tsv` (wykaz jest jeden dla całego zasobu) |
 | Przetworzenie materiału | `kod/zasilanie/przetwarzanie/` — `ujednolic.py`, `przetworz.py`, `wyluskaj.py`, `kontrola.py`, `opisy.json` |
 | Wczytanie do bazy | wspólna droga `kod/zasilanie/wczytaj_zbiory.py` (patrz punkt 7) |
 
-Sprawdzenie na kopii bazy produkcyjnej: 23 900 → 25 212 kart, rozjazd liczników 0,
+Sprawdzenie na kopii bazy produkcyjnej: 23 900 → 25 216 kart, rozjazd liczników 0,
 kart poza katalogiem 0. Produkcja nietknięta.
 
 ## 2. Czy rejestry są na dane.gov.pl — nie
@@ -48,9 +48,9 @@ marszałek, nie wojewoda).
 | podlaskie | DOC 07.04.2026 | DOC 15.10.2025 | DOC 14.07.2026 | — | HTML | tak |
 | pomorskie | XLSX 01.06.2026 | PDF 14.01.2025 | XLSM 31.08.2026 | DOC 23.06.2026 | HTML | tak |
 | **śląskie** | PDF — **404 na serwerze urzędu** | **brak (odsyła do CRPZ za logowaniem)** | za bramką `bip.gov.pl` | za bramką `bip.gov.pl` | PDF 22.07.2026 | **nie** |
-| **świętokrzyskie** | nie rozpoznane | nie rozpoznane | nie rozpoznane | nie rozpoznane | nie rozpoznane | **nie ustalono** |
+| **świętokrzyskie** | nie rozpoznane | nie rozpoznane | nie rozpoznane | nie rozpoznane | HTML (odczyt nieudany) | **nie ustalono** |
 | warmińsko-mazurskie | PDF | XLSX | PDF | DOC | — | tak |
-| **wielkopolskie** | nie rozpoznane | nie rozpoznane | nie rozpoznane | nie rozpoznane | nie rozpoznane | **nie ustalono** |
+| **wielkopolskie** | nie rozpoznane | nie rozpoznane | nie rozpoznane | nie rozpoznane | HTML | **nie ustalono** |
 | zachodniopomorskie | PDF | PDF 03.04.2023 | HTML (strona nawigacyjna) | PDF | — | częściowo |
 
 Przeszkody, na które natrafiłem, i które będą wracać przy każdym odświeżeniu:
@@ -67,13 +67,14 @@ Przeszkody, na które natrafiłem, i które będą wracać przy każdym odświe�
   zwracają 404 również w prawdziwej przeglądarce. To awaria urzędu, nie blokada.
 - **`bip.duw.pl` i `bip.lublin.uw.gov.pl` już nie istnieją** — dolnośląskie
   przeniosło się na `gov.pl/web/dolnoslaski-uw`, lubelskie na `luwwlublinie.bip.gov.pl`.
-- Świętokrzyskiego i wielkopolskiego **nie rozpoznałem w ogóle** — rozpoznanie tych
-  dwóch województw nie zdążyło się zamknąć w czasie zadania.
+- Ze świętokrzyskiego i wielkopolskiego zdążyły przyjść **tylko wykazy ośrodków
+  adopcyjnych**; rozpoznanie rejestrów DPS, POW, ŚDS i JSP tych dwóch województw
+  nie zamknęło się w czasie zadania.
 
 ## 4. Co zebrałem
 
-1 314 kart z **czternastu** województw (śląskie tylko ośrodki adopcyjne;
-świętokrzyskie i wielkopolskie — nic).
+1 318 kart z **piętnastu** województw. Ze śląskiego i wielkopolskiego mam wyłącznie
+ośrodki adopcyjne; ze świętokrzyskiego — nic.
 
 | Województwo | DPS | POW | ŚDS | OIK | OA |
 |---|---:|---:|---:|---:|---:|
@@ -89,25 +90,26 @@ Przeszkody, na które natrafiłem, i które będą wracać przy każdym odświe�
 | podlaskie | 22 | 33 | 0 | 0 | 2 |
 | pomorskie | 46 | 10 | 0 | 15 | 0 |
 | śląskie | 0 | 0 | 0 | 0 | 2 |
+| wielkopolskie | 0 | 0 | 0 | 0 | 4 |
 | warmińsko-mazurskie | 39 | 32 | 59 | 8 | 0 |
 | zachodniopomorskie | 27 | 59 | 0 | 3 | 0 |
-| **razem** | **554** | **413** | **247** | **82** | **18** |
+| **razem** | **554** | **413** | **247** | **82** | **22** |
 
 Zestawienie z zamówieniem: DPS 554 z ok. 880 (63%), POW 413 z ok. 1 200 (34%),
-ŚDS 247 z ok. 850 (29%), OA 18 z ok. 60 (30%). Zamiast zapowiadanych 3 000 kart
-oddaję 1 314 — czyli **44% zamówienia**. Reszta nie istnieje w postaci, z której
+ŚDS 247 z ok. 850 (29%), OA 22 z ok. 60 (37%). Zamiast zapowiadanych 3 000 kart
+oddaję 1 318 — czyli **44% zamówienia**. Reszta nie istnieje w postaci, z której
 dałoby się czytać bez zgadywania (punkt 6).
 
 Pokrycie pól:
 
 | pole | wypełnione | udział |
 |---|---:|---:|
-| kod pocztowy | 1 314 | 100% |
-| miejscowość | 1 314 | 100% |
-| telefon | 1 034 | 79% |
+| kod pocztowy | 1 318 | 100% |
+| miejscowość | 1 318 | 100% |
+| telefon | 1 038 | 79% |
 | obszar (typ domu, typ placówki) | 716 | 54% |
-| ulica | 771 | 59% |
-| e-mail | 667 | 51% |
+| ulica | 775 | 59% |
+| e-mail | 671 | 51% |
 | organ prowadzący (słownie) | 548 | 42% |
 | powiat | 364 | 28% |
 | strona internetowa | 35 | 3% |
@@ -142,7 +144,7 @@ Bramka odrzuca rekord, gdy:
 - nazwa niesie ślad innej kolumny (numer decyzji, kod pocztowy, „zezwolenie"),
 - miejscowość ma więcej niż dwa człony albo zawiera wyraz spoza nazw miejscowych.
 
-Z 1 390 odczytanych pozycji bramkę przeszło 1 314 (po scaleniu powtórzeń).
+Z 1 394 odczytanych pozycji bramkę przeszło 1 318 (po scaleniu powtórzeń).
 Skuteczność odczytu wedle rodzaju pliku: arkusze i dokumenty biurowe 85–100%,
 PDF ze składem wielokolumnowym 25–90%. Najgorzej wypadły:
 
@@ -238,8 +240,9 @@ Decyzja należy do właściciela zasobu.
 
 ## 9. Co zostało do zrobienia
 
-1. **Świętokrzyskie i wielkopolskie** — rozpoznania w ogóle nie ma. Szacunkowo
-   ok. 150 kart do dobrania.
+1. **Świętokrzyskie i wielkopolskie** — rozpoznane tylko ośrodki adopcyjne.
+   Rejestry DPS, POW, ŚDS i JSP obu województw czekają; szacunkowo ok. 300 kart
+   do dobrania, w tym samo wielkopolskie to największy po mazowieckim zasób DPS.
 2. **Śląskie** — największe braki: rejestr DPS wisi pod zepsutym odnośnikiem
    (404 po stronie urzędu), POW urząd w ogóle nie publikuje, odsyłając do
    Centralnego Rejestru Pieczy Zastępczej za logowaniem, a ŚDS i JSP leżą na

@@ -14,6 +14,7 @@ drogę, a przy sporze o jakość danych pokazuje, na czym każde ustalenie stoi.
 | `dyplomacja.md` | placówki RP za granicą i przedstawicielstwa obce w Polsce |
 | `wlasciwe.md` | komplet organów właściwych dla miejsca (trasa `/wlasciwe`) |
 | `odwolania.md` | ścieżki odwoławcze wraz z podstawą prawną i terminami |
+| `pomoc_spoleczna.md` | domy pomocy społecznej, placówki opiekuńczo-wychowawcze, środowiskowe domy samopomocy, ośrodki interwencji kryzysowej i adopcyjne |
 | `podstawy_prawne.md` | wiązanie kart z rozporządzeniami przez identyfikator ELI |
 
 Zbiory źródłowe leżą w `robocza/zrodla/2026-09-17-rozbudowa/`, moduły wczytujące

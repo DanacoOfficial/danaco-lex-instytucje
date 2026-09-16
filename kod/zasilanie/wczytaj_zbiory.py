@@ -71,19 +71,18 @@ def _dopisz_komorke(baza, rekord, bez_znakow):
     return True
 
 
-def wczytaj_zbior(baza, sciezka, opis_zbioru):
-    liczby = {"dopisane": 0, "juz_byly": 0, "bez_nazwy": 0,
-              "komorki": 0, "komorki_bez_jednostki": 0}
+# Komórki odkładamy na drugie przejście: jednostka macierzysta bywa w tym samym
+# zbiorze, tylko niżej, więc przy jednym przejściu 37 komórek nie miało jeszcze
+# do czego się przypiąć.
+def wczytaj_zbior(baza, sciezka, opis_zbioru, odlozone_komorki):
+    liczby = {"dopisane": 0, "juz_byly": 0, "bez_nazwy": 0}
     for rekord in wczytaj_jsonl(sciezka):
         rekord = uporzadkuj(rekord, kanoniczny_telefon)
         if not (rekord.get("nazwa") or "").strip():
             liczby["bez_nazwy"] += 1
             continue
         if (rekord.get("komorka_w") or "").strip():
-            if _dopisz_komorke(baza, rekord, bez_znakow):
-                liczby["komorki"] += 1
-            else:
-                liczby["komorki_bez_jednostki"] += 1
+            odlozone_komorki.append(rekord)
             continue
         rodzaj = (rekord.get("rodzaj") or "").strip() or opis_zbioru
         grupa = (rekord.get("grupa") or "").strip() or "Instytucje spoza drzewa katalogowego"
@@ -165,10 +164,21 @@ def main():
         if n.endswith(".jsonl") and not n.startswith("edoreczenia")
         and (not argumenty.zbior or n[:-6] in argumenty.zbior)
     )
+    odlozone_komorki = []
     for nazwa_pliku in pliki:
         sciezka = os.path.join(argumenty.katalog_zbiorow, nazwa_pliku)
-        podsumowanie[nazwa_pliku] = wczytaj_zbior(baza, sciezka, nazwa_pliku[:-6])
+        podsumowanie[nazwa_pliku] = wczytaj_zbior(
+            baza, sciezka, nazwa_pliku[:-6], odlozone_komorki)
         zapamietaj_nadrzedne(baza, sciezka)
+    baza.commit()
+
+    komorki = {"dopisane": 0, "bez_jednostki": 0}
+    for rekord in odlozone_komorki:
+        if _dopisz_komorke(baza, rekord, bez_znakow):
+            komorki["dopisane"] += 1
+        else:
+            komorki["bez_jednostki"] += 1
+    podsumowanie["komórki organizacyjne"] = komorki
     baza.commit()
 
     podsumowanie["powiązania nadrzędnych"] = zwiaz_nadrzedne(baza)

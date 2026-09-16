@@ -588,18 +588,6 @@
 "nazwa_pierwsza_linia": true
 },
 {
-"plik": "lubelskie-dps",
-"rozdzielacz": "srodek",
-"lewa": true,
-"adres_caly_wiersz": true,
-"kolumny": {
-"blok": 0
-},
-"rodzaj": "dom_pomocy_spolecznej",
-"wojewodztwo": "lubelskie",
-"zrodlo": "rejestr domów pomocy społecznej wojewody lubelskiego, BIP Lubelskiego Urzędu Wojewódzkiego"
-},
-{
 "plik": "lubelskie-sds",
 "rozdzielacz": "srodek",
 "lewa": true,
@@ -637,5 +625,45 @@
 "rodzaj": "osrodek_adopcyjny",
 "wojewodztwo": "podkarpackie",
 "zrodlo": "strona Ośrodka Adopcyjnego Regionalnego Ośrodka Polityki Społecznej w Rzeszowie"
+},
+{
+"plik": "zachodniopomorskie-pow",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "^\\d{1,3}\\.\\s*(Plac[óo]wka|Dom Dziecka|Dom dla Dzieci|Rodzinny Dom)",
+"nazwa_pierwsza_linia": true,
+"adres_caly_wiersz": true,
+"zasieg": 5,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "zachodniopomorskie",
+"zrodlo": "rejestr placówek opiekuńczo-wychowawczych wojewody zachodniopomorskiego, BIP Zachodniopomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "swietokrzyskie-adopcyjne",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn",
+"nazwa_pierwsza_linia": true,
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "świętokrzyskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego"
+},
+{
+"plik": "wielkopolskie-adopcyjne",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn",
+"nazwa_pierwsza_linia": true,
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "wielkopolskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego"
 }
 ]
