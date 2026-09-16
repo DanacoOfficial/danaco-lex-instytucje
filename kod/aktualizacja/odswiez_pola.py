@@ -24,6 +24,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from normalizacja import bez_znakow  # noqa: E402
 from scal_bazy import klucz_nazwy, rozbierz_skrzynki, wersja_regul, zindeksuj  # noqa: E402
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "korekty"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zasilanie"))
+from pola_tekstowe import kanoniczny_telefon  # noqa: E402
+from higiena_pol import _telefon_z_objasnieniem as telefon_z_objasnieniem  # noqa: E402
+from wspolne import ulica_bez_przedrostka  # noqa: E402
+
 POLA_ODSWIEZANE = (
     "ulica",
     "kod_pocztowy",
@@ -62,12 +68,20 @@ def zbierz(rekord, pole):
 
 
 def nowe_pola(rekord):
-    """Wyciąga z karty źródłowej wyłącznie pola objęte odświeżeniem."""
+    """Wyciąga z karty źródłowej pola objęte odświeżeniem, w zapisie bazy.
+
+    Zapis jest częścią poprawki, nie ozdobą. Źródło podaje telefon jako
+    „(22) 270-70-69", a baza trzyma „+48 22 270 70 69"; ulicę jako
+    „ul. Rzeszowska 142", a baza bez przedrostka. Bez sprowadzenia do zapisu
+    bazy bieg kwartalny cofałby korekty przy każdym uruchomieniu — pierwsza
+    próba na kopii produkcji dała 16 593 takich zmian, prawie wyłącznie
+    pogarszających.
+    """
     skrytki, doreczenia = rozbierz_skrzynki(
         zbierz(rekord, "epuap"), " | ".join(rekord.get("uwagi") or [])
     )
-    return {
-        "ulica": rekord.get("ulica", ""),
+    pola = {
+        "ulica": ulica_bez_przedrostka(rekord.get("ulica", "")),
         "kod_pocztowy": rekord.get("kod_pocztowy", ""),
         "miejscowosc": rekord.get("miejscowosc", ""),
         "telefon": rekord.get("telefon", ""),
@@ -77,6 +91,24 @@ def nowe_pola(rekord):
         "epuap": skrytki,
         "edoreczenia": doreczenia,
     }
+    for pole in ("telefon", "faks"):
+        wartosc = (pola[pole] or "").strip()
+        if not wartosc:
+            continue
+        # Dwa podejścia, w kolejności pewności: numer pojedynczy albo lista,
+        # potem numer z objaśnieniem („(76) 746-71-31 do 32, 664-179-868").
+        # Gdy oba zawiodą, zostawiamy pole puste — a pole puste znaczy dla
+        # biegu „nie ruszaj". Wpisanie surowego zapisu ze źródła cofałoby
+        # korektę zapisu przy każdym kwartale.
+        pola[pole] = (
+            kanoniczny_telefon(wartosc)
+            or telefon_z_objasnieniem(wartosc, kanoniczny_telefon)
+            or ""
+        )
+    for pole, wartosc in pola.items():
+        if isinstance(wartosc, str):
+            pola[pole] = " ".join(wartosc.split())
+    return pola
 
 
 def odswiez_karty(baza, katalog_zrodel, dziennik):

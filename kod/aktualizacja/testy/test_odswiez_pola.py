@@ -78,7 +78,9 @@ def test_pola_wielokrotne_sa_laczone_a_nie_nadpisywane(baza, zrodla):
 
 def test_pole_pojedyncze_jest_nadpisywane(baza, zrodla):
     odswiez(baza, zrodla)
-    assert karty(baza)[1][4] == "94 999 99 99"
+    # Wartość wchodzi w zapisie bazy, nie w zapisie źródła: źródło podaje
+    # „94 999 99 99", baza trzyma numery w postaci międzynarodowej.
+    assert karty(baza)[1][4] == "+48 94 999 99 99"
 
 
 def test_puste_pole_zrodla_nie_kasuje_wartosci(baza, tmp_path):
@@ -120,7 +122,7 @@ def test_dziennik_zmian_opisuje_stan_przed_i_po(baza, zrodla):
     wynik = odswiez(baza, zrodla)
     telefon = [w for w in wynik["wpisy"] if w["pole"] == "telefon"]
     assert telefon and telefon[0]["przed"] == "94 111 11 11"
-    assert telefon[0]["po"] == "94 999 99 99"
+    assert telefon[0]["po"] == "+48 94 999 99 99"
     assert all({"karta_id", "pole", "przed", "po", "zrodlo"} <= set(w) for w in wynik["wpisy"])
 
 
@@ -187,3 +189,48 @@ def _sklad_bazy(baza):
         return tuple(znamie)
     finally:
         polaczenie.close()
+
+
+def test_bieg_nie_cofa_zapisu_kanonicznego(baza, zrodla):
+    """Bieg ma poprawiać treść, a nie cofać zapis do postaci źródłowej.
+
+    Źródło podaje telefon jako „(22) 270-70-69", baza trzyma
+    „+48 22 270 70 69". Bez sprowadzenia do zapisu bazy bieg kwartalny cofałby
+    korektę przy każdym uruchomieniu — pierwsza próba na kopii produkcji dała
+    16 593 takich zmian, prawie wyłącznie pogarszających.
+    """
+    import sqlite3
+
+    polaczenie = sqlite3.connect(str(baza))
+    przed = {
+        ident: wartosc
+        for ident, wartosc in polaczenie.execute(
+            "SELECT id, telefon FROM karty WHERE telefon LIKE '+48%'")
+    }
+    polaczenie.close()
+    odswiez(baza, zrodla, indeks=False)
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    try:
+        cofniete = [
+            ident for ident, wartosc in polaczenie.execute(
+                "SELECT id, telefon FROM karty")
+            if ident in przed and wartosc and not wartosc.startswith("+48")
+        ]
+    finally:
+        polaczenie.close()
+    assert not cofniete, "bieg cofnął telefon do zapisu źródłowego: %s" % cofniete[:5]
+
+
+def test_ulica_zostaje_bez_przedrostka(baza, zrodla):
+    """Baza trzyma ulicę bez „ul." — bieg nie ma prawa go przywracać."""
+    import sqlite3
+
+    odswiez(baza, zrodla, indeks=False)
+    polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    try:
+        z_przedrostkiem = polaczenie.execute(
+            "SELECT COUNT(*) FROM karty WHERE lower(ulica) LIKE 'ul.%'"
+            " OR lower(ulica) LIKE 'ul %'").fetchone()[0]
+    finally:
+        polaczenie.close()
+    assert z_przedrostkiem == 0
