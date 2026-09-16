@@ -21,7 +21,6 @@ LICZNIK = re.compile(r"\(function\(i,s,o,g,r,a,m\).*", re.S)
 SKRYPT = re.compile(r"(?:\$\(document\)\.ready|ga\('create'|GoogleAnalyticsObject).*", re.S)
 NAWIGACJA = re.compile(r"^\s*powrót do listy instytucji\s*\n?", re.I)
 WYDAWCA = re.compile(r"(?i)wolters\s*kluwer[^\n]*\n?")
-ADRES_WYDAWCY = "wi.lex.pl"
 ADRES_SIECIOWY = re.compile(r"https?:?//+\S*|\bwww\.[^\s,;]+", re.I)
 
 # Kolumny niosące odnośnik do źródła — w obu warstwach. Zamiast adresu zostaje
@@ -61,7 +60,7 @@ def _opis_zrodla(adres):
         return "wykaz TERYT"
     if "komornik.pl" in adres:
         return "wykaz samorządu zawodowego"
-    if ADRES_WYDAWCY in adres:
+    if "lex.pl" in adres:
         return "wykaz instytucji publicznych"
     if adres.startswith("http"):
         return "strona własna jednostki"

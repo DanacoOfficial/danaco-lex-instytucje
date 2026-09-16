@@ -3,6 +3,8 @@
 # 100 MB na plik.
 robocza/zrodla/**/*.zst   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.jsonl filter=lfs diff=lfs merge=lfs -text
+robocza/zrodla/**/*.json  filter=lfs diff=lfs merge=lfs -text
+robocza/zrodla/**/*.xml   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.csv   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.tsv   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.xls   filter=lfs diff=lfs merge=lfs -text

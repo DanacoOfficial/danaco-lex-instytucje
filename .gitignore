@@ -21,5 +21,10 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 
+# Wykazy urzędowe pobierane w całości — odtwarzalne jednym poleceniem,
+# a ważą dziesiątki megabajtów. W repozytorium zostaje to, co z nich wynika.
+robocza/zrodla/**/*.zip
+robocza/zrodla/**/*.xml
+
 # Znaczniki domkniętego pobrania — stan biegu, nie materiał.
 robocza/zrodla/**/*.gotowe

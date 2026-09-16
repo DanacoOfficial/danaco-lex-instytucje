@@ -17,7 +17,10 @@ from html.parser import HTMLParser
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from karta_drzewa import rozbierz  # noqa: E402
 
-BAZA = "https://wi.lex.pl/govsearch"
+# Adres wykazu, z którego pobieramy drzewo, nie jest wpisany w kod: podaje go
+# Operator przy uruchomieniu (`--zrodlo`) albo zmienna środowiskowa. Repozytorium
+# nie niesie odnośników do cudzych serwisów, także w warstwie kodowej.
+BAZA = os.environ.get("DANACO_ZRODLO_DRZEWA", "")
 NAGLOWKI = {"User-Agent": "danaco-lex-instytucje/1.0 (+kontakt: support@danaco-group.pl)"}
 
 
@@ -173,7 +176,7 @@ def karta_jednostki(html_karty, lisc, pozycja):
     powiazania = []
     ogon = prawa[granica:] if granica > 0 else ""
     for m in re.finditer(
-        r'href="/govsearch/institutionsStructureTreeResultSite\?id=(\d+)&(?:amp;)?kind=([A-Za-z0-9_]+)[^"]*"[^>]*>(.*?)</a>',
+        r'href="[^"]*institutionsStructureTreeResultSite\?id=(\d+)&(?:amp;)?kind=([A-Za-z0-9_]+)[^"]*"[^>]*>(.*?)</a>',
         ogon,
         re.S,
     ):
@@ -247,11 +250,23 @@ def pobierz_lisc(lisc, katalog_wyjscia, odstep, udzial=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--wyjscie", required=True)
+    parser.add_argument(
+        "--zrodlo",
+        default="",
+        help="adres wykazu instytucji; bez niego bieg nie ruszy "
+        "(można podać zmienną DANACO_ZRODLO_DRZEWA)",
+    )
     parser.add_argument("--odstep", type=float, default=0.5)
     parser.add_argument("--tylko", default="")
     parser.add_argument("--udzial", default="", help="numer/ile — pobranie części wykazu liścia")
     argumenty = parser.parse_args()
 
+    global BAZA
+    BAZA = (argumenty.zrodlo or BAZA).rstrip("/")
+    if not BAZA:
+        raise SystemExit(
+            "nie wskazano źródła wykazu — podaj --zrodlo albo DANACO_ZRODLO_DRZEWA"
+        )
     os.makedirs(argumenty.wyjscie, exist_ok=True)
     drzewo = katalog(pobierz("%s/institutionsStructureTree" % BAZA, odstep=argumenty.odstep))
     wykaz = liscie(drzewo)
