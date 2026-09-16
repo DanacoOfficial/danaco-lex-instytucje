@@ -108,6 +108,10 @@ Kopia jest **jedna i nadpisywana** — trzymamy ostatni stan sprawdzony, nie
 archiwum. Sprawdzenie kopii odtworzeniem jest częścią biegu: kopia, której
 nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
 
+Punkt odtworzenia zakłada się z **gotowej wersji produkcyjnej**, po tym jak
+przejdzie test — nie z dowolnego stanu pośredniego. Cofnięcie ma prowadzić do
+wersji wydanej i działającej, a nie do stanu sprzed bieżącej pracy.
+
 ## Czego w projekcie nie ma i być nie powinno
 
 Plików roboczych, skryptów jednorazowych, wydruków pomocniczych, pamięci

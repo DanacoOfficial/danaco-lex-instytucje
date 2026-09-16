@@ -3,8 +3,10 @@ wytwor/
 
 # Stan maszyny, nie materiał do wersjonowania.
 produkcja/biezaca/
-produkcja/przedsionek/
-produkcja/kopia-bezpieczenstwa/
+produkcja/przedsionek/*
+!produkcja/przedsionek/README.md
+produkcja/kopia-bezpieczenstwa/*
+!produkcja/kopia-bezpieczenstwa/README.md
 produkcja/aktualizacje/
 
 # Artefakty.
