@@ -5,9 +5,7 @@ wytwor/
 produkcja/biezaca/
 produkcja/przedsionek/
 produkcja/kopia-bezpieczenstwa/
-produkcja/aktualizacje/dodane/
-produkcja/aktualizacje/cofniete/
-produkcja/aktualizacje/swiezosc-*.json
+produkcja/aktualizacje/
 
 # Artefakty.
 __pycache__/

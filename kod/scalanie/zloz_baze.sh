@@ -25,5 +25,5 @@ python3 kod/scalanie/scal_bazy.py --katalogowa wytwor/szukaj/instytucje-szukaj.d
 python3 kod/kontrola/sprawdz_scalenie.py --scalona wytwor/scalona/instytucje.db \
         --zastana "$ZASTANA" --katalogowa wytwor/szukaj/instytucje-szukaj.db \
         --raport wytwor/scalona/KONTROLA-SCALENIA.md
-python3 kod/skladanie/zbuduj_podglad_scalony.py --baza wytwor/scalona/instytucje.db \
+python3 kod/podglad/zbuduj_podglad.py --baza wytwor/scalona/instytucje.db \
         --wyjscie wytwor/podglad --pobrano "$DZIEN"
