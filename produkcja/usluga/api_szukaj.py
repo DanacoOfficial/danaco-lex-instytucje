@@ -191,7 +191,16 @@ class Obsluga(BaseHTTPRequestHandler):
         sciezka = adres.path.rstrip("/") or "/"
 
         if sciezka == "/zdrowie":
-            self.odpowiedz(200, {"stan": "sprawna", "czas_pracy_s": round(time.time() - START)})
+            # Kontrola musi dotknąć bazy. Usługa, która wyczerpała deskryptory,
+            # odpowiada na trasach danych błędem, a na pustej kontroli — „sprawna";
+            # monitoring i krok potwierdzenia wdrożenia widziałyby wtedy zdrowie
+            # tam, gdzie go nie ma.
+            try:
+                baza().execute("SELECT 1").fetchone()
+                self.odpowiedz(200, {"stan": "sprawna", "czas_pracy_s": round(time.time() - START)})
+            except Exception as blad:  # noqa: BLE001
+                _dziennik.exception("kontrola zdrowia nie sięgnęła bazy")
+                self.odpowiedz(503, {"stan": "niesprawna", "przyczyna": type(blad).__name__})
             return
         if TOKEN and not hmac.compare_digest(self.headers.get("X-Danaco-Szukaj-Token", ""), TOKEN):
             self.odpowiedz(401, {"blad": "brak uprawnień"})

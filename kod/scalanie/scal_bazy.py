@@ -1149,15 +1149,19 @@ def zindeksuj(baza):
                 wagi_slow[para] = max(wagi_slow.get(para, 0), waga)
                 if pole in ("nazwa", "miejscowosc", "rodzaj", "osoba", "adres"):
                     pelne.add((slowo, ident))
+        # Treść idzie do indeksu bez znaków diakrytycznych, bo tokenizator
+        # `remove_diacritics 2` nie składa polskiego „ł" do „l" — indeks trzymałby
+        # „odwoławcze", a silnik pytał o „odwolawcze" i mijał się z większością
+        # polskich nazw urzędowych. Obie strony muszą mówić tym samym alfabetem.
         baza.execute(
             "INSERT INTO karty_szukaj(rowid, nazwa, miejscowosc, rodzaj, osoby, tresc) VALUES (?,?,?,?,?,?)",
             (
                 ident,
-                wiersz[1],
-                "%s %s %s" % (wiersz[5], wiersz[7], wiersz[8]),
-                "%s %s %s" % (wiersz[2], wiersz[3], wiersz[4]),
-                tresc_osob,
-                "%s %s" % (" ".join(komorki.get(ident, [])), wiersz[17] or ""),
+                bez_znakow(wiersz[1]),
+                bez_znakow("%s %s %s" % (wiersz[5], wiersz[7], wiersz[8])),
+                bez_znakow("%s %s %s" % (wiersz[2], wiersz[3], wiersz[4])),
+                bez_znakow(tresc_osob),
+                bez_znakow("%s %s" % (" ".join(komorki.get(ident, [])), wiersz[17] or "")),
             ),
         )
     baza.executemany("INSERT INTO slowa VALUES (?,?,?)", [(k, i, w) for (k, i), w in wagi_slow.items()])

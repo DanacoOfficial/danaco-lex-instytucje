@@ -28,6 +28,7 @@ import math
 import os
 import sqlite3
 import sys
+import queue
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -150,6 +151,16 @@ SKROTY_WBUDOWANE = (
 _zamek = threading.Lock()
 
 
+class Wynik(list):
+    """Odczytane wiersze udające kursor — `fetchone` i `fetchall` jak w sqlite3."""
+
+    def fetchone(self):
+        return self[0] if self else None
+
+    def fetchall(self):
+        return list(self)
+
+
 class Polaczenie:
     """Uchwyt bazy: osobne połączenie SQLite w każdym wątku, wspólny słownik skrótów.
 
@@ -159,34 +170,76 @@ class Polaczenie:
     wynikami w odpowiedziach z kodem 200.
     """
 
+    # Pula o ustalonym rozmiarze, nie połączenie na wątek. Serwer zakłada wątek
+    # na połączenie HTTP i porzuca go po obsłużeniu — połączenie przypięte do
+    # wątku nigdy by się nie zwolniło i po kilkuset żądaniach proces wyczerpałby
+    # deskryptory, pozostając „sprawny" dla monitoringu.
+    SUFIT_POLACZEN = 8
+
     def __init__(self, sciezka):
         self.sciezka = sciezka
-        self._lokalne = threading.local()
+        self._wolne = queue.LifoQueue()
+        self._rygiel = threading.Lock()
+        self._otwartych = 0
         self._skroty = None
         self._liczba_kart = None
         self._dlugosc_klucza = None
         self._idf = {}
 
-    def polaczenie(self):
-        baza = getattr(self._lokalne, "baza", None)
-        if baza is None:
-            baza = sqlite3.connect("file:%s?mode=ro" % self.sciezka, uri=True)
-            baza.row_factory = sqlite3.Row
-            baza.execute("PRAGMA cache_size = -65536")
-            baza.execute("PRAGMA mmap_size = 1073741824")
-            baza.execute("PRAGMA temp_store = MEMORY")
-            baza.execute("PRAGMA query_only = 1")
-            self._lokalne.baza = baza
+    def _otworz(self):
+        baza = sqlite3.connect("file:%s?mode=ro" % self.sciezka, uri=True, check_same_thread=False)
+        baza.row_factory = sqlite3.Row
+        # Bufor liczony na połączenie, więc przy puli ośmiu daje 64 MiB łącznie,
+        # a nie 64 MiB na każdy wątek, jaki kiedykolwiek przeszedł przez usługę.
+        baza.execute("PRAGMA cache_size = -8192")
+        baza.execute("PRAGMA mmap_size = 268435456")
+        baza.execute("PRAGMA temp_store = MEMORY")
+        baza.execute("PRAGMA query_only = 1")
         return baza
 
+    @contextlib.contextmanager
+    def wypozycz(self):
+        """Wydaje połączenie z puli i przyjmuje je z powrotem — zawsze."""
+        try:
+            baza = self._wolne.get_nowait()
+        except queue.Empty:
+            with self._rygiel:
+                if self._otwartych < self.SUFIT_POLACZEN:
+                    self._otwartych += 1
+                    baza = self._otworz()
+                else:
+                    baza = None
+            if baza is None:
+                baza = self._wolne.get(timeout=30)
+        try:
+            yield baza
+        finally:
+            self._wolne.put(baza)
+
+    def polaczenie(self):
+        """Połączenie do jednorazowego odczytu — na czas jednego zapytania."""
+        with self.wypozycz() as baza:
+            return baza
+
     def execute(self, zapytanie, parametry=()):
-        return self.polaczenie().execute(zapytanie, parametry)
+        """Zapytanie na połączeniu z puli; wiersze pobrane przed jego zwrotem.
+
+        Wiersze muszą zostać odczytane, zanim połączenie wróci do puli — kursor
+        po zwrocie byłby już cudzy. Wynik udaje kursor, żeby wołający nie musiał
+        wiedzieć, że pod spodem jest pula.
+        """
+        with self.wypozycz() as baza:
+            return Wynik(baza.execute(zapytanie, parametry).fetchall())
 
     def close(self):
-        baza = getattr(self._lokalne, "baza", None)
-        if baza is not None:
-            baza.close()
-            self._lokalne.baza = None
+        """Zamyka wszystkie połączenia z puli."""
+        while True:
+            try:
+                self._wolne.get_nowait().close()
+            except queue.Empty:
+                break
+        with self._rygiel:
+            self._otwartych = 0
 
     def liczba_kart(self):
         if self._liczba_kart is None:
@@ -399,11 +452,18 @@ def _oceny_zapytania(baza, zapytanie):
 
 
 def _oceny_frazy(baza, fraza):
-    """Dobór po frazie w podanej kolejności — wyłącznie torem pełnotekstowym."""
-    czlony = [s for s in slowa(fraza) if len(s) >= 2]
+    """Dobór po frazie w podanej kolejności — wyłącznie torem pełnotekstowym.
+
+    Fraza idzie do indeksu w całości, z jednoliterowymi członami włącznie:
+    w polskich nazwach urzędowych „w" jest częścią frazy („Sąd Rejonowy w Pile"),
+    a jego pominięcie daje ciąg, który w treści nie występuje i nie znajduje nic.
+    Człony krótkie odsiewa się przy zapytaniu słownym, nie przy frazie.
+    """
+    czlony = slowa(fraza)
     if not czlony:
         return None, []
-    return _po_fts(baza, '"%s"' % " ".join(czlony), SUFIT_DOKLADNYCH), czlony
+    znaczace = [s for s in czlony if len(s) >= 2]
+    return _po_fts(baza, '"%s"' % " ".join(czlony), SUFIT_DOKLADNYCH), znaczace or czlony
 
 
 def _wiersze_doboru(baza, identyfikatory):

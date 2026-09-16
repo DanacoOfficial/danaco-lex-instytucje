@@ -222,6 +222,48 @@ def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
     return zarzuty, czasy
 
 
+# Zapytania, które muszą trafić w indeks pełnotekstowy. Każde niesie polską
+# literę składaną do postaci uproszczonej („ł" → „l", „ą" → „a"): tokenizator
+# FTS sam jej nie składa, więc jeżeli indeks zapisano bez uproszczenia, silnik
+# mija się z większością polskich nazw urzędowych i te zapytania zwracają zero.
+FRAZY_KONTROLNE = (
+    ('nazwa:"kolegium odwolawcze"', 40),
+    ('nazwa:"sad okregowy"', 40),
+    ("wroclaw", 20),
+)
+
+
+def odcisk_pelnotekstowy(polaczenie) -> int:
+    """Suma trafień fraz kontrolnych — znamię zmiany treści indeksu."""
+    suma = 0
+    for fraza, _ in FRAZY_KONTROLNE:
+        try:
+            suma += polaczenie.execute(
+                "SELECT COUNT(*) FROM karty_szukaj WHERE karty_szukaj MATCH ?", (fraza,)
+            ).fetchone()[0]
+        except sqlite3.DatabaseError:
+            return -1
+    return suma
+
+
+def zarzuty_pelnotekstowe(polaczenie) -> list[str]:
+    """Indeks pełnotekstowy musi odpowiadać na nazwy z polskimi literami."""
+    zarzuty = []
+    for fraza, minimum in FRAZY_KONTROLNE:
+        try:
+            ile = polaczenie.execute(
+                "SELECT COUNT(*) FROM karty_szukaj WHERE karty_szukaj MATCH ?", (fraza,)
+            ).fetchone()[0]
+        except sqlite3.DatabaseError as blad:
+            zarzuty.append(f"indeks pełnotekstowy nie odpowiada na {fraza}: {blad}")
+            continue
+        if ile < minimum:
+            zarzuty.append(
+                f"indeks pełnotekstowy: {fraza} → {ile} trafień, oczekiwano co najmniej {minimum}"
+            )
+    return zarzuty
+
+
 def odcisk_katalogu(polaczenie) -> int:
     """Suma liczników rodzajów — tanie znamię zmiany niewidocznej w liczbie wierszy."""
     try:
@@ -245,6 +287,7 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
     """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
     zarzuty, liczby = [], {}
     tabele = [t for t in WYMAGANE if not t.startswith("v_")]
+    spadki: list[str] = []
     bez_zmian = True
     for t in tabele:
         nowa = licz(kandydat, t)
@@ -256,7 +299,7 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
         if nowa != stara:
             bez_zmian = False
         if nowa < stara * (1 - PROG_SPADKU):
-            zarzuty.append(
+            spadki.append(
                 f"{t}: {stara} → {nowa} (spadek ponad {int(PROG_SPADKU * 100)} %)")
     # Bieg bywa niepusty, choć liczby wierszy się nie zmieniły — poprawka może
     # dotyczyć wartości w kolumnie. Liczniki katalogu prowadzą drzewo do klikania,
@@ -266,6 +309,12 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
     liczby["katalog_liczniki"] = {"kandydat": liczniki_k, "biezaca": liczniki_b}
     if liczniki_b is not None and liczniki_k != liczniki_b:
         bez_zmian = False
+    fts_k = odcisk_pelnotekstowy(kandydat)
+    fts_b = odcisk_pelnotekstowy(biezaca) if biezaca is not None else None
+    liczby["odcisk_pelnotekstowy"] = {"kandydat": fts_k, "biezaca": fts_b}
+    if fts_b is not None and fts_k != fts_b:
+        bez_zmian = False
+    zarzuty += zarzuty_pelnotekstowe(kandydat)
     rozjazd = rozjazd_licznikow(kandydat)
     if rozjazd:
         zarzuty.append(f"liczniki katalogu rozjechane z liczbą kart: {rozjazd} rodzajów")
@@ -274,7 +323,10 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
         ile = liczby.get(tabela, {}).get("kandydat", -1)
         if ile < podloga:
             zarzuty.append(f"{tabela}: {ile} wierszy, podłoga {podloga}")
-    return zarzuty, liczby, bez_zmian
+    # Dwie osobne listy, bo tryb świadomej zmiany składu ucisza wyłącznie
+    # pierwszą. Podłoga jest ostatnią wartą i nie milknie nigdy — inaczej
+    # kandydat pozbawiony dziewięciu dziesiątych kart przechodzi na zielono.
+    return zarzuty, spadki, liczby, bez_zmian
 
 
 def main() -> int:
@@ -308,15 +360,16 @@ def main() -> int:
     zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
     zarzuty += zarzuty_s
     czasy.update(czasy_s)
-    zarzuty_p, liczby, pusty = porownanie(pol_k, pol_b)
+    zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
+    zarzuty += zarzuty_p
     uwagi = []
     if a.zmiana_skladu:
         # Wydanie korekt zmienia skład kart z zamysłu: scalone dublety i usunięte
         # byty nieistniejące muszą zmniejszyć liczby. Próg spadku opisuje bieg
         # odświeżenia pól, nie wydanie — zostaje uwagą w wyniku, nie zarzutem.
-        uwagi = zarzuty_p
+        uwagi = spadki
     else:
-        zarzuty += zarzuty_p
+        zarzuty += spadki
 
     werdykt = "czerwony" if zarzuty else ("pusty" if pusty else "zielony")
     wynik = {
