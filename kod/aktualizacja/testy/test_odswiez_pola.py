@@ -135,7 +135,9 @@ def test_przebudowa_indeksu_konczy_sie_powodzeniem(baza, zrodla):
     assert wynik["podsumowanie"]["wpisów_indeksu"] > 0
     polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
     trafienia = polaczenie.execute(
-        "SELECT rowid FROM karty_szukaj WHERE karty_szukaj MATCH 'Białogard'").fetchall()
+        # Treść wchodzi do indeksu zwinięta do postaci bez znaków diakrytycznych
+        # — tokenizator `remove_diacritics 2` nie składa polskiego „ł" do „l".
+        "SELECT rowid FROM karty_szukaj WHERE karty_szukaj MATCH 'bialogard'").fetchall()
     slowa = polaczenie.execute("SELECT COUNT(*) FROM slowa").fetchone()[0]
     polaczenie.close()
     assert trafienia, "indeks pełnotekstowy nie zna karty, którą właśnie odświeżono"

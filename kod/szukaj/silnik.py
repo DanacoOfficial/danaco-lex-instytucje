@@ -38,6 +38,7 @@ from normalizacja import (  # noqa: E402
     bez_znakow,
     klucz,
     przedrostki,
+    rdzen,
     slowa,
     zakres,
 )
@@ -259,6 +260,19 @@ class Polaczenie:
                 self._dlugosc_klucza = int(zmierzona or DLUGOSC_KLUCZA)
         return self._dlugosc_klucza
 
+    def nazwy(self, identyfikatory):
+        """Nazwy wskazanych kart — potrzebne do sprawdzenia sąsiedztwa członów."""
+        wynik = {}
+        for poczatek in range(0, len(identyfikatory), 500):
+            partia = identyfikatory[poczatek:poczatek + 500]
+            wiersze = self.execute(
+                "SELECT id, nazwa FROM karty WHERE id IN (%s)" % ",".join("?" * len(partia)),
+                partia,
+            )
+            for wiersz in wiersze:
+                wynik[wiersz[0]] = wiersz[1]
+        return wynik
+
     def skroty(self):
         """Słownik skrótów z tabeli `skroty`; wbudowany zestaw, gdy tabeli brak."""
         if self._skroty is None:
@@ -370,6 +384,25 @@ class Czlon:
             self.karty[ident] = self.karty.get(ident, 0.0) + punkty * wspolczynnik
 
 
+def _sasiadujace(nazwa, rdzenie_rozwiniecia):
+    """Czy rdzenie rozwinięcia stoją w nazwie obok siebie, w tej kolejności?
+
+    Skrót jest nazwą własną, nie zbiorem słów. Bez tego warunku „KRS"
+    (krajowy rejestr sądowy) trafiał w „Punkt Informacyjny Krajowego Rejestru
+    Karnego przy Sądzie Okręgowym" — trzy człony rozwinięcia padały w trzech
+    różnych miejscach jednej długiej nazwy i oddawały rejestr karny zamiast
+    sądowego.
+    """
+    slowa_nazwy = [rdzen(s) for s in slowa(nazwa or "")]
+    szukane = list(rdzenie_rozwiniecia)
+    if not szukane or len(slowa_nazwy) < len(szukane):
+        return False
+    for poczatek in range(len(slowa_nazwy) - len(szukane) + 1):
+        if slowa_nazwy[poczatek:poczatek + len(szukane)] == szukane:
+            return True
+    return False
+
+
 def _zloz_czlon(baza, tekst, skroty):
     czlon = Czlon(tekst)
     warianty = [([tekst], 1.0)]
@@ -388,6 +421,15 @@ def _zloz_czlon(baza, tekst, skroty):
                 czesciowe = {i: czesciowe[i] + p for i, p in punkty.items() if i in czesciowe}
             if not czesciowe:
                 break
+        if czesciowe and premia != 1.0 and len(skladniki) > 1:
+            # Rozwinięcie skrótu uznajemy wyłącznie tam, gdzie jego człony
+            # stoją w nazwie obok siebie — patrz `_sasiadujace`.
+            rdzenie_rozw = [rdzen(s) for s in skladniki]
+            nazwy = baza.nazwy(list(czesciowe))
+            czesciowe = {
+                i: p for i, p in czesciowe.items()
+                if _sasiadujace(nazwy.get(i, ""), rdzenie_rozw)
+            }
         if czesciowe:
             czlon.dolicz(czesciowe, premia / max(1, len(skladniki)))
     return czlon
@@ -602,6 +644,11 @@ def szukaj(baza, zapytanie, limit=25, offset=0, **filtry):
     else:
         oceny, czlony = _oceny_zapytania(baza, zapytanie)
     if oceny is None:
+        # Zapytanie niepuste, z którego nie da się złożyć członu (`.`, `a`, `-`)
+        # to nadal zapytanie: oddajemy pustkę. Zejście do przeglądania wydawało
+        # w takim razie cały wykaz i omijało regułę odmowy usługi.
+        if (zapytanie or "").strip():
+            return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
         return _przegladaj(baza, czynne, limit, offset)
     if not oceny:
         return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
