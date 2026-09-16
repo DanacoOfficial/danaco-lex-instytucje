@@ -4,7 +4,7 @@ Klucz zbioru: `word_drogi_kultura`
 Zbiór: `robocza/zrodla/2026-09-17-rozbudowa/word_drogi_kultura.jsonl`
 Źródła: `robocza/zrodla/2026-09-17-rozbudowa/word_drogi_kultura-zrodla.tsv`
 Moduł zbierający: `kod/pobieranie/word_drogi_kultura.py`
-Moduł wczytujący: `kod/zasilanie/word_drogi_kultura.py`
+Moduł wczytujący: `kod/zasilanie/wczytaj_zbiory.py`
 Data zebrania: 2026-09-16
 
 ## 1. Ile zebrano

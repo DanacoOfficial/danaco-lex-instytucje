@@ -226,7 +226,7 @@ def osrodki_ruchu_drogowego(katalog):
         if wiersz["Podtyp podmiotu"] == "wojewódzkie":
             rekord["obszar"] = (
                 "sprawy uprawnień do kierowania pojazdami — obszar wyznaczony przez "
-                f"sejmik województwa; siedziba w województwie {wojewodztwo}"
+                f"sejmik województwa {wojewodztwo}"
             )
         else:
             # Oddział bez własnego REGON-u nie jest jednostką, tylko komórką ośrodka.

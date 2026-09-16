@@ -74,7 +74,9 @@ def _adres(blok, tylko_linia_kodu):
         ogon = tekst[trafienie.end():].strip(" ,;.")
         # Miejscowość to człon do pierwszego przecinka, nawiasu albo słowa
         # rozpoczynającego następne pole (tel., e-mail, powiat).
-        ogon = re.split(r"[,;()]|\btel\b|\be-?mail\b|\bpowiat\b|\bgm\b|@", ogon, 1, re.I)[0]
+        ogon = re.split(
+            r"[,;()]|\btel\b|\be-?mail\b|\bpowiat\b|\bgm\b|@",
+            ogon, maxsplit=1, flags=re.I)[0]
         czlony = []
         for slowo in ogon.split():
             # Po nazwie miejscowości bardzo często idzie ulica albo telefon.

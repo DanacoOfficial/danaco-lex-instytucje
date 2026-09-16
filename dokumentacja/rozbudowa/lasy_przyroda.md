@@ -2,7 +2,7 @@
 
 Klucz zbioru: `lasy_przyroda`.
 Zbiór: `robocza/zrodla/2026-09-17-rozbudowa/lasy_przyroda.jsonl` — 516 rekordów.
-Moduł wczytujący: `kod/zasilanie/lasy_przyroda.py`, funkcja `wczytaj(baza, sciezka_jsonl)`.
+Moduł wczytujący: `kod/zasilanie/wczytaj_zbiory.py`, funkcja `wczytaj(baza, sciezka_jsonl)`.
 
 ## Ile rekordów i czego
 

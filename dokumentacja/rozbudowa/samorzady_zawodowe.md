@@ -8,7 +8,7 @@ Klucz zlecenia: `samorzady_zawodowe` · zadanie 1.5 · sporządzono 16 września
 |---|---|
 | `robocza/zrodla/2026-09-17-rozbudowa/samorzady_zawodowe.jsonl` | 136 kart izb okręgowych |
 | `kod/zasilanie/samorzady_zawodowe.py` | `wczytaj(baza, sciezka_jsonl)` — dopisanie kart i gałęzi katalogu |
-| `.danaco/robocze/raport-samorzady_zawodowe.md` | niniejszy raport |
+| `dokumentacja/rozbudowa/samorzady_zawodowe.md` | niniejsze sprawozdanie |
 
 ## Ile kart i jakich
 
@@ -174,6 +174,32 @@ Braki imiennie:
   zawodowych rzadko; osobny zbiór e-doręczeń przygotowuje inny agent tej
   rozbudowy i jego wynik prawdopodobnie uzupełni te pola.
 
+## Ostrzeżenie dla wspólnej drogi wczytywania
+
+Wspólna reguła tożsamości `wspolne.juz_jest` porównuje REGON po dziewięciu
+pierwszych cyfrach. REGON okręgowej izby architektów ma cyfr czternaście
+i zaczyna się od dziewięciocyfrowego REGON-u Izby Architektów RP — ta sama
+zasada obowiązuje każdą jednostkę lokalną. Skutek: uruchomiona na tym zbiorze
+reguła uznaje **wszystkie 16 okręgowych izb architektów** za już istniejącą
+Izbę Architektów RP i żadnej z nich nie dopisuje (sprawdzone na bazie
+bieżącej — 16 fałszywych trafień). Mój moduł ma z tego powodu własną regułę
+tożsamości. Jeżeli ten zbiór ma iść przez `kod/zasilanie/wczytaj_zbiory.py`,
+wspólną regułę trzeba wpierw poprawić: REGON czternastocyfrowy porównywać
+w całości albo wymagać zgodności nazwy.
+
+## Dwie drogi wczytania — proszę wybrać jedną
+
+W trakcie tej pracy powstała w projekcie wspólna droga wczytywania zbiorów
+(`kod/zasilanie/wczytaj_zbiory.py`), która czyta wszystkie zbiory z katalogu
+`robocza/zrodla/2026-09-17-rozbudowa/`, a więc i ten. Moduł
+`kod/zasilanie/samorzady_zawodowe.py` zostawiam mimo to, dopóki wspólna reguła
+tożsamości nie zostanie poprawiona (patrz ostrzeżenie wyżej) — przez wspólną
+drogę ten zbiór wchodzi dziś okrojony o 16 izb architektów.
+
+Obu dróg nie wolno uruchamiać na tej samej bazie: różnią się kluczem gałęzi
+(`poza_izby_*` wobec `zew_*`), więc karty trafiłyby do drzewa dwa razy.
+Po poprawieniu `wspolne.juz_jest` ten moduł można usunąć bez straty.
+
 ## Wczytanie
 
 ```
@@ -188,6 +214,11 @@ i odświeża te same 136 kart. Tożsamością karty jest REGON (a gdy go brak �
 znormalizowana nazwa), zapisany w `tabela_zastana`/`id_zastany`. Wszystkie 136
 kart mają ustawione `jednostka_nadrzedna_id` na kartę swojej izby naczelnej
 albo krajowej.
+
+Moduł korzysta ze wspólnych przyborów `kod/zasilanie/wspolne.py` (czytanie
+zbioru, sprowadzenie zapisu do postaci bazy, przeliczenie liczników) i z tego
+samego normalizatora nazw co wyszukiwarka (`kod/szukaj/normalizacja.py`),
+żeby `nazwa_norm` zgadzała się z resztą kart.
 
 Moduł nie dotyka indeksu wyszukiwarki — po wczytaniu trzeba przebudować
 `slowa`, `slowa_pelne` i `karty_szukaj` zwykłą drogą (`kod/szukaj`).

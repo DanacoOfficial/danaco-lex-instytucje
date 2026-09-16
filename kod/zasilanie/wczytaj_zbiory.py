@@ -51,8 +51,17 @@ def wczytaj_zbior(baza, sciezka, opis_zbioru):
         grupa = (rekord.get("grupa") or "").strip() or "Instytucje spoza drzewa katalogowego"
         tree = galaz(rodzaj)
         zapewnij_galaz(baza, tree, grupa, rekord.get("podgrupa") or "", rodzaj)
-        _, nowa = dopisz_karte(baza, rekord, tree, bez_znakow)
+        numer, nowa = dopisz_karte(baza, rekord, tree, bez_znakow)
         liczby["dopisane" if nowa else "juz_byly"] += 1
+        # Obszar właściwości opisany słownie — zasięg nadleśnictwa czy okręg
+        # konsularny nie pokrywa się z podziałem gminnym, więc zapisujemy go
+        # jako opis, a nie jako kod TERYT.
+        obszar = (rekord.get("obszar") or "").strip()
+        if nowa and obszar:
+            baza.execute(
+                "INSERT INTO wlasciwosc(instytucja_id, obszar, rodzaj_obszaru, teryt, zakres)"
+                " VALUES (?,?,?,'','')", (numer, obszar, "obszar opisowy"))
+            liczby["obszary"] = liczby.get("obszary", 0) + 1
     return liczby
 
 

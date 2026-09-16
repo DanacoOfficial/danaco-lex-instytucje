@@ -18,8 +18,12 @@ import re
 import sqlite3
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
+KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(KATALOG_KODU, "szukaj"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from normalizacja import bez_znakow  # noqa: E402
+
+import wspolne  # noqa: E402
 
 GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
 ZRODLA_KARTY = "zbiór word_drogi_kultura"
@@ -56,19 +60,6 @@ def dopisz_katalog(baza, rodzaje):
             (tree, GRUPA_SPOZA, rodzaj, kolejnosc, ZRODLA_KARTY),
         )
         znane.add(tree)
-
-
-def klucze_kart(baza):
-    """Dwa klucze rozpoznawcze karty: REGON oraz nazwa znormalizowana w rodzaju."""
-    po_regonie = {}
-    po_nazwie = {}
-    for identyfikator, tree, nazwa_norm, regon in baza.execute(
-        "SELECT id, COALESCE(tree,''), COALESCE(nazwa_norm,''), COALESCE(regon,'') FROM karty"
-    ):
-        if regon:
-            po_regonie[regon] = identyfikator
-        po_nazwie[(tree, nazwa_norm)] = identyfikator
-    return po_regonie, po_nazwie
 
 
 def nazwy_kart(baza):
@@ -203,23 +194,12 @@ def zwiaz_nadrzedne(baza, powiazania):
     return zwiazane
 
 
-def odswiez_liczby(baza, rodzaje):
-    for rodzaj in rodzaje:
-        tree = tree_rodzaju(rodzaj)
-        baza.execute(
-            "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty_katalog WHERE tree = ?)"
-            " WHERE tree = ?",
-            (tree, tree),
-        )
-
-
 def wczytaj(baza, sciezka_jsonl):
     """Dopisuje karty i komórki ze zbioru; powtórne uruchomienie niczego nie dubluje."""
     rekordy = wczytaj_rekordy(sciezka_jsonl)
     rodzaje = sorted({r["rodzaj"] for r in rekordy})
     dopisz_katalog(baza, rodzaje)
 
-    po_regonie, po_nazwie = klucze_kart(baza)
     istniejace_komorki = {
         (w[0], w[1])
         for w in baza.execute("SELECT instytucja_id, COALESCE(nazwa_norm,'') FROM komorki")
@@ -230,20 +210,17 @@ def wczytaj(baza, sciezka_jsonl):
              "komorki_bez_jednostki": 0}
     powiazania = []
     komorki = []
-    for rekord in rekordy:
+    for rekord in (wspolne.uporzadkuj(r) for r in rekordy):
         if rekord.get("komorka_w"):
             komorki.append(rekord)
             continue
-        tree = tree_rodzaju(rekord["rodzaj"])
-        regon = rekord.get("regon") or ""
-        nazwa_norm = bez_znakow(rekord["nazwa"])
-        if (regon and regon in po_regonie) or (tree, nazwa_norm) in po_nazwie:
+        # Tożsamość karty rozstrzyga wspólna reguła modułów zasilających: najpierw
+        # NIP i REGON, potem nazwa wraz z miejscowością. Dzięki temu zbiór wczytany
+        # dwiema drogami — tym modułem i zbiorczym — nie zakłada karty dwa razy.
+        if wspolne.juz_jest(baza, rekord, bez_znakow) is not None:
             wynik["karty_pominiete"] += 1
             continue
         zapisz_karte(baza, kolejny, rekord)
-        if regon:
-            po_regonie[regon] = kolejny
-        po_nazwie[(tree, nazwa_norm)] = kolejny
         if rekord.get("jednostka_nadrzedna"):
             powiazania.append((kolejny, rekord["jednostka_nadrzedna"]))
         wynik["karty"] += 1
@@ -261,7 +238,7 @@ def wczytaj(baza, sciezka_jsonl):
             wynik["komorki_bez_jednostki"] += 1
 
     wynik["powiazane"] = zwiaz_nadrzedne(baza, powiazania)
-    odswiez_liczby(baza, rodzaje)
+    wspolne.przelicz_liczniki(baza)
     baza.commit()
     return wynik
 

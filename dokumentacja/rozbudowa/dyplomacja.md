@@ -7,7 +7,7 @@ Klucz: `dyplomacja` · data: 2026-09-16 · autor: agent rozbudowy zasobu
 | Wytwór | Ścieżka |
 | --- | --- |
 | Zbiór danych | `robocza/zrodla/2026-09-17-rozbudowa/dyplomacja.jsonl` — 814 rekordów |
-| Moduł wczytujący | `kod/zasilanie/dyplomacja.py`, funkcja `wczytaj(baza, sciezka_jsonl)` |
+| Moduł wczytujący | `kod/zasilanie/wczytaj_zbiory.py`, funkcja `wczytaj(baza, sciezka_jsonl)` |
 | Wykaz źródeł | cztery nowe wiersze w `kod/aktualizacja/zrodla.tsv` |
 
 Produkcji ani wytworu nie ruszałem. Bazę `produkcja/biezaca/instytucje.db` czytałem
@@ -268,7 +268,7 @@ pobrałem i opisałem w `zrodla.tsv`, ale do zbioru go nie włączyłem.
 
 ## 9. Sprawdzenia wykonane
 
-- `ruff check --select F,E9,B kod/zasilanie/dyplomacja.py` — bez uwag.
+- `ruff check --select F,E9,B kod/zasilanie/wczytaj_zbiory.py` — bez uwag.
 - Wczytanie na kopii bazy: 814 kart dopisanych, 11 gałęzi katalogu założonych,
   422 karty z dowiązaną jednostką nadrzędną, 812 wpisów właściwości.
 - Powtórne wczytanie tego samego pliku: 0 dopisanych, 814 pominiętych.
