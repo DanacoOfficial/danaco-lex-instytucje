@@ -68,7 +68,7 @@ CREATE TABLE karty (
     ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT, miejscowosc_norm TEXT,
     wojewodztwo TEXT, powiat TEXT, gmina TEXT, teryt_siedziby TEXT,
     telefon TEXT, faks TEXT, email TEXT, www TEXT, epuap TEXT,
-    nip TEXT, regon TEXT, krs TEXT, rachunki TEXT, uwagi TEXT,
+    edoreczenia TEXT, nip TEXT, regon TEXT, krs TEXT, rachunki TEXT, uwagi TEXT,
     jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,
     zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT
 );
@@ -122,7 +122,8 @@ WOJEWODZTWA = (
     "świętokrzyskie", "warmińsko-mazurskie", "wielkopolskie", "zachodniopomorskie",
 )
 WEDLE_POSTACI_UPROSZCZONEJ = {bez_znakow(w): w for w in WOJEWODZTWA}
-PRZEDROSTEK_EPUAP = re.compile(r"^\s*(adres\s+)?(skrytki\s+na\s+)?e-?puap\s*:?\s*", re.I)
+SKRYTKA = re.compile(r"[A-Za-z0-9_.\-]*(?:/[A-Za-z0-9_.\-]+)+")
+ADRES_DORECZEN = re.compile(r"AE:PL-[0-9A-Z\-]+", re.I)
 
 
 def nazwa_wojewodztwa(wartosc):
@@ -130,9 +131,44 @@ def nazwa_wojewodztwa(wartosc):
     return WEDLE_POSTACI_UPROSZCZONEJ.get(bez_znakow(wartosc or "").strip(), wartosc or "")
 
 
-def czysty_epuap(wartosc):
-    """Usuwa powtórzoną etykietę z treści skrytki ePUAP."""
-    return PRZEDROSTEK_EPUAP.sub("", wartosc or "").strip()
+def rozbierz_skrzynki(*wartosci):
+    """Rozdziela skrytki ePUAP i adresy do e-Doręczeń, odrzucając etykiety źródła."""
+    skrytki = []
+    doreczenia = []
+    for wartosc in wartosci:
+        tekst = (wartosc or "").replace("<br />", " ").replace("&nbsp;", " ")
+        tekst = re.sub(r"https?://\S+", " ", tekst)
+        for adres in ADRES_DORECZEN.findall(tekst):
+            if adres.upper() not in doreczenia:
+                doreczenia.append(adres.upper())
+        tekst = ADRES_DORECZEN.sub(" ", tekst)
+        for skrytka in SKRYTKA.findall(tekst):
+            skrytka = skrytka if skrytka.startswith("/") else "/" + skrytka
+            if skrytka not in skrytki:
+                skrytki.append(skrytka)
+        bez_skrytek = SKRYTKA.sub(" ", tekst)
+        for czlon in re.split(r"[;\n]+", bez_skrytek):
+            czlon = re.sub(r"(?i)^\s*\d\)\s*", "", czlon)
+            czlon = re.sub(r"(?i).*?(skrytk[ai]?|adres(y)?)?\s*(na\s+)?e-?puap\s*:?", "", czlon).strip(" .,:")
+            if czlon and re.fullmatch(r"[A-Za-z0-9_.\-]{4,}", czlon) and czlon not in skrytki:
+                skrytki.append("/" + czlon if not czlon.startswith("/") else czlon)
+    return "; ".join(skrytki), "; ".join(doreczenia)
+
+
+NAZWY_OBSZAROW = {
+    "gmina": "gmina",
+    "miejscowosc": "miejscowość",
+    "powiat": "powiat",
+    "dzielnica": "dzielnica",
+    "wojewodztwo": "województwo",
+    "kraj": "kraj",
+    "zakres spraw": "zakres spraw",
+}
+
+
+def nazwa_obszaru(rodzaj):
+    """Sprowadza rodzaj obszaru właściwości do zapisu z polskimi znakami."""
+    return NAZWY_OBSZAROW.get((rodzaj or "").strip(), rodzaj or "")
 
 
 def klucz_nazwy(nazwa, miejscowosc=""):
@@ -333,7 +369,8 @@ def zloz_karty(baza, mapa, karty, komorki_katalogu, powiazania_katalogu):
                 "faks": pierwsze(faks, (wybrany or {}).get("faks", "")),
                 "email": pierwsze(email, (wybrany or {}).get("email", "")),
                 "www": pierwsze(www, (wybrany or {}).get("www", "")),
-                "epuap": czysty_epuap(pierwsze(epuap, (wybrany or {}).get("epuap", ""))),
+                "epuap": epuap,
+                "epuap_zastany": (wybrany or {}).get("epuap", ""),
                 "rachunki": rachunki,
                 "uwagi": uwagi,
                 "zrodlo_url": zrodlo_url,
@@ -371,7 +408,8 @@ def zloz_karty(baza, mapa, karty, komorki_katalogu, powiazania_katalogu):
                 "faks": rekord["faks"],
                 "email": rekord["email"],
                 "www": rekord["www"],
-                "epuap": czysty_epuap(rekord["epuap"]),
+                "epuap": rekord["epuap"],
+                "epuap_zastany": "",
                 "rachunki": "",
                 "uwagi": "",
                 "zrodlo_url": rekord["zrodlo_url"],
@@ -389,8 +427,11 @@ def zapisz_karty(baza, karty_scalone, mapa):
     identyfikatory = {
         w[0]: w[1:]
         for w in baza.execute(
-            "SELECT jednostka_id, teryt_siedziby, krs FROM jednostki_identyfikatory"
+            "SELECT jednostka_id, teryt_siedziby, krs, COALESCE(ade,'') FROM jednostki_identyfikatory"
         )
+    }
+    ade_urzedow = {
+        w[0]: w[1] for w in baza.execute("SELECT id, COALESCE(ade,'') FROM urzedy WHERE ade <> ''")
     }
     kolejnosc = baza.execute("SELECT COALESCE(MAX(kolejnosc),0) FROM katalog").fetchone()[0]
     znane = {w[0] for w in baza.execute("SELECT tree FROM katalog")}
@@ -414,6 +455,7 @@ def zapisz_karty(baza, karty_scalone, mapa):
 
         teryt = ""
         krs = ""
+        ade = ""
         if zastany:
             klucze_zastanych[(zastany["tabela"], zastany["id"])] = numer
             teryt = zastany.get("teryt") or ""
@@ -422,6 +464,13 @@ def zapisz_karty(baza, karty_scalone, mapa):
                 if dodatkowe:
                     teryt = teryt or (dodatkowe[0] or "")
                     krs = dodatkowe[1] or ""
+                    ade = dodatkowe[2] or ""
+            elif zastany["tabela"] == "urzedy":
+                ade = ade_urzedow.get(zastany["id"], "")
+        skrytki, doreczenia = rozbierz_skrzynki(
+            karta["epuap"], karta.get("epuap_zastany", ""), karta["uwagi"]
+        )
+        doreczenia = doreczenia or ade
         zrodla = []
         if karta["katalog_id"]:
             zrodla.append("drzewo katalogowe")
@@ -429,7 +478,7 @@ def zapisz_karty(baza, karty_scalone, mapa):
             zrodla.append("baza zastana: %s/%s" % (zastany["tabela"], zastany["id"]))
 
         baza.execute(
-            "INSERT INTO karty VALUES (%s)" % ",".join("?" * 38),
+            "INSERT INTO karty VALUES (%s)" % ",".join("?" * 39),
             (
                 numer,
                 karta["tree"],
@@ -455,7 +504,8 @@ def zapisz_karty(baza, karty_scalone, mapa):
                 karta["faks"],
                 karta["email"],
                 karta["www"],
-                karta["epuap"],
+                skrytki,
+                doreczenia,
                 (zastany or {}).get("nip", ""),
                 (zastany or {}).get("regon", ""),
                 krs,
@@ -728,7 +778,7 @@ def przenies_wlasciwosc(baza, klucze_zastanych):
             numer += 1
             baza.execute(
                 "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
-                (cel, wiersz[2] or "", wiersz[1] or "", wiersz[3] or "", ""),
+                (cel, wiersz[2] or "", nazwa_obszaru(wiersz[1]), wiersz[3] or "", ""),
             )
     for jednostka_id, (zakres, rodzaje) in zakresy.items():
         cel = klucze_zastanych.get(("jednostki", jednostka_id))

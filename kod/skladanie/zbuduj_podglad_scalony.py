@@ -250,6 +250,7 @@ async function pokazKarte(id) {
   html += wiersz('e-mail', poczta(k.email));
   html += wiersz('www', strona(k.www));
   html += wiersz('ePUAP', k.epuap);
+  html += wiersz('e-Doręczenia', k.edoreczenia);
   html += wiersz('NIP', k.nip);
   html += wiersz('REGON', k.regon);
   html += wiersz('KRS', k.krs);
@@ -302,8 +303,7 @@ async function pokazKarte(id) {
       k.jednostki_podlegle.map(p => '<li>' + odnosnikKarty(p.id, p.nazwa) + '</li>').join('') + '</ul></details>';
   }
 
-  html += '<p class="rodzaj">źródła: ' + (k.zrodla || '') +
-    (k.zrodlo_url ? ' · <a href="' + k.zrodlo_url + '" target="_blank" rel="noopener">karta źródłowa</a>' : '') + '</p>';
+  html += '<p class="rodzaj">stan na ' + stan.pobrano + '</p>';
   html += '</div>';
 
   const tresc = document.getElementById('tresc');
@@ -456,9 +456,9 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         karty = []
         for wiersz in baza.execute("SELECT * FROM karty WHERE tree = ? ORDER BY nazwa", (pozycja["tree"],)):
             karta = dict(wiersz)
-            karta.pop("tekst", None)
-            karta.pop("nazwa_norm", None)
-            karta.pop("miejscowosc_norm", None)
+            for pole in ("tekst", "nazwa_norm", "miejscowosc_norm", "zrodla", "zrodlo_url",
+                         "id_zastany", "tabela_zastana", "zrodlo_id", "kind"):
+                karta.pop(pole, None)
             karta.update(szczegoly(baza, karta["id"]))
             karty.append(karta)
         with open(
