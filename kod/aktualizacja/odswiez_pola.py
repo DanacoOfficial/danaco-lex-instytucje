@@ -1,0 +1,253 @@
+"""Kwartalne odświeżenie pól kontaktowych i kierownictwa — bez dodawania i usuwania kart.
+
+Bieg zmienia wyłącznie treść pól wskazanych przez Operatora: adres, telefon, faks,
+pocztę elektroniczną, stronę, skrytkę ePUAP, adres do e-Doręczeń oraz osoby
+kierujące jednostką. Nie zakłada nowych kart, nie kasuje istniejących i nie rusza
+żadnego innego pola — zakładanie i wykreślanie jednostek zostaje w ręku człowieka.
+
+Dopasowanie karty do rekordu źródłowego idzie po tożsamości pobrania
+(`kind` + `zrodlo_id`), nie po nazwie — nazwa bywa zmieniana przez wydawcę
+i dopasowanie po niej podstawiałoby dane pod niewłaściwą jednostkę.
+"""
+
+import argparse
+import glob
+import json
+import os
+import sqlite3
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scalanie"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
+from normalizacja import bez_znakow  # noqa: E402
+from scal_bazy import klucz_nazwy, rozbierz_skrzynki, zindeksuj  # noqa: E402
+
+POLA_ODSWIEZANE = (
+    "ulica",
+    "kod_pocztowy",
+    "miejscowosc",
+    "telefon",
+    "faks",
+    "email",
+    "www",
+    "epuap",
+    "edoreczenia",
+)
+FUNKCJE_KIERUJACE = ("Prezes Sądu", "Wiceprezes Sądu", "Dyrektor Sądu")
+POLA_WIELOKROTNE = ("email", "www", "epuap", "edoreczenia")
+
+
+def zlacz_wartosci(stara, nowa):
+    """Łączy wartości wielokrotne — odświeżenie dokłada, nigdy nie odbiera.
+
+    Karta bywa złożona z dwóch źródeł i pobranie kwartalne widzi tylko jedno
+    z nich; nadpisanie skasowałoby adres pochodzący z drugiego.
+    """
+    czlony = [c.strip() for c in (stara or "").split(";") if c.strip()]
+    znane = {c.lower() for c in czlony}
+    for czlon in (c.strip() for c in (nowa or "").split(";")):
+        if czlon and czlon.lower() not in znane:
+            czlony.append(czlon)
+            znane.add(czlon.lower())
+    return "; ".join(czlony)
+
+
+def zbierz(rekord, pole):
+    wartosc = rekord.get(pole) or ""
+    if isinstance(wartosc, list):
+        return "; ".join(str(x) for x in wartosc)
+    return str(wartosc)
+
+
+def nowe_pola(rekord):
+    """Wyciąga z karty źródłowej wyłącznie pola objęte odświeżeniem."""
+    skrytki, doreczenia = rozbierz_skrzynki(
+        zbierz(rekord, "epuap"), " | ".join(rekord.get("uwagi") or [])
+    )
+    return {
+        "ulica": rekord.get("ulica", ""),
+        "kod_pocztowy": rekord.get("kod_pocztowy", ""),
+        "miejscowosc": rekord.get("miejscowosc", ""),
+        "telefon": rekord.get("telefon", ""),
+        "faks": rekord.get("faks", ""),
+        "email": zbierz(rekord, "email"),
+        "www": zbierz(rekord, "www"),
+        "epuap": skrytki,
+        "edoreczenia": doreczenia,
+    }
+
+
+def odswiez_karty(baza, katalog_zrodel, dziennik):
+    """Nanosi nowe wartości pól na karty dopasowane po tożsamości pobrania."""
+    wedle_zrodla = {
+        (w[1], w[2]): w[0]
+        for w in baza.execute("SELECT id, kind, zrodlo_id FROM karty WHERE zrodlo_id IS NOT NULL")
+    }
+    zmienionych = 0
+    pominietych = 0
+    for plik in sorted(glob.glob(os.path.join(katalog_zrodel, "*.jsonl"))):
+        with open(plik, encoding="utf-8") as strumien:
+            wiersze = strumien.readlines()
+        for wiersz in wiersze:
+            rekord = json.loads(wiersz)
+            cel = wedle_zrodla.get((rekord.get("kind", ""), rekord.get("zrodlo_id")))
+            if cel is None:
+                pominietych += 1
+                continue
+            stare = dict(
+                zip(
+                    POLA_ODSWIEZANE,
+                    baza.execute(
+                        "SELECT %s FROM karty WHERE id = ?" % ", ".join(POLA_ODSWIEZANE), (cel,)
+                    ).fetchone(),
+                    strict=True,
+                )
+            )
+            nowe = nowe_pola(rekord)
+            zmiany = {}
+            for pole in POLA_ODSWIEZANE:
+                if not nowe[pole]:
+                    continue
+                przed = stare[pole] or ""
+                po = zlacz_wartosci(przed, nowe[pole]) if pole in POLA_WIELOKROTNE else nowe[pole]
+                if po != przed:
+                    zmiany[pole] = (przed, po)
+            if not zmiany:
+                continue
+            baza.execute(
+                "UPDATE karty SET %s WHERE id = ?" % ", ".join("%s = ?" % p for p in zmiany),
+                [*(zmiany[p][1] for p in zmiany), cel],
+            )
+            if "miejscowosc" in zmiany:
+                baza.execute(
+                    "UPDATE karty SET miejscowosc_norm = ? WHERE id = ?",
+                    (bez_znakow(zmiany["miejscowosc"][1]), cel),
+                )
+            zmienionych += 1
+            for pole, (przed, po) in zmiany.items():
+                dziennik.append(
+                    {"karta_id": cel, "pole": pole, "przed": przed, "po": po, "zrodlo": "drzewo katalogowe"}
+                )
+    return zmienionych, pominietych
+
+
+def odswiez_kierownictwo(baza, katalog_zrodel, dziennik):
+    """Nanosi obsadę stanowisk kierowniczych; nie rusza pozostałych osób."""
+    if not katalog_zrodel or not os.path.isdir(katalog_zrodel):
+        return 0, 0
+    wedle_klucza = {}
+    for wiersz in baza.execute(
+        "SELECT id, nazwa FROM karty WHERE rodzaj_zastany = 'sad' OR tree IN ('wsr_1','wso_2','wsa_3','sn_4','nsa_6','sadyadmin_5')"
+    ):
+        wedle_klucza.setdefault(klucz_nazwy(wiersz[1]), wiersz[0])
+    zmienionych = 0
+    dolozonych = 0
+    numer = baza.execute("SELECT COALESCE(MAX(id),0) FROM osoby").fetchone()[0]
+    for plik in sorted(glob.glob(os.path.join(katalog_zrodel, "*.jsonl"))):
+        with open(plik, encoding="utf-8") as strumien:
+            wiersze = strumien.readlines()
+        for wiersz in wiersze:
+            rekord = json.loads(wiersz)
+            cel = wedle_klucza.get(klucz_nazwy(rekord["nazwa"]))
+            if cel is None:
+                continue
+            for osoba in rekord.get("osoby") or []:
+                if osoba["funkcja"] not in FUNKCJE_KIERUJACE:
+                    continue
+                istniejaca = baza.execute(
+                    "SELECT id, imie, nazwisko FROM osoby WHERE instytucja_id = ? AND funkcja = ?",
+                    (cel, osoba["funkcja"]),
+                ).fetchone()
+                if istniejaca is None:
+                    numer += 1
+                    dolozonych += 1
+                    baza.execute(
+                        "INSERT INTO osoby VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (
+                            numer,
+                            cel,
+                            osoba["funkcja"],
+                            bez_znakow(osoba["funkcja"]),
+                            1 if osoba["funkcja"] == "Prezes Sądu" else 0,
+                            "",
+                            osoba["imie"],
+                            osoba["nazwisko"],
+                            "",
+                            "",
+                            "",
+                            osoba.get("zrodlo_url", ""),
+                        ),
+                    )
+                    dziennik.append(
+                        {
+                            "karta_id": cel,
+                            "pole": osoba["funkcja"],
+                            "przed": "",
+                            "po": "%s %s" % (osoba["imie"], osoba["nazwisko"]),
+                            "zrodlo": "strony sądów",
+                        }
+                    )
+                elif (istniejaca[1], istniejaca[2]) != (osoba["imie"], osoba["nazwisko"]):
+                    baza.execute(
+                        "UPDATE osoby SET imie = ?, nazwisko = ?, zrodlo_url = ? WHERE id = ?",
+                        (osoba["imie"], osoba["nazwisko"], osoba.get("zrodlo_url", ""), istniejaca[0]),
+                    )
+                    zmienionych += 1
+                    dziennik.append(
+                        {
+                            "karta_id": cel,
+                            "pole": osoba["funkcja"],
+                            "przed": "%s %s" % (istniejaca[1], istniejaca[2]),
+                            "po": "%s %s" % (osoba["imie"], osoba["nazwisko"]),
+                            "zrodlo": "strony sądów",
+                        }
+                    )
+    return zmienionych, dolozonych
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--baza", required=True, help="baza kandydująca — kopia produkcyjnej")
+    parser.add_argument("--zrodla", required=True, help="katalog pobrania drzewa katalogowego")
+    parser.add_argument("--kierownictwo", default="")
+    parser.add_argument("--dziennik", required=True, help="plik jsonl ze zmianami pól")
+    parser.add_argument(
+        "--bez-indeksu", action="store_true", help="nie przebudowuj indeksu po zmianie pól"
+    )
+    argumenty = parser.parse_args()
+
+    baza = sqlite3.connect(argumenty.baza)
+    dziennik = []
+    kart, pominietych = odswiez_karty(baza, argumenty.zrodla, dziennik)
+    obsady, nowych_osob = odswiez_kierownictwo(baza, argumenty.kierownictwo, dziennik)
+
+    wpisy_indeksu = 0
+    if dziennik and not argumenty.bez_indeksu:
+        # Indeks niesie odpis pól karty, więc po ich zmianie trzeba go złożyć na nowo.
+        baza.execute("DELETE FROM slowa")
+        baza.execute("DELETE FROM slowa_pelne")
+        baza.execute("DELETE FROM karty_szukaj")
+        wpisy_indeksu = zindeksuj(baza)
+    baza.commit()
+    baza.close()
+
+    with open(argumenty.dziennik, "w", encoding="utf-8") as plik:
+        for wpis in dziennik:
+            plik.write(json.dumps(wpis, ensure_ascii=False) + "\n")
+    print(
+        json.dumps(
+            {
+                "kart_ze_zmianą_pola": kart,
+                "zmian_pól": len(dziennik),
+                "zmian_obsady": obsady,
+                "dołożonych_stanowisk": nowych_osob,
+                "rekordów_źródła_bez_karty_w_bazie": pominietych,
+                "wpisów_indeksu": wpisy_indeksu,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

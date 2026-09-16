@@ -99,14 +99,30 @@ leży w `produkcja/usluga/danaco-instytucje-api.service`.
 Most e-kancelarii (`ekancelaria-most-instytucje`, projekt `e-kancelaria-app`) przepuszcza
 wyłącznie czynności z białej listy; trasy urzędów wymagają dopisania tam trzech wierszy.
 
-### Bieg cotygodniowy
+### Bieg kwartalny
 
-`danaco-instytucje-aktualizacja.timer` — **niedziela 04:00**, `Persistent=true`,
-więc bieg pominięty przy wyłączonym serwerze wykonuje się po starcie. Okno nocne
-jest wspólne z bazą prawa, dlatego instytucje stoją w jego drugiej połowie.
+`danaco-instytucje-aktualizacja.timer` — **ostatnia niedziela marca, czerwca,
+września i grudnia, 04:00**, `Persistent=true`, więc bieg pominięty przy wyłączonym
+serwerze wykonuje się po starcie. Okno nocne jest wspólne z bazą prawa, dlatego
+instytucje stoją w jego drugiej połowie.
 
-Łańcuch: odświeżenie źródeł → świeżość źródeł urzędów → złożenie wytworu → kontrola podglądu → budowa bazy
-odpytywanej → wejście przez przedsionek → powiadomienie listem.
+**Bieg odświeża wyłącznie treść pól**: adres, telefon, faks, pocztę elektroniczną,
+stronę, skrytkę ePUAP, adres do e-Doręczeń oraz obsadę stanowisk kierowniczych.
+**Nie zakłada kart i nie kasuje kart** — jednostki dodaje i wykreśla człowiek.
+Kandydat powstaje z kopii bazy serwowanej, nie z pustego miejsca, więc bieg nie
+może zgubić niczego, czego nie dotknął. Pola wielokrotne (poczta, strony, skrytki)
+są łączone, nie nadpisywane.
+
+Łańcuch: pobranie źródeł → odczyt kierownictwa → kopia bazy do przedsionka →
+odświeżenie pól → przebudowa indeksu → wejście przez przedsionek → powiadomienie.
+
+### Raport zmian w wykazie
+
+`danaco-instytucje-raport.timer` — ta sama ostatnia niedziela kwartału, 06:00.
+Osobny bieg, który **niczego nie zapisuje do bazy**: zestawia wykaz wydawcy
+z kartami i wypisuje, co u wydawcy przybyło, czego już nie ma i komu zmieniono
+nazwę. Wynik w `wytwor/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał do decyzji
+człowieka o założeniu albo wykreśleniu karty.
 
 **Wyłącznik awaryjny:** plik `produkcja/STOP` wstrzymuje bieg przed pobraniem.
 

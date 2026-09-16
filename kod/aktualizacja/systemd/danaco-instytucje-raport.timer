@@ -1,0 +1,14 @@
+[Unit]
+Description=Baza instytucji — wyzwalacz kwartalnego raportu zmian
+
+[Timer]
+# Ta sama ostatnia niedziela kwartału, dwie godziny po biegu odświeżenia —
+# raport zestawia wykaz wydawcy z bazą już odświeżoną.
+OnCalendar=Sun *-03,06,09,12-25..31 06:00:00
+Persistent=true
+RandomizedDelaySec=15min
+AccuracySec=1min
+Unit=danaco-instytucje-raport.service
+
+[Install]
+WantedBy=timers.target

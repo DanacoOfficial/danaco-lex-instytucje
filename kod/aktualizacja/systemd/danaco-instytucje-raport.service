@@ -1,0 +1,19 @@
+[Unit]
+Description=Baza instytucji — kwartalny raport o powstaniu i zniknięciu jednostek
+Documentation=file:///danaco/projekty/danaco-lex-instytucje/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=danaco-root
+Group=danaco-user
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje
+# Bieg wyłącznie czyta bazę i zapisuje raport do wytwor/raporty. Do bazy nie pisze.
+ExecStart=/danaco/projekty/danaco-lex-instytucje/kod/aktualizacja/bieg_raport.sh
+TimeoutStartSec=2h
+Nice=15
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

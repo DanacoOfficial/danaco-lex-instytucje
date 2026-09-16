@@ -36,6 +36,9 @@ WYMAGANE = (
     "komornicy_dodatkowe", "izby_komornicze", "zakres_spraw_jednostki",
     "slownik_wlasciwosci_rzeczowej", "biegi_aktualizacji",
     "urzedy", "urzedy_wlasciwosc_miejscowa", "urzedy_rachunki", "szukaj",
+    # Warstwa scalona — na niej stoi wyszukiwarka; bez tych tabel baza jest okrojona.
+    "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
+    "slowa", "slowa_pelne", "karty_szukaj",
     "v_komornicy", "v_wydzialy_pelne",
 )
 
