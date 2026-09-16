@@ -128,6 +128,12 @@ CREATE TABLE slowa_pelne (
 ) WITHOUT ROWID;
 CREATE INDEX i_inst_tree ON karty(tree);
 CREATE INDEX i_inst_miejsce ON karty(miejscowosc_norm);
+-- Nazwa znormalizowana jest kluczem tożsamości przy dokładaniu zbiorów
+-- zewnętrznych i przy wiązaniu jednostek nadrzędnych po nazwie. Bez tego
+-- indeksu każde sprawdzenie „czy ta karta już jest" przeglądało całą tabelę.
+CREATE INDEX i_inst_nazwa_norm ON karty(nazwa_norm);
+CREATE INDEX i_inst_regon ON karty(regon);
+CREATE INDEX i_inst_nip ON karty(nip);
 CREATE INDEX i_inst_nadrzedna ON karty(jednostka_nadrzedna_id);
 CREATE INDEX i_inst_zastany ON karty(tabela_zastana, id_zastany);
 CREATE INDEX i_inst_polozenie ON karty(szerokosc, dlugosc);

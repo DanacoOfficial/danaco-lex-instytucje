@@ -18,10 +18,21 @@ KATALOG = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KATALOG)
 from kontrola import sprawdz  # noqa: E402
 from wyluskaj import (  # noqa: E402
-    oczysc, wyjmij_adres, wyjmij_email, wyjmij_telefon, wyjmij_www,
+    oczysc, wyjmij_adres, wyjmij_email, wyjmij_nazwe, wyjmij_telefon, wyjmij_www,
 )
 
 TABELE = os.path.join(KATALOG, "tabele")
+# Nazwy rodzajów w zbiorze wynikowym. Wewnątrz przetwarzania rodzaj jest
+# kluczem maszynowym, ale do bazy wchodzi nazwą gałęzi katalogu — tak samo
+# brzmią gałęzie organów pomocy społecznej, które w katalogu już są.
+NAZWY_RODZAJOW = {
+    "dom_pomocy_spolecznej": "Domy pomocy społecznej",
+    "placowka_opiekunczo_wychowawcza": "Placówki opiekuńczo-wychowawcze",
+    "srodowiskowy_dom_samopomocy": "Środowiskowe domy samopomocy",
+    "osrodek_adopcyjny": "Ośrodki adopcyjne",
+    "osrodek_interwencji_kryzysowej": "Ośrodki interwencji kryzysowej",
+}
+GRUPA = "Administracja"
 NUMER = re.compile(r"^\s*(\d{1,3})[.)]?\s*$")
 PODZIAL_KOLUMNY = re.compile(r"\s{2,}")
 # Ustawowe typy domów i placówek stoją w sąsiedniej kolumnie rejestru i po
@@ -105,10 +116,10 @@ def zgrupuj_srodkiem(wiersze, kolumna_numeru=0):
         if not numery:
             continue
         granice = [0]
-        for poprzedni, nastepny in zip(numery, numery[1:], strict=False):
+        for poprzedni, nastepny in zip(numery, numery[1:]):
             granice.append((poprzedni + nastepny + 1) // 2)
         granice.append(len(strona))
-        for poczatek, koniec in zip(granice, granice[1:], strict=False):
+        for poczatek, koniec in zip(granice, granice[1:]):
             kawalek = [w for w in strona[poczatek:koniec] if w and w[0] not in MARKERY]
             if kawalek:
                 rekordy.append(sklej(kawalek))
@@ -178,7 +189,7 @@ def nazwa_z_bloku(blok, wzorzec=None):
         # Rejestr w jednej linii: nazwa kończy się tam, gdzie zaczyna adres.
         pierwsza = oczysc(blok.splitlines()[0]) if blok.strip() else ""
         czlony = [re.split(r"\d{2}-\d{3}|\bul\.|\bal\.|\bpl\.|\bos\.|tel\.|fax|@",
-                           pierwsza, maxsplit=1)[0]]
+                           pierwsza, 1)[0]]
     nazwa = TYP_PLACOWKI.split(oczysc(" ".join(czlony)))[0].strip(" ,;-")
     if wzorzec:
         trafienie = re.search(wzorzec, nazwa, re.I)
@@ -294,6 +305,8 @@ def main():
     cel = os.path.join(KATALOG, "pomoc_spoleczna.jsonl")
     with open(cel, "w", encoding="utf-8") as plik:
         for rekord in widziane.values():
+            rekord["rodzaj"] = NAZWY_RODZAJOW[rekord["rodzaj"]]
+            rekord["grupa"] = GRUPA
             plik.write(json.dumps(rekord, ensure_ascii=False) + "\n")
     print("razem", len(wszystkie), "rekordów, po scaleniu powtórzeń", len(widziane))
     print("->", cel)

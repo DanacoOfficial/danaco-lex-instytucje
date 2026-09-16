@@ -40,12 +40,50 @@ def galaz(rodzaj):
     return "zew_" + bez_znakow(rodzaj).replace(" ", "_").replace("-", "_")[:40]
 
 
+# Pola komórki organizacyjnej — rekord ze wskazaniem `komorka_w` nie zakłada
+# karty, tylko wpis w tabeli komórek jednostki macierzystej. Zarząd dróg bywa
+# odrębną jednostką z własnym REGON-em, a bywa wydziałem starostwa; oddział
+# terenowy ośrodka ruchu drogowego nie jest osobnym ośrodkiem.
+POLA_KOMORKI = ("nazwa", "rodzaj_spraw", "ulica", "kod_pocztowy", "miejscowosc",
+                "telefon", "faks", "email", "www", "uwagi", "zrodla")
+
+
+def _dopisz_komorke(baza, rekord, bez_znakow):
+    macierzysta = baza.execute(
+        "SELECT id FROM karty WHERE nazwa_norm = ?",
+        (bez_znakow(rekord.get("komorka_w") or ""),)).fetchone()
+    if not macierzysta:
+        return False
+    nazwa_norm = bez_znakow(rekord.get("nazwa") or "")
+    juz = baza.execute(
+        "SELECT 1 FROM komorki WHERE instytucja_id = ? AND nazwa_norm = ?",
+        (macierzysta[0], nazwa_norm)).fetchone()
+    if juz:
+        return False
+    wartosci = {pole: (rekord.get(pole) or "") for pole in POLA_KOMORKI}
+    wartosci["instytucja_id"] = macierzysta[0]
+    wartosci["nazwa_norm"] = nazwa_norm
+    baza.execute(
+        "INSERT INTO komorki (%s) VALUES (%s)"
+        % (", ".join(wartosci), ", ".join("?" * len(wartosci))),
+        list(wartosci.values()),
+    )
+    return True
+
+
 def wczytaj_zbior(baza, sciezka, opis_zbioru):
-    liczby = {"dopisane": 0, "juz_byly": 0, "bez_nazwy": 0}
+    liczby = {"dopisane": 0, "juz_byly": 0, "bez_nazwy": 0,
+              "komorki": 0, "komorki_bez_jednostki": 0}
     for rekord in wczytaj_jsonl(sciezka):
         rekord = uporzadkuj(rekord, kanoniczny_telefon)
         if not (rekord.get("nazwa") or "").strip():
             liczby["bez_nazwy"] += 1
+            continue
+        if (rekord.get("komorka_w") or "").strip():
+            if _dopisz_komorke(baza, rekord, bez_znakow):
+                liczby["komorki"] += 1
+            else:
+                liczby["komorki_bez_jednostki"] += 1
             continue
         rodzaj = (rekord.get("rodzaj") or "").strip() or opis_zbioru
         grupa = (rekord.get("grupa") or "").strip() or "Instytucje spoza drzewa katalogowego"
