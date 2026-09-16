@@ -1,0 +1,427 @@
+"""Złożenie zbioru: ośrodki ruchu drogowego, zarządy dróg, muzea i instytucje kultury.
+
+Podstawą jest Katalog Podmiotów Publicznych — jedyne otwarte źródło, które dla tych
+czterech rodzajów jednostek podaje własny REGON, NIP, adres siedziby z podziałem
+terytorialnym, stronę, skrytkę ESP i adres do e-doręczeń. Muzea rejestrowe biorą się
+z Państwowego Rejestru Muzeów, a ich adresy i przynależność terytorialną uzupełnia
+Wykaz muzeów ministra właściwego do spraw kultury.
+
+Rozstrzygnięcie karta czy komórka opiera się na stanie faktycznym, nie na domyśle:
+jednostka z własnym REGON-em w Katalogu Podmiotów Publicznych to karta, a komórka
+starostwa — rozpoznana z treści strony powiatu przez sondę — dostaje pole `komorka_w`
+z nazwą starostwa i nie zakłada karty. Powiaty, dla których żadnego z dwóch dowodów
+nie udało się zdobyć, nie trafiają do zbioru wcale; ich wykaz idzie do raportu.
+
+Adresy źródeł nie są wpisane w kod — pliki wskazuje się argumentami, a ich pochodzenie
+opisuje `word_drogi_kultura-zrodla.tsv` w katalogu zbioru.
+"""
+
+import argparse
+import csv
+import difflib
+import json
+import re
+import sqlite3
+import sys
+
+GRUPA = "Instytucje spoza drzewa katalogowego"
+RODZAJ_WORD = "Wojewódzkie ośrodki ruchu drogowego"
+RODZAJ_ZDW = "Zarządy dróg wojewódzkich"
+RODZAJ_ZDP = "Zarządy dróg powiatowych"
+RODZAJ_MUZEA = "Muzea wpisane do Państwowego Rejestru Muzeów"
+RODZAJ_KULTURA = "Państwowe instytucje kultury"
+
+ZRODLO_KPP = "Katalog Podmiotów Publicznych — wydanie sierpniowe 2026, dane.gov.pl"
+ZRODLO_PRM = "Państwowy Rejestr Muzeów — wykaz ministra właściwego do spraw kultury"
+ZRODLO_WYKAZ = "Wykaz muzeów ministra właściwego do spraw kultury"
+ZRODLO_SONDA = "strona podmiotowa powiatu — nazwa komórki drogowej starostwa"
+
+# Katalog Podmiotów Publicznych zapisuje nazwy wersalikami. Wykaz wyjątków jest krótki
+# i dotyczy wyłącznie zapisu: spójników, przyimków i skrótów, które w nazwie własnej
+# zostają małą literą. Liczebniki rzymskie wracają do wersalików osobną regułą.
+MALA_LITERA = {
+    "w", "we", "i", "oraz", "z", "ze", "na", "do", "dla", "o", "od", "po", "przy",
+    "pod", "nad", "przed", "za", "im", "im.", "ks.", "pw.", "m.", "st.", "siedzibą",
+    "siedziba", "a", "u", "ku",
+}
+RZYMSKIE = re.compile(r"^[IVXLCDM]+$")
+SKROT_Z_KROPKA = re.compile(r"^(?:[a-ząćęłńóśźż]{1,3}\.)+$")
+DIAKRYTYKI = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+NIEISTOTNE = re.compile(r"\b(?:im|imienia|w|we|z|ze|i|oraz|the)\b")
+
+
+def nazwa_wlasna(tekst):
+    """Sprowadza nazwę zapisaną wersalikami do postaci, jaką nosi karta w bazie."""
+    tekst = re.sub(r"\s+", " ", (tekst or "").strip())
+    if not tekst or tekst != tekst.upper():
+        return tekst
+    czlony = []
+    for pozycja, czlon in enumerate(tekst.split(" ")):
+        maly = czlon.lower()
+        if RZYMSKIE.match(czlon) and len(czlon) > 1:
+            czlony.append(czlon)
+        elif pozycja and (maly in MALA_LITERA or SKROT_Z_KROPKA.match(maly)):
+            czlony.append(maly)
+        else:
+            czlony.append("-".join(c[:1].upper() + c[1:] for c in maly.split("-")))
+    return " ".join(czlony)
+
+
+def bez_ogonkow(tekst):
+    return re.sub(r"[^a-z0-9]+", "", (tekst or "").lower().translate(DIAKRYTYKI))
+
+
+def klucz(nazwa):
+    """Klucz porównawczy nazw z dwóch wykazów: bez diakrytyków, znaków i spójników."""
+    tekst = (nazwa or "").lower().translate(DIAKRYTYKI)
+    tekst = NIEISTOTNE.sub(" ", tekst)
+    return re.sub(r"[^a-z0-9]+", "", tekst)
+
+
+def telefon(wartosc):
+    """Katalog podaje sam ciąg cyfr, bywa z zerem międzymiastowym albo z prefiksem 48.
+
+    Postać karty jest ta sama, co w bazie: numer stacjonarny rozbity po kierunkowym,
+    komórkowy po trójkach. Ciągu innej długości nie przerabiamy — trafia bez zmiany,
+    bo bywa numerem skróconym albo zapisem zakresu.
+    """
+    cyfry = re.sub(r"\D", "", wartosc or "")
+    if len(cyfry) == 11 and cyfry.startswith("48"):
+        cyfry = cyfry[2:]
+    if len(cyfry) == 10 and cyfry.startswith("0"):
+        cyfry = cyfry[1:]
+    if len(cyfry) != 9:
+        return (wartosc or "").strip()
+    if cyfry[0] in "45678":
+        return f"+48 {cyfry[:3]} {cyfry[3:6]} {cyfry[6:]}"
+    return f"+48 {cyfry[:2]} {cyfry[2:5]} {cyfry[5:7]} {cyfry[7:]}"
+
+
+def strona(wartosc):
+    wartosc = (wartosc or "").strip()
+    if wartosc and not wartosc.startswith("http"):
+        wartosc = "https://" + wartosc
+    return wartosc
+
+
+def dopelnij_ulice(ulica, miejscowosc):
+    """Adres wiejski bywa samym numerem domu — bez nazwy miejscowości jest nieczytelny."""
+    if ulica and not re.search(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]", ulica) and miejscowosc:
+        return f"{miejscowosc} {ulica}".strip()
+    return ulica
+
+
+def adres(wiersz):
+    ulica = " ".join(
+        czesc for czesc in (wiersz["Ulica siedziby"], wiersz["Numer budynku siedziby"]) if czesc
+    ).strip()
+    lokal = (wiersz["Numer lokalu siedziby"] or "").strip()
+    if ulica and lokal:
+        ulica = f"{ulica}/{lokal}"
+    return re.sub(r"^(?:ul\.|al\.|pl\.|os\.)\s*", "", ulica).strip()
+
+
+def pusty_rekord():
+    return {
+        "nazwa": "", "rodzaj": "", "grupa": GRUPA, "ulica": "", "kod_pocztowy": "",
+        "miejscowosc": "", "wojewodztwo": "", "powiat": "", "gmina": "", "telefon": "",
+        "email": "", "www": "", "epuap": "", "edoreczenia": "", "nip": "", "regon": "",
+        "teryt_siedziby": "", "jednostka_nadrzedna": "", "obszar": "", "zrodlo": "",
+    }
+
+
+def z_katalogu(wiersz, rodzaj):
+    rekord = pusty_rekord()
+    rekord.update(
+        nazwa=nazwa_wlasna(wiersz["Nazwa podmiotu"]),
+        rodzaj=rodzaj,
+        ulica=dopelnij_ulice(adres(wiersz), (wiersz["Miasto siedziby"] or "").strip()),
+        kod_pocztowy=(wiersz["Kod pocztowy siedziby"] or "").strip(),
+        miejscowosc=(wiersz["Miasto siedziby"] or "").strip(),
+        wojewodztwo=(wiersz["Województwo siedziby"] or "").strip().lower(),
+        powiat=(wiersz["Powiat siedziby"] or "").strip(),
+        gmina=(wiersz["Gmina siedziby"] or "").strip(),
+        telefon=telefon(wiersz["Telefon"]),
+        www=strona(wiersz["Strona www"]),
+        epuap=(wiersz["Adresy elektroniczne (ESP)"] or "").strip(),
+        edoreczenia=(wiersz["Adres do e-doręczeń (ADE)"] or "").strip(),
+        nip=re.sub(r"\D", "", wiersz["NIP"] or ""),
+        regon=re.sub(r"\D", "", wiersz["REGON"] or ""),
+        zrodlo=ZRODLO_KPP,
+    )
+    return rekord
+
+
+def wczytaj_katalog(sciezka):
+    """Plik Katalogu bywa w jednej porcji zapisany bajtami spoza UTF-8 — nie przerywamy."""
+    plik = open(sciezka, encoding="utf-8", errors="replace", newline="")
+    return [w for w in csv.DictReader(plik, delimiter=";") if w["Status"] == "ACTIVE"]
+
+
+def przymiotnik_dopelniacz(wojewodztwo):
+    """„mazowieckie” → „Mazowieckiego”; człony złożone odmieniamy tylko w ostatnim."""
+    czlony = wojewodztwo.lower().split("-")
+    odmienione = [c[:1].upper() + c[1:] for c in czlony]
+    odmienione[-1] = re.sub(r"ie$", "iego", odmienione[-1])
+    return "-".join(odmienione)
+
+
+def starostwa(sciezka_bazy):
+    """Nazwy starostw bierzemy z bazy produkcyjnej — wyłącznie do odczytu."""
+    baza = sqlite3.connect(f"file:{sciezka_bazy}?mode=ro", uri=True)
+    zapytanie = (
+        "select k.nazwa, k.wojewodztwo, k.powiat from karty k "
+        "join karty_katalog kk on kk.karta_id = k.id where kk.tree = 'sp_32'"
+    )
+    mapa = {}
+    for nazwa, wojewodztwo, powiat in baza.execute(zapytanie):
+        mapa[((wojewodztwo or "").lower(), (powiat or "").lower())] = nazwa
+    baza.close()
+    return mapa
+
+
+def osrodki_ruchu_drogowego(katalog):
+    rekordy = []
+    for wiersz in katalog:
+        if wiersz["Typ podmiotu"] != "ośrodki ruchu drogowego":
+            continue
+        rekord = z_katalogu(wiersz, RODZAJ_WORD)
+        wojewodztwo = rekord["wojewodztwo"]
+        rekord["jednostka_nadrzedna"] = "Urząd Marszałkowski Województwa " + przymiotnik_dopelniacz(wojewodztwo)
+        if wiersz["Podtyp podmiotu"] == "wojewódzkie":
+            rekord["obszar"] = (
+                "sprawy uprawnień do kierowania pojazdami — obszar wyznaczony przez "
+                f"sejmik województwa; siedziba w województwie {wojewodztwo}"
+            )
+        else:
+            # Oddział bez własnego REGON-u nie jest jednostką, tylko komórką ośrodka.
+            macierzysty = nazwa_wlasna(
+                re.split(r"[,]?\s+ODDZIA[ŁL]\s|[,]?\s+Oddzia[łl]\s", wiersz["Nazwa podmiotu"])[0].strip()
+            )
+            rekord["komorka_w"] = macierzysty
+            rekord["obszar"] = f"oddział terenowy ośrodka: {macierzysty}"
+        rekordy.append(rekord)
+    return rekordy
+
+
+def zarzady_drog_wojewodzkich(katalog):
+    rekordy = []
+    for wiersz in katalog:
+        if (wiersz["Typ podmiotu"], wiersz["Podtyp podmiotu"]) != ("zarządy dróg", "wojewódzkie"):
+            continue
+        nazwa = wiersz["Nazwa podmiotu"].upper()
+        if "DR" not in nazwa:
+            # W tym podtypie Katalog trzyma też jednostkę obsługi przejść granicznych.
+            continue
+        rekord = z_katalogu(wiersz, RODZAJ_ZDW)
+        wojewodztwo = rekord["wojewodztwo"]
+        rekord["jednostka_nadrzedna"] = "Urząd Marszałkowski Województwa " + przymiotnik_dopelniacz(wojewodztwo)
+        rekord["obszar"] = f"drogi wojewódzkie — województwo {wojewodztwo}"
+        rekordy.append(rekord)
+    return rekordy
+
+
+def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
+    """Karty z Katalogu, komórki z sondy po stronach powiatów bez własnej jednostki."""
+    rekordy = []
+    obsluzone = set()
+    for wiersz in katalog:
+        if wiersz["Typ podmiotu"] != "zarządy dróg":
+            continue
+        nazwa = wiersz["Nazwa podmiotu"].upper()
+        powiatowa = wiersz["Podtyp podmiotu"] == "powiatowe" or "POWIATOW" in nazwa
+        if not powiatowa or wiersz["Podtyp podmiotu"] in ("wojewódzkie", "wojewódzkie - rejony drogowe"):
+            continue
+        rekord = z_katalogu(wiersz, RODZAJ_ZDP)
+        klucz_powiatu = (rekord["wojewodztwo"], rekord["powiat"].lower())
+        rekord["jednostka_nadrzedna"] = mapa_starostw.get(klucz_powiatu, "")
+        rekord["obszar"] = f"drogi powiatowe — powiat {rekord['powiat']}"
+        obsluzone.add(klucz_powiatu)
+        rekordy.append(rekord)
+
+    for wynik in sonda:
+        klucz_powiatu = (wynik["woj"].lower(), wynik["powiat"].lower())
+        if klucz_powiatu in obsluzone:
+            continue
+        starostwo = mapa_starostw.get(klucz_powiatu, "")
+        if wynik["jednostka"]:
+            rekord = pusty_rekord()
+            rekord.update(
+                nazwa=wynik["jednostka"][0].strip(),
+                rodzaj=RODZAJ_ZDP,
+                wojewodztwo=wynik["woj"].lower(),
+                powiat=wynik["powiat"],
+                jednostka_nadrzedna=starostwo,
+                obszar=f"drogi powiatowe — powiat {wynik['powiat']}",
+                zrodlo="strona podmiotowa powiatu — wykaz jednostek organizacyjnych",
+            )
+            rekordy.append(rekord)
+            obsluzone.add(klucz_powiatu)
+        elif wynik["komorka"] and starostwo:
+            rekord = pusty_rekord()
+            rekord.update(
+                nazwa=re.sub(r"\s+", " ", wynik["komorka"][0]).strip(),
+                rodzaj=RODZAJ_ZDP,
+                wojewodztwo=wynik["woj"].lower(),
+                powiat=wynik["powiat"],
+                jednostka_nadrzedna=starostwo,
+                obszar=f"drogi powiatowe — powiat {wynik['powiat']}",
+                zrodlo=ZRODLO_SONDA,
+            )
+            rekord["komorka_w"] = starostwo
+            rekordy.append(rekord)
+            obsluzone.add(klucz_powiatu)
+    return rekordy
+
+
+def wczytaj_muzea_rejestrowe(sciezka_prm):
+    plik = open(sciezka_prm, encoding="utf-8", newline="")
+    wpisy = []
+    for wiersz in csv.DictReader(plik, delimiter=";"):
+        nazwa = re.sub(r"\s+", " ", (wiersz.get("Nazwa Muzeum") or "").strip())
+        if not nazwa:
+            continue
+        wykreslenie = next(
+            (v for k, v in wiersz.items() if k and k.startswith("Data wykreślenia")), ""
+        )
+        if (wykreslenie or "").strip():
+            continue
+        wpisy.append(
+            {
+                "nazwa": nazwa,
+                "kod_pocztowy": (wiersz.get("Kod pocztowy ") or "").strip(),
+                "miejscowosc": re.sub(r"\s+", " ", (wiersz.get("Miejscowość ") or "").strip()),
+                "ulica": " ".join(
+                    czesc.strip()
+                    for czesc in (wiersz.get("Ulica ") or "", wiersz.get("nr budynku ") or "")
+                    if czesc.strip()
+                ),
+                "organizator": re.sub(r"\s+", " ", (wiersz.get("Nazwa Organizatora ") or "").strip()),
+            }
+        )
+    return wpisy
+
+
+def wczytaj_wykaz_muzeow(sciezka):
+    plik = open(sciezka, encoding="utf-8", newline="")
+    mapa = {}
+    for wiersz in csv.DictReader(plik, delimiter=";"):
+        nazwa = re.sub(r"\s+", " ", (wiersz.get("Nazwa Muzeum") or "").strip())
+        if nazwa:
+            mapa.setdefault(klucz(nazwa), wiersz)
+    return mapa
+
+
+def dopasuj_przyblizone(kluczyk, miejscowosc, wedle_miasta):
+    """Wykazy zapisują tę samą nazwę różnie: raz z miastem, raz bez, bywa z literówką.
+
+    Przybliżenia szukamy wyłącznie wśród instytucji z tej samej miejscowości i przy
+    wysokim progu podobieństwa — inaczej dwa muzea okręgowe z sąsiednich miast zlałyby
+    się w jedno.
+    """
+    kandydaci = wedle_miasta.get(bez_ogonkow(miejscowosc), {})
+    trafienie = difflib.get_close_matches(kluczyk, list(kandydaci), n=1, cutoff=0.86)
+    return kandydaci[trafienie[0]] if trafienie else None
+
+
+def muzea(katalog, wpisy_prm, wykaz, mapa_starostw):
+    z_kpp = {}
+    wedle_miasta = {}
+    for wiersz in katalog:
+        if wiersz["Typ podmiotu"] != "instytucje kultury":
+            continue
+        kluczyk = klucz(wiersz["Nazwa podmiotu"])
+        z_kpp.setdefault(kluczyk, wiersz)
+        miasto = bez_ogonkow((wiersz["Miasto siedziby"] or "").strip())
+        wedle_miasta.setdefault(miasto, {}).setdefault(kluczyk, wiersz)
+    rekordy = []
+    braki = []
+    przyblizone = 0
+    for wpis in wpisy_prm:
+        kluczyk = klucz(wpis["nazwa"])
+        wiersz = z_kpp.get(kluczyk)
+        if wiersz is None:
+            wiersz = dopasuj_przyblizone(kluczyk, wpis["miejscowosc"], wedle_miasta)
+            przyblizone += 1 if wiersz else 0
+        rekord = z_katalogu(wiersz, RODZAJ_MUZEA) if wiersz else pusty_rekord()
+        rekord["rodzaj"] = RODZAJ_MUZEA
+        rekord["nazwa"] = wpis["nazwa"]
+        rekord["zrodlo"] = ZRODLO_PRM + ("; " + ZRODLO_KPP if wiersz else "")
+        if not rekord["ulica"]:
+            rekord["ulica"] = wpis["ulica"]
+        if not rekord["kod_pocztowy"]:
+            rekord["kod_pocztowy"] = wpis["kod_pocztowy"]
+        if not rekord["miejscowosc"]:
+            rekord["miejscowosc"] = wpis["miejscowosc"]
+        opis = wykaz.get(kluczyk)
+        if opis:
+            rekord["wojewodztwo"] = rekord["wojewodztwo"] or (opis["Województwo"] or "").strip().lower()
+            rekord["powiat"] = rekord["powiat"] or (opis["Powiat"] or "").strip()
+            rekord["gmina"] = rekord["gmina"] or (opis["Gmina"] or "").strip()
+            rekord["zrodlo"] += "; " + ZRODLO_WYKAZ
+        rekord["obszar"] = "muzeum wpisane do Państwowego Rejestru Muzeów"
+        rekord["organizator"] = wpis["organizator"]
+        if wpis["organizator"].lower().startswith("minister kultury"):
+            rekord["jednostka_nadrzedna"] = "Ministerstwo Kultury i Dziedzictwa Narodowego"
+        rekordy.append(rekord)
+        if not wiersz:
+            braki.append(wpis["nazwa"])
+    return rekordy, braki, przyblizone
+
+
+def panstwowe_instytucje_kultury(katalog, nazwy_muzeow):
+    """Państwowa instytucja kultury to ta, którą Katalog opisuje własnością publiczną
+    Skarbu Państwa albo państwowej osoby prawnej — muzea rejestrowe idą osobno."""
+    rekordy = []
+    for wiersz in katalog:
+        if wiersz["Typ podmiotu"] != "instytucje kultury":
+            continue
+        wlasnosc = wiersz["Forma własności"] or ""
+        if not (wlasnosc.startswith("111") or wlasnosc.startswith("112")):
+            continue
+        if klucz(wiersz["Nazwa podmiotu"]) in nazwy_muzeow:
+            continue
+        rekord = z_katalogu(wiersz, RODZAJ_KULTURA)
+        rekord["obszar"] = "państwowa instytucja kultury"
+        rekordy.append(rekord)
+    return rekordy
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--katalog-podmiotow", required=True)
+    parser.add_argument("--rejestr-muzeow", required=True)
+    parser.add_argument("--wykaz-muzeow", required=True)
+    parser.add_argument("--sonda-powiatow", required=True)
+    parser.add_argument("--baza", required=True, help="baza produkcyjna, tylko do odczytu")
+    parser.add_argument("--wyjscie", required=True)
+    args = parser.parse_args()
+
+    katalog = wczytaj_katalog(args.katalog_podmiotow)
+    mapa_starostw = starostwa(args.baza)
+    sonda = json.load(open(args.sonda_powiatow, encoding="utf-8"))
+    wpisy_prm = wczytaj_muzea_rejestrowe(args.rejestr_muzeow)
+    wykaz = wczytaj_wykaz_muzeow(args.wykaz_muzeow)
+
+    rekordy = []
+    rekordy += osrodki_ruchu_drogowego(katalog)
+    rekordy += zarzady_drog_wojewodzkich(katalog)
+    rekordy += zarzady_drog_powiatowych(katalog, mapa_starostw, sonda)
+    rekordy_muzea, braki, przyblizone = muzea(katalog, wpisy_prm, wykaz, mapa_starostw)
+    rekordy += rekordy_muzea
+    rekordy += panstwowe_instytucje_kultury(
+        katalog, {klucz(r["nazwa"]) for r in rekordy_muzea}
+    )
+
+    with open(args.wyjscie, "w", encoding="utf-8") as plik:
+        for rekord in rekordy:
+            plik.write(json.dumps(rekord, ensure_ascii=False) + "\n")
+    print("rekordów:", len(rekordy), file=sys.stderr)
+    print("muzea rejestrowe bez dopasowania w Katalogu:", len(braki), file=sys.stderr)
+    print("muzea dopasowane przybliżeniem nazwy:", przyblizone, file=sys.stderr)
+    for nazwa in braki:
+        print("  brak w Katalogu:", nazwa, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

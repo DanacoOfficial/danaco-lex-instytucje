@@ -47,6 +47,7 @@ import urllib.request
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
 from normalizacja import bez_znakow  # noqa: E402
+from silnik import odleglosc_km  # noqa: E402
 
 USLUGA = os.environ.get("DANACO_GEOKODER", "https://services.gugik.gov.pl/uug/")
 ZRODLO = "PRG — punkty adresowe (GUGiK, usługa uniwersalnej geokodacji)"
@@ -84,11 +85,35 @@ NAJKROTSZY_CZLON = 4
 # rozjeżdżają porównanie, a przecinek rozkłada zapytanie usługi.
 ROZBIERZ = re.compile(r"[^0-9a-z]+")
 NUMER_NA_KONCU = re.compile(
-    r"\s(\d+[a-zA-Z]?(?:\s*[/\-]\s*\d+[a-zA-Z]?)*)\s*$"
+    r"\s(\d+\s?[a-zA-Z]?(?:\s*[/\-]\s*\d+\s?[a-zA-Z]?)*)\s*$"
+)
+# Zapis odwrócony: „Piłsudskiego Józefa, aleja 66". Rodzaj ulicy stoi po
+# przecinku, a numer domu za nim — bez tej reguły przecinek ucinałby numer.
+ODWROCONY = re.compile(
+    r"^(?P<nazwa>[^,]+),\s*(?:ul|ulica|al|aleja|aleje|pl|plac|os|osiedle|rondo)\.?"
+    r"\s*(?P<reszta>.*)$",
+    re.IGNORECASE,
 )
 DOPISKI = re.compile(
-    r"\s*(?:lok\.?|m\.|mieszk\.?|pok\.?|piętro|p\.)\s*[\w/-]+\s*$", re.IGNORECASE
+    r"\s*(?:lok\.?|lokal|m\.|mieszk\.?|pok\.?|piętro|p\.|bud\.?|wejście)\s*[\w/.-]*\s*$",
+    re.IGNORECASE,
 )
+NAWIAS = re.compile(r"\([^)]*\)")
+
+# Rozrzut, powyżej którego kilka jednakowo dobrych trafień przestaje być jednym
+# miejscem. Dwa punkty adresowe pod tym samym numerem w jednej miejscowości
+# dzieli najwyżej kilkaset metrów; kilometry znaczą, że to dwa różne adresy
+# i nie wiemy który — wtedy schodzimy poziom niżej zamiast zgadywać.
+ROZRZUT_KM = 2.0
+
+# Punkty rozstrzygania sporu o miejscowość. Nazw miejscowości Polska powtarza
+# tysiące — samo „Warszawa" opisuje dziesięć miejsc, z czego jedno jest
+# stolicą, a dwa przysiółkami pod Wolbromiem.
+PUNKTY_SIMC = 8
+PUNKTY_WOJEWODZTWA = 4
+PUNKTY_KODU = 3
+PUNKTY_POWIATU = 2
+PUNKTY_SIEDZIBY_GMINY = 1
 
 
 def czlony(nazwa):
@@ -104,21 +129,25 @@ def czlony(nazwa):
 def ulica_zgodna(nasza, rejestrowa):
     """Czy nazwa z rejestru to ta sama ulica, co nasza.
 
-    Rejestr zwraca nazwę pełną („aleja Marszałka Józefa Piłsudskiego"), karta
-    niesie skróconą („Aleja Piłsudskiego”). Wymagamy, by każdy nasz człon
-    dłuższy od trzech znaków stał w nazwie rejestrowej — to odrzuca podstawienia
-    w rodzaju „Aleja Bzów" pod „Aleja Piłsudskiego", które usługa oddaje z
-    własną miarą podobieństwa jako trafienie.
+    Jedna nazwa bywa dłuższa od drugiej i raz dłuższa jest nasza („Braci
+    Śniadeckich" wobec rejestrowego „Śniadeckich"), raz rejestrowa („aleja
+    Marszałka Józefa Piłsudskiego" wobec naszej „Aleja Piłsudskiego").
+    Wymagamy więc, by jeden zbiór członów zawierał się w drugim — w którąkolwiek
+    stronę. Samo „większość członów się zgadza" byłoby za słabe: pod „Wojska
+    Polskiego" weszłaby „Polskiego Czerwonego Krzyża". Za słaba jest też miara
+    podobieństwa usługi, która pod „Aleja Piłsudskiego" wydaje „Aleja Bzów".
     """
     nasze = czlony(nasza)
-    ich = set(czlony(rejestrowa))
+    ich = czlony(rejestrowa)
     if not nasze or not ich:
         return False
-    znaczace = [c for c in nasze if len(c) >= NAJKROTSZY_CZLON]
-    if not znaczace:
-        # Sama nazwa krótka („Rynek", „3 Maja") — wtedy musi się zgadzać cała.
-        return set(nasze) <= ich
-    return all(c in ich for c in znaczace)
+    nasze_znaczace = {c for c in nasze if len(c) >= NAJKROTSZY_CZLON}
+    ich_znaczace = {c for c in ich if len(c) >= NAJKROTSZY_CZLON}
+    if not nasze_znaczace or not ich_znaczace:
+        # Nazwa z samych krótkich członów („Rynek", „3 Maja") — musi zgadzać
+        # się cała, bo nie ma czego z czego wyłuskać.
+        return set(nasze) == set(ich)
+    return nasze_znaczace <= ich_znaczace or ich_znaczace <= nasze_znaczace
 
 
 def rozloz_adres(ulica):
@@ -131,9 +160,15 @@ def rozloz_adres(ulica):
     tekst = (ulica or "").strip()
     if not tekst:
         return "", "", ""
+    tekst = NAWIAS.sub(" ", tekst)
     tekst = DOPISKI.sub("", tekst).strip()
+    odwrocony = ODWROCONY.match(tekst)
+    if odwrocony:
+        tekst = "%s %s" % (odwrocony.group("nazwa").strip(), odwrocony.group("reszta").strip())
     # „Szamocka 3,5" to dwa numery jednej siedziby — bierzemy pierwszy.
     tekst = tekst.split(",")[0].strip()
+    # Po odcięciu dopisku zostaje ogon rozdzielacza („Schroegera 82/").
+    tekst = tekst.rstrip("/-. ").strip()
     dopasowanie = NUMER_NA_KONCU.search(tekst)
     if not dopasowanie:
         return tekst, "", ""
@@ -177,21 +212,59 @@ def _liczba(wartosc):
         return None
 
 
+def _jednostka(wynik):
+    """Przynależność terytorialna wyniku: (województwo, powiat, gmina).
+
+    Odpowiedź adresowa podaje ją jednym napisem `{Polska,mazowieckie,...}`,
+    odpowiedź miejscowościowa osobnymi polami. Sprowadzamy do jednej postaci.
+    """
+    czesci = re.sub(r"[{}]", "", wynik.get("jednostka") or "").split(",")
+    czesci = [c.strip() for c in czesci]
+    if len(czesci) >= 4:
+        return czesci[1], czesci[2], czesci[3]
+    return (wynik.get("voivodeship") or "", wynik.get("county") or "",
+            wynik.get("commune") or "")
+
+
+def _punkty_zgodnosci(wynik, karta, kod):
+    """Ile znanych nam cech karty potwierdza ten wynik."""
+    wojewodztwo, powiat, gmina = _jednostka(wynik)
+    miasto = bez_znakow(wynik.get("city") or "")
+    punkty = 0
+    if (karta.get("teryt_miejscowosci") or "").strip() == (wynik.get("simc") or "").strip():
+        punkty += PUNKTY_SIMC
+    if karta.get("wojewodztwo") and bez_znakow(karta["wojewodztwo"]) == bez_znakow(wojewodztwo):
+        punkty += PUNKTY_WOJEWODZTWA
+    if kod and re.sub(r"\D", "", wynik.get("code") or "") == kod:
+        punkty += PUNKTY_KODU
+    if karta.get("powiat") and bez_znakow(karta["powiat"]) == bez_znakow(powiat):
+        punkty += PUNKTY_POWIATU
+    if miasto and miasto == bez_znakow(gmina):
+        # Miejscowość będąca siedzibą gminy: urząd stoi w niej częściej niż
+        # w przysiółku o tej samej nazwie. Znak słaby, więc waży najmniej.
+        punkty += PUNKTY_SIEDZIBY_GMINY
+    return punkty
+
+
 def wybierz(odpowiedz, poziom, karta, nazwa_ulicy):
     """Wybiera wynik usługi zgodny z kartą albo nic.
 
     Zgodność sprawdzamy sami, nie ufając mierze podobieństwa usługi: ona
-    oddaje „najbliższe co do liter", my potrzebujemy „to samo".
+    oddaje „najbliższe co do liter" — pod „Aleja Piłsudskiego" potrafi wydać
+    „Aleja Bzów" — a my potrzebujemy „to samo".
+
+    Gdy po odsiewie zostaje kilka jednakowo dobrych trafień oddalonych od
+    siebie o kilometry, nie wybieramy żadnego. Losowanie spośród dziesięciu
+    miejscowości o nazwie „Warszawa" dałoby współrzędną wyglądającą na pewną
+    i fałszywą — schodzimy wtedy poziom niżej albo zostawiamy pustkę.
     """
     if not isinstance(odpowiedz, dict):
         return None
     wyniki = odpowiedz.get("results") or {}
     if not wyniki:
         return None
-    rodzaj = odpowiedz.get("type")
-    if poziom in (PUNKT, ULICA) and rodzaj != ("address" if poziom == PUNKT else "street"):
-        return None
-    if poziom == MIEJSCOWOSC and rodzaj != "city":
+    oczekiwany = {PUNKT: "address", ULICA: "street", MIEJSCOWOSC: "city"}[poziom]
+    if odpowiedz.get("type") != oczekiwany:
         return None
 
     simc = (karta.get("teryt_miejscowosci") or "").strip()
@@ -206,13 +279,18 @@ def wybierz(odpowiedz, poziom, karta, nazwa_ulicy):
             # SIMC rozstrzyga spór o miejscowość ostatecznie: „Nowa Wieś"
             # jest w Polsce kilkaset razy, jej identyfikator raz.
             continue
-        if not simc and bez_znakow(wynik.get("city") or "") != bez_znakow(karta.get("miejscowosc")):
+        if bez_znakow(wynik.get("city") or "") != bez_znakow(karta.get("miejscowosc")):
             continue
+        if karta.get("wojewodztwo"):
+            nasze = bez_znakow(karta["wojewodztwo"])
+            ich = bez_znakow(_jednostka(wynik)[0])
+            if ich and nasze != ich:
+                continue
         if poziom in (PUNKT, ULICA) and not ulica_zgodna(nazwa_ulicy, wynik.get("street")):
             continue
         if poziom == PUNKT:
-            ich = re.sub(r"\s+", "", (wynik.get("number") or "")).lower()
-            if ich not in (numer.lower(), glowny.lower()):
+            ich_numer = re.sub(r"\s+", "", (wynik.get("number") or "")).lower()
+            if ich_numer not in (numer.lower(), glowny.lower()):
                 continue
         szerokosc, dlugosc = _liczba(wynik.get("y")), _liczba(wynik.get("x"))
         if szerokosc is None or dlugosc is None:
@@ -221,12 +299,16 @@ def wybierz(odpowiedz, poziom, karta, nazwa_ulicy):
             # Poza prostokątem obejmującym Polskę — odpowiedź w innym układzie
             # współrzędnych albo pomyłka usługi; jedno i drugie do odrzucenia.
             continue
-        zgodny_kod = bool(kod) and re.sub(r"\D", "", wynik.get("code") or "") == kod
-        dobre.append((0 if zgodny_kod else 1, szerokosc, dlugosc))
+        dobre.append((_punkty_zgodnosci(wynik, karta, kod), szerokosc, dlugosc))
     if not dobre:
         return None
-    dobre.sort(key=lambda p: p[0])
-    return {"szerokosc": dobre[0][1], "dlugosc": dobre[0][2], "dokladnosc": poziom}
+
+    najlepsze = max(p for p, _, _ in dobre)
+    grono = [(s, d) for p, s, d in dobre if p == najlepsze]
+    for szerokosc, dlugosc in grono[1:]:
+        if odleglosc_km(grono[0][0], grono[0][1], szerokosc, dlugosc) > ROZRZUT_KM:
+            return None
+    return {"szerokosc": grono[0][0], "dlugosc": grono[0][1], "dokladnosc": poziom}
 
 
 class Pamiec:

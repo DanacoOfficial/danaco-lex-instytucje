@@ -120,6 +120,15 @@ token dopuszczalny wyłącznie przy nasłuchu na pętli zwrotnej.
 | `/szukaj` | wyniki wraz z fasetami: `q`, `tree`, `grupa`, `miejscowosc`, `limit`, `offset` |
 | `/podpowiedz` | podpowiedzi nazw do pola wyszukiwania |
 | `/instytucja` | pełna karta: komórki, osoby, kierownictwo, nadrzędna, podległe, właściwość, rachunki |
+| `/wlasciwe` | komplet organów właściwych dla miejsca: `teryt`, `gmina` albo `kod` |
+
+`/wlasciwe` odpowiada słownikiem „rodzaj organu → wykaz kart", a przy każdej
+karcie podaje podstawę przypisania (`właściwość miejscowa`, `powiązanie`,
+`zgodność TERYT`) i pewność (`wysoka`, `średnia`, `niska`). Rodzaje, dla
+których baza nie ma podstawy, wracają w `brak_danych` wraz z przyczyną —
+zgadywania po najbliższej siedzibie tu nie ma. Nazwa gminy i kod pocztowy
+bywają rozpięte na kilka gmin; odpowiedź ma wtedy `niejednoznaczne: true`
+i sam wykaz kandydatów, bez wyboru jednego z nich.
 
 ## Jak odtworzyć
 

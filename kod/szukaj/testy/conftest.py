@@ -114,6 +114,10 @@ KARTY_WLASCIWE = (
 WLASCIWOSC_PROBNA = (
     (101, "Bolesławiec", "gmina", "0201022"),
     (102, "Bolesławiec", "gmina", "0201022"),
+    # Druga gmina tego samego powiatu: bez niej powiat bolesławiecki wyglądałby
+    # jak miasto na prawach powiatu i próba sprowadzania dzielnicy do gminy
+    # przechodziłaby na danych, które tego przypadku nie zawierają.
+    (102, "Nowogrodziec", "gmina", "0201043"),
     (103, "Bolesławiec", "gmina", "0201022"),
     (104, "Bolesławiec", "gmina", "0201022"),
     (105, "bolesławiecki", "powiat", "0201"),

@@ -156,6 +156,36 @@ def normalizuj_teryt(teryt):
     return czysty
 
 
+RODZAJE_CZESCI_GMINY = "45"
+RODZAJE_DZIELNICY = "89"
+
+
+def sprowadz_do_gminy(baza, teryt):
+    """Kod części gminy sprowadzony do kodu gminy — odwzorowanie, nie domysł.
+
+    Siódma cyfra kodu TERYT nazywa rodzaj jednostki. Cyfry 4 i 5 to miasto
+    i obszar wiejski gminy miejsko-wiejskiej, a ta ma zawsze cyfrę 3; cyfry 8
+    i 9 to dzielnica i delegatura miasta na prawach powiatu. Adresy instytucji
+    bywają zapisane kodem części, a wpisy o właściwości — kodem gminy, więc bez
+    tego kroku warszawski kod pocztowy wskazywałby dziewięć „różnych gmin".
+    """
+    if len(teryt) != DLUGOSC_TERYT_GMINY:
+        return teryt
+    if teryt[6] in RODZAJE_CZESCI_GMINY:
+        return teryt[:6] + "3"
+    if teryt[6] in RODZAJE_DZIELNICY:
+        # Miasto na prawach powiatu jest jedyną gminą swojego powiatu, więc
+        # sprowadzenie dzielnicy do gminy nie wymaga wyboru między kandydatami.
+        wiersze = baza.execute(
+            "SELECT DISTINCT teryt FROM wlasciwosc"
+            " WHERE rodzaj_obszaru = 'gmina' AND teryt LIKE ? AND length(teryt) = ?",
+            (teryt[:DLUGOSC_TERYT_POWIATU] + "%", DLUGOSC_TERYT_GMINY),
+        ).fetchall()
+        if len(wiersze) == 1:
+            return wiersze[0][0]
+    return teryt
+
+
 def _wiersze(baza, zapytanie, parametry=()):
     return [dict(w) for w in baza.execute(zapytanie, parametry)]
 
@@ -230,7 +260,7 @@ def gminy_wedle_kodu(baza, kod):
     ):
         kandydat = (wiersz[0] or "")[:DLUGOSC_TERYT_GMINY]
         if len(kandydat) == DLUGOSC_TERYT_GMINY:
-            teryty.add(kandydat)
+            teryty.add(sprowadz_do_gminy(baza, kandydat))
     return [opis_gminy(baza, teryt) for teryt in sorted(teryty)]
 
 
@@ -342,7 +372,7 @@ def wlasciwe(baza, teryt):
     i pewnością) oraz `brak_danych` — rodzaje z kompletu, dla których baza nie
     ma podstawy przypisania. Pustka jest tu odpowiedzią, nie przemilczeniem.
     """
-    kod = normalizuj_teryt(teryt)
+    kod = sprowadz_do_gminy(baza, normalizuj_teryt(teryt))
     zebrane = {}
     _z_wlasciwosci(baza, kod, zebrane)
     _z_powiazan(baza, zebrane)
@@ -377,7 +407,7 @@ def wlasciwe_dla_zapytania(baza, teryt=None, gmina=None, kod=None):
     może nie być właściwy.
     """
     if teryt:
-        kandydaci = [opis_gminy(baza, normalizuj_teryt(teryt))]
+        kandydaci = [opis_gminy(baza, sprowadz_do_gminy(baza, normalizuj_teryt(teryt)))]
         zrodlo = "teryt"
     elif gmina:
         kandydaci = gminy_wedle_nazwy(baza, gmina)

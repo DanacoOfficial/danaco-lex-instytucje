@@ -137,3 +137,19 @@ def test_brak_wskazania_konczy_sie_odmowa(baza_wlasciwa):
     """Zapytanie bez teryt, gmina i kod nie ma czego rozstrzygać."""
     with pytest.raises(wlasciwosc.BladWlasciwosci):
         wlasciwosc.wlasciwe_dla_zapytania(polacz(baza_wlasciwa))
+
+
+def test_kod_czesci_gminy_sprowadza_sie_do_gminy(baza_wlasciwa):
+    """Miasto i obszar wiejski gminy miejsko-wiejskiej mają kod tej samej gminy."""
+    polaczenie = polacz(baza_wlasciwa)
+    assert wlasciwosc.sprowadz_do_gminy(polaczenie, "0208064") == "0208063"
+    assert wlasciwosc.sprowadz_do_gminy(polaczenie, "0208054") == "0208053"
+    assert wlasciwosc.sprowadz_do_gminy(polaczenie, TERYT_BOLESLAWIEC) == TERYT_BOLESLAWIEC
+
+
+def test_kod_dzielnicy_sprowadza_sie_do_miasta(baza_wlasciwa):
+    """Dzielnica miasta na prawach powiatu prowadzi do jedynej gminy tego powiatu."""
+    polaczenie = polacz(baza_wlasciwa)
+    assert wlasciwosc.sprowadz_do_gminy(polaczenie, "0264018") == TERYT_WROCLAW
+    # Powiat o kilku gminach nie daje się sprowadzić jednoznacznie — kod zostaje.
+    assert wlasciwosc.sprowadz_do_gminy(polaczenie, "0201018") == "0201018"

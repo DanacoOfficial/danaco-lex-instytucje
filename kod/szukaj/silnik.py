@@ -96,6 +96,16 @@ GLEBOKOSC_FTS = 300
 
 WAGI_POL_DOKLADNYCH = {"nazwa_norm": 9.0, "miejscowosc_norm": 7.0, "rodzaj": 5.0, "ulica": 4.0}
 
+# Kolumny położenia dokłada warstwa geokodowania. Baza zbudowana przed nią ich
+# nie ma, a usługa ma na niej działać dalej — stąd sprawdzenie w `Polaczenie`.
+KOLUMNY_POLOZENIA = ("szerokosc", "dlugosc", "dokladnosc_polozenia")
+PROMIEN_ZIEMI_KM = 6371.0088
+# Kolejne promienie wstępnego odsiewu prostokątem. Zaczynamy ciasno, bo w
+# mieście najbliższy urząd stoi o kilometr; rozszerzamy, dopóki nie zbierze się
+# żądana liczba kart. Ostatni krok obejmuje Polskę w całości.
+PROMIENIE_SZUKANIA_KM = (10.0, 30.0, 80.0, 200.0, 900.0)
+MAKS_NAJBLIZSZYCH = 100
+
 FASETY = (("grupa", "grupy"), ("rodzaj", "rodzaje"), ("miejscowosc", "miejscowosci"))
 FILTRY = {
     "tree": "tree",
@@ -191,6 +201,8 @@ class Polaczenie:
         self._karty = None
         self._liczba_kart = None
         self._dlugosc_klucza = None
+        self._polozenie = None
+        self._polozenia = None
         self._idf = {}
 
     def _otworz(self):
@@ -265,6 +277,46 @@ class Polaczenie:
                 zmierzona = self.execute("SELECT MAX(LENGTH(klucz)) FROM slowa").fetchone()[0]
                 self._dlugosc_klucza = int(zmierzona or DLUGOSC_KLUCZA)
         return self._dlugosc_klucza
+
+    def ma_polozenie(self):
+        """Czy baza niesie kolumny współrzędnych.
+
+        Usługa bywa wznawiana na bazie starszej niż kod. Brak kolumn nie może
+        kończyć się awarią każdego zapytania — kończy się brakiem odległości
+        w odpowiedzi i odmową na trasie „najbliższy".
+        """
+        if self._polozenie is None:
+            with _zamek:
+                obecne = {w[1] for w in self.execute("PRAGMA table_info(karty)")}
+                self._polozenie = all(k in obecne for k in KOLUMNY_POLOZENIA)
+        return self._polozenie
+
+    def kolumny_skrotu(self):
+        """Kolumny wydawane przy karcie — z położeniem, gdy baza je ma."""
+        if self.ma_polozenie():
+            return KOLUMNY_SKROTU + KOLUMNY_POLOZENIA
+        return KOLUMNY_SKROTU
+
+    def polozenia(self):
+        """Współrzędne wszystkich kart, wczytane raz na proces.
+
+        Ten sam rachunek co przy `karty_doboru`: zbiór waży poniżej megabajta,
+        nie zmienia się w czasie życia procesu, a porządkowanie po odległości
+        musi objąć cały dobór, nie tylko widoczną stronę — więc sięganie do
+        bazy przy każdym żądaniu byłoby najdroższym krokiem zapytania.
+        """
+        if self._polozenia is None:
+            with _zamek:
+                if self._polozenia is None:
+                    slownik = {}
+                    if self.ma_polozenie():
+                        for wiersz in self.execute(
+                            "SELECT id, szerokosc, dlugosc, dokladnosc_polozenia FROM karty"
+                            " WHERE szerokosc IS NOT NULL AND dlugosc IS NOT NULL"
+                        ):
+                            slownik[wiersz[0]] = (wiersz[1], wiersz[2], wiersz[3])
+                    self._polozenia = slownik
+        return self._polozenia
 
     def karty_doboru(self):
         """Wiersze doboru wszystkich kart, wczytane raz na proces.
@@ -663,7 +715,7 @@ def _fasety_z_wierszy(wiersze):
     return fasety
 
 
-def _przegladaj(baza, filtry, limit, offset):
+def _przegladaj(baza, filtry, limit, offset, polozenie=None):
     """Ścieżka bez zapytania słownego — wykaz wedle filtrów."""
     warunki = []
     parametry = []
@@ -679,11 +731,21 @@ def _przegladaj(baza, filtry, limit, offset):
         parametry.append(wartosc)
     gdzie = (" WHERE " + " AND ".join(warunki)) if warunki else ""
     ile = baza.execute("SELECT COUNT(*) FROM karty" + gdzie, parametry).fetchone()[0]
-    wiersze = baza.execute(
-        "SELECT %s FROM karty%s ORDER BY rodzaj, nazwa LIMIT ? OFFSET ?"
-        % (", ".join(KOLUMNY_SKROTU), gdzie),
-        parametry + [limit, offset],
-    ).fetchall()
+    if polozenie:
+        # Porządek po odległości musi objąć cały dobór, nie tylko stronę, więc
+        # stronicowanie dzieje się po posortowaniu, a nie w zapytaniu SQL.
+        identyfikatory = [w[0] for w in baza.execute(
+            "SELECT id FROM karty" + gdzie, parametry)]
+        identyfikatory.sort(key=_porzadek_odleglosci(baza.polozenia(), *polozenie))
+        strona = identyfikatory[offset : offset + limit]
+        pelne = _wiersze_pelne(baza, strona)
+        wiersze = [pelne[i] for i in strona if i in pelne]
+    else:
+        wiersze = baza.execute(
+            "SELECT %s FROM karty%s ORDER BY rodzaj, nazwa LIMIT ? OFFSET ?"
+            % (", ".join(baza.kolumny_skrotu()), gdzie),
+            parametry + [limit, offset],
+        ).fetchall()
     fasety = {}
     for pole, nazwa in FASETY:
         fasety[nazwa] = [
@@ -697,15 +759,33 @@ def _przegladaj(baza, filtry, limit, offset):
     return ile, [dict(w) for w in wiersze], fasety
 
 
-def szukaj(baza, zapytanie, limit=25, offset=0, **filtry):
+def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
+           porzadek=None, **filtry):
     """Zwraca (liczba_wszystkich, wiersze, fasety) dla zapytania słownego.
 
     Filtry: tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat, miejscowosc.
     Nieznana nazwa filtru kończy się `ValueError` — parametr nie może ginąć
     po cichu, jak działo się z `wojewodztwo`.
+
+    Gdy zapytanie niesie położenie (`szerokosc`, `dlugosc`), każdy wiersz
+    dostaje `odleglosc_km` wraz z dokładnością własnej współrzędnej, a przy
+    `porzadek="odleglosc"` wyniki idą od najbliższego. Porządek po odległości
+    nie zastępuje trafności: gdy pytanie jest słowne, to wołający rozstrzyga,
+    co jest ważniejsze — czy „Sąd Rejonowy w Oleśnie" ma stać wyżej dlatego,
+    że pasuje do zapytania, czy dlatego, że jest bliżej.
     """
     limit = max(1, min(int(limit or 25), MAKS_LIMIT))
     offset = max(0, min(int(offset or 0), MAKS_OFFSET))
+    polozenie = None
+    if szerokosc is not None or dlugosc is not None:
+        if szerokosc is None or dlugosc is None:
+            raise ValueError("położenie wymaga i szerokości, i długości")
+        polozenie = _sprawdz_polozenie(szerokosc, dlugosc)
+    if porzadek not in (None, "", "trafnosc", "odleglosc"):
+        raise ValueError("nieznany porządek: %s" % porzadek)
+    if porzadek == "odleglosc" and polozenie is None:
+        raise ValueError("porządek po odległości wymaga położenia")
+    wedle_odleglosci = porzadek == "odleglosc" and baza.ma_polozenie()
 
     czynne = {}
     for nazwa, wartosc in filtry.items():
@@ -726,7 +806,12 @@ def szukaj(baza, zapytanie, limit=25, offset=0, **filtry):
         # w takim razie cały wykaz i omijało regułę odmowy usługi.
         if (zapytanie or "").strip():
             return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
-        return _przegladaj(baza, czynne, limit, offset)
+        ile, wiersze, fasety = _przegladaj(
+            baza, czynne, limit, offset, polozenie if wedle_odleglosci else None)
+        if polozenie:
+            polozenia = baza.polozenia()
+            wiersze = [_z_odlegloscia(w, polozenia, *polozenie) for w in wiersze]
+        return ile, wiersze, fasety
     if not oceny:
         return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
 
@@ -746,10 +831,17 @@ def szukaj(baza, zapytanie, limit=25, offset=0, **filtry):
         koncowe[wiersz["id"]] += _premie_dokladne(wiersz, czlony, oczekiwana_nazwa)
 
     pasujace.sort(key=lambda w: (-koncowe[w["id"]], len(w["nazwa"] or ""), w["nazwa"] or ""))
+    if wedle_odleglosci:
+        klucz_odleglosci = _porzadek_odleglosci(baza.polozenia(), *polozenie)
+        pasujace.sort(key=lambda w: klucz_odleglosci(w["id"]))
     widoczne = pasujace[offset : offset + limit]
     identyfikatory = [w["id"] for w in widoczne]
     pelne = _wiersze_pelne(baza, identyfikatory)
-    return len(pasujace), [pelne[i] for i in identyfikatory if i in pelne], _fasety_z_wierszy(pasujace)
+    wydawane = [pelne[i] for i in identyfikatory if i in pelne]
+    if polozenie:
+        polozenia = baza.polozenia()
+        wydawane = [_z_odlegloscia(w, polozenia, *polozenie) for w in wydawane]
+    return len(pasujace), wydawane, _fasety_z_wierszy(pasujace)
 
 
 def _wiersze_pelne(baza, identyfikatory):
@@ -759,7 +851,7 @@ def _wiersze_pelne(baza, identyfikatory):
     return {
         w["id"]: dict(w)
         for w in baza.execute(
-            "SELECT %s FROM karty WHERE id IN (%s)" % (", ".join(KOLUMNY_SKROTU), znaki),
+            "SELECT %s FROM karty WHERE id IN (%s)" % (", ".join(baza.kolumny_skrotu()), znaki),
             list(identyfikatory),
         )
     }
@@ -839,6 +931,29 @@ def znak_wydawcy(baza):
         return {}
 
 
+ZAPYTANIE_PODSTAW = """
+SELECT eli, jednostka_redakcyjna, tytul, adres_publikacyjny, rocznik, pozycja,
+       data_ogloszenia, data_wejscia_w_zycie, zrodlo_daty, status, w_mocy,
+       tekst_jednolity_dla, zakres, nazwa_w_akcie, pobrano
+  FROM podstawy_prawne
+ WHERE instytucja_id = ? AND w_mocy = 1
+ ORDER BY rocznik, pozycja, jednostka_redakcyjna
+"""
+
+
+def podstawy_prawne(baza, ident):
+    """Akty, które ustalają siedzibę albo obszar właściwości tej jednostki.
+
+    Wydajemy wyłącznie akty w mocy: odesłanie do uchylonego rozporządzenia
+    myli mocniej niż jego brak. Bazę zbudowaną przed tą warstwą obsługujemy
+    pustym wykazem, żeby starsza produkcja nie przestała wydawać kart.
+    """
+    try:
+        return [dict(w) for w in baza.execute(ZAPYTANIE_PODSTAW, (ident,))]
+    except sqlite3.DatabaseError:
+        return []
+
+
 def karta(baza, ident):
     """Pełna karta: dane jednostki, komórki, osoby, właściwość, rachunki, powiązania."""
     wiersz = baza.execute("SELECT * FROM karty WHERE id = ?", (int(ident),)).fetchone()
@@ -900,6 +1015,7 @@ def karta(baza, ident):
             (ident,),
         )
     ]
+    rekord["podstawy_prawne"] = podstawy_prawne(baza, ident)
     znak = znak_wydawcy(baza)
     rekord["prawa"] = znak.get("prawa", "© Danaco Holding Group")
     rekord["wydawca"] = znak.get("wydawca", "Danaco LEX")
@@ -912,6 +1028,173 @@ def karta(baza, ident):
         )
     ]
     return rekord
+
+
+def odleglosc_km(szerokosc_a, dlugosc_a, szerokosc_b, dlugosc_b):
+    """Odległość po ortodromie — najkrótszy łuk na kuli o promieniu Ziemi.
+
+    Wzór haversine'a, nie płaski Pitagoras na stopniach: w Polsce stopień
+    długości geograficznej to około 65 km, stopień szerokości 111 km, więc
+    rachunek płaski myliłby się o kilkadziesiąt procent, i to niejednakowo
+    na północy i na południu kraju. Elipsoidalnego Vincenty'ego nie ma po co
+    wołać — przy tych odległościach różnica wobec kuli nie przekracza 0,3 %,
+    a niepewność samej współrzędnej jest o rzędy wielkości większa.
+    """
+    fi_a = math.radians(float(szerokosc_a))
+    fi_b = math.radians(float(szerokosc_b))
+    d_fi = fi_b - fi_a
+    d_lambda = math.radians(float(dlugosc_b) - float(dlugosc_a))
+    skladnik = (
+        math.sin(d_fi / 2) ** 2
+        + math.cos(fi_a) * math.cos(fi_b) * math.sin(d_lambda / 2) ** 2
+    )
+    return 2 * PROMIEN_ZIEMI_KM * math.asin(min(1.0, math.sqrt(skladnik)))
+
+
+def _sprawdz_polozenie(szerokosc, dlugosc):
+    """Sprawdza parę współrzędnych i zwraca ją jako liczby albo zgłasza błąd."""
+    try:
+        szerokosc, dlugosc = float(szerokosc), float(dlugosc)
+    except (TypeError, ValueError):
+        raise ValueError("szerokość i długość muszą być liczbami") from None
+    if not -90.0 <= szerokosc <= 90.0:
+        raise ValueError("szerokość poza zakresem od -90 do 90")
+    if not -180.0 <= dlugosc <= 180.0:
+        raise ValueError("długość poza zakresem od -180 do 180")
+    return szerokosc, dlugosc
+
+
+def _z_odlegloscia(wiersz, polozenia, szerokosc, dlugosc):
+    """Dokłada do wiersza odległość i dokładność współrzędnej karty.
+
+    Odległość bez oznaczenia dokładności byłaby liczbą udającą pewność, której
+    nie ma: karta umiejscowiona na poziomie miejscowości leży gdzieś w jej
+    obrębie, a nie pod wskazanym adresem.
+    """
+    wpis = polozenia.get(wiersz["id"])
+    if not wpis:
+        wiersz["odleglosc_km"] = None
+        return wiersz
+    wiersz["odleglosc_km"] = round(odleglosc_km(szerokosc, dlugosc, wpis[0], wpis[1]), 3)
+    wiersz.setdefault("szerokosc", wpis[0])
+    wiersz.setdefault("dlugosc", wpis[1])
+    wiersz.setdefault("dokladnosc_polozenia", wpis[2])
+    return wiersz
+
+
+def _porzadek_odleglosci(polozenia, szerokosc, dlugosc):
+    """Klucz porządkowania: karty bez współrzędnej idą na koniec, nie na początek."""
+    def klucz_wiersza(ident):
+        wpis = polozenia.get(ident)
+        if not wpis:
+            return (1, 0.0)
+        return (0, odleglosc_km(szerokosc, dlugosc, wpis[0], wpis[1]))
+    return klucz_wiersza
+
+
+def najblizsze(baza, szerokosc, dlugosc, rodzaj=None, ile=10):
+    """Karty najbliższe wskazanemu punktowi, od najbliższej.
+
+    Dla ZUS-u, KRUS-u, ARiMR-u, urzędów pracy i placówek Policji właściwość
+    bywa faktyczna, nie prawna: przepis nie przypisuje obywatela do placówki,
+    więc odpowiedzią właściwą jest „najbliższa". Tam, gdzie właściwość wynika
+    z rozporządzenia — sądy, prokuratury, urzędy skarbowe — odległość jest
+    wskazówką, nie rozstrzygnięciem, i tak trzeba ją czytać.
+
+    `rodzaj` zawęża do jednego rodzaju albo do ich zbioru; pominięty obejmuje
+    wszystko. Wynik niesie `odleglosc_km` i `dokladnosc_polozenia` każdej karty.
+    Karta bez współrzędnej nie trafia do wyniku — nie ma czego liczyć.
+    """
+    szerokosc, dlugosc = _sprawdz_polozenie(szerokosc, dlugosc)
+    ile = max(1, min(int(ile or 10), MAKS_NAJBLIZSZYCH))
+    if not baza.ma_polozenie():
+        raise ValueError("baza nie niesie współrzędnych — potrzebny bieg geokodowania")
+
+    rodzaje = [rodzaj] if isinstance(rodzaj, str) else list(rodzaj or ())
+    rodzaje = [r for r in rodzaje if r]
+    warunek, parametry = "", []
+    if rodzaje:
+        warunek = " AND rodzaj IN (%s)" % ",".join("?" * len(rodzaje))
+        parametry = list(rodzaje)
+
+    # Odsiew prostokątem po indeksie, zanim policzymy ortodromę. Rachunek dla
+    # wszystkich 24 tysięcy kart przy każdym żądaniu byłby stratą; prostokąt
+    # celowo jest szerszy od promienia, więc nie odcina nikogo przedwcześnie.
+    zebrane = []
+    for promien in PROMIENIE_SZUKANIA_KM:
+        margines_szerokosci = promien / 111.0
+        stopien_dlugosci = 111.0 * max(0.2, math.cos(math.radians(szerokosc)))
+        margines_dlugosci = promien / stopien_dlugosci
+        wiersze = baza.execute(
+            "SELECT id, szerokosc, dlugosc FROM karty"
+            " WHERE szerokosc BETWEEN ? AND ? AND dlugosc BETWEEN ? AND ?" + warunek,
+            [szerokosc - margines_szerokosci, szerokosc + margines_szerokosci,
+             dlugosc - margines_dlugosci, dlugosc + margines_dlugosci] + parametry,
+        )
+        zebrane = []
+        for w in wiersze:
+            odleglosc = odleglosc_km(szerokosc, dlugosc, w[1], w[2])
+            if odleglosc <= promien:
+                zebrane.append((odleglosc, w[0]))
+        if len(zebrane) >= ile or promien == PROMIENIE_SZUKANIA_KM[-1]:
+            break
+
+    zebrane.sort()
+    identyfikatory = [ident for _, ident in zebrane[:ile]]
+    if not identyfikatory:
+        return []
+    pelne = _wiersze_pelne(baza, identyfikatory)
+    odleglosci = dict((ident, odl) for odl, ident in zebrane)
+    wynik = []
+    for ident in identyfikatory:
+        if ident not in pelne:
+            continue
+        wiersz = pelne[ident]
+        wiersz["odleglosc_km"] = round(odleglosci[ident], 3)
+        wynik.append(wiersz)
+    return wynik
+
+
+def polozenie_gminy(baza, teryt):
+    """Punkt odniesienia dla gminy: siedziba jej urzędu, nie środek obszaru.
+
+    Środka geometrycznego gminy w bazie nie ma i nie ma go skąd wziąć uczciwie
+    — granic nie trzymamy. Siedziba urzędu gminy jest punktem prawdziwym,
+    wziętym z tej samej warstwy geokodowania co reszta, a dla pytania „jaki
+    urząd mam najbliżej" zwykle lepszym niż środek obszaru: obywatel i tak
+    zaczyna drogę od swojej miejscowości, a ta zwykle leży bliżej siedziby.
+
+    Przyjmuje kod gminy siedmioznakowy (TERC z cyfrą rodzaju) albo
+    sześcioznakowy. Zwraca `None`, gdy gminy nie ma albo urząd nie ma
+    współrzędnej — zgadywanie środka byłoby wymyślaniem danych.
+    """
+    kod = "".join(z for z in str(teryt or "") if z.isdigit())
+    if len(kod) not in (6, 7):
+        raise ValueError("TERYT gminy ma sześć albo siedem cyfr")
+    if not baza.ma_polozenie():
+        raise ValueError("baza nie niesie współrzędnych — potrzebny bieg geokodowania")
+    obecne = {w[1] for w in baza.execute("PRAGMA table_info(karty)")}
+    if "teryt_jednostki" not in obecne:
+        return None
+    wiersz = baza.execute(
+        "SELECT id, nazwa, szerokosc, dlugosc, dokladnosc_polozenia, miejscowosc"
+        "  FROM karty"
+        " WHERE substr(teryt_jednostki, 1, ?) = ? AND szerokosc IS NOT NULL"
+        "   AND rodzaj IN ('Urzędy gmin', 'Urzędy miast na prawach powiatu')"
+        " ORDER BY length(teryt_jednostki), id LIMIT 1",
+        (len(kod), kod),
+    ).fetchone()
+    if wiersz is None:
+        return None
+    return {
+        "teryt": kod,
+        "karta_id": wiersz[0],
+        "nazwa": wiersz[1],
+        "szerokosc": wiersz[2],
+        "dlugosc": wiersz[3],
+        "dokladnosc_polozenia": wiersz[4],
+        "miejscowosc": wiersz[5],
+    }
 
 
 def katalog(baza):

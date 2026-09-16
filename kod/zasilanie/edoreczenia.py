@@ -14,7 +14,17 @@ import json
 import re
 
 WZORZEC_ADE = re.compile(r"^AE:PL-\d{5}-\d{5}-[A-Z]{5}-\d{2}$")
-PODSTAWY = ("NIP", "REGON", "nazwa+miejscowość")
+# Podstawy dopuszczone do wczytania. „gmina+powiat" uznajemy wyłącznie dla
+# kart, które SĄ urzędem gminy: kontrola wykazała, że bez tego zastrzeżenia
+# adres urzędu trafiał do 174 straży gminnych i miejskich. Straż jest odrębną
+# jednostką organizacyjną — pismo wysłane pod adres gminy trafia do gminy.
+PODSTAWY = (
+    "NIP",
+    "REGON",
+    "nazwa+miejscowość",
+    "gmina+powiat (karta jest urzędem gminy)",
+    "naprawa adresu uciętego w pobraniu",
+)
 
 
 def czytaj_rekordy(sciezka_jsonl):
@@ -51,7 +61,7 @@ def wczytaj(baza, sciezka_jsonl):
     nie jest już puste, więc warunek zapytania sam odcina dublety.
     """
     rekordy = czytaj_rekordy(sciezka_jsonl)
-    przebieg = {"rekordów": len(rekordy), "uzupełniono": 0,
+    przebieg = {"rekordów": len(rekordy), "uzupełniono": 0, "naprawiono ucięte": 0,
                 "pominięto zajęte": 0, "pominięto brak karty": 0}
     for rekord in rekordy:
         karta = baza.execute(
@@ -60,7 +70,20 @@ def wczytaj(baza, sciezka_jsonl):
         if karta is None:
             przebieg["pominięto brak karty"] += 1
             continue
-        if (karta[0] or "").strip():
+        obecny = (karta[0] or "").strip()
+        if obecny:
+            # Jedyny wyjątek od zasady nienadpisywania: adres ucięty
+            # w pobraniu („AE:PL-88471-63016-WHCUV" bez dwóch cyfr na końcu)
+            # nie jest adresem — pismo przepada, a nadawca dowiaduje się
+            # o tym po terminie. Poprawiamy go, gdy wykaz niesie ten sam
+            # adres w całości.
+            if (not WZORZEC_ADE.match(obecny)
+                    and rekord["edoreczenia"].startswith(obecny.rstrip("-"))):
+                baza.execute(
+                    "UPDATE karty SET edoreczenia = ? WHERE id = ?",
+                    (rekord["edoreczenia"], rekord["karta_id"]))
+                przebieg["naprawiono ucięte"] += 1
+                continue
             przebieg["pominięto zajęte"] += 1
             continue
         baza.execute(
@@ -70,3 +93,36 @@ def wczytaj(baza, sciezka_jsonl):
         przebieg["uzupełniono"] += 1
     baza.commit()
     return przebieg
+
+
+def sprawdz(baza):
+    """Czy w bazie nie został adres o kształcie, który nie jest adresem."""
+    zle = [
+        (ident, wartosc)
+        for ident, wartosc in baza.execute(
+            "SELECT id, edoreczenia FROM karty"
+            " WHERE IFNULL(TRIM(edoreczenia), '') <> ''")
+        if not WZORZEC_ADE.match(wartosc.strip())
+    ]
+    return ["adresy e-Doręczeń o niewłaściwym kształcie: %d (karty %s)"
+            % (len(zle), ", ".join(str(i) for i, _ in zle[:5]))] if zle else []
+
+
+def main():
+    import argparse
+    import sqlite3
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baza", required=True)
+    parser.add_argument("--zbior", required=True)
+    argumenty = parser.parse_args()
+    baza = sqlite3.connect(argumenty.baza)
+    print(wczytaj(baza, argumenty.zbior))
+    for uwaga in sprawdz(baza):
+        print("zastrzeżenie:", uwaga)
+    baza.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -28,8 +28,8 @@ SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo
 GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
 WARSTWA_SCALONA = (
     "katalog", "karty", "karty_katalog", "komorki", "osoby", "wlasciwosc",
-    "rachunki", "powiazania", "metryka", "skroty", "slowa", "slowa_pelne",
-    "karty_szukaj",
+    "rachunki", "powiazania", "podstawy_prawne", "metryka", "skroty", "slowa",
+    "slowa_pelne", "karty_szukaj",
 )
 
 FUNKCJE_KIERUJACE = (
@@ -102,6 +102,16 @@ CREATE TABLE rachunki (
 CREATE TABLE powiazania (
     instytucja_id INTEGER, cel_id INTEGER, rola TEXT, cel_nazwa TEXT
 );
+CREATE TABLE podstawy_prawne (
+    instytucja_id INTEGER NOT NULL,
+    eli TEXT NOT NULL,
+    jednostka_redakcyjna TEXT NOT NULL DEFAULT '',
+    tytul TEXT, adres_publikacyjny TEXT, rocznik INTEGER, pozycja INTEGER,
+    data_ogloszenia TEXT, data_wejscia_w_zycie TEXT, zrodlo_daty TEXT,
+    status TEXT, w_mocy INTEGER, tekst_jednolity_dla TEXT,
+    zakres TEXT, nazwa_w_akcie TEXT, pobrano TEXT,
+    PRIMARY KEY (instytucja_id, eli, jednostka_redakcyjna)
+) WITHOUT ROWID;
 CREATE TABLE metryka (
     klucz TEXT PRIMARY KEY, wartosc TEXT
 ) WITHOUT ROWID;
@@ -127,6 +137,7 @@ CREATE INDEX i_osoby_nazwisko ON osoby(nazwisko);
 CREATE INDEX i_wlasc_inst ON wlasciwosc(instytucja_id);
 CREATE INDEX i_rach_inst ON rachunki(instytucja_id);
 CREATE INDEX i_pow_inst ON powiazania(instytucja_id);
+CREATE INDEX i_podst_inst ON podstawy_prawne(instytucja_id);
 CREATE VIRTUAL TABLE karty_szukaj USING fts5(
     nazwa, miejscowosc, rodzaj, osoby, tresc,
     content='', tokenize='unicode61 remove_diacritics 2'
@@ -1003,6 +1014,12 @@ RODZAJE_WLASCIWE = (
 )
 
 
+# Sufit odesłań na kartę. Po rozszerzeniu wykazu rodzajów o sądy i prokuratury
+# wyższych szczebli dawne 12 ucinało wykaz w dużym mieście dokładnie na tych
+# rodzajach, które dopiero co doszły — porządek jest wedle wagi rodzaju.
+SUFIT_ODESLAN = 24
+
+
 def rodzaje_wlasciwe(baza):
     """Rodzaje organów, dla których wolno wystawić odesłanie właściwości.
 
@@ -1077,7 +1094,7 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
             )
             zwiazanych += 1
         nadrzedne_obszarem.sort()
-        for _, _, sasiad in nadrzedne_obszarem[:12]:
+        for _, _, sasiad in nadrzedne_obszarem[:SUFIT_ODESLAN]:
             if sasiad in wpisane:
                 continue
             baza.execute(
@@ -1102,7 +1119,7 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
             ),
             key=lambda x: (waga[rodzaje[x]], nazwy.get(x, "")),
         )
-        for sasiad in wlasciwe[:12]:
+        for sasiad in wlasciwe[:SUFIT_ODESLAN]:
             baza.execute(
                 "INSERT INTO powiazania VALUES (?,?,?,?)",
                 (instytucja_id, sasiad, "właściwa dla siedziby", nazwy.get(sasiad, "")),

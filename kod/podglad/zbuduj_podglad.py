@@ -93,6 +93,8 @@ summary { cursor:pointer; color:var(--akcent); }
 .rachunek .przeznaczenie { display:block; font-size:13px; opacity:.75; }
 .rachunek .numer { font-variant-numeric:tabular-nums; }
 .rachunek .liczba { margin-left:.4rem; }
+.akt { margin-bottom:.6rem; }
+.akt .liczba { display:block; font-size:12px; }
 details.komorka { border-top:1px solid var(--ramka); padding-top:6px; margin-top:6px; }
 details.komorka > summary { list-style:none; }
 details.komorka > summary::-webkit-details-marker { display:none; }
@@ -398,6 +400,22 @@ async function pokazKarte(id) {
   });
   if ((k.komorki || []).length) html += '</details>';
 
+  if ((k.podstawy_prawne || []).length) {
+    html += '<details open><summary>Podstawa prawna właściwości (' + k.podstawy_prawne.length + ')</summary><table>';
+    k.podstawy_prawne.forEach(p => {
+      const opis = '<div class="akt"><strong>' + p.adres_publikacyjny + '</strong>' +
+        (p.jednostka_redakcyjna ? ' <span class="liczba">' + p.jednostka_redakcyjna + '</span>' : '') +
+        '<div>' + p.tytul + '</div>' +
+        '<div class="liczba">ELI ' + p.eli +
+        (p.data_wejscia_w_zycie ? ' · w życie od ' + p.data_wejscia_w_zycie : '') +
+        (p.data_ogloszenia ? ' · ogłoszono ' + p.data_ogloszenia : '') + '</div>' +
+        (p.nazwa_w_akcie ? '<div class="liczba">w akcie jako: ' + p.nazwa_w_akcie + '</div>' : '') +
+        '</div>';
+      html += wiersz(p.zakres || 'podstawa prawna', opis);
+    });
+    html += '</table></details>';
+  }
+
   if (k.wlasciwosc && k.wlasciwosc.length) {
     html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
       k.wlasciwosc.map(o => o.obszar + (o.rodzaj_obszaru ? ' <span class="liczba">(' + o.rodzaj_obszaru + ')</span>' : '')).join(', ') +
@@ -537,7 +555,29 @@ def szczegoly(baza, ident):
                 (ident,),
             )
         ],
+        "podstawy_prawne": podstawy_prawne(baza, ident),
     }
+
+
+ZAPYTANIE_PODSTAW = """
+SELECT eli, jednostka_redakcyjna, tytul, adres_publikacyjny,
+       data_ogloszenia, data_wejscia_w_zycie, zakres, nazwa_w_akcie
+  FROM podstawy_prawne
+ WHERE instytucja_id = ? AND w_mocy = 1
+ ORDER BY rocznik, pozycja, jednostka_redakcyjna
+"""
+
+
+def podstawy_prawne(baza, ident):
+    """Akty ustalające siedzibę albo obszar właściwości — tylko te w mocy.
+
+    Podgląd buduje się także z baz sprzed tej warstwy, więc brak tabeli nie
+    może przerywać budowy: wychodzi wtedy karta bez sekcji podstawy prawnej.
+    """
+    try:
+        return [dict(x) for x in baza.execute(ZAPYTANIE_PODSTAW, (ident,))]
+    except sqlite3.DatabaseError:
+        return []
 
 
 def stale_normalizacji():
