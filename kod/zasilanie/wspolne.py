@@ -38,16 +38,22 @@ def juz_jest(baza, rekord, bez_znakow):
     nazwę pod jednym adresem, więc sama nazwa nie wystarcza do orzeczenia
     tożsamości — ale wystarcza do orzeczenia, że czegoś już nie dokładamy.
     """
-    nip, regon = identyfikator(rekord.get("nip"), rekord.get("regon"))
+    nip, _ = identyfikator(rekord.get("nip"), rekord.get("regon"))
+    regon_pelny = "".join(c for c in (rekord.get("regon") or "") if c.isdigit())
     if nip:
         wiersz = baza.execute(
             "SELECT id FROM karty WHERE REPLACE(REPLACE(nip,'-',''),' ','') = ?", (nip,)
         ).fetchone()
         if wiersz:
             return wiersz[0]
-    if regon:
+    if regon_pelny:
+        # REGON porównujemy w pełnym brzmieniu, nie po dziewięciu cyfrach.
+        # Czternastocyfrowy REGON jednostki lokalnej zaczyna się od REGON-u
+        # podmiotu macierzystego, więc porównanie po przedrostku uznawało
+        # wszystkie szesnaście okręgowych izb architektów za izbę krajową
+        # i nie dopisywało żadnej. Jednostka lokalna jest osobną kartą.
         wiersz = baza.execute(
-            "SELECT id FROM karty WHERE substr(REPLACE(regon,' ',''), 1, 9) = ?", (regon,)
+            "SELECT id FROM karty WHERE REPLACE(regon,' ','') = ?", (regon_pelny,)
         ).fetchone()
         if wiersz:
             return wiersz[0]
