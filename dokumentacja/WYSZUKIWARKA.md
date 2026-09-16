@@ -121,6 +121,7 @@ token dopuszczalny wyłącznie przy nasłuchu na pętli zwrotnej.
 | `/podpowiedz` | podpowiedzi nazw do pola wyszukiwania |
 | `/instytucja` | pełna karta: komórki, osoby, kierownictwo, nadrzędna, podległe, właściwość, rachunki |
 | `/wlasciwe` | komplet organów właściwych dla miejsca: `teryt`, `gmina` albo `kod` |
+| `/najblizej` | karty wedle odległości: `szer` i `dl` albo `teryt` gminy, `rodzaj`, `ile` |
 
 `/wlasciwe` odpowiada słownikiem „rodzaj organu → wykaz kart", a przy każdej
 karcie podaje podstawę przypisania (`właściwość miejscowa`, `powiązanie`,
@@ -129,6 +130,29 @@ których baza nie ma podstawy, wracają w `brak_danych` wraz z przyczyną —
 zgadywania po najbliższej siedzibie tu nie ma. Nazwa gminy i kod pocztowy
 bywają rozpięte na kilka gmin; odpowiedź ma wtedy `niejednoznaczne: true`
 i sam wykaz kandydatów, bez wyboru jednego z nich.
+
+## Odległość
+
+Karty niosą współrzędne (`szerokosc`, `dlugosc`) wzięte z punktów adresowych
+Państwowego Rejestru Granic, a przy każdej stoi `dokladnosc_polozenia`:
+`punkt adresowy`, `ulica`, `miejscowosc` albo `nieustalona`. Współrzędnej
+zgadywanej nie ma — karta bez rozpoznanego adresu zostaje z pustym polem.
+
+`/najblizej` przyjmuje punkt wprost (`szer`, `dl`) albo kod TERYT gminy;
+w drugim razie punktem odniesienia jest siedziba urzędu tej gminy, nie środek
+obszaru — środka granic w bazie nie ma. `/szukaj` z parametrami `szer` i `dl`
+dokłada do każdego wyniku `odleglosc_km`, a `porzadek=odleglosc` układa wyniki
+od najbliższego.
+
+Odległość nie rozstrzyga właściwości. Dla ZUS-u, KRUS-u, ARiMR-u, urzędów
+pracy i jednostek Policji właściwość bywa faktyczna i „najbliższy" jest
+odpowiedzią właściwą; dla sądów, prokuratur i urzędów skarbowych wynika
+z rozporządzenia i rozstrzyga ją `/wlasciwe`. Odpowiedź `/najblizej` niesie
+to zastrzeżenie w treści.
+
+Bieg geokodowania: `python3 kod/geokodowanie/geokoduj.py --baza <baza>`.
+Odpowiedzi usługi zostają w `robocza/zrodla/<dzień>-geokodowanie/`, więc bieg
+powtórny — po przebudowie bazy — nie dotyka sieci.
 
 ## Jak odtworzyć
 

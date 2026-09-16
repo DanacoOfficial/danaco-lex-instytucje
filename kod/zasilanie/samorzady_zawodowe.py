@@ -64,10 +64,14 @@ def _tekst_karty(karta):
 
 
 def _nadrzedne(baza):
-    """Numery kart izb naczelnych i krajowych, po znormalizowanej nazwie."""
+    """Numery kart izb naczelnych i krajowych, po znormalizowanej nazwie.
+
+    Baza zastana normalizuje nazwy niejednolicie — część kart zachowała łącznik
+    — więc klucz liczymy tu z samej nazwy, a nie z gotowej kolumny.
+    """
     wiersze = baza.execute(
-        "SELECT id, nazwa_norm FROM karty WHERE nazwa_norm LIKE '%izba%'").fetchall()
-    return {norm: numer for numer, norm in wiersze}
+        "SELECT id, nazwa FROM karty WHERE nazwa LIKE '%Izba%'").fetchall()
+    return {bez_ogonkow(nazwa): numer for numer, nazwa in wiersze}
 
 
 def _istniejaca(baza, karta):

@@ -107,3 +107,92 @@ def przelicz_liczniki(baza):
         "UPDATE katalog SET liczba ="
         " (SELECT COUNT(*) FROM karty_katalog WHERE karty_katalog.tree = katalog.tree)"
     )
+
+
+# ————— Dopisanie karty: jedna droga dla wszystkich modułów zasilających —————
+#
+# Karta wpisana do samej tabeli `karty` nie istnieje dla odbiorcy: nie ma jej
+# w drzewie katalogowym, liczniki jej nie widzą, a wyszukiwarka jej nie znajdzie,
+# bo czyta `slowa` i `slowa_pelne`, nie samą tabelę kart. Każdy moduł, który
+# robił to po swojemu, gubił któryś z tych kroków — stąd jedna funkcja.
+
+POLA_KARTY = (
+    "tree", "nazwa", "nazwa_glowna", "rodzaj", "grupa", "podgrupa", "ulica",
+    "kod_pocztowy", "miejscowosc", "wojewodztwo", "powiat", "gmina", "telefon",
+    "faks", "email", "www", "epuap", "edoreczenia", "nip", "regon",
+    "teryt_siedziby", "teryt_jednostki", "rachunki", "uwagi", "zrodla", "tekst",
+)
+
+
+def dopisz_karte(baza, rekord, tree, bez_znakow, dodatkowe_galezie=()):
+    """Dopisuje kartę wraz z przynależnością katalogową; zwraca jej numer.
+
+    Gdy karta o tej tożsamości już jest, nie powstaje druga — zwracany jest
+    numer istniejącej, a brakujące przynależności katalogowe zostają dopisane.
+    """
+    istniejaca = juz_jest(baza, rekord, bez_znakow)
+    if istniejaca is not None:
+        _przypisz_galezie(baza, istniejaca, tree, dodatkowe_galezie, glowna=False)
+        return istniejaca, False
+
+    wartosci = {pole: (rekord.get(pole) or "") for pole in POLA_KARTY}
+    wartosci["tree"] = tree
+    wartosci["nazwa_norm"] = bez_znakow(rekord.get("nazwa") or "")
+    wartosci["miejscowosc_norm"] = bez_znakow(rekord.get("miejscowosc") or "")
+    kolumny = [k for k in wartosci if k in _kolumny_kart(baza)]
+    baza.execute(
+        "INSERT INTO karty (%s) VALUES (%s)"
+        % (", ".join(kolumny), ", ".join("?" * len(kolumny))),
+        [wartosci[k] for k in kolumny],
+    )
+    numer = baza.execute("SELECT last_insert_rowid()").fetchone()[0]
+    _przypisz_galezie(baza, numer, tree, dodatkowe_galezie, glowna=True)
+    return numer, True
+
+
+# Połączenie SQLite nie przyjmuje własnych pól, więc wykaz kolumn trzymamy
+# obok, w słowniku kluczowanym samym połączeniem.
+_KOLUMNY_KART = {}
+
+
+def _kolumny_kart(baza):
+    klucz_polaczenia = id(baza)
+    if klucz_polaczenia not in _KOLUMNY_KART:
+        _KOLUMNY_KART[klucz_polaczenia] = {
+            w[1] for w in baza.execute("PRAGMA table_info(karty)")}
+    return _KOLUMNY_KART[klucz_polaczenia]
+
+
+def _przypisz_galezie(baza, numer, tree, dodatkowe, glowna):
+    if tree:
+        baza.execute(
+            "INSERT OR IGNORE INTO karty_katalog(karta_id, tree, glowna) VALUES (?,?,?)",
+            (numer, tree, 1 if glowna else 0),
+        )
+    for galaz in dodatkowe or ():
+        baza.execute(
+            "INSERT OR IGNORE INTO karty_katalog(karta_id, tree, glowna) VALUES (?,?,0)",
+            (numer, galaz),
+        )
+
+
+def zaindeksuj(baza):
+    """Przebudowuje indeks słowny i pełnotekstowy nad całą bazą.
+
+    Wołane raz, po wczytaniu wszystkich zbiorów — indeks buduje się w trzy
+    sekundy, więc przeliczenie całości jest tańsze i pewniejsze niż dopisywanie
+    wpisów po jednej karcie.
+    """
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scalanie"))
+    sys.path.insert(0, os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
+    import scal_bazy
+
+    baza.execute("DELETE FROM slowa")
+    baza.execute("DELETE FROM slowa_pelne")
+    baza.execute("INSERT INTO karty_szukaj(karty_szukaj) VALUES ('delete-all')")
+    return scal_bazy.zindeksuj(baza)

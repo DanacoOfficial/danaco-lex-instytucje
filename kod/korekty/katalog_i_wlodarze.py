@@ -117,7 +117,18 @@ def _miejska(nazwa):
 def wczytaj_zrodlo(sciezka=ZRODLO):
     """Wczytuje pobrany wykaz organów wykonawczych gmin."""
     with open(sciezka, encoding="utf-8") as plik:
-        return json.load(plik)["gminy"]
+        wczytane = json.load(plik)
+    # Wykaz bywa zapisany dwojako: jako wykaz gmin albo jako słownik z kluczem
+    # „gminy". Moduł czytał tylko drugą postać i przy pierwszej wywracał cały
+    # łańcuch korekt błędem typu — a to plik pobierany z zewnątrz, więc jego
+    # kształt nie jest niczym, na co mamy wpływ.
+    if isinstance(wczytane, dict):
+        return wczytane.get("gminy", [])
+    # Bywa i tak, że wykaz jest jednoelementowym wykazem, w którym siedzi
+    # słownik z kluczem „gminy" — rozpakowujemy, zamiast wywracać łańcuch.
+    if len(wczytane) == 1 and isinstance(wczytane[0], dict) and "gminy" in wczytane[0]:
+        return wczytane[0]["gminy"]
+    return wczytane
 
 
 def _karty_gmin(baza):

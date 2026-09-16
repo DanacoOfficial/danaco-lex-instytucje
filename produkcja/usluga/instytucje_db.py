@@ -257,7 +257,7 @@ class BazaInstytucji:
             do_zapisu["zmieniono"] = teraz()
             self._licz(bieg_id, "zmienione")
         sql = (f"UPDATE {tabela} SET " + ", ".join(f"{k}=?" for k in do_zapisu) +
-               f" WHERE id=?")
+               " WHERE id=?")
         self.polaczenie.execute(sql, [*do_zapisu.values(), wiersz["id"]])
         return int(wiersz["id"])
 

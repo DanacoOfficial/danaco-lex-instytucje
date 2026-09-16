@@ -28,6 +28,9 @@ KOLEJNOSC = (
     ("porzadek_osob", "odpad parsera i dublety w wykazie osób"),
     ("wielokrotny_katalog", "przynależność jednostki do kilku gałęzi"),
     ("hierarchia_i_teryt", "zwierzchnictwo sądów i tożsamość terytorialna"),
+    # Ścieżki odwoławcze idą na końcu: czytają TERYT, powiązania instancyjne
+    # i nazwy organów, czyli wynik wszystkich wcześniejszych modułów.
+    ("sciezki_odwolawcze", "droga odwoławcza, organ właściwy i termin"),
 )
 
 

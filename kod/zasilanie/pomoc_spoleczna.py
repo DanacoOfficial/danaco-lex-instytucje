@@ -82,6 +82,22 @@ def znajdz_nadrzedna(baza, nazwa_organu):
     return wiersz[0] if wiersz else None
 
 
+def zbuduj_uwagi(rekord):
+    """Zbiera to, czego nie ma gdzie zapisać w kolumnach karty.
+
+    Organ prowadzący rejestry podają nazwą jednostki samorządu („Powiat
+    Bocheński"), a karty w bazie noszą nazwy urzędów („Starostwo Powiatowe
+    w Bochni"), więc wiązanie po nazwie najczęściej nie trafia. Nazwę organu
+    zapisujemy wtedy słownie, żeby nie przepadła.
+    """
+    czlony = []
+    if rekord.get("jednostka_nadrzedna"):
+        czlony.append("organ prowadzący: %s" % rekord["jednostka_nadrzedna"])
+    if rekord.get("obszar"):
+        czlony.append(rekord["obszar"])
+    return "; ".join(czlony)
+
+
 def wczytaj(baza, sciezka_jsonl):
     """Dokłada karty placówek z pliku JSONL. Powtórne uruchomienie nie tworzy dubletów."""
     rekordy = []
@@ -126,7 +142,7 @@ def wczytaj(baza, sciezka_jsonl):
             "jednostka_nadrzedna_id": nadrzedna,
             "kind": "pomoc_spoleczna",
             "zrodla": rekord.get("zrodlo") or "",
-            "uwagi": rekord.get("obszar") or "",
+            "uwagi": zbuduj_uwagi(rekord),
         })
 
         ident = zastane.get(klucz)

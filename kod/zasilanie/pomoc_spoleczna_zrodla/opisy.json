@@ -1,0 +1,641 @@
+[
+{
+"plik": "dolnoslaskie-dps",
+"od": 4,
+"kolumny": {
+"blok": 2,
+"nadrzedna": 5,
+"obszar": 4
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "dolnośląskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody dolnośląskiego, BIP Dolnośląskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "dolnoslaskie-sds-osrodki-wsparcia",
+"od": 2,
+"wzorzec_bloku": "Dom Samopomocy",
+"adres_caly_wiersz": true,
+"kolumny": {
+"nadrzedna": 1,
+"obszar": 7
+},
+"rodzaj": "srodowiskowy_dom_samopomocy",
+"wojewodztwo": "dolnośląskie",
+"zrodlo": "wykaz ośrodków wsparcia wojewody dolnośląskiego, BIP Dolnośląskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "dolnoslaskie-sds",
+"od": 3,
+"kolumny": {
+"nazwa": 2,
+"adres": 5,
+"nadrzedna": 3,
+"powiat": 1
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "dolnośląskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody dolnośląskiego, BIP Dolnośląskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "kujawsko-pomorskie-dps",
+"od": 4,
+"kolumny": {
+"blok": 2,
+"telefon": 3,
+"email": 4,
+"obszar": 5,
+"nadrzedna": 12,
+"powiat": 1
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "kujawsko-pomorskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody kujawsko-pomorskiego, BIP Kujawsko-Pomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "kujawsko-pomorskie-pow",
+"od": 2,
+"kolumny": {
+"blok": 1,
+"telefon": 2,
+"nadrzedna": 4
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "kujawsko-pomorskie",
+"zrodlo": "rejestr placówek opiekuńczo-wychowawczych wojewody kujawsko-pomorskiego, BIP Kujawsko-Pomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "kujawsko-pomorskie-sds",
+"od": 4,
+"kolumny": {
+"blok": 1,
+"telefon": 4,
+"email": 8,
+"nadrzedna": 7,
+"powiat": 2,
+"obszar": 9
+},
+"rodzaj": "srodowiskowy_dom_samopomocy",
+"wojewodztwo": "kujawsko-pomorskie",
+"zrodlo": "wykaz środowiskowych domów samopomocy wojewody kujawsko-pomorskiego, BIP Kujawsko-Pomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "kujawsko-pomorskie-sds-poradnictwo",
+"od": 1,
+"kolumny": {
+"nazwa": 3,
+"adres": 4,
+"nadrzedna": 2,
+"powiat": 1
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "kujawsko-pomorskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody kujawsko-pomorskiego, BIP Kujawsko-Pomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "lodzkie-sds",
+"od": 2,
+"kolumny": {
+"nazwa": 1,
+"adres": 3,
+"nadrzedna": 4,
+"email": 7,
+"obszar": 2
+},
+"rodzaj": "srodowiskowy_dom_samopomocy",
+"wojewodztwo": "łódzkie",
+"zrodlo": "wykaz środowiskowych domów samopomocy wojewody łódzkiego, BIP Łódzkiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "lodzkie-dps",
+"rozdzielacz": "srodek",
+"lewa": true,
+"kolumny": {
+"blok": 1,
+"obszar": 2,
+"nadrzedna": 4
+},
+"nadrzedna_z_bloku": true,
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "łódzkie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody łódzkiego, BIP Łódzkiego Urzędu Wojewódzkiego",
+"adres_caly_wiersz": true
+},
+{
+"plik": "lodzkie-pow",
+"rozdzielacz": "srodek",
+"lewa": true,
+"kolumny": {
+"blok": 1
+},
+"nadrzedna_z_bloku": true,
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "łódzkie",
+"zrodlo": "wykaz placówek opiekuńczo-wychowawczych wojewody łódzkiego, BIP Łódzkiego Urzędu Wojewódzkiego",
+"adres_caly_wiersz": true
+},
+{
+"plik": "lodzkie-sds-poradnictwo",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Interwencji Kryzysowej",
+"filtr_nazwy": "Interwencji Kryzysowej",
+"kolumny": {},
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "łódzkie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody łódzkiego, Dziennik Urzędowy Województwa Łódzkiego"
+},
+{
+"plik": "lubuskie-dps",
+"od": 4,
+"kolumny": {
+"blok": 3,
+"nadrzedna": 2,
+"obszar": 4
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "lubuskie",
+"zrodlo": "wojewódzki rejestr domów pomocy społecznej wojewody lubuskiego, BIP Lubuskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "lubuskie-pow",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Plac[óo]wka|Dom Dziecka|Pogotowie Opieku[ńn]cze",
+"kolumny": {},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "lubuskie",
+"zrodlo": "wykaz placówek opiekuńczo-wychowawczych wojewody lubuskiego, BIP Lubuskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "lubuskie-sds-srodowiskowe-domy",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "[ŚS]RODOWISKOWY|[ŚS]rodowiskowy",
+"kolumny": {},
+"rodzaj": "srodowiskowy_dom_samopomocy",
+"wojewodztwo": "lubuskie",
+"zrodlo": "wykaz środowiskowych domów samopomocy wojewody lubuskiego, BIP Lubuskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "lubuskie-sds",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Interwencji Kryzysowej",
+"filtr_nazwy": "Interwencji Kryzysowej",
+"kolumny": {},
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "lubuskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody lubuskiego, BIP Lubuskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "malopolskie-dps",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Dom.{0,40}Spo[lł]ecznej|Dom Radosnej",
+"kolumny": {
+"powiat": 0
+},
+"nadrzedna_z_bloku": true,
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "małopolskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody małopolskiego, BIP Małopolskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "malopolskie-pow",
+"rozdzielacz": "srodek",
+"lewa": true,
+"kolumny": {
+"blok": 2,
+"powiat": 0,
+"obszar": 4,
+"nadrzedna": 6
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "małopolskie",
+"zrodlo": "rejestr placówek opiekuńczo-wychowawczych wojewody małopolskiego, BIP Małopolskiego Urzędu Wojewódzkiego",
+"kolumna_numeru": 1,
+"adres_caly_wiersz": true
+},
+{
+"plik": "malopolskie-sds",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Interwencji Kryzysowej",
+"filtr_nazwy": "Interwencji Kryzysowej",
+"kolumny": {},
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "małopolskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody małopolskiego, Dziennik Urzędowy Województwa Małopolskiego"
+},
+{
+"plik": "malopolskie-adopcja",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "O[śs]rodek Adopcyjny|Ośrodek Adopcyjno",
+"kolumny": {},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "małopolskie",
+"zrodlo": "wykaz ośrodków adopcyjnych, BIP Małopolskiego Urzędu Wojewódzkiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "mazowieckie-dps",
+"od": 5,
+"kolumny": {
+"nazwa": 1,
+"adres": 2,
+"nadrzedna": 8,
+"obszar": 3
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "mazowieckie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody mazowieckiego, BIP Mazowieckiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "mazowieckie-pow",
+"od": 11,
+"kolumny": {
+"nazwa": 1,
+"adres": 2,
+"telefon": 3,
+"powiat": 5
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "mazowieckie",
+"zrodlo": "wykaz adresowy placówek opiekuńczo-wychowawczych wojewody mazowieckiego, BIP Mazowieckiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "mazowieckie-jsp",
+"od": 5,
+"kolumny": {
+"nazwa": 2,
+"adres": 3,
+"nadrzedna": 1
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "mazowieckie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody mazowieckiego, BIP Mazowieckiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "opolskie-dps",
+"od": 2,
+"kolumny": {
+"nazwa": 1,
+"adres": 2,
+"nadrzedna": 3,
+"obszar": 7
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "opolskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody opolskiego, BIP Opolskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "opolskie-pow-wolne-miejsca",
+"od": 1,
+"kolumny": {
+"nazwa": 1,
+"adres": 2,
+"telefon": 3,
+"obszar": 5
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "opolskie",
+"zrodlo": "wykaz placówek opiekuńczo-wychowawczych wojewody opolskiego (załącznik o wolnych miejscach), BIP Opolskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "opolskie-sds",
+"od": 1,
+"kolumny": {
+"nazwa": 2,
+"powiat": 1
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "opolskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody opolskiego, BIP Opolskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "podkarpackie-dps",
+"od": 3,
+"kolumny": {
+"blok": 1,
+"obszar": 2,
+"nadrzedna": 3
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "podkarpackie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody podkarpackiego, BIP Podkarpackiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "podkarpackie-pow",
+"od": 2,
+"kolumny": {
+"blok": 1,
+"nadrzedna": 2,
+"obszar": 4,
+"telefon": 6,
+"email": 6
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "podkarpackie",
+"zrodlo": "rejestr placówek opiekuńczo-wychowawczych wojewody podkarpackiego, BIP Podkarpackiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "podkarpackie-sds",
+"od": 2,
+"kolumny": {
+"blok": 1,
+"telefon": 2,
+"email": 3
+},
+"filtr_nazwy": "Dom Samopomocy",
+"rodzaj": "srodowiskowy_dom_samopomocy",
+"wojewodztwo": "podkarpackie",
+"zrodlo": "wykaz środowiskowych domów samopomocy wojewody podkarpackiego, BIP Podkarpackiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "podkarpackie-poradnictwo",
+"od": 6,
+"kolumny": {
+"nazwa": 1,
+"nadrzedna": 2,
+"kod": 6,
+"miejscowosc": 7,
+"ulica": 8,
+"telefon": 9,
+"email": 10
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "podkarpackie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody podkarpackiego, BIP Podkarpackiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "podlaskie-dps",
+"od": 1,
+"kolumny": {
+"blok": 1,
+"nadrzedna": 2,
+"obszar": 3
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "podlaskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody podlaskiego, BIP Podlaskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "podlaskie-pow",
+"od": 1,
+"kolumny": {
+"nazwa": 1,
+"adres": 2,
+"telefon": 3,
+"obszar": 4,
+"email": 6
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "podlaskie",
+"zrodlo": "rejestr placówek opiekuńczo-wychowawczych wojewody podlaskiego, BIP Podlaskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "pomorskie-dps",
+"od": 3,
+"kolumny": {
+"blok": 3,
+"nadrzedna": 6,
+"obszar": 4
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "pomorskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody pomorskiego, BIP Pomorskiego Urzędu Wojewódzkiego",
+"grupuj": true
+},
+{
+"plik": "pomorskie-poradnictwo",
+"od": 3,
+"kolumny": {
+"nazwa": 1,
+"adres": 4,
+"telefon": 5,
+"email": 6
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "pomorskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody pomorskiego, BIP Pomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "pomorskie-pow",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Plac[óo]wka|Dom Dziecka|Dom dla Dzieci",
+"kolumny": {},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "pomorskie",
+"zrodlo": "wykaz placówek opiekuńczo-wychowawczych wojewody pomorskiego, BIP Pomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "warminsko-mazurskie-pow",
+"od": 6,
+"kolumny": {
+"blok": 1,
+"nadrzedna": 2,
+"obszar": 3
+},
+"rodzaj": "placowka_opiekunczo_wychowawcza",
+"wojewodztwo": "warmińsko-mazurskie",
+"zrodlo": "rejestr placówek opiekuńczo-wychowawczych wojewody warmińsko-mazurskiego, BIP Warmińsko-Mazurskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "warminsko-mazurskie-poradnictwo",
+"od": 8,
+"adres_caly_wiersz": true,
+"wzorzec_bloku": "Interwencji Kryzysowej",
+"filtr_nazwy": "Interwencji Kryzysowej",
+"kolumny": {},
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "warmińsko-mazurskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody warmińsko-mazurskiego, BIP Warmińsko-Mazurskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "warminsko-mazurskie-dps",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Dom.{0,40}Spo[lł]ecznej",
+"kolumny": {},
+"nadrzedna_z_bloku": true,
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "warmińsko-mazurskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody warmińsko-mazurskiego, BIP Warmińsko-Mazurskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "warminsko-mazurskie-sds",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "[ŚS]rodowiskowy Dom",
+"kolumny": {
+"powiat": 1
+},
+"rodzaj": "srodowiskowy_dom_samopomocy",
+"wojewodztwo": "warmińsko-mazurskie",
+"zrodlo": "wykaz środowiskowych domów samopomocy wojewody warmińsko-mazurskiego, BIP Warmińsko-Mazurskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "zachodniopomorskie-dps",
+"rozdzielacz": "srodek",
+"lewa": true,
+"kolumny": {
+"blok": 2,
+"nadrzedna": 4
+},
+"nadrzedna_z_bloku": true,
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "zachodniopomorskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody zachodniopomorskiego, BIP Zachodniopomorskiego Urzędu Wojewódzkiego",
+"kolumna_numeru": 1,
+"adres_caly_wiersz": true
+},
+{
+"plik": "zachodniopomorskie-poradnictwo",
+"rozdzielacz": "srodek",
+"lewa": true,
+"wzorzec_bloku": "Interwencji Kryzysowej",
+"filtr_nazwy": "Interwencji Kryzysowej",
+"kolumny": {},
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "zachodniopomorskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody zachodniopomorskiego, BIP Zachodniopomorskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "kujawsko-pomorskie-adopcyjne",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn|O[śs]rodka Adopcyjn|O[śs]rodek Adopcyjno",
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "kujawsko-pomorskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "lodzkie-adopcja",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn|O[śs]rodka Adopcyjn|O[śs]rodek Adopcyjno",
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "łódzkie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "lubuskie-adopcyjne",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn|O[śs]rodka Adopcyjn|O[śs]rodek Adopcyjno",
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "lubuskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "mazowieckie-adopcja",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn|O[śs]rodka Adopcyjn|O[śs]rodek Adopcyjno",
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "mazowieckie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "podlaskie-adopcja",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn|O[śs]rodka Adopcyjn|O[śs]rodek Adopcyjno",
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "podlaskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "pomorskie-adopcja",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn|O[śs]rodka Adopcyjn|O[śs]rodek Adopcyjno",
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "pomorskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa, BIP urzędu marszałkowskiego",
+"nazwa_pierwsza_linia": true
+},
+{
+"plik": "lubelskie-dps",
+"rozdzielacz": "srodek",
+"lewa": true,
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "dom_pomocy_spolecznej",
+"wojewodztwo": "lubelskie",
+"zrodlo": "rejestr domów pomocy społecznej wojewody lubelskiego, BIP Lubelskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "lubelskie-sds",
+"rozdzielacz": "srodek",
+"lewa": true,
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"filtr_nazwy": "Interwencji Kryzysowej",
+"rodzaj": "osrodek_interwencji_kryzysowej",
+"wojewodztwo": "lubelskie",
+"zrodlo": "rejestr jednostek specjalistycznego poradnictwa wojewody lubelskiego, BIP Lubelskiego Urzędu Wojewódzkiego"
+},
+{
+"plik": "slaskie-adopcja",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn",
+"nazwa_pierwsza_linia": true,
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "śląskie",
+"zrodlo": "wykaz ośrodków adopcyjnych marszałka województwa śląskiego, BIP urzędu marszałkowskiego"
+},
+{
+"plik": "podkarpackie-adopcja",
+"rozdzielacz": "wzorzec",
+"wzorzec_bloku": "O[śs]rodek Adopcyjn",
+"nazwa_pierwsza_linia": true,
+"adres_caly_wiersz": true,
+"kolumny": {
+"blok": 0
+},
+"rodzaj": "osrodek_adopcyjny",
+"wojewodztwo": "podkarpackie",
+"zrodlo": "strona Ośrodka Adopcyjnego Regionalnego Ośrodka Polityki Społecznej w Rzeszowie"
+}
+]

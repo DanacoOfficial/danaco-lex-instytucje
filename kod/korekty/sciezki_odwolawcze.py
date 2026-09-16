@@ -960,10 +960,9 @@ def sprawdz(baza):
     if osierocone_tryby:
         zastrzezenia.append("wierszy z trybem spoza słownika terminów: %d" % osierocone_tryby)
 
-    _, nietrafione = _sko_wg_powiatu(baza)
-    for uwaga in nietrafione:
-        zastrzezenia.append("obszar kolegiów: %s" % uwaga)
-
+    # Nazwa z rozporządzenia bez odpowiednika w bazie sama w sobie nie szkodzi —
+    # baza niepełna po prostu nie ma tego powiatu. Szkodzi dopiero powiat, który
+    # w bazie jest, a kolegium nie dostał: wtedy karta zostaje bez ścieżki.
     bez_kolegium = sorted(set(_powiaty_bazy(baza)) - set(_sko_wg_powiatu(baza)[0]))
     if bez_kolegium:
         zastrzezenia.append(

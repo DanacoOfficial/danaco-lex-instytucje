@@ -1307,7 +1307,10 @@ def main():
     rachunkow = przenies_rachunki(baza, klucze_zastanych, karty_scalone)
     obszarowych = zwiaz_obszary(baza)
     baza.execute(
-        "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
+        # Liczymy z tablicy przynależności: jednostka bywa w dwóch gałęziach
+        # naraz, a kolumna `tree` karty zna tylko jedną z nich.
+        "UPDATE katalog SET liczba ="
+        " (SELECT COUNT(*) FROM karty_katalog WHERE karty_katalog.tree = katalog.tree)"
     )
     wpisow = zindeksuj(baza)
     zasil_skroty(baza)

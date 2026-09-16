@@ -44,10 +44,26 @@ MALA_LITERA = {
     "pod", "nad", "przed", "za", "im", "im.", "ks.", "pw.", "m.", "st.", "siedzibą",
     "siedziba", "a", "u", "ku",
 }
+# Numery kierunkowe stref numeracyjnych. Bez tego wykazu numer stacjonarny zaczynający
+# się cyfrą 6 albo 7 zostałby rozbity jak komórkowy, po trójkach.
+KIERUNKOWE = {
+    "12", "13", "14", "15", "16", "17", "18", "22", "23", "24", "25", "29", "32", "33",
+    "34", "41", "42", "43", "44", "46", "48", "52", "54", "55", "56", "58", "59", "61",
+    "62", "63", "65", "67", "68", "71", "74", "75", "76", "77", "81", "82", "83", "84",
+    "85", "86", "87", "89", "91", "94", "95",
+}
 RZYMSKIE = re.compile(r"^[IVXLCDM]+$")
 SKROT_Z_KROPKA = re.compile(r"^(?:[a-ząćęłńóśźż]{1,3}\.)+$")
 DIAKRYTYKI = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 NIEISTOTNE = re.compile(r"\b(?:im|imienia|w|we|z|ze|i|oraz|the)\b")
+
+
+def wielka_pierwsza(czlon):
+    """Pierwsza litera członu bywa poprzedzona cudzysłowem albo nawiasem."""
+    for pozycja, znak in enumerate(czlon):
+        if znak.isalpha():
+            return czlon[:pozycja] + znak.upper() + czlon[pozycja + 1:]
+    return czlon
 
 
 def nazwa_wlasna(tekst):
@@ -63,7 +79,7 @@ def nazwa_wlasna(tekst):
         elif pozycja and (maly in MALA_LITERA or SKROT_Z_KROPKA.match(maly)):
             czlony.append(maly)
         else:
-            czlony.append("-".join(c[:1].upper() + c[1:] for c in maly.split("-")))
+            czlony.append("-".join(wielka_pierwsza(c) for c in maly.split("-")))
     return " ".join(czlony)
 
 
@@ -92,6 +108,8 @@ def telefon(wartosc):
         cyfry = cyfry[1:]
     if len(cyfry) != 9:
         return (wartosc or "").strip()
+    if cyfry[:2] in KIERUNKOWE:
+        return f"+48 {cyfry[:2]} {cyfry[2:5]} {cyfry[5:7]} {cyfry[7:]}"
     if cyfry[0] in "45678":
         return f"+48 {cyfry[:3]} {cyfry[3:6]} {cyfry[6:]}"
     return f"+48 {cyfry[:2]} {cyfry[2:5]} {cyfry[5:7]} {cyfry[7:]}"
@@ -167,17 +185,24 @@ def przymiotnik_dopelniacz(wojewodztwo):
 
 
 def starostwa(sciezka_bazy):
-    """Nazwy starostw bierzemy z bazy produkcyjnej — wyłącznie do odczytu."""
+    """Nazwy starostw bierzemy z bazy produkcyjnej — wyłącznie do odczytu.
+
+    Drugi wykaz, po miejscowości siedziby, jest potrzebny dla zarządów dróg powiatu
+    ziemskiego z siedzibą w mieście na prawach powiatu: Katalog wpisuje im wtedy
+    w pole powiatu nazwę miasta, a starostwa o takim powiecie nie ma.
+    """
     baza = sqlite3.connect(f"file:{sciezka_bazy}?mode=ro", uri=True)
     zapytanie = (
-        "select k.nazwa, k.wojewodztwo, k.powiat from karty k "
+        "select k.nazwa, k.wojewodztwo, k.powiat, k.miejscowosc from karty k "
         "join karty_katalog kk on kk.karta_id = k.id where kk.tree = 'sp_32'"
     )
-    mapa = {}
-    for nazwa, wojewodztwo, powiat in baza.execute(zapytanie):
-        mapa[((wojewodztwo or "").lower(), (powiat or "").lower())] = nazwa
+    wedle_powiatu = {}
+    wedle_miasta = {}
+    for nazwa, wojewodztwo, powiat, miejscowosc in baza.execute(zapytanie):
+        wedle_powiatu[((wojewodztwo or "").lower(), (powiat or "").lower())] = nazwa
+        wedle_miasta.setdefault(((wojewodztwo or "").lower(), bez_ogonkow(miejscowosc)), nazwa)
     baza.close()
-    return mapa
+    return wedle_powiatu, wedle_miasta
 
 
 def osrodki_ruchu_drogowego(katalog):
@@ -241,6 +266,8 @@ NAZWA_KOMORKI = re.compile(r"^(?:Wydzia[łl]|Referat|Biuro|Oddzia[łl])\s+\S")
 def nazwa_komorki_wiarygodna(nazwa):
     """Sonda czyta tekst strony, więc bywa, że złapie zdanie, a nie nazwę komórki."""
     nazwa = re.sub(r"\s+", " ", nazwa).strip()
+    # Wykazy komórek niosą przy nazwie symbol kancelaryjny — do karty nie należy.
+    nazwa = re.sub(r"\s*[:(]\s*[A-ZŁŚŻ0-9-]{2,8}\)?\s*$", "", nazwa).strip()
     if not NAZWA_KOMORKI.match(nazwa) or len(nazwa.split(" ")) > 7:
         return ""
     if re.search(r"\b(wykonuje|zajmuje|realizuje|prowadzi|odpowiada)\b", nazwa, re.IGNORECASE):
@@ -248,8 +275,24 @@ def nazwa_komorki_wiarygodna(nazwa):
     return nazwa
 
 
+def siedziby_powiatow(katalog):
+    """Powiat ziemski o siedzibie w mieście na prawach powiatu: nazwa przymiotnikowa
+    powiatu z Katalogu wskazuje miasto, w którym stoi jego starostwo."""
+    mapa = {}
+    for wiersz in katalog:
+        if (wiersz["Typ podmiotu"], wiersz["Podtyp podmiotu"]) != (
+            "jednostki samorządu terytorialnego", "powiaty"
+        ):
+            continue
+        nazwa = re.sub(r"^POWIAT\s+", "", (wiersz["Nazwa podmiotu"] or "").upper()).strip()
+        wojewodztwo = (wiersz["Województwo siedziby"] or "").strip().lower()
+        mapa[(wojewodztwo, bez_ogonkow(nazwa))] = bez_ogonkow(wiersz["Miasto siedziby"] or "")
+    return mapa
+
+
 def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
     """Karty z Katalogu, komórki z sondy po stronach powiatów bez własnej jednostki."""
+    siedziby = siedziby_powiatow(katalog)
     rekordy = []
     obsluzone = set()
     nazwy_jednostek = set()
@@ -262,7 +305,13 @@ def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
             continue
         rekord = z_katalogu(wiersz, RODZAJ_ZDP)
         klucz_powiatu = (rekord["wojewodztwo"], rekord["powiat"].lower())
-        rekord["jednostka_nadrzedna"] = mapa_starostw.get(klucz_powiatu, "")
+        przez_miasto = siedziby.get((rekord["wojewodztwo"], bez_ogonkow(rekord["powiat"])), "")
+        rekord["jednostka_nadrzedna"] = (
+            mapa_starostw[0].get(klucz_powiatu)
+            or mapa_starostw[1].get((rekord["wojewodztwo"], bez_ogonkow(rekord["powiat"])))
+            or mapa_starostw[1].get((rekord["wojewodztwo"], przez_miasto))
+            or ""
+        )
         rekord["obszar"] = f"drogi powiatowe — powiat {rekord['powiat']}"
         obsluzone.add(klucz_powiatu)
         nazwy_jednostek.add(klucz(rekord["nazwa"]))
@@ -272,7 +321,7 @@ def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
         klucz_powiatu = (wynik["woj"].lower(), wynik["powiat"].lower())
         if klucz_powiatu in obsluzone:
             continue
-        starostwo = mapa_starostw.get(klucz_powiatu, "")
+        starostwo = mapa_starostw[0].get(klucz_powiatu, "")
         if wynik["jednostka"] and klucz(wynik["jednostka"][0]) not in nazwy_jednostek:
             rekord = pusty_rekord()
             rekord.update(
@@ -403,7 +452,7 @@ def muzea(katalog, wpisy_prm, wykaz, mapa_starostw):
     return rekordy, braki, przyblizone
 
 
-def panstwowe_instytucje_kultury(katalog, nazwy_muzeow):
+def panstwowe_instytucje_kultury(katalog, nazwy_muzeow, regony_muzeow):
     """Państwowa instytucja kultury to ta, którą Katalog opisuje własnością publiczną
     Skarbu Państwa albo państwowej osoby prawnej — muzea rejestrowe idą osobno."""
     rekordy = []
@@ -413,7 +462,11 @@ def panstwowe_instytucje_kultury(katalog, nazwy_muzeow):
         wlasnosc = wiersz["Forma własności"] or ""
         if not (wlasnosc.startswith("111") or wlasnosc.startswith("112")):
             continue
+        # Muzeum rejestrowe bywa w Katalogu pod nazwą inną niż w rejestrze; wtedy zdradza
+        # je dopiero REGON wpisu, który przy muzeum już wykorzystaliśmy.
         if klucz(wiersz["Nazwa podmiotu"]) in nazwy_muzeow:
+            continue
+        if re.sub(r"\D", "", wiersz["REGON"] or "") in regony_muzeow:
             continue
         rekord = z_katalogu(wiersz, RODZAJ_KULTURA)
         rekord["obszar"] = "państwowa instytucja kultury"
@@ -444,7 +497,9 @@ def main():
     rekordy_muzea, braki, przyblizone = muzea(katalog, wpisy_prm, wykaz, mapa_starostw)
     rekordy += rekordy_muzea
     rekordy += panstwowe_instytucje_kultury(
-        katalog, {klucz(r["nazwa"]) for r in rekordy_muzea}
+        katalog,
+        {klucz(r["nazwa"]) for r in rekordy_muzea},
+        {r["regon"] for r in rekordy_muzea if r["regon"]},
     )
 
     # Ten sam podmiot bywa w Katalogu dwa razy, pod dwoma numerami KPPID. Zbiór oddajemy

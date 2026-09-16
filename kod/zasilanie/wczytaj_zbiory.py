@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Wczytanie wszystkich zbiorów zewnętrznych jedną drogą.
+
+Każdy zbiór ma własny moduł rozpoznający jego osobliwości, ale droga do bazy
+jest wspólna: sprawdzenie tożsamości, dopisanie karty, przypisanie do gałęzi
+katalogu, a na końcu — raz dla całości — przebudowa indeksu i przeliczenie
+liczników. Moduł, który robił to po swojemu, gubił któryś z kroków: karty
+wchodziły do tabeli, ale nie do drzewa katalogowego, liczniki pokazywały zera,
+a wyszukiwarka ich nie znajdowała, bo czyta `slowa`, a nie samą tabelę kart.
+
+Zbiór uzupełnień (e-Doręczenia) idzie osobną drogą, bo nie zakłada kart.
+"""
+
+import argparse
+import json
+import os
+import sqlite3
+import sys
+
+KATALOG = os.path.dirname(os.path.abspath(__file__))
+KORZEN = os.path.dirname(os.path.dirname(KATALOG))
+sys.path.insert(0, KATALOG)
+sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
+sys.path.insert(0, os.path.join(KORZEN, "kod", "korekty"))
+
+from normalizacja import bez_znakow  # noqa: E402
+from pola_tekstowe import kanoniczny_telefon  # noqa: E402
+from wspolne import (  # noqa: E402
+    dopisz_karte,
+    przelicz_liczniki,
+    uporzadkuj,
+    wczytaj_jsonl,
+    zaindeksuj,
+    zapewnij_galaz,
+)
+
+# Zbiór → gałąź katalogu. Klucz `tree` budujemy z rodzaju, żeby gałąź dało się
+# wskazać w adresie usługi i w drzewie podglądu.
+def galaz(rodzaj):
+    return "zew_" + bez_znakow(rodzaj).replace(" ", "_").replace("-", "_")[:40]
+
+
+def wczytaj_zbior(baza, sciezka, opis_zbioru):
+    liczby = {"dopisane": 0, "juz_byly": 0, "bez_nazwy": 0}
+    for rekord in wczytaj_jsonl(sciezka):
+        rekord = uporzadkuj(rekord, kanoniczny_telefon)
+        if not (rekord.get("nazwa") or "").strip():
+            liczby["bez_nazwy"] += 1
+            continue
+        rodzaj = (rekord.get("rodzaj") or "").strip() or opis_zbioru
+        grupa = (rekord.get("grupa") or "").strip() or "Instytucje spoza drzewa katalogowego"
+        tree = galaz(rodzaj)
+        zapewnij_galaz(baza, tree, grupa, rekord.get("podgrupa") or "", rodzaj)
+        _, nowa = dopisz_karte(baza, rekord, tree, bez_znakow)
+        liczby["dopisane" if nowa else "juz_byly"] += 1
+    return liczby
+
+
+def zwiaz_nadrzedne(baza):
+    """Wiąże karty z jednostką nadrzędną wskazaną nazwą, nie numerem.
+
+    Zbiory zewnętrzne nie znają naszych numerów, więc podają nazwę. Wiązanie
+    wykonujemy po wczytaniu wszystkich zbiorów — nadrzędna bywa w innym zbiorze
+    niż podrzędna (nadleśnictwo i jego dyrekcja regionalna).
+    """
+    numery = {}
+    for ident, nazwa in baza.execute("SELECT id, nazwa FROM karty"):
+        numery.setdefault(bez_znakow(nazwa or ""), ident)
+    zwiazane = nieznalezione = 0
+    for ident, nazwa_nadrzednej in baza.execute(
+        "SELECT id, nadrzedna_nazwa FROM zasilanie_nadrzedne"
+    ).fetchall():
+        rodzic = numery.get(bez_znakow(nazwa_nadrzednej or ""))
+        if not rodzic or rodzic == ident:
+            nieznalezione += 1
+            continue
+        baza.execute(
+            "UPDATE karty SET jednostka_nadrzedna_id = ?"
+            " WHERE id = ? AND jednostka_nadrzedna_id IS NULL", (rodzic, ident))
+        baza.execute(
+            "INSERT OR IGNORE INTO powiazania(instytucja_id, cel_id, rola)"
+            " VALUES (?,?,'jednostka podległa')", (rodzic, ident))
+        zwiazane += 1
+    return {"zwiazane": zwiazane, "nieznalezione": nieznalezione}
+
+
+def zapamietaj_nadrzedne(baza, sciezka):
+    """Zapisuje wskazania nadrzędnych na czas wczytywania wszystkich zbiorów."""
+    baza.execute(
+        "CREATE TABLE IF NOT EXISTS zasilanie_nadrzedne"
+        " (id INTEGER PRIMARY KEY, nadrzedna_nazwa TEXT)")
+    for rekord in wczytaj_jsonl(sciezka):
+        nazwa = (rekord.get("jednostka_nadrzedna") or "").strip()
+        if not nazwa:
+            continue
+        wiersz = baza.execute(
+            "SELECT id FROM karty WHERE nazwa_norm = ?",
+            (bez_znakow(rekord.get("nazwa") or ""),)).fetchone()
+        if wiersz:
+            baza.execute(
+                "INSERT OR REPLACE INTO zasilanie_nadrzedne VALUES (?,?)",
+                (wiersz[0], nazwa))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baza", required=True)
+    parser.add_argument("--katalog-zbiorow", required=True)
+    parser.add_argument("--zbior", action="append", default=[],
+                        help="nazwa pliku bez rozszerzenia; domyślnie wszystkie")
+    argumenty = parser.parse_args()
+
+    baza = sqlite3.connect(argumenty.baza)
+    przed = baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0]
+    podsumowanie = {}
+    pliki = sorted(
+        n for n in os.listdir(argumenty.katalog_zbiorow)
+        if n.endswith(".jsonl") and not n.startswith("edoreczenia")
+        and (not argumenty.zbior or n[:-6] in argumenty.zbior)
+    )
+    for nazwa_pliku in pliki:
+        sciezka = os.path.join(argumenty.katalog_zbiorow, nazwa_pliku)
+        podsumowanie[nazwa_pliku] = wczytaj_zbior(baza, sciezka, nazwa_pliku[:-6])
+        zapamietaj_nadrzedne(baza, sciezka)
+    baza.commit()
+
+    podsumowanie["powiązania nadrzędnych"] = zwiaz_nadrzedne(baza)
+    baza.execute("DROP TABLE IF EXISTS zasilanie_nadrzedne")
+    przelicz_liczniki(baza)
+    podsumowanie["wpisów indeksu"] = zaindeksuj(baza)
+    baza.commit()
+
+    po = baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0]
+    rozjazd = baza.execute(
+        "SELECT COUNT(*) FROM katalog k WHERE k.liczba <>"
+        " (SELECT COUNT(*) FROM karty_katalog WHERE karty_katalog.tree = k.tree)"
+    ).fetchone()[0]
+    bez_galezi = baza.execute(
+        "SELECT COUNT(*) FROM karty k WHERE NOT EXISTS"
+        " (SELECT 1 FROM karty_katalog kk WHERE kk.karta_id = k.id)").fetchone()[0]
+    baza.close()
+
+    print(json.dumps(podsumowanie, ensure_ascii=False, indent=1))
+    print("kart: %d → %d" % (przed, po))
+    print("rozjazd liczników: %d · kart poza katalogiem: %d" % (rozjazd, bez_galezi))
+    return 1 if (rozjazd or bez_galezi) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
