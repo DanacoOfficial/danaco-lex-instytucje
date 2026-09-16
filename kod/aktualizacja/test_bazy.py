@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -69,6 +70,16 @@ PODLOGI = {"karty": 19000, "slowa": 360000}
 # warstwę zastaną; wyszukiwarka na 8773 czyta warstwę scaloną własnym silnikiem
 # i to jego trzeba sprawdzić, bo to on odpowiada klientom.
 PROBY_SILNIKA = ("bialogard", "sąd rejonowy wrocław", "prokuratura")
+
+# Progi miernika trafności. Trzy audyty z rzędu zgłaszały to samo: bramka
+# sprawdzała wyłącznie, czy zapytanie coś zwraca, a nie czy zwraca właściwe.
+# Regresja rankingu — zmiana wagi pola, mnożnika, progu pospolitości —
+# przechodziła na zielono. Progi są niższe od wartości zmierzonych
+# (MRR 96,6 %, P@5 97,7 %) o zapas na jedno zapytanie kontrolne.
+PROG_MRR = 0.92
+PROG_P5 = 0.94
+KONTROLA_TRAFNOSCI = KORZEN / "kod" / "szukaj" / "kontrola_trafnosci.py"
+ODSWIEZ_LICZBY = KORZEN / "kod" / "dokumentacja" / "odswiez_liczby.py"
 
 
 def polacz(sciezka: Path) -> sqlite3.Connection:
@@ -223,6 +234,41 @@ def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
     return zarzuty, czasy
 
 
+def zarzuty_trafnosci(kandydat: Path) -> list[str]:
+    """Miernik trafności jako warta bramki, nie jako narzędzie pomocnicze.
+
+    Bramka sprawdzała dotąd wyłącznie, czy zapytanie coś zwraca. Zmiana wagi
+    pola albo progu pospolitości potrafi zostawić wszystkie zapytania niepuste
+    i jednocześnie zepsuć kolejność — a to jest cała wartość wyszukiwarki.
+    """
+    if not KONTROLA_TRAFNOSCI.exists():
+        return ["brak miernika trafności: %s" % KONTROLA_TRAFNOSCI]
+    proces = subprocess.run(
+        [sys.executable, str(KONTROLA_TRAFNOSCI), "--baza", str(kandydat),
+         "--prog-mrr", str(PROG_MRR), "--prog-p5", str(PROG_P5)],
+        capture_output=True, text=True, check=False,
+    )
+    if proces.returncode == 0:
+        return []
+    ogon = (proces.stdout + proces.stderr).strip().splitlines()
+    return ["miernik trafności poniżej progu (MRR %.0f %%, P@5 %.0f %%): %s"
+            % (PROG_MRR * 100, PROG_P5 * 100, " | ".join(ogon[-3:]) or "brak wyjaśnienia")]
+
+
+def zarzuty_dokumentacji() -> list[str]:
+    """Czy dokumentacja podaje liczby zgodne z bazą, którą właśnie wdrażamy."""
+    if not ODSWIEZ_LICZBY.exists():
+        return []
+    pliki = [KORZEN / "README.md", KORZEN / "dokumentacja" / "WYSZUKIWARKA.md"]
+    proces = subprocess.run(
+        [sys.executable, str(ODSWIEZ_LICZBY), "--na-sucho", *[str(p) for p in pliki if p.exists()]],
+        capture_output=True, text=True, check=False,
+    )
+    if proces.returncode == 0:
+        return []
+    return ["dokumentacja rozjechana z bazą: %s" % proces.stderr.strip().splitlines()[-1]]
+
+
 # Zapytania, które muszą trafić w indeks pełnotekstowy. Każde niesie polską
 # literę składaną do postaci uproszczonej („ł" → „l", „ą" → „a"): tokenizator
 # FTS sam jej nie składa, więc jeżeli indeks zapisano bez uproszczenia, silnik
@@ -360,6 +406,8 @@ def main() -> int:
     zarzuty += zarzuty_w
     zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
     zarzuty += zarzuty_s
+    zarzuty += zarzuty_trafnosci(kandydat_p)
+    zarzuty += zarzuty_dokumentacji()
     czasy.update(czasy_s)
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p

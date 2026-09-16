@@ -65,8 +65,10 @@ ZDROWIE = {
 
 # API wymaga na trasach żetonu, więc na `/zdrowie` bez żetonu odpowiada 401.
 # Dla tej kontroli to odpowiedź dobra: proces stoi, słucha i obsługuje HTTP.
-# Dopiero brak połączenia albo 5xx oznacza usługę niesprawną.
-STATUS_ZYWEJ = range(200, 500)
+# Dopiero brak połączenia, 5xx albo 404 oznacza usługę niesprawną — 404 to
+# trasa, której nie ma, a więc literówka w adresie albo przeniesione zdrowie.
+# Wcześniej `range(200, 500)` przepuszczał 404 jako „ok (http 404)”.
+STATUS_ZYWEJ = frozenset(set(range(200, 500)) - {404, 405, 410})
 
 # Usługa po starcie wczytuje bazę, więc pierwsze pytanie bywa za wczesne.
 PROB_ZDROWIA = 5
@@ -166,9 +168,16 @@ def policz_zmiany_pol(sciezka: str | None) -> int:
         return sum(1 for wiersz in plik if wiersz.strip())
 
 
-def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False) -> tuple[str, dict]:
+def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False,
+                 odniesienie: Path | None = None) -> tuple[str, dict]:
+    """Porównuje kandydata z odniesieniem; domyślnie z bazą bieżącą.
+
+    Po podmianie odniesieniem musi być kopia sprzed podmiany — inaczej test
+    porównywałby bazę samą ze sobą i werdykt byłby zawsze „pusty”, przez co
+    porównawcza połowa bramki po wejściu na produkcję nic by nie sprawdzała.
+    """
     polecenie = [sys.executable, str(TEST), "--kandydat", str(kandydat),
-                 "--biezaca", str(BIEZACA), "--wynik", str(wynik)]
+                 "--biezaca", str(odniesienie or BIEZACA), "--wynik", str(wynik)]
     if zmiana_skladu:
         polecenie.append("--zmiana-skladu")
     proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
@@ -282,13 +291,19 @@ def main() -> int:
     stempel = ostempluj(w_przedsionku, bieg, policz_zmiany_pol(a.zmiany_pol))
     kody = podmien(w_przedsionku)
 
-    # 6. Potwierdzenie na bazie już serwowanej
-    werdykt_po, wynik_po = uruchom_test(BIEZACA, PRZEDSIONEK / "WYNIK-POTWIERDZENIA.json", a.zmiana_skladu)
+    # 6. Potwierdzenie na bazie już serwowanej, wobec kopii sprzed podmiany
+    werdykt_po, wynik_po = uruchom_test(
+        BIEZACA, PRZEDSIONEK / "WYNIK-POTWIERDZENIA.json", a.zmiana_skladu,
+        odniesienie=kopia if kopia and kopia.exists() else None,
+    )
     zywa = usluga_zywa()
     zdrowie = odpytaj_zdrowie()
     # Usługa za żetonem odpowiada „ok (http 401)" — liczy się przedrostek, nie treść.
     chore = [n for n, s in zdrowie.items() if not s.startswith("ok")]
-    if not zywa or chore or werdykt_po == "czerwony":
+    # Kod inny niż 0 przy zatrzymaniu albo starcie usługi był dotąd zapisywany
+    # do dziennika i pomijany w decyzji — teraz waży tyle samo, co chore zdrowie.
+    niepowodzenia = sorted(n for n, k in (kody or {}).items() if k != 0)
+    if not zywa or chore or niepowodzenia or werdykt_po == "czerwony":
         odtworzona = odtworz_z_kopii()
         cel = AKTUALIZACJE / "cofniete" / bieg
         cel.mkdir(parents=True, exist_ok=True)
@@ -296,6 +311,7 @@ def main() -> int:
         (cel / "POWOD.json").write_text(json.dumps(
             {"etap": "potwierdzenie po podmianie", "uslugi_zywe": zywa,
              "zdrowie": zdrowie, "kody_systemctl": kody,
+             "niepowodzenia_systemctl": niepowodzenia,
              "wynik": wynik_po, "odtworzono_z_kopii": odtworzona},
             ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         wpis.update({"decyzja": f"cofnięty po podmianie → {cel}",

@@ -40,13 +40,21 @@ jest wysyłane.
 
 ## Stan
 
-**Baza scalona: 24 637 kart w 153 rodzajach katalogowych**, 2 873 komórki
-organizacyjne, 7 067 osób funkcyjnych (5 473 jednostki ze wskazanym kierownictwem),
-13 480 jednostek ze wskazaną jednostką nadrzędną, 23 309 obszarów właściwości,
-0 zerwanych powiązań. Warstwa zastana w tej samej bazie bez zmian: 22 329
-instytucji w 81 rodzajach.
-Podgląd: 22 340 kart, 0 sierot, 0 zerwanych odnośników. Baza odpytywana: 58,9 MB,
-indeks pełnotekstowy bez znaków diakrytycznych.
+**Baza scalona: <!--liczba:karty-->23 913<!--/liczba--> kart w <!--liczba:rodzaje-->153<!--/liczba--> rodzajach katalogowych**,
+<!--liczba:komorki-->2 554<!--/liczba--> komórek organizacyjnych,
+<!--liczba:osoby-->10 021<!--/liczba--> osób funkcyjnych
+(<!--liczba:z-kierownictwem-->8 539<!--/liczba--> jednostek ze wskazanym kierownictwem),
+<!--liczba:z-nadrzedna-->13 456<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
+<!--liczba:wlasciwosc-->23 309<!--/liczba--> obszarów właściwości,
+<!--liczba:powiazania-->127 838<!--/liczba--> powiązań, 0 zerwanych.
+Indeks słowny: <!--liczba:slowa-->452 771<!--/liczba--> wpisów.
+Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
+Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.
+
+Liczby powyżej pochodzą wprost z bazy — odświeża je
+`kod/dokumentacja/odswiez_liczby.py`, a bramka wdrożeniowa sprawdza je biegiem
+`--na-sucho`. Wpisywane ręcznie rozjeżdżały się po każdej korekcie i trzy
+kolejne audyty zgłaszały ten sam zarzut.
 
 Pokrycie pól: `wytwor/baza/KONTROLA-BAZY.md`.
 

@@ -18,8 +18,10 @@ warstwach w jednym pliku:
 | scalona | `katalog`, `karty`, `komorki`, `osoby`, `wlasciwosc`, `rachunki`, `powiazania`, `slowa`, `karty_szukaj` | wyszukiwarka na porcie 8773 |
 
 Warstwa scalona łączy karty drzewa katalogowego z rekordami warstwy zastanej:
-**24 637 kart**, z czego 7 173 powstało ze złożenia obu źródeł, 2 297 pochodzi
-wyłącznie z drzewa katalogowego, a 15 167 wyłącznie z bazy zastanej. Rodzaje bazy
+**<!--liczba:karty-->23 913<!--/liczba--> kart**, z czego
+<!--liczba:zlozone-->22 324<!--/liczba--> powstało ze złożenia obu źródeł,
+a <!--liczba:z-drzewa-->1 589<!--/liczba--> pochodzi wyłącznie z drzewa
+katalogowego. Rodzaje bazy
 zastanej bez gałęzi w drzewie (kancelarie notarialne, USC, ośrodki pomocy
 społecznej, jednostki Policji i dalsze) tworzą grupę „Instytucje spoza drzewa
 katalogowego”. Przyporządkowanie prowadzi `kod/scalanie/mapa_rodzajow.json`.
