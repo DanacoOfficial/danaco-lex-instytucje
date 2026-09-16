@@ -28,6 +28,7 @@ STRONA = """<!doctype html>
   </form>
   <p id="metryka"></p>
 </header>
+<footer id="stopka"></footer>
 <main>
   <nav id="drzewo" aria-label="katalog"></nav>
   <section id="tresc"></section>
@@ -47,7 +48,10 @@ form { display:flex; gap:8px; max-width:720px; }
 input[type=search] { flex:1; padding:8px 10px; border:1px solid var(--ramka); border-radius:4px; background:var(--tlo); color:var(--tekst); }
 button { padding:8px 16px; border:0; border-radius:4px; background:var(--akcent); color:#fff; cursor:pointer; }
 #metryka { margin:8px 0 0; font-size:13px; opacity:.75; }
-main { display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
+#stopka { order:2; padding:14px 24px; border-top:1px solid var(--ramka); font-size:13px; opacity:.7; }
+#stopka a { color:var(--akcent); }
+body { display:flex; flex-direction:column; min-height:100vh; }
+main { flex:1; display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
 #drzewo { flex:0 0 340px; font-size:14px; }
 #drzewo ul { list-style:none; margin:0; padding-left:14px; }
 #drzewo > ul { padding-left:0; }
@@ -120,6 +124,12 @@ async function wczytaj() {
       indeks.get(k).push(w[0]);
     });
   });
+  const stopka = document.getElementById('stopka');
+  if (stopka) {
+    stopka.innerHTML = (stan.prawa || '© Danaco Holding Group') + ' · ' +
+      (stan.wydawca || 'Danaco LEX') + ' · <a href="https://' +
+      (stan.witryna || 'danaco-lex.pl') + '">' + (stan.witryna || 'danaco-lex.pl') + '</a>';
+  }
   document.getElementById('metryka').textContent =
     stan.instytucje + ' instytucji w ' + stan.rodzaje + ' rodzajach, ' + stan.komorki +
     ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych; stan na ' + stan.pobrano;
@@ -558,6 +568,10 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         ) as plik:
             json.dump(karty, plik, ensure_ascii=False)
 
+    try:
+        znak = dict(baza.execute("SELECT klucz, wartosc FROM metryka").fetchall())
+    except sqlite3.DatabaseError:
+        znak = {}
     metryka = {
         "instytucje": baza.execute("SELECT COUNT(*) FROM karty").fetchone()[0],
         "komorki": baza.execute("SELECT COUNT(*) FROM komorki").fetchone()[0],
@@ -565,6 +579,9 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         "rodzaje": len(katalog),
         "grupy": baza.execute("SELECT COUNT(DISTINCT grupa) FROM karty").fetchone()[0],
         "pobrano": pobrano,
+        "wydawca": znak.get("wydawca", "Danaco LEX"),
+        "prawa": znak.get("prawa", "© Danaco Holding Group"),
+        "witryna": znak.get("witryna", "danaco-lex.pl"),
     }
     with open(os.path.join(katalog_wyjscia, "dane", "metryka.json"), "w", encoding="utf-8") as plik:
         json.dump(metryka, plik, ensure_ascii=False)

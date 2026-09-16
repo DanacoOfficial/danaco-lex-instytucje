@@ -27,7 +27,7 @@ SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo
 GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
 WARSTWA_SCALONA = (
     "katalog", "karty", "komorki", "osoby", "wlasciwosc", "rachunki", "powiazania",
-    "skroty", "slowa", "slowa_pelne", "karty_szukaj",
+    "metryka", "skroty", "slowa", "slowa_pelne", "karty_szukaj",
 )
 
 FUNKCJE_KIERUJACE = (
@@ -93,6 +93,9 @@ CREATE TABLE rachunki (
 CREATE TABLE powiazania (
     instytucja_id INTEGER, cel_id INTEGER, rola TEXT, cel_nazwa TEXT
 );
+CREATE TABLE metryka (
+    klucz TEXT PRIMARY KEY, wartosc TEXT
+) WITHOUT ROWID;
 CREATE TABLE skroty (
     skrot TEXT NOT NULL, rozwiniecie TEXT NOT NULL, uwaga TEXT,
     PRIMARY KEY (skrot, rozwiniecie)
@@ -1169,6 +1172,27 @@ def zindeksuj(baza):
     return len(wagi_slow)
 
 
+WYDAWCA = (
+    ("wydawca", "Danaco LEX"),
+    ("prawa", "© Danaco Holding Group"),
+    ("witryna", "danaco-lex.pl"),
+    ("produkt", "Danaco LEX — repozytorium instytucji"),
+)
+
+
+def zasil_metryke(baza, dzien=""):
+    """Znak wydawcy jako metryka bazy, nie jako treść kart.
+
+    Wolters Kluwer trzymał swoją notę w treści każdej karty i przez to wpadła mu
+    do indeksu — zapytanie o nazwę wydawcy zwracało wszystkie instytucje. Nasz
+    znak wychodzi w odpowiedziach usługi i w stopce podglądu, a warstwa
+    indeksowa pozostaje czysta.
+    """
+    baza.executemany("INSERT OR REPLACE INTO metryka VALUES (?,?)", WYDAWCA)
+    if dzien:
+        baza.execute("INSERT OR REPLACE INTO metryka VALUES ('stan_na', ?)", (dzien,))
+
+
 def zasil_skroty(baza):
     """Przenosi wykaz skrótów z silnika do bazy, żeby nie było dwóch prawd."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
@@ -1208,6 +1232,7 @@ def main():
     )
     wpisow = zindeksuj(baza)
     zasil_skroty(baza)
+    zasil_metryke(baza, os.path.basename(argumenty.zrodla).split("-lex")[0])
     baza.commit()
     baza.execute("VACUUM")
     baza.close()

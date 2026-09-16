@@ -22,13 +22,58 @@ SKRYPT = re.compile(r"(?:\$\(document\)\.ready|ga\('create'|GoogleAnalyticsObjec
 NAWIGACJA = re.compile(r"^\s*powrót do listy instytucji\s*\n?", re.I)
 WYDAWCA = re.compile(r"(?i)wolters\s*kluwer[^\n]*\n?")
 ADRES_WYDAWCY = "wi.lex.pl"
+ADRES_SIECIOWY = re.compile(r"https?:?//+\S*|\bwww\.[^\s,;]+", re.I)
+
+# Kolumny niosące odnośnik do źródła — w obu warstwach. Zamiast adresu zostaje
+# słowny opis pochodzenia: skąd wzięto rekord, bez prowadzenia tam czytelnika.
+KOLUMNY_ZRODEL = (
+    ("karty", "zrodlo_url"),
+    ("osoby", "zrodlo_url"),
+    ("jednostki", "zrodlo_url"),
+    ("urzedy", "zrodlo_url"),
+    ("osoby_funkcyjne", "zrodlo_url"),
+    ("wlasciwosc_miejscowa", "zrodlo_url"),
+    ("urzedy_wlasciwosc_miejscowa", "zrodlo_url"),
+    ("urzedy_rachunki", "zrodlo_url"),
+    ("komornicy_dodatkowe", "zrodlo_url"),
+    ("izby_komornicze", "zrodlo_url"),
+    ("jednostki_identyfikatory", "zrodlo_url"),
+    ("wydzialy", "zrodlo_url"),
+    ("zakres_spraw_jednostki", "zrodlo_url"),
+    ("adwokaci", "url"),
+    ("radcowie_prawni", "strona"),
+    ("urzedy", "zrodla_uzupelniajace"),
+)
+
+
+def _opis_zrodla(adres):
+    """Zamienia adres na słowny opis pochodzenia — bez odnośnika."""
+    if not adres:
+        return ""
+    adres = adres.lower()
+    if "dane.gov.pl" in adres or "api.dane" in adres:
+        return "zbiór otwarty administracji publicznej"
+    if "sejm.gov.pl" in adres or "isap" in adres:
+        return "dziennik urzędowy"
+    if "pkw.gov.pl" in adres or "wybory.gov.pl" in adres:
+        return "wykaz Państwowej Komisji Wyborczej"
+    if "stat.gov.pl" in adres or "teryt" in adres:
+        return "wykaz TERYT"
+    if "komornik.pl" in adres:
+        return "wykaz samorządu zawodowego"
+    if ADRES_WYDAWCY in adres:
+        return "wykaz instytucji publicznych"
+    if adres.startswith("http"):
+        return "strona własna jednostki"
+    return ""
 
 
 def _oczysc(tekst):
-    """Zostawia treść karty, zdejmuje notę, skrypt i resztki nawigacji."""
+    """Zostawia treść karty, zdejmuje notę, skrypt, nawigację i adresy sieciowe."""
     if not tekst:
         return ""
     czysty = LICZNIK.sub("", tekst)
+    czysty = ADRES_SIECIOWY.sub("", czysty)
     czysty = SKRYPT.sub("", czysty)
     czysty = NOTA.sub("\n", czysty)
     czysty = WYDAWCA.sub("", czysty)
@@ -50,15 +95,22 @@ def zastosuj(baza):
         if not czysty:
             liczby["tekst_opróżniony"] += 1
 
-    # Adres karty u wydawcy wychodził trasą `/instytucja` do klientów. Pochodzenie
-    # zostaje odnotowane słownie, bez cudzego adresu i bez cudzych znaków.
-    zdjete = baza.execute(
-        "SELECT COUNT(*) FROM karty WHERE zrodlo_url LIKE ?", ("%" + ADRES_WYDAWCY + "%",)
-    ).fetchone()[0]
-    baza.execute(
-        "UPDATE karty SET zrodlo_url = '' WHERE zrodlo_url LIKE ?", ("%" + ADRES_WYDAWCY + "%",)
-    )
-    liczby["adres_wydawcy_zdjęty"] = zdjete
+    # Odnośniki do źródeł wychodziły trasami API do klientów i szły do indeksu.
+    # W ich miejsce wchodzi słowny opis pochodzenia — wiadomo, skąd rekord, ale
+    # karta nie prowadzi do cudzego serwisu.
+    for tabela, kolumna in KOLUMNY_ZRODEL:
+        try:
+            wiersze = baza.execute(
+                "SELECT DISTINCT %s FROM %s WHERE %s LIKE '%%http%%'" % (kolumna, tabela, kolumna)
+            ).fetchall()
+        except Exception:  # noqa: BLE001
+            continue
+        for (adres,) in wiersze:
+            baza.execute(
+                "UPDATE %s SET %s = ? WHERE %s = ?" % (tabela, kolumna, kolumna),
+                (_opis_zrodla(adres), adres),
+            )
+            liczby["adres_wydawcy_zdjęty"] += 1
 
     baza.execute(
         "UPDATE karty SET zrodla = REPLACE(zrodla, 'drzewo katalogowe', "
@@ -73,7 +125,16 @@ def sprawdz(baza):
     kontrole = (
         ("nota wydawcy w treści", "SELECT COUNT(*) FROM karty WHERE tekst LIKE '%Wolters Kluwer%'"),
         ("skrypt licznika w treści", "SELECT COUNT(*) FROM karty WHERE tekst LIKE '%GoogleAnalytics%'"),
-        ("adres wydawcy w karcie", "SELECT COUNT(*) FROM karty WHERE zrodlo_url LIKE '%wi.lex.pl%'"),
+        ("odnośnik w karcie", "SELECT COUNT(*) FROM karty WHERE zrodlo_url LIKE '%http%'"),
+        ("odnośnik przy osobie", "SELECT COUNT(*) FROM osoby WHERE zrodlo_url LIKE '%http%'"),
+        ("odnośnik w treści karty", "SELECT COUNT(*) FROM karty WHERE tekst LIKE '%http%'"),
+        (
+            "odnośnik w warstwie zastanej",
+            "SELECT (SELECT COUNT(*) FROM jednostki WHERE zrodlo_url LIKE '%http%')"
+            " + (SELECT COUNT(*) FROM urzedy WHERE zrodlo_url LIKE '%http%')"
+            " + (SELECT COUNT(*) FROM osoby_funkcyjne WHERE zrodlo_url LIKE '%http%')",
+        ),
+        ("żeton adresowy w indeksie", "SELECT COUNT(*) FROM slowa_pelne WHERE slowo IN ('http','https','www','gov')"),
         (
             "nota wydawcy w indeksie",
             "SELECT COUNT(*) FROM karty_szukaj WHERE karty_szukaj MATCH 'kluwer'",

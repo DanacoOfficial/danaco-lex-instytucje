@@ -66,6 +66,7 @@ _dziennik = logging.getLogger("danaco-szukaj-api")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 _baza = None
+_WYDAWCA = None
 _zamek = threading.Lock()
 _przepustka = threading.BoundedSemaphore(max(1, RUCH_JEDNOCZESNY))
 _pamiec = {}
@@ -127,7 +128,24 @@ class Obsluga(BaseHTTPRequestHandler):
     def log_message(self, wzor, *argumenty):
         _dziennik.info("%s %s", self.address_string(), wzor % argumenty)
 
+    def _wydawca(self):
+        """Znak wydawcy z metryki bazy — dokładany do każdej odpowiedzi.
+
+        Nota wydawcy nie ma prawa siedzieć w treści kart: stamtąd trafia do
+        indeksu i zapytanie o nazwę wydawcy zwraca wszystkie instytucje. Tutaj
+        jest widoczna dla klienta, a warstwa indeksowa pozostaje czysta.
+        """
+        global _WYDAWCA
+        if _WYDAWCA is None:
+            try:
+                _WYDAWCA = dict(baza().execute("SELECT klucz, wartosc FROM metryka").fetchall())
+            except Exception:  # noqa: BLE001
+                _WYDAWCA = {}
+        return _WYDAWCA
+
     def odpowiedz(self, kod, tresc, trwala=False):
+        if isinstance(tresc, dict) and "wydawca" not in tresc:
+            tresc = {**tresc, "wydawca": self._wydawca()}
         dane = json.dumps(tresc, ensure_ascii=False).encode("utf-8")
         znacznik = '"%s"' % hashlib.blake2b(dane, digest_size=16).hexdigest()
         if self.headers.get("If-None-Match") == znacznik:
