@@ -79,7 +79,7 @@ def test_miasto_dzielone_miedzy_sady_jest_oznaczone(baza_wlasciwa):
         assert wlasciwosc.UWAGA_PODZIAL in sad["uwagi"]
 
 
-def test_powiazanie_dokłada_organ_bez_wlasciwosci_wprost(baza_wlasciwa):
+def test_powiazanie_doklada_organ_bez_wlasciwosci_wprost(baza_wlasciwa):
     """Urząd skarbowy dochodzi też rolą przy karcie gminy, ale wpis o właściwości wygrywa."""
     wynik = wlasciwosc.wlasciwe(polacz(baza_wlasciwa), TERYT_BOLESLAWIEC)
     urzad = wynik["organy"]["Urzędy skarbowe"][0]

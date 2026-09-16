@@ -221,10 +221,24 @@ def zarzady_drog_wojewodzkich(katalog):
     return rekordy
 
 
+NAZWA_KOMORKI = re.compile(r"^(?:Wydzia[łl]|Referat|Biuro|Oddzia[łl])\s+\S")
+
+
+def nazwa_komorki_wiarygodna(nazwa):
+    """Sonda czyta tekst strony, więc bywa, że złapie zdanie, a nie nazwę komórki."""
+    nazwa = re.sub(r"\s+", " ", nazwa).strip()
+    if not NAZWA_KOMORKI.match(nazwa) or len(nazwa.split(" ")) > 7:
+        return ""
+    if re.search(r"\b(wykonuje|zajmuje|realizuje|prowadzi|odpowiada)\b", nazwa, re.IGNORECASE):
+        return ""
+    return nazwa
+
+
 def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
     """Karty z Katalogu, komórki z sondy po stronach powiatów bez własnej jednostki."""
     rekordy = []
     obsluzone = set()
+    nazwy_jednostek = set()
     for wiersz in katalog:
         if wiersz["Typ podmiotu"] != "zarządy dróg":
             continue
@@ -237,6 +251,7 @@ def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
         rekord["jednostka_nadrzedna"] = mapa_starostw.get(klucz_powiatu, "")
         rekord["obszar"] = f"drogi powiatowe — powiat {rekord['powiat']}"
         obsluzone.add(klucz_powiatu)
+        nazwy_jednostek.add(klucz(rekord["nazwa"]))
         rekordy.append(rekord)
 
     for wynik in sonda:
@@ -244,7 +259,7 @@ def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
         if klucz_powiatu in obsluzone:
             continue
         starostwo = mapa_starostw.get(klucz_powiatu, "")
-        if wynik["jednostka"]:
+        if wynik["jednostka"] and klucz(wynik["jednostka"][0]) not in nazwy_jednostek:
             rekord = pusty_rekord()
             rekord.update(
                 nazwa=wynik["jednostka"][0].strip(),
@@ -256,11 +271,16 @@ def zarzady_drog_powiatowych(katalog, mapa_starostw, sonda):
                 zrodlo="strona podmiotowa powiatu — wykaz jednostek organizacyjnych",
             )
             rekordy.append(rekord)
+            nazwy_jednostek.add(klucz(rekord["nazwa"]))
             obsluzone.add(klucz_powiatu)
-        elif wynik["komorka"] and starostwo:
+            continue
+        nazwa_komorki = next(
+            (n for n in (nazwa_komorki_wiarygodna(k) for k in wynik["komorka"]) if n), ""
+        )
+        if nazwa_komorki and starostwo:
             rekord = pusty_rekord()
             rekord.update(
-                nazwa=re.sub(r"\s+", " ", wynik["komorka"][0]).strip(),
+                nazwa=nazwa_komorki,
                 rodzaj=RODZAJ_ZDP,
                 wojewodztwo=wynik["woj"].lower(),
                 powiat=wynik["powiat"],

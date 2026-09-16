@@ -76,7 +76,8 @@ _pamiec = {}
 
 FILTRY_SZUKANIA = ("tree", "grupa", "podgrupa", "rodzaj", "wojewodztwo", "powiat", "miejscowosc")
 PARAMETRY = {
-    "/szukaj": {"q", "limit", "offset"} | set(FILTRY_SZUKANIA),
+    "/szukaj": {"q", "limit", "offset", "szer", "dl", "porzadek"} | set(FILTRY_SZUKANIA),
+    "/najblizej": {"szer", "dl", "teryt", "rodzaj", "ile"},
     "/podpowiedz": {"q", "limit"},
     "/instytucja": {"id"},
     "/wlasciwe": {"teryt", "gmina", "kod"},

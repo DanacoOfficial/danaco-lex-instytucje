@@ -60,6 +60,40 @@ def juz_jest(baza, rekord, bez_znakow):
     return wiersz[0] if wiersz else None
 
 
+# Zbiory z rejestrów przychodzą w zapisie źródła, a baza ma jeden zapis własny:
+# ulica bez przedrostka „ul." (22 412 z 22 423 kart), telefon w postaci
+# międzynarodowej (21 898 kart). Gdyby nowe karty weszły w zapisie źródłowym,
+# wykaz wyglądałby jak sklejony z dwóch baz — i tak samo zachowywałby się przy
+# wyszukiwaniu po ulicy.
+PRZEDROSTKI_ULICY = ("ul.", "ul ", "al.", "al ", "pl.", "os.", "ulica ")
+
+
+def ulica_bez_przedrostka(wartosc):
+    tekst = (wartosc or "").strip()
+    for przedrostek in PRZEDROSTKI_ULICY:
+        if tekst.lower().startswith(przedrostek):
+            # „al." i „pl." zostają: to część nazwy własnej („Aleja Solidarności",
+            # „Plac Krasińskich"), a nie oznaczenie rodzaju drogi jak „ul.".
+            if przedrostek.startswith("ul"):
+                return tekst[len(przedrostek):].strip()
+    return tekst
+
+
+def uporzadkuj(rekord, kanoniczny_telefon=None):
+    """Sprowadza rekord ze zbioru zewnętrznego do zapisu przyjętego w bazie."""
+    rekord = dict(rekord)
+    rekord["ulica"] = ulica_bez_przedrostka(rekord.get("ulica"))
+    if kanoniczny_telefon:
+        for pole in ("telefon", "faks"):
+            wartosc = (rekord.get(pole) or "").strip()
+            if wartosc:
+                rekord[pole] = kanoniczny_telefon(wartosc) or wartosc
+    for pole, wartosc in list(rekord.items()):
+        if isinstance(wartosc, str):
+            rekord[pole] = " ".join(wartosc.split())
+    return rekord
+
+
 def zapewnij_galaz(baza, tree, grupa, podgrupa, rodzaj):
     """Dokłada gałąź katalogu, jeżeli jeszcze jej nie ma."""
     baza.execute(

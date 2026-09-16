@@ -90,7 +90,7 @@ NUMER_NA_KONCU = re.compile(
 # Zapis odwrócony: „Piłsudskiego Józefa, aleja 66". Rodzaj ulicy stoi po
 # przecinku, a numer domu za nim — bez tej reguły przecinek ucinałby numer.
 ODWROCONY = re.compile(
-    r"^(?P<nazwa>[^,]+),\s*(?:ul|ulica|al|aleja|aleje|pl|plac|os|osiedle|rondo)\.?"
+    r"^(?P<nazwa>[^,]+),\s*(?:ulica|aleja|aleje|osiedle|plac|rondo|ul|al|os|pl)\.?(?=\s|$)"
     r"\s*(?P<reszta>.*)$",
     re.IGNORECASE,
 )
