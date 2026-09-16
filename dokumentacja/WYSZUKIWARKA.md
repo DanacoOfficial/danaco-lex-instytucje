@@ -59,7 +59,7 @@ więzienna”, „Urzędy Pracy”) zachowują pośredni szczebel drzewa.
 |---|---|
 | tożsamość | nazwa, nazwa skrócona, rodzaj katalogowy, grupa, podgrupa, rodzaj i szczebel warstwy zastanej |
 | adres i łączność | ulica, kod pocztowy, miejscowość, telefon, faks, poczta elektroniczna, strony, ePUAP |
-| identyfikatory | NIP, REGON, KRS, TERYT siedziby |
+| identyfikatory | NIP, REGON, TERYT siedziby |
 | położenie | województwo, powiat, gmina |
 | pieniądze | rachunek bieżący i rachunki szczegółowe (1 977 rachunków urzędów skarbowych) |
 | ludzie | osoby funkcyjne, z wyróżnieniem kierującego jednostką — prokuratora rejonowego, naczelnika, starosty, dziekana rady |

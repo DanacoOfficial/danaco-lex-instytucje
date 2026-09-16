@@ -69,7 +69,7 @@ CREATE TABLE karty (
     ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT, miejscowosc_norm TEXT,
     wojewodztwo TEXT, powiat TEXT, gmina TEXT, teryt_siedziby TEXT,
     telefon TEXT, faks TEXT, email TEXT, www TEXT, epuap TEXT,
-    edoreczenia TEXT, nip TEXT, regon TEXT, krs TEXT, rachunki TEXT, uwagi TEXT,
+    edoreczenia TEXT, nip TEXT, regon TEXT, rachunki TEXT, uwagi TEXT,
     jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,
     zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT
 );
@@ -480,7 +480,7 @@ def zapisz_karty(baza, karty_scalone, mapa):
     identyfikatory = {
         w[0]: w[1:]
         for w in baza.execute(
-            "SELECT jednostka_id, teryt_siedziby, krs, COALESCE(ade,'') FROM jednostki_identyfikatory"
+            "SELECT jednostka_id, teryt_siedziby, COALESCE(ade,'') FROM jednostki_identyfikatory"
         )
     }
     ade_urzedow = {
@@ -507,7 +507,6 @@ def zapisz_karty(baza, karty_scalone, mapa):
             karta["grupa"], karta["podgrupa"], karta["rodzaj"] = wiersz
 
         teryt = ""
-        krs = ""
         ade = ""
         if zastany:
             klucze_zastanych[(zastany["tabela"], zastany["id"])] = numer
@@ -516,8 +515,7 @@ def zapisz_karty(baza, karty_scalone, mapa):
                 dodatkowe = identyfikatory.get(zastany["id"])
                 if dodatkowe:
                     teryt = teryt or (dodatkowe[0] or "")
-                    krs = dodatkowe[1] or ""
-                    ade = dodatkowe[2] or ""
+                    ade = dodatkowe[1] or ""
             elif zastany["tabela"] == "urzedy":
                 ade = ade_urzedow.get(zastany["id"], "")
         skrytki, doreczenia = rozbierz_skrzynki(
@@ -561,7 +559,6 @@ def zapisz_karty(baza, karty_scalone, mapa):
                 doreczenia,
                 (zastany or {}).get("nip", ""),
                 (zastany or {}).get("regon", ""),
-                krs,
                 karta["rachunki"],
                 karta["uwagi"],
                 None,

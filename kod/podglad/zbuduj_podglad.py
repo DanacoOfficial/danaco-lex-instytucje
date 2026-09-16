@@ -350,7 +350,6 @@ async function pokazKarte(id) {
   html += wiersz('e-Doręczenia', k.edoreczenia);
   html += wiersz('NIP', k.nip);
   html += wiersz('REGON', k.regon);
-  html += wiersz('KRS', k.krs);
   html += wiersz('TERYT', k.teryt_siedziby);
   html += wiersz('obszar', [k.wojewodztwo, k.powiat, k.gmina].filter(Boolean).join(', '));
   if (k.jednostka_nadrzedna)

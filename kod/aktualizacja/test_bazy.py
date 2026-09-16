@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import hashlib
 import subprocess
 import sys
 import time
@@ -330,6 +331,23 @@ def rozjazd_licznikow(polaczenie) -> int:
         return 0
 
 
+def odcisk_schematu(polaczenie: sqlite3.Connection) -> str:
+    """Znamię układu tabel i kolumn — zmiana schematu też jest zmianą.
+
+    Liczby wierszy milczą, gdy zmieni się sam układ kolumn: zdjęcie kolumny
+    `krs` z 23 913 kart czytało się jako bieg pusty, więc wejście na produkcję
+    odmawiało podmiany i poprawka nie miała jak wejść.
+    """
+    czesci = []
+    for (nazwa,) in polaczenie.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        " ORDER BY name"
+    ):
+        kolumny = ",".join(w[1] for w in polaczenie.execute(f"PRAGMA table_info({nazwa})"))
+        czesci.append(f"{nazwa}({kolumny})")
+    return hashlib.sha256("|".join(czesci).encode("utf-8")).hexdigest()[:16]
+
+
 def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None) -> tuple[list[str], dict, bool]:
     """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
     zarzuty, liczby = [], {}
@@ -355,6 +373,11 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
     liczniki_b = odcisk_katalogu(biezaca) if biezaca is not None else None
     liczby["katalog_liczniki"] = {"kandydat": liczniki_k, "biezaca": liczniki_b}
     if liczniki_b is not None and liczniki_k != liczniki_b:
+        bez_zmian = False
+    schemat_k = odcisk_schematu(kandydat)
+    schemat_b = odcisk_schematu(biezaca) if biezaca is not None else None
+    liczby["odcisk_schematu"] = {"kandydat": schemat_k, "biezaca": schemat_b}
+    if schemat_b is not None and schemat_k != schemat_b:
         bez_zmian = False
     fts_k = odcisk_pelnotekstowy(kandydat)
     fts_b = odcisk_pelnotekstowy(biezaca) if biezaca is not None else None
