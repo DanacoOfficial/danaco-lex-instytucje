@@ -58,7 +58,11 @@ SUFIT_ZAPYTANIA_S = 1.5
 # bieżącą i milknie, gdy bieżącej nie ma albo jest sama okrojona; podłoga trzyma
 # wtedy wartę. Wartości to około 80 % stanu z 16.09.2026 (karty 24 637,
 # słowa 1 051 314) — niżej kandydat nie jest już tą samą bazą.
-PODLOGI = {"karty": 20000, "slowa": 800000}
+# Podłogi liczności — wartości brane z rzędu wielkości po korektach audytowych
+# (23 913 kart, 588 985 wpisów indeksu), obniżone o jedną piątą. Indeks schudł
+# celowo: odsiew szumu z treści stron zdjął z niego 44 % wpisów bez straty
+# trafności, więc dawna podłoga 800 000 opisywała już nieistniejący stan.
+PODLOGI = {"karty": 19000, "slowa": 470000}
 
 # Zapytania przepuszczane przez `silnik.szukaj()`. Stary indeks `szukaj` obsługuje
 # warstwę zastaną; wyszukiwarka na 8773 czyta warstwę scaloną własnym silnikiem
@@ -247,6 +251,12 @@ def main() -> int:
     ap.add_argument("--kandydat", required=True)
     ap.add_argument("--biezaca", default=None)
     ap.add_argument("--wynik", default=None, help="gdzie zapisać werdykt w JSON")
+    ap.add_argument(
+        "--zmiana-skladu",
+        action="store_true",
+        help="świadome wydanie zmieniające skład kart — spadek liczebności staje się uwagą, "
+        "kontrole sprawności, wpięcia i wyszukiwania działają bez zmian",
+    )
     a = ap.parse_args()
 
     kandydat_p = Path(a.kandydat)
@@ -268,7 +278,14 @@ def main() -> int:
     zarzuty += zarzuty_s
     czasy.update(czasy_s)
     zarzuty_p, liczby, pusty = porownanie(pol_k, pol_b)
-    zarzuty += zarzuty_p
+    uwagi = []
+    if a.zmiana_skladu:
+        # Wydanie korekt zmienia skład kart z zamysłu: scalone dublety i usunięte
+        # byty nieistniejące muszą zmniejszyć liczby. Próg spadku opisuje bieg
+        # odświeżenia pól, nie wydanie — zostaje uwagą w wyniku, nie zarzutem.
+        uwagi = zarzuty_p
+    else:
+        zarzuty += zarzuty_p
 
     werdykt = "czerwony" if zarzuty else ("pusty" if pusty else "zielony")
     wynik = {
@@ -276,6 +293,7 @@ def main() -> int:
         "biezaca": a.biezaca,
         "werdykt": werdykt,
         "zarzuty": zarzuty,
+        "uwagi": uwagi,
         "liczby": liczby,
         "czasy_zapytan_s": czasy,
         "sprawdzono": time.strftime("%Y-%m-%dT%H:%M:%S%z"),

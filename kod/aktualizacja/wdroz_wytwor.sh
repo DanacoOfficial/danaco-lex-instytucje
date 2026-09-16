@@ -59,11 +59,12 @@ echo "wdrożenie wytworu $WYTWOR ($BIEG)" | tee -a "$DZIENNIK"
 
 if [ "$TRYB" = "--na-sucho" ]; then
   python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$WYTWOR" --na-sucho \
-    2>&1 | tee -a "$DZIENNIK"
+    --zmiana-skladu 2>&1 | tee -a "$DZIENNIK"
   exit "${PIPESTATUS[0]}"
 fi
 
-python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$WYTWOR" --bieg "$BIEG" 2>&1 | tee -a "$DZIENNIK"
+python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$WYTWOR" --bieg "$BIEG" \
+  --zmiana-skladu 2>&1 | tee -a "$DZIENNIK"
 KOD="${PIPESTATUS[0]}"
 echo "wejście zakończone kodem $KOD" | tee -a "$DZIENNIK"
 

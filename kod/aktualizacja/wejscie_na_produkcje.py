@@ -166,11 +166,12 @@ def policz_zmiany_pol(sciezka: str | None) -> int:
         return sum(1 for wiersz in plik if wiersz.strip())
 
 
-def uruchom_test(kandydat: Path, wynik: Path) -> tuple[str, dict]:
-    proces = subprocess.run(
-        [sys.executable, str(TEST), "--kandydat", str(kandydat),
-         "--biezaca", str(BIEZACA), "--wynik", str(wynik)],
-        capture_output=True, text=True, check=False)
+def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False) -> tuple[str, dict]:
+    polecenie = [sys.executable, str(TEST), "--kandydat", str(kandydat),
+                 "--biezaca", str(BIEZACA), "--wynik", str(wynik)]
+    if zmiana_skladu:
+        polecenie.append("--zmiana-skladu")
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
     try:
         dane = json.loads(proces.stdout)
     except ValueError:
@@ -227,6 +228,8 @@ def odtworz_z_kopii() -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--kandydat", required=True)
+    ap.add_argument("--zmiana-skladu", action="store_true",
+                    help="świadome wydanie zmieniające skład kart — przekazywane bramce")
     ap.add_argument("--na-sucho", action="store_true",
                     help="przeprowadź test w przedsionku, nie dotykaj produkcji")
     ap.add_argument("--bieg", default=None,
@@ -248,7 +251,7 @@ def main() -> int:
     shutil.copy2(kandydat_zrodlowy, w_przedsionku)
 
     # 2. Test
-    werdykt, wynik = uruchom_test(w_przedsionku, PRZEDSIONEK / "WYNIK-TESTU.json")
+    werdykt, wynik = uruchom_test(w_przedsionku, PRZEDSIONEK / "WYNIK-TESTU.json", a.zmiana_skladu)
     wpis = {"bieg": bieg, "kandydat": str(kandydat_zrodlowy), "werdykt": werdykt,
             "zarzuty": wynik.get("zarzuty", []), "czas": teraz()}
     print(f"test: {werdykt}" + (f" — {'; '.join(wynik.get('zarzuty', []))}" if wynik.get("zarzuty") else ""))
@@ -280,7 +283,7 @@ def main() -> int:
     kody = podmien(w_przedsionku)
 
     # 6. Potwierdzenie na bazie już serwowanej
-    werdykt_po, wynik_po = uruchom_test(BIEZACA, PRZEDSIONEK / "WYNIK-POTWIERDZENIA.json")
+    werdykt_po, wynik_po = uruchom_test(BIEZACA, PRZEDSIONEK / "WYNIK-POTWIERDZENIA.json", a.zmiana_skladu)
     zywa = usluga_zywa()
     zdrowie = odpytaj_zdrowie()
     # Usługa za żetonem odpowiada „ok (http 401)" — liczy się przedrostek, nie treść.
