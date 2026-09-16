@@ -12,6 +12,7 @@ mapy `mapa_rodzajow.json`.
 """
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -74,7 +75,7 @@ CREATE TABLE karty (
 );
 CREATE TABLE komorki (
     id INTEGER PRIMARY KEY, instytucja_id INTEGER, numer TEXT, nazwa TEXT, nazwa_norm TEXT,
-    rodzaj_spraw TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT,
+    rodzaj_spraw TEXT, rodzaj_spraw_nazwa TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT,
     telefon TEXT, faks TEXT, email TEXT, www TEXT, przewodniczacy TEXT,
     uwagi TEXT, jednostka_odwolawcza_id INTEGER, komorka_odwolawcza_id INTEGER, zrodla TEXT
 );
@@ -560,6 +561,51 @@ def zwiaz_nadrzedne(baza, karty_scalone, klucze_zastanych):
     return zwiazane
 
 
+NAZWY_SPRAW = {
+    "cywilny": "cywilne",
+    "karny": "karne",
+    "rodzinny": "rodzinne i nieletnich",
+    "pracy": "z zakresu prawa pracy",
+    "ubezpieczen": "z ubezpieczeń społecznych",
+    "pracy_ubezpieczen": "z zakresu prawa pracy i ubezpieczeń społecznych",
+    "gospodarczy": "gospodarcze",
+    "ksiag_wieczystych": "ksiąg wieczystych",
+    "wykonawczy": "wykonawcze",
+    "penitencjarny": "penitencjarne",
+    "upadlosciowy": "upadłościowe i restrukturyzacyjne",
+    "krs": "gospodarcze — Krajowy Rejestr Sądowy",
+    "rejestr_zastawow": "rejestru zastawów",
+    "odwolawczy_cywilny": "cywilne odwoławcze",
+    "odwolawczy_karny": "karne odwoławcze",
+    "wizytacyjny": "wizytacyjne",
+    "wlasnosci_intelektualnej": "własności intelektualnej",
+    "sluzba_pracownicza": "administracyjne",
+    "inny": "pozostałe",
+    "sadowoadministracyjny": "sądowoadministracyjne",
+    "sadowoadm_finansowy": "sądowoadministracyjne — finansowe",
+    "sadowoadm_ogolny": "sądowoadministracyjne — ogólnoadministracyjne",
+    "sadowoadm_gospodarczy": "sądowoadministracyjne — gospodarcze",
+    "informacji_sadowej": "informacji sądowej",
+    "kontroli_nadzwyczajnej": "kontroli nadzwyczajnej i spraw publicznych",
+    "odpowiedzialnosci_zawodowej": "odpowiedzialności zawodowej",
+    "postepowanie_przygotowawcze": "postępowania przygotowawcze",
+    "przestepczosc_gospodarcza": "przestępczość gospodarcza",
+    "przestepczosc_finansowo_skarbowa": "przestępczość finansowo-skarbowa",
+    "cyberprzestepczosc": "cyberprzestępczość",
+    "przestepczosc_zorganizowana": "przestępczość zorganizowana i korupcja",
+    "wojskowy": "sprawy wojskowe",
+    "postepowanie_sadowe": "postępowania sądowe",
+    "organizacyjno_sadowy": "organizacyjno-sądowe",
+    "grodzki": "grodzkie",
+    "egzekucyjny": "egzekucyjne",
+}
+
+
+def nazwa_spraw(kod):
+    """Zamienia kod rodzaju spraw na nazwę do wyświetlenia."""
+    return NAZWY_SPRAW.get((kod or "").strip(), (kod or "").replace("_", " "))
+
+
 ODWOLAWCZE = {
     "cywilny": ("cywilny odwolawczy", "cywilny"),
     "rodzinny": ("cywilny odwolawczy", "rodzinny"),
@@ -643,7 +689,7 @@ def zloz_komorki(baza, karty_scalone, klucze_zastanych):
         for komorka in wedle_nazwy.values():
             numer_komorki += 1
             baza.execute(
-                "INSERT INTO komorki VALUES (%s)" % ",".join("?" * 18),
+                "INSERT INTO komorki VALUES (%s)" % ",".join("?" * 19),
                 (
                     numer_komorki,
                     karta["id"],
@@ -651,6 +697,7 @@ def zloz_komorki(baza, karty_scalone, klucze_zastanych):
                     komorka["nazwa"],
                     bez_znakow(komorka["nazwa"]),
                     komorka["rodzaj_spraw"],
+                    nazwa_spraw(komorka["rodzaj_spraw"]),
                     komorka["ulica"],
                     komorka["kod_pocztowy"],
                     komorka["miejscowosc"],
@@ -746,13 +793,60 @@ def przenies_osoby(baza, klucze_zastanych):
         DELETE FROM osoby WHERE id IN (
             SELECT id FROM (
                 SELECT id, ROW_NUMBER() OVER (
-                    PARTITION BY instytucja_id, imie, nazwisko, kieruje ORDER BY LENGTH(funkcja) DESC
+                    PARTITION BY instytucja_id, imie, nazwisko, kieruje
+                    ORDER BY (funkcja = LOWER(funkcja)) ASC, LENGTH(funkcja) DESC
                 ) AS lp FROM osoby WHERE kieruje = 1
             ) WHERE lp > 1
         )
         """
     )
     return numer
+
+
+def dolacz_kierownictwo(baza, katalog_zrodel):
+    """Dokłada prezesów, wiceprezesów i dyrektorów sądów odczytanych ze stron sądów."""
+    if not katalog_zrodel or not os.path.isdir(katalog_zrodel):
+        return 0
+    wedle_klucza = {}
+    for wiersz in baza.execute("SELECT id, nazwa, miejscowosc FROM karty WHERE rodzaj_zastany = 'sad' OR tree LIKE 'ws%' OR tree IN ('sn_4','nsa_6','sadyadmin_5')"):
+        wedle_klucza.setdefault(klucz_nazwy(wiersz[1]), wiersz[0])
+    numer = baza.execute("SELECT COALESCE(MAX(id),0) FROM osoby").fetchone()[0]
+    dolozonych = 0
+    for plik in sorted(glob.glob(os.path.join(katalog_zrodel, "*.jsonl"))):
+        with open(plik, encoding="utf-8") as strumien:
+            wiersze = strumien.readlines()
+        for wiersz in wiersze:
+            rekord = json.loads(wiersz)
+            cel = wedle_klucza.get(klucz_nazwy(rekord["nazwa"], ""))
+            if cel is None:
+                continue
+            for osoba in rekord.get("osoby") or []:
+                istnieje = baza.execute(
+                    "SELECT 1 FROM osoby WHERE instytucja_id = ? AND funkcja_norm = ?",
+                    (cel, bez_znakow(osoba["funkcja"])),
+                ).fetchone()
+                if istnieje:
+                    continue
+                numer += 1
+                dolozonych += 1
+                baza.execute(
+                    "INSERT INTO osoby VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        numer,
+                        cel,
+                        osoba["funkcja"],
+                        bez_znakow(osoba["funkcja"]),
+                        1 if osoba["funkcja"] == "Prezes Sądu" else 0,
+                        "",
+                        osoba["imie"],
+                        osoba["nazwisko"],
+                        "",
+                        "",
+                        "",
+                        osoba.get("zrodlo_url", ""),
+                    ),
+                )
+    return dolozonych
 
 
 def przenies_wlasciwosc(baza, klucze_zastanych):
@@ -877,6 +971,7 @@ def main():
     parser.add_argument("--katalogowa", required=True)
     parser.add_argument("--zastana", required=True)
     parser.add_argument("--baza", required=True)
+    parser.add_argument("--kierownictwo", default="")
     argumenty = parser.parse_args()
 
     for ogon in ("", "-wal", "-shm"):
@@ -893,6 +988,7 @@ def main():
     komorek = zloz_komorki(baza, karty_scalone, klucze_zastanych)
     odwolawczych = wskaz_odwolawcze(baza)
     osob = przenies_osoby(baza, klucze_zastanych)
+    kierownictwa = dolacz_kierownictwo(baza, argumenty.kierownictwo)
     obszarow = przenies_wlasciwosc(baza, klucze_zastanych)
     rachunkow = przenies_rachunki(baza, klucze_zastanych)
     baza.execute(
@@ -914,6 +1010,7 @@ def main():
                 "komorki": komorek,
                 "wydzialy_z_odwolawczym": odwolawczych,
                 "osoby": osob,
+                "kierownictwo_sadow": kierownictwa,
                 "obszary_wlasciwosci": obszarow,
                 "rachunki": rachunkow,
                 "jednostki_z_nadrzedna": zwiazane,

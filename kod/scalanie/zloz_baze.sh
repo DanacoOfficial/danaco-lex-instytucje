@@ -5,6 +5,7 @@ set -euo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ZRODLA="${1:?katalog źródeł, np. robocza/zrodla/2026-09-16-lex-drzewo}"
 ZASTANA="${2:-produkcja/biezaca/instytucje.db}"
+KIEROWNICTWO="${3:-robocza/zrodla/2026-09-16-kierownictwo}"
 DZIEN="$(basename "$ZRODLA" | cut -d- -f1-3)"
 
 cd "$KORZEN"
@@ -19,7 +20,8 @@ python3 kod/kontrola/porownaj_z_katalogiem.py --katalog wytwor/szukaj/instytucje
         --wykaz wytwor/szukaj/bez-odpowiednika.jsonl
 
 python3 kod/scalanie/scal_bazy.py --katalogowa wytwor/szukaj/instytucje-szukaj.db \
-        --zastana "$ZASTANA" --baza wytwor/scalona/instytucje.db
+        --zastana "$ZASTANA" --baza wytwor/scalona/instytucje.db \
+        --kierownictwo "$KIEROWNICTWO"
 python3 kod/kontrola/sprawdz_scalenie.py --scalona wytwor/scalona/instytucje.db \
         --zastana "$ZASTANA" --katalogowa wytwor/szukaj/instytucje-szukaj.db \
         --raport wytwor/scalona/KONTROLA-SCALENIA.md

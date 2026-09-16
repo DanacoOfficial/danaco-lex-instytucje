@@ -58,6 +58,7 @@ main { display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
 #tresc { flex:1; min-width:0; }
 .karta { border:1px solid var(--ramka); border-radius:6px; padding:16px; margin-bottom:12px; }
 .karta h2 { font-size:18px; margin:0 0 6px; }
+.karta h3 { font-size:14px; margin:16px 0 6px; font-weight:600; opacity:.8; }
 .karta .rodzaj { font-size:13px; opacity:.7; margin-bottom:8px; }
 .wykaz li { margin:4px 0; }
 .wykaz a { color:var(--akcent); }
@@ -226,9 +227,11 @@ function strona(adresy) {
     .map(a => '<a href="' + a + '" target="_blank" rel="noopener">' + a + '</a>').join('<br />');
 }
 
-function osoba(o) {
-  const tytul = o.tytul ? o.tytul + ' ' : '';
-  return o.funkcja + ' — ' + tytul + o.imie + ' ' + o.nazwisko;
+function nazwaOsoby(o) {
+  const zbedny = (o.tytul || '').toLowerCase();
+  const wFunkcji = zbedny && (o.funkcja || '').toLowerCase().includes(zbedny);
+  const tytul = o.tytul && !wFunkcji ? o.tytul + ' ' : '';
+  return tytul + [o.imie, o.nazwisko].filter(Boolean).join(' ');
 }
 
 function odnosnikKarty(id, tekst) {
@@ -256,8 +259,6 @@ async function pokazKarte(id) {
   html += wiersz('KRS', k.krs);
   html += wiersz('TERYT', k.teryt_siedziby);
   html += wiersz('obszar', [k.wojewodztwo, k.powiat, k.gmina].filter(Boolean).join(', '));
-  if (k.kierownictwo && k.kierownictwo.length)
-    html += wiersz('kieruje', k.kierownictwo.map(osoba).join('<br />'));
   if (k.jednostka_nadrzedna)
     html += wiersz('jednostka nadrzędna', odnosnikKarty(k.jednostka_nadrzedna.id,
       k.jednostka_nadrzedna.nazwa + ' (' + k.jednostka_nadrzedna.rodzaj + ')'));
@@ -269,11 +270,10 @@ async function pokazKarte(id) {
   if (k.uwagi) html += wiersz('uwagi', k.uwagi);
   html += '</table>';
 
-  const pozostali = (k.osoby || []).filter(o => !o.kieruje);
-  if (pozostali.length) {
-    html += '<details><summary>osoby funkcyjne (' + pozostali.length + ')</summary><table>';
-    pozostali.forEach(o => { html += wiersz(o.funkcja, [o.tytul, o.imie, o.nazwisko].filter(Boolean).join(' ')); });
-    html += '</table></details>';
+  if ((k.osoby || []).length) {
+    html += '<h3>osoby funkcyjne</h3><table>';
+    k.osoby.forEach(o => { html += wiersz(o.funkcja, nazwaOsoby(o)); });
+    html += '</table>';
   }
 
   (k.komorki || []).forEach(x => {
@@ -284,7 +284,7 @@ async function pokazKarte(id) {
     html += wiersz('e-mail', poczta(x.email));
     html += wiersz('www', strona(x.www));
     html += wiersz('przewodniczący', x.przewodniczacy);
-    html += wiersz('rodzaj spraw', x.rodzaj_spraw);
+    html += wiersz('rodzaj spraw', x.rodzaj_spraw_nazwa || x.rodzaj_spraw);
     if (x.komorka_odwolawcza)
       html += wiersz('odwołania rozpoznaje', x.komorka_odwolawcza + (x.jednostka_odwolawcza ? ' — ' + x.jednostka_odwolawcza : ''));
     else if (x.jednostka_odwolawcza)
@@ -353,7 +353,7 @@ def szczegoly(baza, ident):
         dict(x)
         for x in baza.execute(
             """
-            SELECT k.numer, k.nazwa, k.rodzaj_spraw, k.ulica, k.kod_pocztowy, k.miejscowosc,
+            SELECT k.numer, k.nazwa, k.rodzaj_spraw, k.rodzaj_spraw_nazwa, k.ulica, k.kod_pocztowy, k.miejscowosc,
                    k.telefon, k.faks, k.email, k.www, k.przewodniczacy, k.uwagi,
                    jo.nazwa AS jednostka_odwolawcza, ko.nazwa AS komorka_odwolawcza
               FROM komorki AS k
