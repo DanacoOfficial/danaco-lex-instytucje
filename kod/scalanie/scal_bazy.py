@@ -132,6 +132,33 @@ def nazwa_wojewodztwa(wartosc):
     return WEDLE_POSTACI_UPROSZCZONEJ.get(bez_znakow(wartosc or "").strip(), wartosc or "")
 
 
+NUMER_RACHUNKU = re.compile(r"\b\d{2}(?:[ \-]?\d{4}){6}\b")
+
+
+def rozbierz_rachunki(tekst):
+    """Rozkłada opis rachunków na pary: przeznaczenie rachunku i jego numer."""
+    wynik = []
+    opis = ""
+    for wiersz in re.split(r"\n+", tekst or ""):
+        wiersz = wiersz.strip()
+        if not wiersz:
+            continue
+        numery = NUMER_RACHUNKU.findall(wiersz)
+        if not numery:
+            opis = wiersz.rstrip(":")
+            continue
+        for numer in numery:
+            dopisek = re.search(r"\(([^)]+)\)", wiersz)
+            wynik.append(
+                {
+                    "rodzaj": opis or "rachunek bankowy",
+                    "numer": re.sub(r"\s+", " ", numer).strip(),
+                    "opis": dopisek.group(1) if dopisek else "",
+                }
+            )
+    return wynik
+
+
 def rozbierz_skrzynki(*wartosci):
     """Rozdziela skrytki ePUAP i adresy do e-Doręczeń, odrzucając etykiety źródła."""
     skrytki = []
@@ -145,7 +172,7 @@ def rozbierz_skrzynki(*wartosci):
         tekst = ADRES_DORECZEN.sub(" ", tekst)
         for skrytka in SKRYTKA.findall(tekst):
             skrytka = skrytka if skrytka.startswith("/") else "/" + skrytka
-            if skrytka not in skrytki:
+            if skrytka.lower() not in {x.lower() for x in skrytki}:
                 skrytki.append(skrytka)
         bez_skrytek = SKRYTKA.sub(" ", tekst)
         for czlon in re.split(r"[;\n]+", bez_skrytek):
@@ -190,6 +217,24 @@ def tree_zastanego(mapa, rodzaj, szczebel):
     if wedle and szczebel in wedle:
         return wedle[szczebel]
     return (mapa["rodzaje"].get(rodzaj) or {}).get("tree", "")
+
+
+SKROTY_FUNKCJI = {"i": "i", "do": "do", "spraw": "spraw", "ds": "ds.", "w": "w", "na": "na", "oraz": "oraz"}
+
+
+def nazwa_funkcji(funkcja):
+    """Sprowadza zapis funkcji do postaci do wyświetlenia."""
+    tekst = (funkcja or "").replace("_", " ").strip(" -–—:")
+    tekst = re.sub(r"\s+", " ", tekst)
+    if not tekst:
+        return ""
+    if tekst != tekst.lower():
+        return tekst
+    czlony = tekst.split(" ")
+    return " ".join(
+        SKROTY_FUNKCJI.get(czlon, czlon[:1].upper() + czlon[1:]) if numer else czlon[:1].upper() + czlon[1:]
+        for numer, czlon in enumerate(czlony)
+    )
 
 
 def kieruje(funkcja):
@@ -619,15 +664,15 @@ def popraw_rodzaj_spraw(kod, nazwa_komorki):
 
 
 ODWOLAWCZE = {
-    "cywilny": ("cywilny odwolawczy", "cywilny"),
-    "rodzinny": ("cywilny odwolawczy", "rodzinny"),
-    "pracy": ("pracy i ubezpieczen spolecznych", "pracy"),
-    "ubezpieczen": ("pracy i ubezpieczen spolecznych", "ubezpieczen"),
-    "karny": ("karny odwolawczy", "karny"),
-    "gospodarczy": ("gospodarczy odwolawczy", "gospodarczy"),
-    "ksiag_wieczystych": ("cywilny odwolawczy", "cywilny"),
-    "egzekucyjny": ("cywilny odwolawczy", "cywilny"),
-    "wykonawczy": ("karny odwolawczy", "karny"),
+    "cywilny": (("odwolaw", "cywiln"),),
+    "rodzinny": (("odwolaw", "cywiln"),),
+    "ksiag_wieczystych": (("odwolaw", "cywiln"),),
+    "egzekucyjny": (("odwolaw", "cywiln"),),
+    "karny": (("odwolaw", "karn"),),
+    "wykonawczy": (("odwolaw", "karn"),),
+    "gospodarczy": (("odwolaw", "gospodarcz"),),
+    "pracy": (("pracy", "ubezpiecz"), ("odwolaw", "pracy")),
+    "ubezpieczen": (("pracy", "ubezpiecz"), ("odwolaw", "pracy")),
 }
 
 
@@ -729,7 +774,13 @@ def zloz_komorki(baza, karty_scalone, klucze_zastanych):
 
 
 def wskaz_odwolawcze(baza):
-    """Dla wydziału sądu wskazuje wydział odwoławczy jednostki nadrzędnej."""
+    """Dla wydziału sądu wskazuje wydział odwoławczy jednostki nadrzędnej.
+
+    Wskazanie stawia się tylko wtedy, gdy w sądzie nadrzędnym stoi wydział
+    nazwany odwoławczym (albo wydział pracy i ubezpieczeń społecznych, który
+    odwołania w sprawach pracowniczych rozpoznaje). Wydział pierwszej instancji
+    sądu nadrzędnego nigdy nie jest celem wskazania.
+    """
     wskazane = 0
     zapytanie = """
         SELECT k.id, k.rodzaj_spraw, k.nazwa_norm, i.jednostka_nadrzedna_id,
@@ -751,15 +802,15 @@ def wskaz_odwolawcze(baza):
         )
         if not wzorce or bez_znakow(miasto_komorki or "") != bez_znakow(miasto_sadu or ""):
             continue
+        if "odwolaw" in (nazwa_norm or ""):
+            continue
         cel = None
-        for wzorzec in wzorce:
+        for czlony in wzorce:
+            warunek = " AND ".join("nazwa_norm LIKE '%' || ? || '%'" for _ in czlony)
             cel = baza.execute(
-                """
-                SELECT id FROM komorki
-                 WHERE instytucja_id = ? AND nazwa_norm LIKE '%' || ? || '%'
-                 ORDER BY LENGTH(nazwa) LIMIT 1
-                """,
-                (nadrzedna, wzorzec),
+                "SELECT id FROM komorki WHERE instytucja_id = ? AND %s ORDER BY LENGTH(nazwa) LIMIT 1"
+                % warunek,
+                (nadrzedna, *czlony),
             ).fetchone()
             if cel:
                 break
@@ -789,7 +840,7 @@ def przenies_osoby(baza, klucze_zastanych):
             (
                 numer,
                 cel,
-                (wiersz[2] or "").replace("_", " "),
+                nazwa_funkcji(wiersz[2]),
                 funkcja_norm,
                 czy_kieruje,
                 wiersz[3] or "",
@@ -898,8 +949,121 @@ def przenies_wlasciwosc(baza, klucze_zastanych):
     return numer
 
 
-def przenies_rachunki(baza, klucze_zastanych):
+RODZAJE_WLASCIWE = (
+    "Sądy rejonowe",
+    "Prokuratury rejonowe",
+    "Urzędy skarbowe",
+    "Starostwa powiatowe",
+    "Urzędy gmin",
+    "Urzędy miast na prawach powiatu",
+    "Urzędy stanu cywilnego",
+    "Powiatowe Centra Pomocy Rodzinie",
+    "Ośrodki pomocy społecznej",
+    "Powiatowe Urzędy Pracy",
+    "Powiatowe zespoły do spraw orzekania o stopniu niepełnosprawności",
+    "Powiatowe inspektoraty nadzoru budowlanego",
+    "Samorządowe kolegia odwoławcze",
+)
+
+
+def zwiaz_obszary(baza, prog=0.6, sufit=16):
+    """Wiąże jednostki o zbieżnym obszarze właściwości — sąd z prokuraturą, urząd z urzędem.
+
+    Podstawą jest wykaz gmin, nie hierarchia: dwie jednostki różnych rodzajów,
+    których obszary pokrywają się w co najmniej `prog` części, dostają wzajemne
+    odesłanie. Dzięki temu karta sądu rejonowego prowadzi do prokuratury
+    rejonowej tego obszaru, a karta gminy do urzędów dla niej właściwych.
+    """
+    obszary = {}
+    for instytucja_id, teryt, obszar in baza.execute(
+        """
+        SELECT instytucja_id, teryt, obszar FROM wlasciwosc
+         WHERE obszar <> '' AND rodzaj_obszaru IN ('gmina', 'miejscowość', 'dzielnica')
+        """
+    ):
+        klucz = (teryt or "")[:7] or bez_znakow(obszar)
+        obszary.setdefault(instytucja_id, set()).add(klucz)
+
+    wedle_terytu = {}
+    for instytucja_id, klucze in obszary.items():
+        for klucz in klucze:
+            wedle_terytu.setdefault(klucz, []).append(instytucja_id)
+
+    rodzaje = dict(baza.execute("SELECT id, rodzaj FROM karty"))
+    nazwy = dict(baza.execute("SELECT id, nazwa FROM karty"))
+    zwiazanych = 0
+    for instytucja_id, klucze in obszary.items():
+        wspolne = {}
+        for klucz in klucze:
+            for sasiad in wedle_terytu.get(klucz, ()):
+                if sasiad != instytucja_id:
+                    wspolne[sasiad] = wspolne.get(sasiad, 0) + 1
+        waga = {rodzaj: numer for numer, rodzaj in enumerate(RODZAJE_WLASCIWE)}
+        zbiezne = []
+        nadrzedne_obszarem = []
+        for sasiad, ile in wspolne.items():
+            if rodzaje.get(sasiad) == rodzaje.get(instytucja_id):
+                continue
+            moje = ile / len(klucze)
+            jego = ile / len(obszary[sasiad])
+            if min(moje, jego) >= prog:
+                zbiezne.append((min(moje, jego), sasiad))
+            elif moje >= 0.9 and rodzaje.get(sasiad) in waga:
+                nadrzedne_obszarem.append((waga[rodzaje[sasiad]], nazwy.get(sasiad, ""), sasiad))
+        zbiezne.sort(reverse=True)
+        wpisane = set()
+        for _, sasiad in zbiezne[:sufit]:
+            wpisane.add(sasiad)
+            baza.execute(
+                "INSERT INTO powiazania VALUES (?,?,?,?)",
+                (instytucja_id, sasiad, "obszar zbieżny", nazwy.get(sasiad, "")),
+            )
+            zwiazanych += 1
+        nadrzedne_obszarem.sort()
+        for _, _, sasiad in nadrzedne_obszarem[:12]:
+            if sasiad in wpisane:
+                continue
+            baza.execute(
+                "INSERT INTO powiazania VALUES (?,?,?,?)",
+                (instytucja_id, sasiad, "właściwa dla obszaru", nazwy.get(sasiad, "")),
+            )
+            zwiazanych += 1
+
+    for instytucja_id, teryt, gmina in baza.execute(
+        """
+        SELECT id, teryt_siedziby, gmina FROM karty
+         WHERE id NOT IN (SELECT DISTINCT instytucja_id FROM wlasciwosc)
+           AND (teryt_siedziby <> '' OR gmina <> '')
+        """
+    ).fetchall():
+        klucz = (teryt or "")[:7] or bez_znakow(gmina)
+        waga = {rodzaj: numer for numer, rodzaj in enumerate(RODZAJE_WLASCIWE)}
+        wlasciwe = sorted(
+            (
+                x
+                for x in wedle_terytu.get(klucz, ())
+                if x != instytucja_id and rodzaje.get(x) in waga
+            ),
+            key=lambda x: (waga[rodzaje[x]], nazwy.get(x, "")),
+        )
+        for sasiad in wlasciwe[:12]:
+            baza.execute(
+                "INSERT INTO powiazania VALUES (?,?,?,?)",
+                (instytucja_id, sasiad, "właściwa dla siedziby", nazwy.get(sasiad, "")),
+            )
+            zwiazanych += 1
+    return zwiazanych
+
+
+def przenies_rachunki(baza, klucze_zastanych, karty_scalone):
     numer = 0
+    for karta in karty_scalone:
+        for rachunek in rozbierz_rachunki(karta["rachunki"]):
+            numer += 1
+            baza.execute(
+                "INSERT INTO rachunki VALUES (?,?,?,?)",
+                (karta["id"], rachunek["rodzaj"], rachunek["numer"], rachunek["opis"]),
+            )
     for wiersz in baza.execute(
         "SELECT urzad_id, rodzaj_rachunku, numer_rachunku, nazwa_urzedu FROM urzedy_rachunki"
     ).fetchall():
@@ -1003,7 +1167,8 @@ def main():
     osob = przenies_osoby(baza, klucze_zastanych)
     kierownictwa = dolacz_kierownictwo(baza, argumenty.kierownictwo)
     obszarow = przenies_wlasciwosc(baza, klucze_zastanych)
-    rachunkow = przenies_rachunki(baza, klucze_zastanych)
+    rachunkow = przenies_rachunki(baza, klucze_zastanych, karty_scalone)
+    obszarowych = zwiaz_obszary(baza)
     baza.execute(
         "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
     )
@@ -1026,6 +1191,7 @@ def main():
                 "kierownictwo_sadow": kierownictwa,
                 "obszary_wlasciwosci": obszarow,
                 "rachunki": rachunkow,
+                "powiazania_obszarowe": obszarowych,
                 "jednostki_z_nadrzedna": zwiazane,
                 "wpisy_indeksu": wpisow,
             },

@@ -66,9 +66,10 @@ main { display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
 .strony button { background:transparent; border:1px solid var(--ramka); color:var(--tekst); }
 .strony button.biezaca { background:var(--akcent); color:#fff; border-color:var(--akcent); }
 .komorka { border-top:1px solid var(--ramka); padding-top:8px; margin-top:8px; font-size:14px; }
-table { border-collapse:collapse; font-size:14px; }
+table { border-collapse:collapse; font-size:14px; table-layout:fixed; width:100%; }
 td { padding:2px 12px 2px 0; vertical-align:top; }
-td.etykieta { font-weight:600; white-space:nowrap; opacity:.85; }
+td.etykieta { font-weight:600; opacity:.85; width:190px; word-break:break-word; }
+@media (max-width:640px) { td.etykieta { width:130px; } }
 details { margin-top:10px; font-size:14px; }
 summary { cursor:pointer; color:var(--akcent); }
 .karta a { color:var(--akcent); }
@@ -191,7 +192,7 @@ function wypiszWykaz(tytul, identyfikatory, strona, tree) {
     const li = document.createElement('li');
     const a = document.createElement('a');
     a.href = '#karta-' + id;
-    a.textContent = w[1] + (w[2] ? ' — ' + w[2] : '');
+    a.textContent = w[1] + (w[2] ? ' — ' + w[2] : '') + (w[6] && w[6] !== w[2] ? ' (pow. ' + w[6] + ')' : '');
     a.onclick = zdarzenie => { zdarzenie.preventDefault(); pokazKarte(id); };
     li.append(a);
     lista.append(li);
@@ -262,18 +263,23 @@ async function pokazKarte(id) {
   if (k.jednostka_nadrzedna)
     html += wiersz('jednostka nadrzędna', odnosnikKarty(k.jednostka_nadrzedna.id,
       k.jednostka_nadrzedna.nazwa + ' (' + k.jednostka_nadrzedna.rodzaj + ')'));
-  (k.powiazania || []).forEach(p => {
+  (k.powiazania || []).filter(p => p.rola === 'jednostka odwoławcza').forEach(p => {
     html += wiersz(p.rola, p.cel_id ? odnosnikKarty(p.cel_id, p.cel_nazwa) : p.cel_nazwa);
   });
-  if (k.rachunki) html += wiersz('rachunki', k.rachunki.replace(/\n/g, '<br />'));
-  (k.rachunki_wykaz || []).forEach(r => { html += wiersz(r.rodzaj_rachunku, r.numer); });
+  if ((k.rachunki_wykaz || []).length) {
+    k.rachunki_wykaz.forEach(r => {
+      html += wiersz(r.rodzaj_rachunku, r.numer + (r.opis ? ' <span class="liczba">(' + r.opis + ')</span>' : ''));
+    });
+  } else if (k.rachunki) {
+    html += wiersz('rachunki', k.rachunki.replace(/\n/g, '<br />'));
+  }
   if (k.uwagi) html += wiersz('uwagi', k.uwagi);
   html += '</table>';
 
   if ((k.osoby || []).length) {
-    html += '<h3>Osoby funkcyjne</h3><table>';
+    html += '<details><summary>Osoby funkcyjne (' + k.osoby.length + ')</summary><table>';
     k.osoby.forEach(o => { html += wiersz(o.funkcja, nazwaOsoby(o)); });
-    html += '</table>';
+    html += '</table></details>';
   }
 
   (k.komorki || []).forEach(x => {
@@ -297,6 +303,13 @@ async function pokazKarte(id) {
     html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
       k.wlasciwosc.map(o => o.obszar + (o.rodzaj_obszaru ? ' <span class="liczba">(' + o.rodzaj_obszaru + ')</span>' : '')).join(', ') +
       '</p></details>';
+  }
+  const powiazane = (k.powiazania || []).filter(p => p.rola !== 'jednostka odwoławcza' && p.cel_id);
+  if (powiazane.length) {
+    html += '<details><summary>Instytucje powiązane obszarem (' + powiazane.length + ')</summary><ul class="wykaz">' +
+      powiazane.map(p => '<li>' + odnosnikKarty(p.cel_id, p.cel_nazwa) +
+        (p.cel_rodzaj ? ' <span class="liczba">' + p.cel_rodzaj + '</span>' : '') + '</li>').join('') +
+      '</ul></details>';
   }
   if (k.jednostki_podlegle && k.jednostki_podlegle.length) {
     html += '<details><summary>Jednostki podległe (' + k.jednostki_podlegle.length + ')</summary><ul class="wykaz">' +
@@ -398,8 +411,10 @@ def szczegoly(baza, ident):
             dict(x)
             for x in baza.execute(
                 """
-                SELECT cel_id, rola, cel_nazwa FROM powiazania
-                 WHERE instytucja_id = ? AND rola <> 'jednostka podległa'
+                SELECT p.cel_id, p.rola, p.cel_nazwa, c.rodzaj AS cel_rodzaj
+                  FROM powiazania AS p LEFT JOIN karty AS c ON c.id = p.cel_id
+                 WHERE p.instytucja_id = ? AND p.rola <> 'jednostka podległa'
+                 ORDER BY p.rola, c.rodzaj, p.cel_nazwa
                 """,
                 (ident,),
             )
@@ -417,7 +432,7 @@ def szczegoly(baza, ident):
         "rachunki_wykaz": [
             dict(x)
             for x in baza.execute(
-                "SELECT rodzaj_rachunku, numer FROM rachunki WHERE instytucja_id = ? ORDER BY rodzaj_rachunku",
+                "SELECT rodzaj_rachunku, numer, opis FROM rachunki WHERE instytucja_id = ? ORDER BY rowid",
                 (ident,),
             )
         ],
@@ -446,8 +461,10 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         json.dump(katalog, plik, ensure_ascii=False)
 
     skroty = [
-        [w["id"], w["nazwa"], w["miejscowosc"], w["rodzaj"], w["tree"], w["grupa"]]
-        for w in baza.execute("SELECT id, nazwa, miejscowosc, rodzaj, tree, grupa FROM karty ORDER BY id")
+        [w["id"], w["nazwa"], w["miejscowosc"], w["rodzaj"], w["tree"], w["grupa"], w["powiat"]]
+        for w in baza.execute(
+            "SELECT id, nazwa, miejscowosc, rodzaj, tree, grupa, powiat FROM karty ORDER BY id"
+        )
     ]
     with open(os.path.join(katalog_wyjscia, "dane", "skroty.json"), "w", encoding="utf-8") as plik:
         json.dump(skroty, plik, ensure_ascii=False)
