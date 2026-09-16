@@ -8,6 +8,7 @@ bazy odpytywanej.
 import argparse
 import json
 import os
+import sys
 import shutil
 import sqlite3
 
@@ -100,11 +101,14 @@ details.komorka[open] > summary::before { content:'▾ '; }
 @media (max-width:800px) { main { flex-direction:column; } #drzewo { flex:1 1 auto; } }
 """
 
+# Reguły normalizacji NIE są w skrypcie przepisane ręcznie — wstawia je poniżej
+# `stale_normalizacji()` wprost z `kod/szukaj/normalizacja.py`. Dopóki były
+# dwie kopie jednej reguły, rozjeżdżały się po cichu: podgląd obcinał klucz do
+# sześciu znaków, usługa do ośmiu, więc na to samo zapytanie odpowiadały
+# różnymi zbiorami dla każdego rdzenia dłuższego niż sześć znaków — czyli dla
+# większości nazw urzędowych.
 SKRYPT = r"""'use strict';
-const DIAKRYTYKI = {'ą':'a','ć':'c','ę':'e','ł':'l','ń':'n','ó':'o','ś':'s','ź':'z','ż':'z'};
-const KONCOWKI = ['ego','emu','ich','ych','imi','ami','ach','iem','owi','ow','ie','iu','ia','ym','im','ej','em','u','y','i','a','e','o'];
-const NIETYKALNE = new Set(['sad','sn','nsa','us','zus','nfz','krus','ue','ipn','nik','gus','nbp','kas','pip','gis','abw']);
-const DLUGOSC_KLUCZA = 6;
+__STALE_NORMALIZACJI__
 
 function bezZnakow(t) { return (t||'').toLowerCase().replace(/[ąćęłńóśźż]/g, z => DIAKRYTYKI[z]); }
 function slowa(t) { return bezZnakow(t).split(/[^0-9a-z]+/).filter(Boolean); }
@@ -116,11 +120,15 @@ function rdzen(s) {
 function klucz(s) { return rdzen(s).slice(0, DLUGOSC_KLUCZA); }
 
 let katalog = [], skroty = [], indeks = new Map(), karty = new Map(), stan = {};
+// Mapa `id → wpis`: bez niej komparator sortowania robił dwa liniowe przeglądy
+// 23 913-elementowej tablicy na każde porównanie.
+let poSkrocie = new Map();
 
 async function wczytaj() {
   katalog = await (await fetch('dane/katalog.json')).json();
   skroty = await (await fetch('dane/skroty.json')).json();
   stan = await (await fetch('dane/metryka.json')).json();
+  poSkrocie = new Map(skroty.map(w => [w[0], w]));
   skroty.forEach(w => {
     const tekst = w[1] + ' ' + w[2] + ' ' + w[3] + ' ' + w[5];
     new Set(slowa(tekst).filter(s => s.length >= 2).map(klucz)).forEach(k => {
@@ -282,7 +290,7 @@ function wypiszWykaz(tytul, identyfikatory, strona, tree) {
   lista.className = 'wykaz';
   const wycinek = identyfikatory.slice(strona * NA_STRONIE, (strona + 1) * NA_STRONIE);
   wycinek.forEach(id => {
-    const w = skroty.find(s => s[0] === id);
+    const w = poSkrocie.get(id);
     const li = document.createElement('li');
     const a = document.createElement('a');
     a.href = '#karta-' + id;
@@ -325,7 +333,7 @@ function odnosnikKarty(id, tekst) {
 }
 
 async function pokazKarte(id) {
-  const w = skroty.find(s => s[0] === id);
+  const w = poSkrocie.get(id);
   const dane = await kartyLiscia(w[4]);
   const k = dane.find(x => x.id === id);
   const adres = [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />');
@@ -444,7 +452,7 @@ document.getElementById('pole').addEventListener('submit', zdarzenie => {
   if (identyfikatory === null) return;
   zaznacz(null);
   identyfikatory.sort((a, b) => {
-    const x = skroty.find(s => s[0] === a), y = skroty.find(s => s[0] === b);
+    const x = poSkrocie.get(a), y = poSkrocie.get(b);
     return x[1].length - y[1].length || x[1].localeCompare(y[1], 'pl');
   });
   wypiszWykaz('Wyniki wyszukiwania', identyfikatory, 0, null);
@@ -533,6 +541,28 @@ def szczegoly(baza, ident):
     }
 
 
+def stale_normalizacji():
+    """Stałe normalizacji wypisane z `kod/szukaj/normalizacja.py` jako kod JS.
+
+    Jedno źródło reguły dla usługi i dla podglądu. Wcześniej skrypt podglądu
+    niósł ręcznie przepisaną kopię, która rozjechała się z oryginałem.
+    """
+    sys.path.insert(0, os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
+    import normalizacja as norm
+
+    diakrytyki = {chr(z): chr(n) for z, n in norm.DIAKRYTYKI.items() if chr(z).islower()}
+    return "\n".join((
+        "const DIAKRYTYKI = %s;" % json.dumps(diakrytyki, ensure_ascii=False),
+        "const KONCOWKI = %s;" % json.dumps(
+            sorted(norm.KONCOWKI, key=len, reverse=True), ensure_ascii=False),
+        "const NIETYKALNE = new Set(%s);" % json.dumps(
+            sorted(norm.NIETYKALNE), ensure_ascii=False),
+        "const DLUGOSC_KLUCZA = %d;" % norm.DLUGOSC_KLUCZA,
+        "const NAJKROTSZY_RDZEN = %d;" % 3,
+    ))
+
+
 def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
     baza = sqlite3.connect(sciezka_bazy)
     baza.row_factory = sqlite3.Row
@@ -545,7 +575,7 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
     with open(os.path.join(katalog_wyjscia, "styl.css"), "w", encoding="utf-8") as plik:
         plik.write(STYL)
     with open(os.path.join(katalog_wyjscia, "podglad.js"), "w", encoding="utf-8") as plik:
-        plik.write(SKRYPT)
+        plik.write(SKRYPT.replace("__STALE_NORMALIZACJI__", stale_normalizacji()))
 
     try:
         wpisy = dict(baza.execute("SELECT klucz, wartosc FROM metryka").fetchall())

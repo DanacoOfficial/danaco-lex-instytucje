@@ -160,7 +160,10 @@ class Obsluga(BaseHTTPRequestHandler):
             ("Cache-Control", "public, max-age=%d" % OKRES_PAMIECI if trwala else "no-cache")
         )
         if len(dane) >= PROG_GZIP and "gzip" in (self.headers.get("Accept-Encoding") or ""):
-            dane = gzip.compress(dane, 6)
+            # Poziom 1, nie 6: przy JSON-ie różnica objętości to około 5 %,
+            # a czas pakowania trzykrotny — i idzie pod przepustką
+            # RUCH_JEDNOCZESNY, więc blokuje kolejnych klientów.
+            dane = gzip.compress(dane, 1)
             naglowki.append(("Content-Encoding", "gzip"))
             naglowki.append(("Vary", "Accept-Encoding"))
 
@@ -272,7 +275,14 @@ def main():
         raise SystemExit("nasłuch poza 127.0.0.1 wymaga DANACO_SZUKAJ_TOKEN")
     if not os.path.exists(SCIEZKA_BAZY):
         raise SystemExit("brak bazy indeksu: %s" % SCIEZKA_BAZY)
-    serwer = ThreadingHTTPServer((adres, port), Obsluga)
+    class Serwer(ThreadingHTTPServer):
+        # Domyślne 5 to cała kolejka oczekujących połączeń — przy przepustce
+        # RUCH_JEDNOCZESNY kolejka jest zewnętrzna, w gnieździe, więc szóste
+        # połączenie dostawało odmowę zamiast miejsca w kolejce.
+        request_queue_size = 128
+        daemon_threads = True
+
+    serwer = Serwer((adres, port), Obsluga)
     serwer.daemon_threads = True
     _dziennik.info("wyszukiwarka instytucji: %s:%d, baza %s", adres, port, SCIEZKA_BAZY)
     serwer.serve_forever()
