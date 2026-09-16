@@ -16,9 +16,16 @@ uruchomienie odświeża pola karty zamiast dopisywać drugą.
 
 import argparse
 import json
-import re
+import os
 import sqlite3
-import unicodedata
+import sys
+
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
+
+from normalizacja import bez_znakow  # noqa: E402
+
+from . import wspolne  # noqa: E402
 
 TABELA_ZASTANA = "samorzady_zawodowe"
 KATEGORIA = "samorzady_zawodowe"
@@ -42,14 +49,6 @@ POLA_KARTY = (
 )
 
 
-def bez_ogonkow(tekst):
-    """Zapis bez znaków diakrytycznych — taki sam, jakiego używa reszta bazy."""
-    t = (tekst or "").lower().replace("ł", "l")
-    t = "".join(z for z in unicodedata.normalize("NFD", t)
-                if unicodedata.category(z) != "Mn")
-    return re.sub(r"[^a-z0-9]+", " ", t).strip()
-
-
 def _tekst_karty(karta):
     """Treść do indeksu pełnotekstowego — to, co karta pokazuje czytelnikowi."""
     czlony = [karta["nazwa"], karta["ulica"],
@@ -64,19 +63,22 @@ def _tekst_karty(karta):
 
 
 def _nadrzedne(baza):
-    """Numery kart izb naczelnych i krajowych, po znormalizowanej nazwie.
-
-    Baza zastana normalizuje nazwy niejednolicie — część kart zachowała łącznik
-    — więc klucz liczymy tu z samej nazwy, a nie z gotowej kolumny.
-    """
+    """Numery kart izb naczelnych i krajowych, po znormalizowanej nazwie."""
     wiersze = baza.execute(
         "SELECT id, nazwa FROM karty WHERE nazwa LIKE '%Izba%'").fetchall()
-    return {bez_ogonkow(nazwa): numer for numer, nazwa in wiersze}
+    return {bez_znakow(nazwa): numer for numer, nazwa in wiersze}
 
 
 def _istniejaca(baza, karta):
-    """Numer karty wczytanej wcześniej — po identyfikatorze zastanym albo nazwie."""
-    klucz = karta.get("regon") or bez_ogonkow(karta["nazwa"])
+    """Numer karty wczytanej wcześniej — po identyfikatorze zastanym albo nazwie.
+
+    Nie korzystamy tu ze wspólnej reguły tożsamości `wspolne.juz_jest`: REGON
+    okręgowej izby architektów ma czternaście cyfr i zaczyna się od
+    dziewięciocyfrowego REGON-u Izby Architektów RP, więc porównanie po dziewięciu
+    pierwszych cyfrach uznałoby każdą z szesnastu izb okręgowych za izbę krajową,
+    która jest już w bazie.
+    """
+    klucz = karta.get("regon") or bez_znakow(karta["nazwa"])
     wiersz = baza.execute(
         "SELECT id FROM karty WHERE tabela_zastana = ? AND id_zastany = ?",
         (TABELA_ZASTANA, klucz)).fetchone()
@@ -84,7 +86,7 @@ def _istniejaca(baza, karta):
         return wiersz[0], klucz
     wiersz = baza.execute(
         "SELECT id FROM karty WHERE nazwa_norm = ? AND miejscowosc_norm = ?",
-        (bez_ogonkow(karta["nazwa"]), bez_ogonkow(karta["miejscowosc"]))).fetchone()
+        (bez_znakow(karta["nazwa"]), bez_znakow(karta["miejscowosc"]))).fetchone()
     return (wiersz[0] if wiersz else None), klucz
 
 
@@ -104,17 +106,9 @@ def _zaloz_galezie(baza, rodzaje):
     return nowe
 
 
-def _policz_galezie(baza, rodzaje):
-    for rodzaj in rodzaje:
-        tree = GALEZIE[rodzaj][0]
-        baza.execute(
-            "UPDATE katalog SET liczba = (SELECT COUNT(*) FROM karty_katalog"
-            " WHERE tree = ?) WHERE tree = ?", (tree, tree))
-
-
 def wczytaj(baza, sciezka_jsonl):
     """Dopisuje albo odświeża karty izb okręgowych; zwraca liczby do raportu."""
-    karty = [json.loads(w) for w in open(sciezka_jsonl, encoding="utf-8") if w.strip()]
+    karty = [wspolne.uporzadkuj(k) for k in wspolne.wczytaj_jsonl(sciezka_jsonl)]
     nieznane = {k["rodzaj"] for k in karty} - set(GALEZIE)
     if nieznane:
         raise ValueError("rodzaj spoza wykazu gałęzi: %s" % ", ".join(sorted(nieznane)))
@@ -127,15 +121,15 @@ def wczytaj(baza, sciezka_jsonl):
     for karta in karty:
         tree = GALEZIE[karta["rodzaj"]][0]
         numer, klucz = _istniejaca(baza, karta)
-        rodzic = nadrzedne.get(bez_ogonkow(karta.get("jednostka_nadrzedna", "")))
+        rodzic = nadrzedne.get(bez_znakow(karta.get("jednostka_nadrzedna", "")))
         if not rodzic:
             liczby["bez_nadrzednej"] += 1
         wartosci = {p: karta.get(p, "") for p in POLA_KARTY}
         wartosci.update({
             "tree": tree,
             "nazwa_glowna": karta["nazwa"],
-            "nazwa_norm": bez_ogonkow(karta["nazwa"]),
-            "miejscowosc_norm": bez_ogonkow(karta["miejscowosc"]),
+            "nazwa_norm": bez_znakow(karta["nazwa"]),
+            "miejscowosc_norm": bez_znakow(karta["miejscowosc"]),
             "rodzaj_zastany": tree,
             "kind": tree,
             "szczebel": SZCZEBEL,
@@ -164,7 +158,7 @@ def wczytaj(baza, sciezka_jsonl):
             "INSERT OR REPLACE INTO karty_katalog (karta_id, tree, glowna)"
             " VALUES (?, ?, 1)", (numer, tree))
 
-    _policz_galezie(baza, rodzaje)
+    wspolne.przelicz_liczniki(baza)
     baza.commit()
     return liczby
 
