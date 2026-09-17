@@ -1,0 +1,35 @@
+# Wzorzec jednostki usługi wyszukiwania. Plik czynny leży w
+# /etc/systemd/system/danaco-instytucje-szukaj.service — poza katalogiem
+# projektu, więc trzymamy tu wzorzec, żeby zmiany w nim były wersjonowane.
+#
+#   sudo cp kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor \
+#           /etc/systemd/system/danaco-instytucje-szukaj.service
+#   sudo systemctl daemon-reload && sudo systemctl restart danaco-instytucje-szukaj
+[Unit]
+Description=Baza instytucji — wyszukiwarka katalogowa (osobny silnik, port 8773)
+Documentation=file:///danaco/projekty/danaco-lex-instytucje/dokumentacja/WYSZUKIWARKA.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=danaco-root
+Group=danaco-user
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/produkcja/usluga
+# Liczba procesów usługi. Praca silnika jest pythonowa, więc blokada
+# interpretera szereguje ją w obrębie procesu — przepustowość rośnie dopiero
+# z liczbą procesów, nie wątków. Baza jest otwierana wyłącznie do odczytu,
+# a rozdziału połączeń pilnuje jądro przez SO_REUSEPORT.
+Environment=DANACO_SZUKAJ_PROCESOW=4
+# Pula połączeń na proces: przy przepustce RUCH_JEDNOCZESNY pracuje naraz
+# jedno, a każde trzyma bufor 8 MiB i mnoży się przez liczbę procesów.
+Environment=DANACO_SZUKAJ_POLACZEN=3
+Environment=DANACO_SZUKAJ_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/biezaca/instytucje.db
+EnvironmentFile=-/etc/danaco/instytucje-szukaj.env
+ExecStart=/usr/bin/python3 -u /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/api_szukaj.py
+LimitNOFILE=8192
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

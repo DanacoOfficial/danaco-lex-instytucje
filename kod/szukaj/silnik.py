@@ -207,7 +207,11 @@ class Polaczenie:
     # na połączenie HTTP i porzuca go po obsłużeniu — połączenie przypięte do
     # wątku nigdy by się nie zwolniło i po kilkuset żądaniach proces wyczerpałby
     # deskryptory, pozostając „sprawny" dla monitoringu.
-    SUFIT_POLACZEN = 8
+    # Sufit połączeń w puli. Przy przepustce RUCH_JEDNOCZESNY pracuje naraz
+    # jedno, więc reszta tylko trzyma bufory po 8 MiB — a po rozbiciu usługi
+    # na procesy ta pamięć mnoży się przez ich liczbę. Trzy wystarczają na
+    # zapytanie, podpowiedź i kontrolę zdrowia w locie.
+    SUFIT_POLACZEN = int(os.environ.get("DANACO_SZUKAJ_POLACZEN", "3"))
 
     def __init__(self, sciezka):
         self.sciezka = sciezka

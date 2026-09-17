@@ -24,3 +24,9 @@ luźne obiekty Gita. Pobrania źródeł idą przez LFS, więc po kilku odśwież
 katalog `.git` trzyma wszystkie pokolenia plików — po jednym dniu pracy urosło
 to do 4,6 GB przy 357 MB faktycznie potrzebnych. Uruchamiaj po większej serii
 pobrań.
+
+`wlacz_procesy.sh` — przenosi wzorzec jednostki usługi wyszukiwania na miejsce
+i wznawia ją w postaci wieloprocesowej. Zmierzone: 86 → 205 zadań na sekundę
+przy trzech procesach, mediana 367 → 120 ms. Jednostka leży poza katalogiem
+projektu, więc wzorzec jest w `kod/aktualizacja/systemd/`, a to polecenie
+wykonuje przeniesienie. Wymaga uprawnień administratora.

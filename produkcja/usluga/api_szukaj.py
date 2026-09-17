@@ -37,12 +37,15 @@ Zmienne środowiskowe:
     DANACO_SZUKAJ_TOKEN  token dostępu
 """
 
+import contextlib
 import gzip
 import hashlib
 import hmac
 import json
 import logging
 import os
+import signal
+import socket
 import sys
 import threading
 import time
@@ -480,10 +483,42 @@ def main():
         request_queue_size = 128
         daemon_threads = True
 
+        def server_bind(self):
+            # SO_REUSEPORT pozwala kilku procesom słuchać jednego portu,
+            # a rozdziału połączeń pilnuje jądro. Bez tego drugi proces
+            # dostaje „address already in use".
+            with contextlib.suppress(OSError, AttributeError):
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+            super().server_bind()
+
+    # Praca silnika jest w całości pythonowa, więc blokada interpretera
+    # szereguje ją w obrębie procesu — zmierzone: przepustowość nie rośnie
+    # z liczbą wątków. Rosnąć może dopiero z liczbą procesów. Baza jest
+    # otwierana wyłącznie do odczytu, więc procesy sobie nie przeszkadzają,
+    # a strony pliku współdzieli jądro.
+    procesow = max(1, int(os.environ.get("DANACO_SZUKAJ_PROCESOW", "1")))
+    potomne = []
+    for numer in range(1, procesow):
+        potomek = os.fork()
+        if potomek == 0:
+            _dziennik.info("wyszukiwarka instytucji: proces potomny %d", numer)
+            break
+        potomne.append(potomek)
+    else:
+        if potomne:
+            _dziennik.info("wyszukiwarka instytucji: %d procesów", procesow)
+
     serwer = Serwer((adres, port), Obsluga)
     serwer.daemon_threads = True
     _dziennik.info("wyszukiwarka instytucji: %s:%d, baza %s", adres, port, SCIEZKA_BAZY)
-    serwer.serve_forever()
+    try:
+        serwer.serve_forever()
+    finally:
+        # Proces macierzysty zabiera potomne ze sobą — inaczej po zatrzymaniu
+        # jednostki zostałyby sieroty trzymające port i deskryptory bazy.
+        for potomek in potomne:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(potomek, signal.SIGTERM)
 
 
 if __name__ == "__main__":

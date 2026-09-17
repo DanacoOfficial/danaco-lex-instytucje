@@ -107,12 +107,32 @@ def usluga_zywa(nazwa: str | None = None) -> bool:
         for n in nazwy)
 
 
+# Ile razy odpytujemy zdrowie wyszukiwarki. Usługa bywa rozbita na kilka
+# procesów za jednym gniazdem, a rozdziału połączeń pilnie jądro — jedno
+# pytanie trafia w jeden proces. Powtórzenie daje rozsądną szansę dotknięcia
+# każdego z nich, więc wdrożenie nie ogłosi sukcesu przy trzech martwych.
+PROB_NA_PROCES = 4
+
+
+def procesow_wyszukiwarki() -> int:
+    """Ile procesów usługi wyszukiwania biegnie."""
+    wynik = subprocess.run(
+        ["pgrep", "-fc", "api_szukaj.py"], capture_output=True, text=True, check=False)
+    try:
+        return max(1, int((wynik.stdout or "0").strip()))
+    except ValueError:
+        return 1
+
+
 def odpytaj_zdrowie() -> dict[str, str]:
     """Trasa `/zdrowie` każdej usługi. Żywy proces to jeszcze nie działająca usługa."""
     wynik = {}
     for nazwa, adresy in ZDROWIE.items():
         powody = []
-        for proba in range(PROB_ZDROWIA):
+        powtorzen = PROB_ZDROWIA
+        if "szukaj" in nazwa:
+            powtorzen = max(PROB_ZDROWIA, procesow_wyszukiwarki() * PROB_NA_PROCES)
+        for proba in range(powtorzen):
             for adres in adresy:
                 try:
                     with urllib.request.urlopen(adres, timeout=3) as odpowiedz:
