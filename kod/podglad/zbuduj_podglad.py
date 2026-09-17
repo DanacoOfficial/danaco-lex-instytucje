@@ -32,7 +32,6 @@ STRONA = """<!doctype html>
     <input id="zapytanie" type="search" placeholder="nazwa, rodzaj albo miejscowość — np. sądy, Wrocław, komornik Kraków" />
     <button type="submit">Szukaj</button>
   </form>
-  <p id="metryka"></p>
 </header>
 <footer id="stopka"></footer>
 <main>
@@ -53,7 +52,6 @@ h1 { font-size:20px; margin:0 0 10px; }
 form { display:flex; gap:8px; max-width:720px; }
 input[type=search] { flex:1; padding:8px 10px; border:1px solid var(--ramka); border-radius:4px; background:var(--tlo); color:var(--tekst); }
 button { padding:8px 16px; border:0; border-radius:4px; background:var(--akcent); color:#fff; cursor:pointer; }
-#metryka { margin:8px 0 0; font-size:13px; opacity:.75; }
 #stopka { order:2; padding:14px 24px; border-top:1px solid var(--ramka); font-size:13px; opacity:.7; }
 #stopka a { color:var(--akcent); }
 body { display:flex; flex-direction:column; min-height:100vh; }
@@ -145,14 +143,6 @@ async function wczytaj() {
       (stan.wydawca || 'Danaco LEX') + ' · <a href="https://' +
       (stan.witryna || 'danaco-lex.pl') + '">' + (stan.witryna || 'danaco-lex.pl') + '</a>';
   }
-  document.getElementById('metryka').textContent =
-    stan.instytucje + ' instytucji w ' + stan.rodzaje + ' rodzajach, ' + stan.komorki +
-    ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych'
-    + (stan.pobrano ? '; stan na ' + stan.pobrano : '')
-    + (stan.ze_sciezka_procent != undefined
-        ? '. Ścieżkę odwoławczą ma ' + stan.ze_sciezka_procent + '% kart, podstawę prawną '
-          + stan.z_podstawa_procent + '%.'
-        : '');
   zbudujDrzewo();
   // Odnośnik do karty ma działać także wklejony z cudzej wiadomości, nie tylko
   // klikany na miejscu: bez tego adres „#karta-2832" otwierał stronę główną,
@@ -516,7 +506,7 @@ async function pokazKarte(id) {
 
   html += '<p class="rodzaj znak">' + bezpieczny(k.prawa || '© Danaco Holding Group') + ' · ' +
     bezpieczny(k.wydawca || 'Danaco LEX') + ' · ' + bezpieczny(k.witryna || 'danaco-lex.pl') +
-    (stan.pobrano ? ' · stan na ' + bezpieczny(stan.pobrano) : '') + '</p>';
+    '</p>';
   html += '</div>';
 
   const tresc = document.getElementById('tresc');
