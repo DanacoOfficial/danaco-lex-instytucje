@@ -76,6 +76,15 @@ PROG_GZIP = 1024
 # dawało w dzienniku wpis tej samej długości, więc anonimowy klient mógł
 # zapychać dziennik kosztem bliskim zeru.
 SUFIT_WIERSZA_DZIENNIKA = 400
+
+# Nagłówki obrony przeglądarki. Jedno miejsce, bo dotąd stały wypisane osobno
+# przy odpowiedzi JSON — a odpowiedź 304 i wydanie pliku ich nie dostawały,
+# choć to właśnie `/eksport` oddaje plik do pobrania.
+NAGLOWKI_OCHRONNE = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+)
 # Praca silnika jest w całości pythonowa, więc blokada interpretera i tak ją
 # szereguje; równoległe wątki dokładają wyłącznie przełączeń. Zmierzone przy
 # 32 wątkach klienta: sufit 1 — 88 żądań/s i p95 388 ms, sufit 4 — 26 żądań/s
@@ -217,6 +226,8 @@ class Obsluga(BaseHTTPRequestHandler):
             self.send_response(304)
             self.send_header("ETag", znacznik)
             self.send_header("Content-Length", "0")
+            for nazwa, wartosc in NAGLOWKI_OCHRONNE:
+                self.send_header(nazwa, wartosc)
             self.end_headers()
             return
 
@@ -236,11 +247,8 @@ class Obsluga(BaseHTTPRequestHandler):
         for nazwa, wartosc in naglowki:
             self.send_header(nazwa, wartosc)
         self.send_header("Content-Length", str(len(dane)))
-        # Nagłówki obrony przeglądarki. Odpowiedź jest JSON-em, więc nie ma
-        # powodu, by przeglądarka zgadywała jej typ ani osadzała ją w ramce.
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
+        for nazwa, wartosc in NAGLOWKI_OCHRONNE:
+            self.send_header(nazwa, wartosc)
         self.end_headers()
         # HEAD ma oddać same nagłówki. Wcześniej `do_HEAD` wołał `do_GET`
         # i wysyłał pełne ciało — za pośrednikiem buforującym to zatrucie
@@ -381,7 +389,8 @@ class Obsluga(BaseHTTPRequestHandler):
         self.send_header("Content-Type", typ)
         self.send_header("Content-Disposition", 'attachment; filename="%s"' % nazwa)
         self.send_header("Content-Length", str(len(dane)))
-        self.send_header("X-Content-Type-Options", "nosniff")
+        for nazwa, wartosc in NAGLOWKI_OCHRONNE:
+            self.send_header(nazwa, wartosc)
         self.end_headers()
         if not getattr(self, "tylko_naglowki", False):
             self.wfile.write(dane)

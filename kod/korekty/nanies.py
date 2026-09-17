@@ -55,6 +55,7 @@ KOLEJNOSC = (
     # Obie korekty czytają stan po wszystkich pozostałych, więc muszą je widzieć
     # domknięte — inaczej sprzątałyby po sobie nawzajem.
     ("ujednolicenie_wartosci", "wartości słownikowe w jednym zapisie, sieroty katalogu"),
+    ("jednostki_lokalne", "oddziały wiązane z kartą instytucji macierzystej"),
     ("porzadek_schematu", "indeksy pod trasy i kolumna świeżości karty"),
 )
 

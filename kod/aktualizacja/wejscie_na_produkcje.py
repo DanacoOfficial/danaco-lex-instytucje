@@ -302,6 +302,10 @@ def main() -> int:
     a = ap.parse_args()
 
     # Numer biegu podaje wołający, żeby dziennik, stempel bazy i list nosiły ten sam.
+    if a.zmiana_skladu and not a.powod_skladu.strip():
+        print("--zmiana-skladu wymaga powodu: --powod-skladu \"…\"", file=sys.stderr)
+        return 2
+
     bieg = a.bieg or time.strftime("%Y%m%dT%H%M%S")
     kandydat_zrodlowy = Path(a.kandydat)
     if not kandydat_zrodlowy.exists():

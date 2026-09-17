@@ -21,6 +21,10 @@ import re
 PEWNOSC_KANONICZNA = {
     "zależna od rodzaju sprawy": "zależne od rodzaju sprawy",
 }
+# Zbiór dopuszczalny, nie tylko wykaz znanych błędów: kontrola pilnująca samych
+# błędnych zapisów przepuściłaby w milczeniu czwartą, nową wartość.
+PEWNOSC_DOPUSZCZALNA = frozenset(
+    {"z przepisu", "zależne od rodzaju sprawy", "nieustalona"})
 PODWOJNY_SCHEMAT = re.compile(r"^www\.(https?://)", re.I)
 
 
@@ -53,10 +57,10 @@ def zastosuj(baza):
 
 def sprawdz(baza):
     uwagi = []
-    obce = [w[0] for w in baza.execute(
-        "SELECT DISTINCT pewnosc FROM sciezki_odwolawcze") if w[0] in PEWNOSC_KANONICZNA]
+    obce = [w[0] for w in baza.execute("SELECT DISTINCT pewnosc FROM sciezki_odwolawcze")
+            if w[0] not in PEWNOSC_DOPUSZCZALNA]
     if obce:
-        uwagi.append("pewność w zapisie niekanonicznym: %s" % "; ".join(obce))
+        uwagi.append("pewność spoza słownika: %s" % "; ".join(sorted(obce)))
     dubel = baza.execute(
         "SELECT COUNT(*) FROM karty WHERE www LIKE 'www.http%'").fetchone()[0]
     if dubel:

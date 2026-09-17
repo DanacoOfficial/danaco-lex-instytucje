@@ -71,8 +71,10 @@ DZIENNIK="produkcja/aktualizacje/wdrozenie-$BIEG.log"
 mkdir -p produkcja/aktualizacje
 
 if [ -f produkcja/STOP ]; then
+  # Kod różny od zera: wołający z automatu odczytywał wstrzymanie jako
+  # powodzenie i szedł dalej, jakby wdrożenie weszło.
   echo "wyłącznik produkcja/STOP — wdrożenie wstrzymane" | tee -a "$DZIENNIK"
-  exit 0
+  exit 3
 fi
 
 echo "wdrożenie wytworu $WYTWOR ($BIEG)" | tee -a "$DZIENNIK"

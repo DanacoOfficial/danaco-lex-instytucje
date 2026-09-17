@@ -14,8 +14,10 @@ Dwie rzeczy, które audyt z 17.09.2026 wykazał jako niedomknięte:
   jej nie było, więc świeżość przy karcie po cichu schodziła do daty całej
   bazy. Zakładamy ją tutaj, żeby deklaracja i zasób mówiły to samo.
 
-Moduł nie dotyka wartości: zakłada indeksy i pustą kolumnę. Wypełnia ją bieg
-kwartalny przy każdym potwierdzeniu pola.
+Kolumnę wypełniamy wstecz z daty pobrania rekordu warstwy zastanej, z którego
+karta powstała — sama kolumna niczego nie załatwia, bo pusta znaczy dla silnika
+to samo, co jej brak. Karty bez takiego rodowodu (5 150, głównie warstwa
+katalogowa) czekają na pierwszy bieg kwartalny, który je dotknie.
 """
 
 INDEKSY = (
@@ -44,14 +46,38 @@ def zastosuj(baza):
         if not istnial:
             liczby["indeksow_dolozonych"] += 1
 
-    if "potwierdzono" not in _kolumny(baza, "karty"):
+    zalozona = "potwierdzono" not in _kolumny(baza, "karty")
+    if zalozona:
         # Definicja jak w schemacie scalenia: pusty ciąg zamiast NULL-a, żeby
         # odczyt nie musiał rozstrzygać, czy brak daty znaczy „nie sprawdzano",
         # czy „kolumny jeszcze nie było".
         baza.execute("ALTER TABLE karty ADD COLUMN potwierdzono TEXT NOT NULL DEFAULT ''")
         liczby["kolumna_potwierdzono"] = 1
+
+    # Data potwierdzenia wstecz, z warstwy zastanej. Sama kolumna nic nie daje:
+    # dopóki jest pusta, karta podaje datę całej bazy — czyli dokładnie to,
+    # z czego miała wyprowadzić. Wypełniamy z daty pobrania rekordu, z którego
+    # karta powstała; karty bez takiego rodowodu czekają na bieg kwartalny.
+    liczby["potwierdzenia_wsteczne"] = 0
+    for tabela in ("jednostki", "urzedy"):
+        if tabela not in _tabele(baza):
+            continue
+        liczby["potwierdzenia_wsteczne"] += baza.execute(
+            "UPDATE karty SET potwierdzono = ("
+            "  SELECT substr(z.pobrano, 1, 10) FROM %s AS z"
+            "   WHERE z.id = karty.id_zastany AND IFNULL(z.pobrano, '') <> '')"
+            " WHERE IFNULL(potwierdzono, '') = '' AND tabela_zastana = ?"
+            "   AND id_zastany IS NOT NULL"
+            "   AND EXISTS (SELECT 1 FROM %s AS z WHERE z.id = karty.id_zastany"
+            "                 AND IFNULL(z.pobrano, '') <> '')" % (tabela, tabela),
+            (tabela,)).rowcount
     baza.execute("ANALYZE")
     return liczby
+
+
+def _tabele(baza):
+    return {w[0] for w in baza.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
 
 
 def sprawdz(baza):
@@ -63,4 +89,12 @@ def sprawdz(baza):
             uwagi.append("brak indeksu %s — trasa właściwości idzie skanem" % nazwa)
     if "potwierdzono" not in _kolumny(baza, "karty"):
         uwagi.append("karty bez kolumny potwierdzono — świeżość karty nie działa")
+        return uwagi
+    # Sama kolumna niczego nie załatwia: karta z pustą datą podaje datę całej
+    # bazy, czyli to, z czego ta poprawka miała wyprowadzić.
+    puste = baza.execute(
+        "SELECT COUNT(*) FROM karty WHERE IFNULL(potwierdzono, '') = ''").fetchone()[0]
+    if puste:
+        uwagi.append("karty bez własnej daty potwierdzenia: %d — podają datę całej bazy"
+                     % puste)
     return uwagi

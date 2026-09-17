@@ -52,6 +52,10 @@ ETYKIETA = re.compile(r"^([^:0-9]{3,}):\s*")
 OBJASNIENIE = re.compile(r"\s*[–—-]\s*([^\d].*)$|\s*\(([^()]*[A-Za-ząćęłńóśźż][^()]*)\)\s*$")
 # Zakres („do 53", „i 56") nie jest osobnym numerem — należy do poprzedniego.
 ZAKRES = re.compile(r"^(?:do|i|oraz)\s+\d{1,3}$", re.I)
+# Zakres doklejony do numeru bez przecinka: „747-38-00 i 56", „611-10-51 do 53".
+# Bez wydzielenia ginął przy sprowadzaniu numeru do postaci kanonicznej,
+# a jest informacją — mówi, że pod tym urzędem stoi kilka numerów po kolei.
+ZAKRES_W_CZLONIE = re.compile(r"\s+((?:do|i|oraz)\s+\d{1,3})\s*$", re.I)
 CYFRA_W_TEKSCIE = re.compile(r"\d")
 
 
@@ -98,18 +102,20 @@ def _poczta_uporzadkowana(email):
 def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
     """Normalizuje numery w polu, zachowując objaśnienie przy właściwym numerze.
 
-    Zasada ostrożności: jeżeli choć jeden człon niosący cyfry nie da się
-    sprowadzić do numeru, zwracamy pusty ciąg i wołający zostawia wartość bez
-    zmian. Lepiej wydać zapis nieporządny niż zapis okrojony albo sklejony —
-    pierwsza wersja tego modułu skleiła trzy numery sądu w Wejherowie w jeden
-    ciąg, bo dopisywała nierozpoznany człon do poprzedniego numeru.
+    Zasada ostrożności: nierozpoznanego członu nie zgadujemy i nie doklejamy do
+    sąsiedniego numeru — pierwsza wersja tego modułu skleiła tak trzy numery
+    sądu w Wejherowie w jeden ciąg. Człon, którego nie da się sprowadzić do
+    numeru (infolinia pięciocyfrowa, numer alarmowy doklejony do właściwego),
+    idzie na koniec jako tekst przy numerach, które się rozebrały. Dopiero gdy
+    nie rozebrał się ani jeden człon, zwracamy pusty ciąg i wołający zostawia
+    wartość bez zmian: lepiej wydać zapis nieporządny niż okrojony.
     """
     if not wartosc or not wartosc.strip():
         return ""
     czlony = [c.strip() for c in CZLON_TELEFONU.split(wartosc) if c.strip()]
     if not czlony:
         return ""
-    wyniki = []
+    wyniki, nierozebrane = [], []
     for czlon in czlony:
         if ZAKRES.match(czlon):
             if not wyniki:
@@ -119,7 +125,12 @@ def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
         if not CYFRA_W_TEKSCIE.search(czlon):
             # Człon bez cyfr to sam opis — nie umiemy go przypisać, odpuszczamy pole.
             return ""
+
         opisy = []
+        zakres = ZAKRES_W_CZLONIE.search(czlon)
+        if zakres:
+            opisy.append(zakres.group(1).strip())
+            czlon = czlon[: zakres.start()].strip()
         etykieta = ETYKIETA.match(czlon)
         if etykieta:
             opisy.append(etykieta.group(1).strip())
@@ -130,11 +141,19 @@ def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
             czlon = czlon[: dopasowanie.start()].strip()
         numer = kanoniczny_telefon(czlon)
         if not numer:
-            return ""
+            # Człon, którego nie da się sprowadzić do numeru — najczęściej
+            # infolinia pięciocyfrowa („(22) 19524") albo numer alarmowy
+            # doklejony do właściwego. Nie zgadujemy go i nie doklejamy do
+            # sąsiada: idzie na koniec jako tekst, przy numerach, które się
+            # rozebrały. Dopiero brak choćby jednego numeru każe odpuścić pole.
+            nierozebrane.append(" ".join((czlon, *(o for o in opisy if o))).strip())
+            continue
         dopisek = ", ".join(o for o in opisy if o)
         wyniki.append("%s (%s)" % (numer, dopisek) if dopisek else numer)
     if not wyniki:
         return ""
+    if nierozebrane:
+        return "; ".join(wyniki) + " (" + "; ".join(nierozebrane) + ")"
     return "; ".join(wyniki)
 
 

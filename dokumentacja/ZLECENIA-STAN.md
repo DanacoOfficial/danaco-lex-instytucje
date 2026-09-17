@@ -154,6 +154,45 @@ zlewni baza nie ma, a zlewnie biegną wzdłuż rzek, nie granic województw.
 - [x] cztery nieprawdziwe wiersze w `WERYFIKACJA-KONCOWA.md` i liczba kroków
       w tym wykazie doprowadzone do stanu zasobu.
 
+## I. Naprawy po drugim audycie (17.09.2026, wieczór)
+- [x] wymóg powodu zgody przeniesiony ze skryptu do mechanizmu — `test_bazy.py`
+      i `wejscie_na_produkcje.py` odmawiają biegu bez `--powod-skladu`
+      (kod 2); dotąd warunek stał tylko w powłoce i wywołanie bramki wprost
+      omijało go w całości.
+- [x] wyłącznik `produkcja/STOP` kończy kodem 3, nie 0 — automat odczytywał
+      wstrzymanie jako powodzenie.
+- [x] nagłówki ochronne w jednym miejscu i na **każdej** ścieżce odpowiedzi:
+      także przy 304 i przy wydaniu pliku z `/eksport` (jedyna trasa oddająca
+      plik do pobrania).
+- [x] `potwierdzono` wypełnione wstecz z dat pobrania warstwy zastanej —
+      22 310 kart z własną datą; 5 150 bez rodowodu czeka na bieg kwartalny
+      i jest zgłaszane jako zastrzeżenie, a nie przemilczane.
+- [x] 1 525 jednostek lokalnych (REGON czternastoznakowy) powiązanych z kartą
+      macierzystą rolami „jednostka lokalna" i „jednostka macierzysta" —
+      3 050 powiązań. Audyt odczytał je jako dublety; zwinięcie zabrałoby
+      prawdziwe adresy oddziałów.
+- [x] telefony: 400 → 226 wartości poza postacią kanoniczną. Numer, który da
+      się rozebrać, jest rozbierany, a człon nierozpoznany (infolinia
+      pięciocyfrowa, zakres „do 53") idzie na koniec jako tekst, zamiast
+      przepadać razem z całym polem. Rozpoznawany jest też zapis sprzed 2005
+      roku z zerem przed kierunkowym.
+- [x] kontrola wartości `pewnosc` pilnuje całego słownika, nie samych znanych
+      błędów — czwarta, nowa wartość przeszłaby dotąd w milczeniu.
+- [x] zwinięcie karty zabiera ze sobą warstwy prawne (`sciezki_odwolawcze`,
+      `podstawy_prawne`) i zeruje wskazania na nią jako organ — dotąd zostawały
+      kroki wskazujące kartę, której nie ma.
+- [x] kolizja skrótu „US" w słowniku asystenta (urząd skarbowy wobec urzędu
+      statystycznego).
+
+### Ustalenie wbrew audytowi
+Audyt zgłosił „16 realnych dubletów (ta sama nazwa, rodzaj i TERYT)".
+Sprawdzone karta po karcie: **to nie są dublety**. Ośrodek pomocy gminy
+miejskiej i gminy wiejskiej o tej samej nazwie mają różne NIP-y i różne adresy
+(Dzierżoniów: Szkolna 24 i Piastowska 1), a Miejski Ośrodek Pomocy Społecznej
+w Pile występuje trzy razy, bo dwie karty to jego jednostki lokalne z REGON-em
+czternastoznakowym. Zwinięcie któregokolwiek z tych zestawów usunęłoby
+prawdziwy adres. Zamiast zwijania — wiązanie.
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Trzy rejestry wojewódzkie pozostają
   poza zasięgiem, każdy z innego powodu, sprawdzone ponownie 2026-09-17:

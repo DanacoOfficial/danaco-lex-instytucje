@@ -594,7 +594,7 @@ OPISY.update({
         ("GUS", "statystyka")),
     "Urzędy statystyczne": (
         "REGON i sprawozdawczość w województwie, dane regionalne",
-        ("urząd statystyczny", "US statystyczny")),
+        ("urząd statystyczny", "urząd statystyczny GUS")),
 
     # ——— Samorządy zawodowe (poza prawniczymi) ———
     "Okręgowe izby lekarskie": (

@@ -777,6 +777,14 @@ def main() -> int:
         zarzuty += zarzuty_testow()
     zarzuty += zarzuty_dokumentacji(kandydat_p)
     czasy.update(czasy_s)
+    if a.zmiana_skladu and not a.powod_skladu.strip():
+        # Zgoda bez uzasadnienia nie zostawia śladu, kto i po co ją dał.
+        # Wymóg stał dotąd wyłącznie w skrypcie powłoki, więc wywołanie bramki
+        # wprost omijało go w całości — warunek ma stać w mechanizmie.
+        print(json.dumps({"werdykt": "czerwony", "zarzuty": [
+            "zgoda na zmianę składu bez podanego powodu — podaj --powod-skladu"],
+            "uwagi": [], "liczby": {}}, ensure_ascii=False, indent=1))
+        return 2
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p
     uwagi = uwagi_korekt(pol_k)
@@ -788,7 +796,7 @@ def main() -> int:
         # Uwagi korekt dopisujemy, a nie nadpisujemy — wcześniej ginęły.
         plytkie, glebokie = rozdziel_spadki(spadki, pol_k, pol_b)
         uwagi += plytkie
-        uwagi.append("zgoda na zmianę składu, powód: %s" % (a.powod_skladu or "nie podano"))
+        uwagi.append("zgoda na zmianę składu, powód: %s" % a.powod_skladu.strip())
         zarzuty += glebokie
     else:
         zarzuty += spadki

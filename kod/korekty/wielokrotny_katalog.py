@@ -22,6 +22,9 @@ zbliżone nazwy, ale to dwie różne jednostki z osobnymi telefonami — łączy
 budynek, nie tożsamość.
 """
 
+import contextlib
+import sqlite3
+
 SCHEMAT = """
 CREATE TABLE IF NOT EXISTS karty_katalog (
     karta_id INTEGER NOT NULL,
@@ -156,6 +159,67 @@ def zastosuj(baza):
                 "DELETE FROM powiazania WHERE instytucja_id = ? OR cel_id = ?",
                 (wiersz[0], wiersz[0]),
             )
+            # Warstwy prawne powstają później niż ten moduł, ale zwinięcie
+            # karty musi zabrać wszystko, co do niej należało — inaczej
+            # zostaje krok odwoławczy wskazujący kartę, której nie ma.
+            for tablica in ("sciezki_odwolawcze", "podstawy_prawne"):
+                with contextlib.suppress(sqlite3.DatabaseError):
+                    baza.execute(
+                        "DELETE FROM %s WHERE instytucja_id = ?" % tablica, (wiersz[0],))
+            with contextlib.suppress(sqlite3.DatabaseError):
+                baza.execute(
+                    "UPDATE sciezki_odwolawcze SET organ_id = NULL WHERE organ_id = ?",
+                    (wiersz[0],))
+            liczby["karty_zwiniete"] += 1
+
+    # Drugi przebieg: ta sama nazwa, ten sam rodzaj i ta sama gmina, a różny
+    # zapis ulicy — najczęściej jedna karta ma adres, druga go nie ma. Pierwszy
+    # przebieg takich par nie łączy, bo grupuje po ulicy; audyt naliczył
+    # szesnaście, wszystkie z identycznym kodem TERYT.
+    for (wykaz,) in baza.execute(
+        "SELECT GROUP_CONCAT(id) FROM karty"
+        " WHERE IFNULL(TRIM(nazwa_norm), '') <> ''"
+        "   AND IFNULL(NULLIF(teryt_jednostki, ''), teryt_siedziby) <> ''"
+        " GROUP BY nazwa_norm, rodzaj,"
+        "          IFNULL(NULLIF(teryt_jednostki, ''), teryt_siedziby)"
+        " HAVING COUNT(*) > 1"
+    ).fetchall():
+        identyfikatory = [int(x) for x in wykaz.split(",")]
+        wiersze = baza.execute(
+            "SELECT id, tree, telefon, email, www, tabela_zastana, nip, regon,"
+            "       IFNULL(TRIM(ulica), '')"
+            "  FROM karty WHERE id IN (%s)" % ",".join("?" * len(identyfikatory)),
+            identyfikatory,
+        ).fetchall()
+        # Zwijamy tylko wtedy, gdy adresy się nie kłócą: albo są takie same,
+        # albo jedna karta go nie ma. Dwa różne adresy pod tą samą nazwą to
+        # dwie placówki, nie dubel.
+        adresy = {w[8] for w in wiersze if w[8]}
+        if len(adresy) > 1 or not _ta_sama_jednostka([w[:8] for w in wiersze]):
+            continue
+        zostaje = min(wiersze, key=lambda w: (0 if w[8] else 1, 0 if w[5] else 1, w[0]))
+        for wiersz in wiersze:
+            if wiersz[0] == zostaje[0]:
+                continue
+            liczby["pola_uzupelnione"] += _uzupelnij_puste(baza, zostaje[0], wiersz[0])
+            if wiersz[1] and wiersz[1] != zostaje[1]:
+                baza.execute(
+                    "INSERT OR IGNORE INTO karty_katalog(karta_id, tree, glowna)"
+                    " VALUES (?, ?, 0)", (zostaje[0], wiersz[1]))
+                liczby["przynaleznosci_dodane"] += 1
+            baza.execute("DELETE FROM karty_katalog WHERE karta_id = ?", (wiersz[0],))
+            baza.execute("DELETE FROM karty WHERE id = ?", (wiersz[0],))
+            for tablica in ("osoby", "komorki", "wlasciwosc", "rachunki",
+                            "sciezki_odwolawcze", "podstawy_prawne"):
+                with contextlib.suppress(sqlite3.DatabaseError):
+                    baza.execute(
+                        "DELETE FROM %s WHERE instytucja_id = ?" % tablica, (wiersz[0],))
+            baza.execute("DELETE FROM powiazania WHERE instytucja_id = ? OR cel_id = ?",
+                         (wiersz[0], wiersz[0]))
+            with contextlib.suppress(sqlite3.DatabaseError):
+                baza.execute(
+                    "UPDATE sciezki_odwolawcze SET organ_id = NULL WHERE organ_id = ?",
+                    (wiersz[0],))
             liczby["karty_zwiniete"] += 1
 
     # Liczniki katalogu czytają odtąd tablicę przynależności, nie kolumnę karty.

@@ -136,6 +136,11 @@ def _sformatuj_numer(cyfry):
     """Zwraca numer w postaci kanonicznej albo pusty ciąg, gdy kształt jest nieznany."""
     if len(cyfry) == 11 and cyfry.startswith("48"):
         cyfry = cyfry[2:]
+    # Zapis sprzed 2005 roku: zero przed kierunkowym („022) 542-12-50”). Zero
+    # było wtedy znakiem wyjścia na strefę, dziś nie znaczy nic i psuje długość,
+    # więc numer wypadał z rozbioru w całości.
+    if len(cyfry) == 10 and cyfry.startswith("0"):
+        cyfry = cyfry[1:]
     if len(cyfry) != 9:
         return ""
     if cyfry[:2] in KOMORKOWE or cyfry[:3] in DZIEWIECIOCYFROWE_SPECJALNE:
