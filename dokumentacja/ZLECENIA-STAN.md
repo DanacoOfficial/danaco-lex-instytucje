@@ -69,6 +69,16 @@
 - [x] bramka widzi poprawkę wartości, nie tylko liczby wierszy — znamię treści
       kart (`odcisk_tresci`); bez niego korekta 135 kart czytała się jako bieg pusty
 
+## G. Rozszerzenie warstwy odwoławczej
+- [x] zaskarżenie czynności notariusza i komornika — 8 903 kroki na 6 235 kartach;
+      pokrycie warstwy 36,6 % → 59,3 % kart zasobu. Droga sądowa, nie
+      administracyjna: zażalenie na odmowę czynności notarialnej do sądu
+      okręgowego (art. 83 § 1 Prawa o notariacie) i skarga na czynność
+      komornika do sądu rejonowego (art. 767 § 1 k.p.c.), a zażalenie do okręgu
+      tylko tam, gdzie ustawa je przewiduje. Bez ścieżki zostaje 11 kancelarii
+      notarialnych i 68 komorniczych — nie mają ani kodu TERYT, ani sądu
+      w nazwie własnej.
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
   wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.

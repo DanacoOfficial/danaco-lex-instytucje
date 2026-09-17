@@ -274,6 +274,13 @@ PODSTAWY_DOPUSZCZALNE = frozenset({
     "art. 519 k.p.k.",
     "art. 654 § 3 k.p.k.",
     "art. 655 § 1 pkt 1 k.p.k.",
+    # Zaskarżenie czynności zawodów prawniczych — droga sądowa, nie
+    # administracyjna: skarga na komornika i zażalenie na odmowę czynności
+    # notarialnej. Dopisane świadomie wraz z modułem
+    # `kod/korekty/sciezki_zawody_prawnicze.py`.
+    "art. 767 § 1 k.p.c.",
+    "art. 767(4) § 1 k.p.c.",
+    "art. 83 § 1 ustawy — Prawo o notariacie",
     "art. 82 ust. 3 Prawa budowlanego",
     "art. 83 ust. 2 Prawa budowlanego",
 })
@@ -282,6 +289,13 @@ PODSTAWY_DOPUSZCZALNE = frozenset({
 PRZEDROSTKI_DOPUSZCZALNE = (
     "art. 17 pkt 1 k.p.a.",
     "art. 17 pkt 3 k.p.a.",
+    # Zaskarżenie czynności zawodów prawniczych — droga sądowa, nie
+    # administracyjna: skarga na komornika i zażalenie na odmowę czynności
+    # notarialnej. Dopisane świadomie wraz z modułem
+    # `kod/korekty/sciezki_zawody_prawnicze.py`.
+    "art. 767 § 1 k.p.c.",
+    "art. 767(4) § 1 k.p.c.",
+    "art. 83 § 1 ustawy — Prawo o notariacie",
     "art. 82 ust. 3 Prawa budowlanego",
     "art. 110 ust. 7 ustawy o pomocy społecznej",
     "art. 110 ust. 8a ustawy o pomocy społecznej",

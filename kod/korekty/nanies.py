@@ -35,6 +35,7 @@ KOLEJNOSC = (
     # Ścieżki odwoławcze idą na końcu: czytają TERYT, powiązania instancyjne
     # i nazwy organów, czyli wynik wszystkich wcześniejszych modułów.
     ("sciezki_odwolawcze", "droga odwoławcza, organ właściwy i termin"),
+    ("sciezki_zawody_prawnicze", "zaskarżenie czynności notariusza i komornika"),
     # Obszar kolegiów odtwarzamy z gotowych ścieżek, więc po nich.
     ("wlasciwosc_kolegiow", "obszar właściwości kolegiów odwoławczych"),
     ("wlasciwosc_nadrzednych", "obszar jednostek nadrzędnych z obszarów podległych"),
