@@ -77,4 +77,7 @@
 - Audyt licencyjny 87 źródeł: warunek rzeczoznawcy przed rozmową sprzedażową.
   Cztery źródła MSZ na CC BY-SA 4.0 (klauzula „na tych samych warunkach").
 - Wieloprocesowość usługi wymaga uruchomienia `kod/warty/wlacz_procesy.sh`
-  z prawami administratora, żeby weszła do jednostki systemowej.
+  z prawami administratora, żeby weszła do jednostki systemowej. Próba
+  z 2026-09-17 odbita przez politykę sudo — jednostka czynna wciąż bez
+  `DANACO_SZUKAJ_PROCESOW`; wzorzec gotowy w
+  `kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor`.
