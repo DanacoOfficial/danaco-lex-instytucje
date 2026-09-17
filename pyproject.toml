@@ -1,0 +1,21 @@
+# Ustawienia narzędzi projektu. Nie jest to pakiet do instalacji — projekt
+# uruchamia się z katalogu, a ten plik istnieje po to, żeby kontrola kodu
+# miała jeden zapisany wzorzec zamiast wykazu przełączników w poleceniu.
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco"]
+
+[tool.ruff.lint]
+# Wybór wąski i celowy: F — prawdziwe błędy (nieużyte i nieznane nazwy),
+# E9 — składnia, B — pułapki bugbeara (domyślne argumenty mutowalne, pętle
+# z odwołaniem do zmiennej pętli). Reguł stylistycznych nie włączamy: kod
+# jest pisany po polsku, a większość z nich kłóciłaby się z tym zapisem,
+# nie wskazując żadnej usterki.
+select = ["F", "E9", "B"]
+
+[tool.pytest.ini_options]
+# Katalog testów jest jeden; każdy podkatalog niesie własną oprawę, a nazwy
+# pomocnicze są jednoznaczne między katalogami — patrz kod/*/testy.
+testpaths = ["kod"]
