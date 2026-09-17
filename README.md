@@ -44,9 +44,9 @@ jest wysyłane.
 <!--liczba:komorki-->2 637<!--/liczba--> komórek organizacyjnych,
 <!--liczba:osoby-->10 001<!--/liczba--> osób funkcyjnych
 (<!--liczba:z-kierownictwem-->8 535<!--/liczba--> jednostek ze wskazanym kierownictwem),
-<!--liczba:z-nadrzedna-->18 533<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
+<!--liczba:z-nadrzedna-->18 981<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
 <!--liczba:wlasciwosc-->26 610<!--/liczba--> obszarów właściwości,
-<!--liczba:powiazania-->132 896<!--/liczba--> powiązań, 0 zerwanych.
+<!--liczba:powiazania-->133 344<!--/liczba--> powiązań, 0 zerwanych.
 Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
 Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.

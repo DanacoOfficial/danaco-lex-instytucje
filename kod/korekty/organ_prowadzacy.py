@@ -79,10 +79,36 @@ def _starostwa(baza):
     return wykaz
 
 
+def _wedle_teryt(baza, rodzaje, dlugosc):
+    """Kod TERYT → karta urzędu, jeden na kod albo żaden.
+
+    Kolumny `gmina` i `powiat` bywają przy karcie puste — w zasobie jest tak
+    przy 147 jednostkach gminnych. Kod TERYT siedziby bywa wtedy obecny
+    i mówi to samo, tylko liczbami, więc służy za drugie wejście do wykazu.
+    """
+    wykaz, dwuznaczne = {}, set()
+    znaki = ",".join("?" * len(rodzaje))
+    for ident, teryt_j, teryt_s in baza.execute(
+        "SELECT id, teryt_jednostki, teryt_siedziby FROM karty"
+        " WHERE rodzaj IN (%s)" % znaki, rodzaje
+    ):
+        kod = ((teryt_j or teryt_s) or "").strip()[:dlugosc]
+        if len(kod) != dlugosc:
+            continue
+        if kod in wykaz and wykaz[kod] != ident:
+            dwuznaczne.add(kod)
+        wykaz.setdefault(kod, ident)
+    for kod in dwuznaczne:
+        wykaz.pop(kod, None)
+    return wykaz
+
+
 def zastosuj(baza):
-    liczby = {"gminne": 0, "powiatowe": 0, "bez_organu": 0}
+    liczby = {"gminne": 0, "powiatowe": 0, "z_teryt": 0, "bez_organu": 0}
     gminy = _urzedy_gmin(baza)
     powiaty = _starostwa(baza)
+    gminy_teryt = _wedle_teryt(baza, RODZAJE_URZEDU_GMINY, 7)
+    powiaty_teryt = _wedle_teryt(baza, (RODZAJ_STAROSTWA,), 4)
 
     for rodzaje, wykaz, klucz_karty, nazwa_liczby in (
         (SZCZEBEL_GMINNY, gminy,
@@ -92,12 +118,20 @@ def zastosuj(baza):
     ):
         znaki = ",".join("?" * len(rodzaje))
         wiersze = baza.execute(
-            "SELECT id, lower(IFNULL(powiat,'')), lower(IFNULL(gmina,'')) FROM karty"
+            "SELECT id, lower(IFNULL(powiat,'')), lower(IFNULL(gmina,'')),"
+            " COALESCE(NULLIF(teryt_jednostki, ''), teryt_siedziby) FROM karty"
             " WHERE rodzaj IN (%s) AND jednostka_nadrzedna_id IS NULL" % znaki,
             rodzaje,
         ).fetchall()
+        wykaz_teryt = gminy_teryt if nazwa_liczby == "gminne" else powiaty_teryt
+        dlugosc = 7 if nazwa_liczby == "gminne" else 4
         for wiersz in wiersze:
             organ = wykaz.get(klucz_karty(wiersz))
+            if not organ:
+                kod = (wiersz[3] or "").strip()[:dlugosc]
+                organ = wykaz_teryt.get(kod) if len(kod) == dlugosc else None
+                if organ:
+                    liczby["z_teryt"] += 1
             if not organ or organ == wiersz[0]:
                 liczby["bez_organu"] += 1
                 continue
