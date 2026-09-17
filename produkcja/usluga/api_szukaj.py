@@ -209,7 +209,17 @@ class Obsluga(BaseHTTPRequestHandler):
         for nazwa, wartosc in naglowki:
             self.send_header(nazwa, wartosc)
         self.send_header("Content-Length", str(len(dane)))
+        # Nagłówki obrony przeglądarki. Odpowiedź jest JSON-em, więc nie ma
+        # powodu, by przeglądarka zgadywała jej typ ani osadzała ją w ramce.
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
+        # HEAD ma oddać same nagłówki. Wcześniej `do_HEAD` wołał `do_GET`
+        # i wysyłał pełne ciało — za pośrednikiem buforującym to zatrucie
+        # odpowiedzi: pośrednik zapamiętuje treść pod pozycją bez treści.
+        if getattr(self, "tylko_naglowki", False):
+            return
         self.wfile.write(dane)
 
     def sprawdz_parametry(self, sciezka, parametry):
@@ -221,7 +231,10 @@ class Obsluga(BaseHTTPRequestHandler):
             raise ValueError("nieznany parametr: %s" % ", ".join(nieznane))
 
     def obsluz_szukaj(self, parametry):
-        fraza = pierwszy(parametry, "q", "") or ""
+        # Zapytanie dłuższe niż sufit jest przycinane, nie odrzucane: kto
+        # wkleił akapit, ma dostać wynik dla jego początku. Sufit stoi
+        # w silniku, tutaj tylko mówimy klientowi, że przycięliśmy.
+        fraza = (pierwszy(parametry, "q", "") or "")[: silnik.MAKS_DLUGOSC_ZAPYTANIA]
         filtry = {n: pierwszy(parametry, n) for n in FILTRY_SZUKANIA}
         filtry = {n: w for n, w in filtry.items() if w}
         if not fraza.strip() and not filtry:
@@ -290,7 +303,11 @@ class Obsluga(BaseHTTPRequestHandler):
         return wlasciwosc.wlasciwe_dla_zapytania(baza(), **wskazania)
 
     def do_HEAD(self):
-        self.do_GET()
+        self.tylko_naglowki = True
+        try:
+            self.do_GET()
+        finally:
+            self.tylko_naglowki = False
 
     def do_GET(self):
         adres = urlsplit(self.path)

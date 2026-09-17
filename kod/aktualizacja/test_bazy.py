@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import contextlib
 import hashlib
 import os
 import subprocess
@@ -235,6 +236,89 @@ def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
         zarzuty.append(f"silnik.karta: {blad}")
     polaczenie.close()
     return zarzuty, czasy
+
+
+# Odcisk warstwy prawnej. Bramka mierzyła dotąd objętość i strukturę, nigdy
+# treść: próba sabotażu podmieniła organ odwoławczy w 11 835 wierszach i wpisała
+# zmyśloną podstawę „art. 999 k.p.a.", a werdykt wyszedł zielony. Objętość się
+# zgadzała, więc bramka nie miała czego zauważyć. Poniżej warta treści.
+#
+# Wykaz podstaw prawnych jest zamknięty świadomie: dopisanie nowej ścieżki
+# wymaga dopisania jej podstawy tutaj, a to jest dokładnie ten moment, w którym
+# ktoś powinien sprawdzić przepis.
+PODSTAWY_DOPUSZCZALNE = frozenset({
+    "—",
+    "art. 3 § 2 pkt 1 i art. 13 § 2 p.p.s.a.",
+    "art. 173 § 1 p.p.s.a.",
+    "art. 11 ust. 2 ustawy — Prawo o aktach stanu cywilnego",
+    "art. 12 ust. 2 pkt 1 ustawy o Państwowej Inspekcji Sanitarnej",
+    "art. 12 ust. 2 pkt 2 ustawy o Państwowej Inspekcji Sanitarnej",
+    "art. 13 § 1 pkt 2 lit. a Ordynacji podatkowej",
+    "art. 13 § 1 pkt 2 lit. c Ordynacji podatkowej",
+    "art. 13 § 1 pkt 3 Ordynacji podatkowej",
+    "art. 24 § 2 k.p.k.",
+    "art. 26 k.p.k.",
+    "art. 31 pkt 2 ustawy o rynku pracy i służbach zatrudnienia",
+    "art. 367 § 2 k.p.c.",
+    "art. 398[1] § 1 k.p.c.",
+    "art. 519 k.p.k.",
+    "art. 654 § 3 k.p.k.",
+    "art. 655 § 1 pkt 1 k.p.k.",
+    "art. 82 ust. 3 Prawa budowlanego",
+    "art. 83 ust. 2 Prawa budowlanego",
+})
+# Podstawy złożone („w zw. z") sprawdzamy po członie wiodącym, bo ich brzmienie
+# bywa dopisywane przy kolejnych rodzajach organów.
+PRZEDROSTKI_DOPUSZCZALNE = (
+    "art. 17 pkt 1 k.p.a.",
+    "art. 17 pkt 3 k.p.a.",
+    "art. 82 ust. 3 Prawa budowlanego",
+    "art. 110 ust. 7 ustawy o pomocy społecznej",
+    "art. 110 ust. 8a ustawy o pomocy społecznej",
+    "art. 112 ust. 5 ustawy o pomocy społecznej",
+)
+
+
+def zarzuty_warstwy_prawnej(polaczenie) -> list[str]:
+    """Czy ścieżki odwoławcze i podstawy prawne niosą to, co powinny."""
+    zarzuty = []
+    try:
+        podstawy = [
+            w[0] for w in polaczenie.execute(
+                "SELECT DISTINCT podstawa_prawna FROM sciezki_odwolawcze")
+        ]
+    except sqlite3.DatabaseError:
+        return []
+
+    obce = [
+        p for p in podstawy
+        if p not in PODSTAWY_DOPUSZCZALNE
+        and not any(p.startswith(przedrostek) for przedrostek in PRZEDROSTKI_DOPUSZCZALNE)
+    ]
+    if obce:
+        zarzuty.append(
+            "podstawy prawne spoza wykazu dopuszczalnych (%d): %s"
+            % (len(obce), "; ".join(sorted(obce)[:3])))
+
+    powtorzone = polaczenie.execute(
+        "SELECT COUNT(*) FROM (SELECT 1 FROM sciezki_odwolawcze"
+        " GROUP BY instytucja_id, wariant, krok, tryb HAVING COUNT(*) > 1)"
+    ).fetchone()[0]
+    if powtorzone:
+        zarzuty.append("kroki ścieżki odwoławczej powielone: %d" % powtorzone)
+
+    wiszace = polaczenie.execute(
+        "SELECT COUNT(*) FROM sciezki_odwolawcze s WHERE NOT EXISTS"
+        " (SELECT 1 FROM karty k WHERE k.id = s.instytucja_id)").fetchone()[0]
+    if wiszace:
+        zarzuty.append("ścieżki wskazujące nieistniejącą kartę: %d" % wiszace)
+
+    with contextlib.suppress(sqlite3.DatabaseError):
+        akty = polaczenie.execute(
+            "SELECT COUNT(*) FROM podstawy_prawne WHERE eli NOT LIKE 'DU/%'").fetchone()[0]
+        if akty:
+            zarzuty.append("powiązania z aktem o nieznanym kształcie ELI: %d" % akty)
+    return zarzuty
 
 
 def zarzuty_trafnosci(kandydat: Path) -> list[str]:
@@ -455,6 +539,7 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
     if fts_b is not None and fts_k != fts_b:
         bez_zmian = False
     zarzuty += zarzuty_pelnotekstowe(kandydat)
+    zarzuty += zarzuty_warstwy_prawnej(kandydat)
     rozjazd = rozjazd_licznikow(kandydat)
     if rozjazd:
         zarzuty.append(f"liczniki katalogu rozjechane z liczbą kart: {rozjazd} rodzajów")

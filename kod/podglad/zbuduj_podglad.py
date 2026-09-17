@@ -140,7 +140,7 @@ async function wczytaj() {
   });
   const stopka = document.getElementById('stopka');
   if (stopka) {
-    stopka.innerHTML = (stan.prawa || '© Danaco Holding Group') + ' · ' +
+    stopka.innerHTML = bezpieczny(stan.prawa || '© Danaco Holding Group') + ' · ' +
       (stan.wydawca || 'Danaco LEX') + ' · <a href="https://' +
       (stan.witryna || 'danaco-lex.pl') + '">' + (stan.witryna || 'danaco-lex.pl') + '</a>';
   }
@@ -195,7 +195,8 @@ function zbudujDrzewo() {
         const odnosnik = document.createElement('a');
         odnosnik.href = '#' + l.tree;
         odnosnik.dataset.tree = l.tree;
-        odnosnik.innerHTML = l.rodzaj + ' <span class="liczba">(' + l.liczba + ')</span>';
+        odnosnik.innerHTML = bezpieczny(l.rodzaj)
+          + ' <span class="liczba">(' + Number(l.liczba) + ')</span>';
         odnosnik.onclick = zdarzenie => { zdarzenie.preventDefault(); pokazLisc(l.tree, 0); };
         pozycja.append(odnosnik);
         gniazdo.append(pozycja);
@@ -370,7 +371,7 @@ async function pokazKarte(id) {
   const polozenie = [k.grupa, k.podgrupa, k.rodzaj].filter(Boolean).map(bezpieczny).join(' · ');
 
   let html = '<div class="karta"><h2>' + bezpieczny(k.nazwa) + '</h2>';
-  html += '<div class="rodzaj">' + polozenie + '</div><table>';
+  html += '<div class="rodzaj">' + polozenie + '</div><table>';  // polozenie już bezpieczne
   html += wiersz('adres', adres);
   html += wiersz('tel.', bezpieczny(k.telefon));
   html += wiersz('faks', bezpieczny(k.faks));
@@ -414,19 +415,22 @@ async function pokazKarte(id) {
   }
   (k.komorki || []).forEach(x => {
     const tytul = [x.numer && !x.nazwa.startsWith(x.numer) ? x.numer : '', x.nazwa].filter(Boolean).join(' ');
-    html += '<details class="komorka"><summary><strong>' + tytul + '</strong></summary><table>';
-    html += wiersz('adres', [x.ulica, [x.kod_pocztowy, x.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />'));
-    html += wiersz('tel.', x.telefon);
-    html += wiersz('faks', x.faks);
+    html += '<details class="komorka"><summary><strong>' + bezpieczny(tytul)
+      + '</strong></summary><table>';
+    html += wiersz('adres', [x.ulica, [x.kod_pocztowy, x.miejscowosc].filter(Boolean).join(' ')]
+      .filter(Boolean).map(bezpieczny).join('<br />'));
+    html += wiersz('tel.', bezpieczny(x.telefon));
+    html += wiersz('faks', bezpieczny(x.faks));
     html += wiersz('e-mail', poczta(x.email));
     html += wiersz('www', strona(x.www));
-    html += wiersz('przewodniczący', x.przewodniczacy);
-    html += wiersz('rodzaj spraw', x.rodzaj_spraw_nazwa || x.rodzaj_spraw);
+    html += wiersz('przewodniczący', bezpieczny(x.przewodniczacy));
+    html += wiersz('rodzaj spraw', bezpieczny(x.rodzaj_spraw_nazwa || x.rodzaj_spraw));
     if (x.komorka_odwolawcza)
-      html += wiersz('odwołania rozpoznaje', x.komorka_odwolawcza + (x.jednostka_odwolawcza ? ' — ' + x.jednostka_odwolawcza : ''));
+      html += wiersz('odwołania rozpoznaje', bezpieczny(x.komorka_odwolawcza
+        + (x.jednostka_odwolawcza ? ' — ' + x.jednostka_odwolawcza : '')));
     else if (x.jednostka_odwolawcza)
-      html += wiersz('sąd odwoławczy', x.jednostka_odwolawcza);
-    if (x.uwagi) html += wiersz('uwagi', x.uwagi);
+      html += wiersz('sąd odwoławczy', bezpieczny(x.jednostka_odwolawcza));
+    if (x.uwagi) html += wiersz('uwagi', bezpieczny(x.uwagi));
     html += '</table></details>';
   });
   if ((k.komorki || []).length) html += '</details>';
@@ -434,29 +438,34 @@ async function pokazKarte(id) {
   if ((k.podstawy_prawne || []).length) {
     html += '<details open><summary>Podstawa prawna właściwości (' + k.podstawy_prawne.length + ')</summary><table>';
     k.podstawy_prawne.forEach(p => {
-      const opis = '<div class="akt"><strong>' + p.adres_publikacyjny + '</strong>' +
-        (p.jednostka_redakcyjna ? ' <span class="liczba">' + p.jednostka_redakcyjna + '</span>' : '') +
-        '<div>' + p.tytul + '</div>' +
-        '<div class="liczba">ELI ' + p.eli +
-        (p.data_wejscia_w_zycie ? ' · w życie od ' + p.data_wejscia_w_zycie : '') +
-        (p.data_ogloszenia ? ' · ogłoszono ' + p.data_ogloszenia : '') + '</div>' +
-        (p.nazwa_w_akcie ? '<div class="liczba">w akcie jako: ' + p.nazwa_w_akcie + '</div>' : '') +
+      const opis = '<div class="akt"><strong>' + bezpieczny(p.adres_publikacyjny) + '</strong>' +
+        (p.jednostka_redakcyjna
+          ? ' <span class="liczba">' + bezpieczny(p.jednostka_redakcyjna) + '</span>' : '') +
+        '<div>' + bezpieczny(p.tytul) + '</div>' +
+        '<div class="liczba">ELI ' + bezpieczny(p.eli) +
+        (p.data_wejscia_w_zycie ? ' · w życie od ' + bezpieczny(p.data_wejscia_w_zycie) : '') +
+        (p.data_ogloszenia ? ' · ogłoszono ' + bezpieczny(p.data_ogloszenia) : '') + '</div>' +
+        (p.nazwa_w_akcie
+          ? '<div class="liczba">w akcie jako: ' + bezpieczny(p.nazwa_w_akcie) + '</div>' : '') +
         '</div>';
-      html += wiersz(p.zakres || 'podstawa prawna', opis);
+      html += wiersz(bezpieczny(p.zakres) || 'podstawa prawna', opis);
     });
     html += '</table></details>';
   }
 
   if (k.wlasciwosc && k.wlasciwosc.length) {
     html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
-      k.wlasciwosc.map(o => o.obszar + (o.rodzaj_obszaru ? ' <span class="liczba">(' + o.rodzaj_obszaru + ')</span>' : '')).join(', ') +
+      k.wlasciwosc.map(o => bezpieczny(o.obszar)
+        + (o.rodzaj_obszaru ? ' <span class="liczba">(' + bezpieczny(o.rodzaj_obszaru) + ')</span>' : ''))
+        .join(', ') +
       '</p></details>';
   }
   const powiazane = (k.powiazania || []).filter(p => p.rola !== 'jednostka odwoławcza' && p.cel_id);
   if (powiazane.length) {
     html += '<details><summary>Instytucje powiązane obszarem (' + powiazane.length + ')</summary><ul class="wykaz">' +
       powiazane.map(p => '<li>' + odnosnikKarty(p.cel_id, p.cel_nazwa) +
-        (p.cel_rodzaj ? ' <span class="liczba">' + p.cel_rodzaj + '</span>' : '') + '</li>').join('') +
+        (p.cel_rodzaj ? ' <span class="liczba">' + bezpieczny(p.cel_rodzaj) + '</span>' : '')
+        + '</li>').join('') +
       '</ul></details>';
   }
   if (k.jednostki_podlegle && k.jednostki_podlegle.length) {
@@ -464,8 +473,8 @@ async function pokazKarte(id) {
       k.jednostki_podlegle.map(p => '<li>' + odnosnikKarty(p.id, p.nazwa) + '</li>').join('') + '</ul></details>';
   }
 
-  html += '<p class="rodzaj znak">' + (k.prawa || '© Danaco Holding Group') + ' · ' +
-    (k.wydawca || 'Danaco LEX') + ' · ' + (k.witryna || 'danaco-lex.pl') +
+  html += '<p class="rodzaj znak">' + bezpieczny(k.prawa || '© Danaco Holding Group') + ' · ' +
+    bezpieczny(k.wydawca || 'Danaco LEX') + ' · ' + bezpieczny(k.witryna || 'danaco-lex.pl') +
     ' · stan na ' + stan.pobrano + '</p>';
   html += '</div>';
 

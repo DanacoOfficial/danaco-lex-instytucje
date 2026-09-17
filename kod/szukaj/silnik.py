@@ -76,6 +76,17 @@ KOLUMNY_DOBORU = (
     "ulica",
 )
 
+# Sufity zapytania. Koszt doboru rośnie z liczbą członów bez własnego
+# ograniczenia, więc zapytanie z pięciu tysięcy słów zrywało połączenie,
+# a przy przepustce RUCH_JEDNOCZESNY cztery takie wątki windowały zwykłe
+# zapytanie z czterech milisekund do minuty. Anonimowy klient wyłączał
+# wyszukiwarkę kosztem bliskim zeru.
+#
+# 200 znaków mieści najdłuższą nazwę urzędową w bazie z zapasem; 12 członów
+# to więcej, niż ma jakakolwiek nazwa instytucji wraz z miejscowością.
+MAKS_DLUGOSC_ZAPYTANIA = 200
+MAKS_CZLONOW = 12
+
 MAKS_LIMIT = 200
 MAKS_OFFSET = 10000
 SUFIT_KANDYDATOW = 20000
@@ -533,9 +544,28 @@ def _zloz_czlon(baza, tekst, skroty):
     return czlon
 
 
+def przytnij_zapytanie(zapytanie):
+    """Zapytanie sprowadzone do rozmiaru, który wolno policzyć.
+
+    Odcinamy, zamiast odmawiać: użytkownik, który wkleił akapit, ma dostać
+    wynik dla początku swojego tekstu, a nie komunikat o błędzie.
+    """
+    tekst = (zapytanie or "")[:MAKS_DLUGOSC_ZAPYTANIA]
+    czlony, widziane = [], set()
+    for czlon in slowa(tekst):
+        if czlon in widziane:
+            continue
+        widziane.add(czlon)
+        czlony.append(czlon)
+        if len(czlony) >= MAKS_CZLONOW:
+            break
+    return tekst, czlony
+
+
 def _oceny_zapytania(baza, zapytanie):
     """Zwraca słownik karta → ocena wstępna albo None, gdy zapytanie puste."""
-    czlony_tekstu = [s for s in slowa(zapytanie) if len(s) >= 2]
+    _, czlony_przyciete = przytnij_zapytanie(zapytanie)
+    czlony_tekstu = [s for s in czlony_przyciete if len(s) >= 2]
     if not czlony_tekstu:
         return None, []
 

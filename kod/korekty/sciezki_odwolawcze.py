@@ -589,7 +589,12 @@ REGULY_SADOWE = {
     "Sądy rejonowe": (
         ("sprawa cywilna", "apelacja_cywilna", "art. 367 § 2 k.p.c.",
          "skarga_kasacyjna_sn", "sn", "art. 398[1] § 1 k.p.c."),
-        ("sprawa karna", "apelacja_karna", "art. 25 § 3 k.p.k.",
+        # Art. 24 § 2 k.p.k. — sąd okręgowy rozpoznaje środki odwoławcze od
+        # orzeczeń sądu rejonowego. Wcześniej stał tu art. 25 § 3, który mówi
+        # o czym innym: o przekazaniu sprawy sądowi okręgowemu jako sądowi
+        # pierwszej instancji ze względu na jej wagę. Przy 320 kartach sądów
+        # rejonowych wskazywaliśmy więc przepis, który nie dotyczy odwołania.
+        ("sprawa karna", "apelacja_karna", "art. 24 § 2 k.p.k.",
          "kasacja_sn", "sn", "art. 519 k.p.k."),
     ),
     "Sądy okręgowe": (
@@ -741,6 +746,14 @@ def _przygotuj_tablice(baza):
             uwaga TEXT
         )
         """
+    )
+    # Jeden krok jednego wariantu ma istnieć raz. Bez tego warunku karta
+    # dostawała ścieżkę podwójnie, gdy trafiła do dwóch reguł naraz — a wtedy
+    # czytelnik widzi każdy krok odwołania dwa razy i nie wie, czy to pomyłka,
+    # czy dwie różne drogi.
+    baza.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS i_sciezki_jednoznacznie"
+        " ON sciezki_odwolawcze(instytucja_id, wariant, krok, tryb)"
     )
     baza.execute(
         "CREATE INDEX IF NOT EXISTS i_sciezki_inst"

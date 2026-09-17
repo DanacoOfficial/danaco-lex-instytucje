@@ -44,14 +44,18 @@ niemal nieobecna: „Uniwersytet” daje 4 trafienia, wszystkie poboczne (3 komi
 bioetyczne przy uczelniach, 1 muzeum uniwersyteckie), „Politechnika” — zero,
 „Akademia” — jedno trafienie, sama Polska Akademia Nauk.
 
-Proponowane nazwy rodzajów, wszystkie w grupie **Instytucje spoza drzewa katalogowego**
-(ta sama, do której trafiły wcześniejsze dopisania: kuratoria oświaty, archiwa
-państwowe, muzea rejestrowe):
+Proponowane nazwy rodzajów, wszystkie w **nowej grupie „Nauka i szkolnictwo wyższe”**:
 
 - `Uczelnie publiczne`
 - `Instytuty Polskiej Akademii Nauk`
 - `Instytuty badawcze`
 - `Okręgowe komisje egzaminacyjne`
+
+Grupa jest nowa, bo w katalogu nie było dla nauki żadnej gałęzi, a worek „Instytucje
+spoza drzewa katalogowego” został właśnie rozdzielony na grupy dziedzinowe. Uczelnia
+publiczna i instytut badawczy to osobna dziedzina prawa (ustawa — Prawo o szkolnictwie
+wyższym i nauce, ustawa o instytutach badawczych), więc trafiają do własnej grupy,
+a nie do cudzej.
 
 Nazwy idą za brzmieniem ustawowym, nie za skrótem potocznym, i za wzorem nazw już
 w katalogu obecnych (liczba mnoga, bez przymiotnika „państwowe”, który w tej grupie
@@ -104,7 +108,7 @@ Liczby dotyczą 305 rekordów.
 | edoreczenia | 295 | 10 podmiotów nie ma adresu ADE w żadnym z wykazów |
 | zrodlo | 305 | |
 | **teryt_siedziby** | **0** | żadne z dwóch źródeł nie podaje kodu TERYT |
-| **obszar** | **0** | punkt 5 |
+| obszar | 305 | właściwość opisowa rodzaju — punkt 5 |
 
 Rozkład wedle rodzaju (kolumny: powiat / telefon / email / www / ePUAP / e-doręczenia
 / NIP / REGON / jednostka nadrzędna):
@@ -125,12 +129,14 @@ w pole gminy nazwę dzielnicy dla miast na prawach powiatu („Mokotów”, „W
 „Kraków-Nowa Huta”), a dzielnica nie jest gminą. Dopasowanie po nazwie dałoby
 w tych przypadkach kod cudzej jednostki. Pole zostało puste.
 
-**Pole `obszar` — puste we wszystkich 305 kartach.** Uczelnia publiczna i instytut
-nie mają właściwości miejscowej — działają w całym kraju, więc nie ma czego wpisać.
-Okręgowe komisje egzaminacyjne właściwość miejscową mają i jest ona wyznaczona
-rozporządzeniem, ale żadne z dwóch użytych źródeł jej nie podaje. Wpisanie zasięgu
-z pamięci byłoby zgadywaniem. Do uzupełnienia osobnym przebiegiem, z rozporządzenia
-w sprawie obszarów właściwości okręgowych komisji egzaminacyjnych.
+**Pole `obszar` — właściwość opisowa, nie miejscowa.** Uczelnia publiczna i instytut
+nie mają właściwości miejscowej: działają w całym kraju. Pole mówi więc, czym jednostka
+się zajmuje („szkolnictwo wyższe — kształcenie, sprawy studenckie, stopnie naukowe”,
+„badania naukowe i prace rozwojowe na rzecz organu nadzorującego”), co jest zgodne
+z opisem pola w zleceniu. Zasięgu terytorialnego okręgowych komisji egzaminacyjnych
+żadne z dwóch źródeł nie podaje, a wyliczanie go z pamięci byłoby zgadywaniem —
+w tych ośmiu kartach pole odsyła do rozporządzenia w sprawie obszarów właściwości
+komisji. Do uzupełnienia osobnym przebiegiem z treści rozporządzenia.
 
 **Poczta elektroniczna komisji egzaminacyjnych — brak dla wszystkich 8.** Katalog
 Podmiotów Publicznych nie ma kolumny z adresem poczty, a komisji nie ma w POL-on.

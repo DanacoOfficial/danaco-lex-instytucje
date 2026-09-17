@@ -25,12 +25,24 @@ import sqlite3
 
 from word_drogi_kultura import nazwa_wlasna, strona, telefon
 
-GRUPA = "Instytucje spoza drzewa katalogowego"
+GRUPA = "Nauka i szkolnictwo wyższe"
 
 RODZAJ_UCZELNIE = "Uczelnie publiczne"
 RODZAJ_PAN = "Instytuty Polskiej Akademii Nauk"
 RODZAJ_BADAWCZE = "Instytuty badawcze"
 RODZAJ_KOMISJE = "Okręgowe komisje egzaminacyjne"
+
+# Właściwość opisowa rodzaju. Uczelnia i instytut nie mają właściwości miejscowej —
+# działają w całym kraju — więc pole `obszar` mówi, czym jednostka się zajmuje.
+# Zasięgu terytorialnego komisji egzaminacyjnych żadne z użytych źródeł nie podaje,
+# więc zostaje odesłanie do rozporządzenia zamiast wyliczania go z pamięci.
+OBSZAR_RODZAJU = {
+    RODZAJ_UCZELNIE: "szkolnictwo wyższe — kształcenie, sprawy studenckie, stopnie naukowe",
+    RODZAJ_PAN: "badania naukowe prowadzone w ramach Polskiej Akademii Nauk",
+    RODZAJ_BADAWCZE: "badania naukowe i prace rozwojowe na rzecz organu nadzorującego",
+    RODZAJ_KOMISJE: "organizacja i przeprowadzanie egzaminów zewnętrznych"
+                    " w okręgu wyznaczonym rozporządzeniem",
+}
 
 ZRODLO_POLON = "wykaz instytucji POL-on (RAD-on, dane otwarte), pobranie 2026-09-17"
 ZRODLO_KPP = "Katalog Podmiotów Publicznych — wydanie sierpniowe 2026, dane.gov.pl"
@@ -230,6 +242,7 @@ def z_polonu(wpis, rodzaj, katalog_wedle_regonu):
     rekord.update(
         nazwa=re.sub(r"\s+", " ", (wpis.get("name") or "").strip()),
         rodzaj=rodzaj,
+        obszar=OBSZAR_RODZAJU.get(rodzaj, ""),
         ulica=adres_polon(wpis) or adres_polon(adres),
         kod_pocztowy=(wpis.get("postalCd") or adres.get("postalCd") or "").strip(),
         miejscowosc=(wpis.get("city") or adres.get("city") or "").strip(),
@@ -291,6 +304,7 @@ def komisje_egzaminacyjne(katalog):
         rekord.update(
             nazwa=nazwa_wlasna(wiersz["Nazwa podmiotu"]),
             rodzaj=RODZAJ_KOMISJE,
+            obszar=OBSZAR_RODZAJU[RODZAJ_KOMISJE],
             ulica=adres_kpp(wiersz),
             kod_pocztowy=(wiersz["Kod pocztowy siedziby"] or "").strip(),
             miejscowosc=(wiersz["Miasto siedziby"] or "").strip(),
