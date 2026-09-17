@@ -114,6 +114,15 @@ def adres_kpp(wiersz):
     return bez_przedrostka(ulica)
 
 
+def adres_www(wartosc):
+    """Oba wykazy bywa zapisują adres wersalikami; nazwa hosta jest nieczuła na wielkość."""
+    wartosc = strona((wartosc or "").strip())
+    dopasowanie = re.match(r"^(https?://)([^/]+)(.*)$", wartosc)
+    if not dopasowanie:
+        return wartosc
+    return dopasowanie.group(1) + dopasowanie.group(2).lower() + dopasowanie.group(3)
+
+
 def edoreczenia(wartosc):
     wartosc = (wartosc or "").strip().upper()
     return wartosc if ADE.match(wartosc) else ""
@@ -196,7 +205,7 @@ def z_polonu(wpis, rodzaj, katalog_wedle_regonu):
         wojewodztwo=(wpis.get("voivodeship") or adres.get("voivodeship") or "").strip().lower(),
         telefon=telefon(wpis.get("phone")),
         email=poczta(wpis.get("eMail")),
-        www=strona(wpis.get("www")),
+        www=adres_www(wpis.get("www")),
         epuap=(wpis.get("espAddress") or "").strip(),
         edoreczenia=edoreczenia(wpis.get("edaAddress")),
         nip=cyfry(wpis.get("nip")),
@@ -220,7 +229,7 @@ def z_polonu(wpis, rodzaj, katalog_wedle_regonu):
             if not rekord[pole] and (wiersz[kolumna] or "").strip():
                 wartosc = (wiersz[kolumna] or "").strip()
                 rekord[pole] = {
-                    "telefon": telefon, "www": strona, "nip": cyfry,
+                    "telefon": telefon, "www": adres_www, "nip": cyfry,
                 }.get(pole, lambda x: x)(wartosc)
         if not rekord["edoreczenia"]:
             rekord["edoreczenia"] = edoreczenia(wiersz["Adres do e-doręczeń (ADE)"])
@@ -258,7 +267,7 @@ def komisje_egzaminacyjne(katalog):
             powiat=(wiersz["Powiat siedziby"] or "").strip(),
             gmina=(wiersz["Gmina siedziby"] or "").strip(),
             telefon=telefon(wiersz["Telefon"]),
-            www=strona(wiersz["Strona www"]),
+            www=adres_www(wiersz["Strona www"]),
             epuap=(wiersz["Adresy elektroniczne (ESP)"] or "").strip(),
             edoreczenia=edoreczenia(wiersz["Adres do e-doręczeń (ADE)"]),
             nip=cyfry(wiersz["NIP"]),
