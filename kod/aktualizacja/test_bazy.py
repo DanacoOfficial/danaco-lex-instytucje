@@ -56,7 +56,7 @@ WYMAGANE = (
 # a produkcja zostawała stara.
 TABELE_TRESCI = (
     "skroty", "przedrostki_nazw", "sciezki_odwolawcze", "podstawy_prawne",
-    "terminy_zaskarzenia",
+    "terminy_zaskarzenia", "opisy_rodzajow",
 )
 
 # Ubytek liczby rekordów, powyżej którego bieg uznajemy za pogorszenie. Próg niższy

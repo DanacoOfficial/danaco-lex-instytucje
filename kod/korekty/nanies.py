@@ -48,6 +48,9 @@ KOLEJNOSC = (
     ("placowki_nierezydujace", "placówki akredytowane z siedzibą poza Polską"),
     ("organ_nie_urzad", "w ścieżce odwoławczej organ, nie urząd obsługujący"),
     ("taksonomia", "rozdzielenie gałęzi zbiorczej na grupy właściwe"),
+    # Na końcu, bo czyta gotową taksonomię: słownik spraw dla asystenta
+    # musi opisać rodzaje w brzmieniu, w jakim zostały po wszystkich korektach.
+    ("slownik_asystenta", "opis spraw i nazw potocznych przy każdym rodzaju"),
 )
 
 

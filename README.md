@@ -74,6 +74,12 @@ i własna usługa na porcie 8773. Każde słowo zapytania jest osobnym kluczem:
 
 Opis warstwy: `dokumentacja/WYSZUKIWARKA.md`.
 
+Warstwa dla asystenta rozmawiającego z użytkownikiem stoi na platformie
+docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`,
+`/slownik` i `/otwarcia`, tablica `opisy_rodzajow` (188 rodzajów opisanych
+sprawami i nazwami potocznymi) oraz wyjaśnienie pustego wyniku w odpowiedzi
+`/szukaj`. Opis: `dokumentacja/ASYSTENT.md`.
+
 Trzy dokumenty opisują stan zasobu wobec zleceń i wobec prawa:
 `dokumentacja/ZLECENIA-STAN.md` — co wykonano i co zostaje otwarte wraz
 z powodem; `dokumentacja/WERYFIKACJA-KONCOWA.md` — sprawdzenie spójności,

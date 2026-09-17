@@ -18,6 +18,9 @@ Trasy (GET z parametrami w adresie):
     /instytucja id                 karta wraz z komórkami i powiązaniami
     /wlasciwe  teryt, gmina, kod   komplet organów właściwych dla miejsca
     /najblizej szer, dl albo teryt gminy, rodzaj, ile — karty wedle odległości
+    /narzedzia                     manifest narzędzi dla asystenta na platformie
+    /slownik   q, limit            rodzaje wraz z opisem spraw i nazwami potocznymi
+    /otwarcia                      powitanie i propozycje na start rozmowy
 
 Nieznany parametr kończy się odpowiedzią 400 z jego nazwą — parametr nie ginie
 po cichu. `/szukaj` bez `q` i bez filtru odmawia wydania całego wykazu.
@@ -55,6 +58,7 @@ from urllib.parse import parse_qs, urlsplit
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 KOD_SZUKAJ = os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "szukaj"))
 sys.path.insert(0, KOD_SZUKAJ)
+import asystent  # noqa: E402
 import silnik  # noqa: E402
 import wlasciwosc  # noqa: E402
 
@@ -101,6 +105,11 @@ PARAMETRY = {
     # kartę, a `q`/`tree` wykaz do arkusza.
     "/eksport": {"postac", "id", "q", "tree", "limit"},
     "/katalog": set(),
+    # Powierzchnia dla asystenta na platformie docelowej: manifest narzędzi,
+    # słownik spraw i otwarcia rozmowy. Opis: dokumentacja/ASYSTENT.md.
+    "/narzedzia": set(),
+    "/slownik": {"q", "limit"},
+    "/otwarcia": set(),
     "/stan": set(),
     "/zdrowie": set(),
 }
@@ -258,13 +267,22 @@ class Obsluga(BaseHTTPRequestHandler):
             szerokosc=szerokosc, dlugosc=dlugosc,
             porzadek=pierwszy(parametry, "porzadek"), **filtry
         )
-        return {
+        odpowiedz = {
             "liczba": ile,
             "limit": zadany or 25,
             "offset": offset,
             "wyniki": wiersze,
             "fasety": fasety,
         }
+        if not ile:
+            # Pusty wynik bez powodu jest dla asystenta zaproszeniem do
+            # zmyślania („widocznie takiej instytucji nie ma"). Zwykle jest,
+            # tylko filtr nie pasuje do zasobu — mówimy wprost, co się nie
+            # zgadza i czym zapytać dalej.
+            bliskie = silnik.podpowiedzi(baza(), fraza, 5) if fraza.strip() else []
+            odpowiedz.update(asystent.wyjasnij_puste(
+                baza(), dict(filtry, q=fraza), bliskie))
+        return odpowiedz
 
     def obsluz_najblizej(self, parametry):
         """Karty najbliższe punktowi — po współrzędnych albo po TERYT gminy.
@@ -441,6 +459,16 @@ class Obsluga(BaseHTTPRequestHandler):
                              (time.time() - getattr(self, "poczatek_zadania",
                                                     time.time())) * 1000)
             self.odpowiedz(200, tresc)
+        elif sciezka == "/narzedzia":
+            self.odpowiedz(200, asystent.MANIFEST, trwala=True)
+        elif sciezka == "/slownik":
+            self.odpowiedz(200, {"rodzaje": asystent.slownik(
+                baza(),
+                pierwszy(parametry, "q", "") or "",
+                liczba(pierwszy(parametry, "limit"), "limit", 0, 300) or None,
+            )}, trwala=True)
+        elif sciezka == "/otwarcia":
+            self.odpowiedz(200, asystent.otwarcia(), trwala=True)
         elif sciezka == "/podpowiedz":
             podpowiedzi = silnik.podpowiedzi(
                 baza(),
