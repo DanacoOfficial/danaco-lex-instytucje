@@ -1282,6 +1282,51 @@ def zasil_metryke(baza, dzien=""):
         baza.execute("INSERT OR REPLACE INTO metryka VALUES ('stan_na', ?)", (dzien,))
 
 
+# Słowa pomijane przy budowie akronimu — nie niosą znaczenia odróżniającego.
+SZUM_AKRONIMU = {
+    "i", "w", "we", "do", "dla", "na", "ds", "spraw", "oraz", "z", "ze",
+    "przy", "o", "po", "pod", "nad",
+}
+NAJKROTSZY_AKRONIM = 3
+
+
+def akronim(rodzaj, bez_znakow_fn):
+    """Skrót z pierwszych liter wyrazów znaczących nazwy rodzaju.
+
+    „Wojewódzkie ośrodki ruchu drogowego" → „word". Dzięki temu dopisanie
+    rodzaju do katalogu dopisuje też jego skrót — dotąd wykaz skrótów był
+    wpisany ręcznie i nowy rodzaj zostawał bez niego.
+
+    Akronimy krótsze niż trzy znaki odrzucamy: dwuliterowe wchodzą w kolizje
+    ze słowami nietykalnymi i z prawdziwymi skrótami urzędowymi.
+    """
+    czlony = [c for c in bez_znakow_fn(rodzaj or "").split() if c not in SZUM_AKRONIMU]
+    skrot = "".join(c[0] for c in czlony if c)
+    return skrot if len(skrot) >= NAJKROTSZY_AKRONIM else ""
+
+
+def zasil_skroty_z_katalogu(baza):
+    """Dokłada skróty rodzajów katalogowych do tabeli `skroty`.
+
+    Nie nadpisuje skrótów wpisanych ręcznie: te są rozstrzygnięciem
+    redakcyjnym i wygrywają z akronimem wyliczonym.
+    """
+    from normalizacja import bez_znakow  # noqa: PLC0415
+
+    istniejace = {w[0] for w in baza.execute("SELECT skrot FROM skroty")}
+    dodane = 0
+    for (rodzaj,) in baza.execute("SELECT DISTINCT rodzaj FROM katalog WHERE rodzaj <> ''"):
+        skrot = akronim(rodzaj, bez_znakow)
+        if not skrot or skrot in istniejace:
+            continue
+        baza.execute(
+            "INSERT OR IGNORE INTO skroty(skrot, rozwiniecie, uwaga) VALUES (?,?,?)",
+            (skrot, bez_znakow(rodzaj), "akronim rodzaju katalogowego"))
+        istniejace.add(skrot)
+        dodane += 1
+    return dodane
+
+
 def zasil_skroty(baza):
     """Przenosi wykaz skrótów z silnika do bazy, żeby nie było dwóch prawd."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
