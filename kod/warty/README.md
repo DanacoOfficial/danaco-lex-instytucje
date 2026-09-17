@@ -18,3 +18,9 @@ cp kod/warty/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 ```
 
 Katalog `.git/hooks` nie jest częścią repozytorium, więc wzorzec warty leży tutaj.
+
+`sprzatanie.sh` — kasuje obiekty LFS, do których nic już nie sięga, i pakuje
+luźne obiekty Gita. Pobrania źródeł idą przez LFS, więc po kilku odświeżeniach
+katalog `.git` trzyma wszystkie pokolenia plików — po jednym dniu pracy urosło
+to do 4,6 GB przy 357 MB faktycznie potrzebnych. Uruchamiaj po większej serii
+pobrań.
