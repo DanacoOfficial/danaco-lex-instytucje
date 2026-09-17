@@ -89,6 +89,12 @@ PRZYPISANIE = {
     "Krajowa Informacja Skarbowa": "Krajowa administracja skarbowa",
     "Krajowa administracja skarbowa — jednostki pozostałe": "Krajowa administracja skarbowa",
 
+    # Nauka i szkolnictwo wyższe
+    "Uczelnie publiczne": "Nauka i szkolnictwo wyższe",
+    "Instytuty Polskiej Akademii Nauk": "Nauka i szkolnictwo wyższe",
+    "Instytuty badawcze": "Nauka i szkolnictwo wyższe",
+    "Okręgowe komisje egzaminacyjne": "Nauka i szkolnictwo wyższe",
+
     # Samorządy zawodowe spoza zawodów prawniczych
     "Okręgowe izby lekarskie": "Samorządy zawodowe",
     "Okręgowe izby pielęgniarek i położnych": "Samorządy zawodowe",

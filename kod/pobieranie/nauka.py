@@ -23,7 +23,7 @@ import json
 import re
 import sqlite3
 
-from word_drogi_kultura import nazwa_wlasna, telefon, strona
+from word_drogi_kultura import nazwa_wlasna, strona, telefon
 
 GRUPA = "Instytucje spoza drzewa katalogowego"
 
@@ -39,19 +39,29 @@ ZRODLO_OBA = (
     "Katalog Podmiotów Publicznych — wydanie sierpniowe 2026, dane.gov.pl"
 )
 
-# Rodzaje podmiotów POL-on, które wchodzą do zbioru. Uczelnie niepubliczne, kościelne
-# i podmioty prywatne zostają poza nim — repozytorium obejmuje instytucje publiczne.
-RODZAJ_WEDLE_POLON = {
-    "Uczelnia publiczna": RODZAJ_UCZELNIE,
-    "Uczelnia wojskowa": RODZAJ_UCZELNIE,
-    "Uczelnia służb państwowych": RODZAJ_UCZELNIE,
-    "Instytut PAN": RODZAJ_PAN,
-    "Instytut Polskiej Akademii Nauk": RODZAJ_PAN,
-    "Instytut badawczy": RODZAJ_BADAWCZE,
-    "Instytut Sieci Badawczej Łukasiewicz": RODZAJ_BADAWCZE,
-    "Instytut działający w ramach Sieci Badawczej Łukasiewicz": RODZAJ_BADAWCZE,
-    "Międzynarodowy instytut naukowy": RODZAJ_BADAWCZE,
+# Rodzaj karty bierze się z urzędowej kwalifikacji POL-on. Uczelnie niepubliczne
+# i kościelne zostają poza zbiorem — repozytorium obejmuje instytucje publiczne.
+# Akademie wojskowe i uczelnie służb państwowych POL-on liczy do uczelni publicznych.
+RODZAJ_WEDLE_UCZELNI = {"Uczelnia publiczna": RODZAJ_UCZELNIE}
+RODZAJ_WEDLE_INSTYTUTU = {
+    "instytut naukowy PAN": RODZAJ_PAN,
+    "instytut badawczy": RODZAJ_BADAWCZE,
+    "instytut Sieci Łukasiewicz": RODZAJ_BADAWCZE,
+    "międzynarodowy instytut naukowy": RODZAJ_BADAWCZE,
 }
+# „Inna instytucja naukowa” to w POL-on worek na muzea, biblioteki i szpitale prowadzące
+# badania. Te jednostki mają w bazie własne rodzaje albo są poza zakresem zbioru.
+STATUS_CZYNNY = "Działająca"
+
+
+def rodzaj_karty(wpis):
+    rodzaj = RODZAJ_WEDLE_UCZELNI.get((wpis.get("iKindName") or "").strip())
+    if rodzaj:
+        return rodzaj
+    return RODZAJ_WEDLE_INSTYTUTU.get((wpis.get("siTypeName") or "").strip())
+
+
+NADRZEDNA_PAN = "Polska Akademia Nauk"
 
 # Nazwa karty organu nadzorującego w bazie. POL-on podaje organ, nie urząd, a pole
 # `jednostka_nadrzedna` trzyma nazwę karty. Tam, gdzie karty urzędu w bazie nie ma,
@@ -76,12 +86,12 @@ URZAD_ORGANU = {
     "Minister Sportu i Turystyki": "Ministerstwo Sportu i Turystyki",
     "Minister Aktywów Państwowych": "Ministerstwo Aktywów Państwowych",
     "Minister Funduszy i Polityki Regionalnej": "Ministerstwo Funduszy i Polityki Regionalnej",
+    # Instytuty Sieci Badawczej Łukasiewicz nadzoruje Centrum Łukasiewicz, nie minister.
+    "Centrum Łukasiewicz": "Centrum Łukasiewicz",
+    "Polska Akademia Nauk": NADRZEDNA_PAN,
 }
-NADRZEDNA_PAN = "Polska Akademia Nauk"
-
 ADE = re.compile(r"^AE:PL-\d{5}-\d{5}-[A-Z]{5}-\d{2}$")
 PRZEDROSTEK = re.compile(r"^(?:ul\.|ulica|al\.|aleja|pl\.|plac|os\.|osiedle)\s+", re.IGNORECASE)
-NIECZYNNA = ("likwidacj", "zniesion", "wykreślon", "połączon", "włączon")
 
 
 def bez_przedrostka(ulica):
@@ -115,12 +125,40 @@ def adres_kpp(wiersz):
 
 
 def adres_www(wartosc):
-    """Oba wykazy bywa zapisują adres wersalikami; nazwa hosta jest nieczuła na wielkość."""
+    """Postać pola w bazie: schemat `https`, nazwa hosta małymi literami.
+
+    Oba wykazy zapisują adres różnie — raz wersalikami, raz ze schematem `http`,
+    raz bez schematu. Nazwa hosta jest nieczuła na wielkość liter, a wybór schematu
+    nie zmienia adresu, tylko sposób połączenia.
+    """
     wartosc = strona((wartosc or "").strip())
-    dopasowanie = re.match(r"^(https?://)([^/]+)(.*)$", wartosc)
+    dopasowanie = re.match(r"^https?://([^/]+)(.*)$", wartosc)
     if not dopasowanie:
         return wartosc
-    return dopasowanie.group(1) + dopasowanie.group(2).lower() + dopasowanie.group(3)
+    return "https://" + dopasowanie.group(1).lower() + dopasowanie.group(2)
+
+
+def telefony(wartosc):
+    """POL-on trzyma w jednym polu bywa kilka numerów, rozdzielonych dowolnie.
+
+    Najpierw próbujemy odczytać całość jako jeden numer — tak zapisana jest większość
+    wpisów, również tych z zerem międzymiastowym i ukośnikiem po kierunkowym. Dopiero
+    gdy całość nie składa się w numer, rozbijamy ją na części. Fragment, który nie
+    tworzy poprawnego numeru, przepada: numeru skróconego nie da się odtworzyć bez
+    zgadywania, a zgadnięty numer w bazie jest gorszy niż puste pole.
+    """
+    wartosc = (wartosc or "").strip()
+    if not wartosc:
+        return ""
+    calosc = telefon(wartosc)
+    if calosc.startswith("+48"):
+        return calosc
+    czesci = []
+    for czesc in re.split(r"[;,/]|\bdo\b|\bwew\b", wartosc):
+        numer = telefon(czesc)
+        if numer.startswith("+48") and numer not in czesci:
+            czesci.append(numer)
+    return ", ".join(czesci)
 
 
 def edoreczenia(wartosc):
@@ -139,15 +177,8 @@ def cyfry(wartosc):
 
 
 def czynna(wpis):
-    """Instytucja zniesiona albo w likwidacji nie jest dziś podmiotem publicznym."""
-    stan = " ".join(
-        [(wpis.get("status") or "")] + [s.get("statusName") or "" for s in wpis.get("statuses") or []]
-    ).lower()
-    if any(slowo in stan for slowo in NIECZYNNA):
-        return False
-    if any(slowo in (wpis.get("name") or "").lower() for slowo in NIECZYNNA):
-        return False
-    return not wpis.get("iLiqDT") and not wpis.get("iLiqStartDT")
+    """POL-on prowadzi też instytucje zlikwidowane, przekształcone i wykreślone."""
+    return (wpis.get("status") or "").strip() == STATUS_CZYNNY
 
 
 def wczytaj_katalog(sciezka):
@@ -203,7 +234,7 @@ def z_polonu(wpis, rodzaj, katalog_wedle_regonu):
         kod_pocztowy=(wpis.get("postalCd") or adres.get("postalCd") or "").strip(),
         miejscowosc=(wpis.get("city") or adres.get("city") or "").strip(),
         wojewodztwo=(wpis.get("voivodeship") or adres.get("voivodeship") or "").strip().lower(),
-        telefon=telefon(wpis.get("phone")),
+        telefon=telefony(wpis.get("phone")),
         email=poczta(wpis.get("eMail")),
         www=adres_www(wpis.get("www")),
         epuap=(wpis.get("espAddress") or "").strip(),
@@ -229,7 +260,7 @@ def z_polonu(wpis, rodzaj, katalog_wedle_regonu):
             if not rekord[pole] and (wiersz[kolumna] or "").strip():
                 wartosc = (wiersz[kolumna] or "").strip()
                 rekord[pole] = {
-                    "telefon": telefon, "www": adres_www, "nip": cyfry,
+                    "telefon": telefony, "www": adres_www, "nip": cyfry,
                 }.get(pole, lambda x: x)(wartosc)
         if not rekord["edoreczenia"]:
             rekord["edoreczenia"] = edoreczenia(wiersz["Adres do e-doręczeń (ADE)"])
@@ -266,7 +297,7 @@ def komisje_egzaminacyjne(katalog):
             wojewodztwo=(wiersz["Województwo siedziby"] or "").strip().lower(),
             powiat=(wiersz["Powiat siedziby"] or "").strip(),
             gmina=(wiersz["Gmina siedziby"] or "").strip(),
-            telefon=telefon(wiersz["Telefon"]),
+            telefon=telefony(wiersz["Telefon"]),
             www=adres_www(wiersz["Strona www"]),
             epuap=(wiersz["Adresy elektroniczne (ESP)"] or "").strip(),
             edoreczenia=edoreczenia(wiersz["Adres do e-doręczeń (ADE)"]),
@@ -284,7 +315,7 @@ def zloz(polon, katalog, znane):
     rekordy = []
     pominiete = {"niepubliczne": 0, "nieczynne": 0, "powtorzone": 0}
     for wpis in polon:
-        rodzaj = RODZAJ_WEDLE_POLON.get((wpis.get("iKindName") or "").strip())
+        rodzaj = rodzaj_karty(wpis)
         if not rodzaj:
             pominiete["niepubliczne"] += 1
             continue
@@ -317,8 +348,7 @@ def main():
     rekordy, pominiete = zloz(polon, katalog, nazwy_kart(args.baza))
     rekordy.sort(key=lambda r: (r["rodzaj"], r["nazwa"]))
     with open(args.wynik, "w", encoding="utf-8") as plik:
-        for rekord in rekordy:
-            plik.write(json.dumps(rekord, ensure_ascii=False) + "\n")
+        plik.writelines(json.dumps(rekord, ensure_ascii=False) + "\n" for rekord in rekordy)
     print(f"zapisano {len(rekordy)} rekordów do {args.wynik}")
     print("pominięto:", pominiete)
 
