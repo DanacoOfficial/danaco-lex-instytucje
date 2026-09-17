@@ -1023,6 +1023,9 @@ def karta(baza, ident):
     ]
     rekord["podstawy_prawne"] = podstawy_prawne(baza, ident)
     znak = znak_wydawcy(baza)
+    # Świeżość karty, nie całej bazy: odbiorca ma widzieć, kiedy sprawdzano
+    # właśnie tę jednostkę, a nie kiedy składano bazę.
+    rekord["potwierdzono"] = rekord.get("potwierdzono") or znak.get("stan_na", "")
     rekord["prawa"] = znak.get("prawa", "© Danaco Holding Group")
     rekord["wydawca"] = znak.get("wydawca", "Danaco LEX")
     rekord["witryna"] = znak.get("witryna", "danaco-lex.pl")

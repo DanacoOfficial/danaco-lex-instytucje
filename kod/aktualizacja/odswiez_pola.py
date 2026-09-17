@@ -239,6 +239,20 @@ def odswiez_kierownictwo(baza, katalog_zrodel, dziennik):
     return zmienionych, dolozonych
 
 
+def _oznacz_potwierdzenie(baza, dziennik):
+    """Zapisuje dzień potwierdzenia przy kartach dotkniętych biegiem."""
+    with contextlib.suppress(sqlite3.DatabaseError):
+        baza.execute("ALTER TABLE karty ADD COLUMN potwierdzono TEXT")
+    dzien = time.strftime("%Y-%m-%d")
+    dotkniete = {wpis["karta_id"] for wpis in dziennik if wpis.get("karta_id")}
+    for poczatek in range(0, len(dotkniete := sorted(dotkniete)), 500):
+        partia = dotkniete[poczatek:poczatek + 500]
+        baza.execute(
+            "UPDATE karty SET potwierdzono = ? WHERE id IN (%s)"
+            % ",".join("?" * len(partia)), (dzien, *partia))
+    return len(dotkniete)
+
+
 def _sklad(baza):
     """Znamię składu bazy: liczba kart, komórek i przynależności katalogowych.
 
@@ -283,6 +297,10 @@ def main():
         # zwykłe DELETE go nie czyści — czyści go polecenie 'delete-all'.
         baza.execute("INSERT INTO karty_szukaj(karty_szukaj) VALUES ('delete-all')")
         wpisy_indeksu = zindeksuj(baza)
+    # Karta dotknięta biegiem dostaje dzisiejszą datę potwierdzenia. Karty
+    # nietknięte zachowują swoją — po kilku kwartałach widać, które stoją
+    # niesprawdzone najdłużej, czego globalne `stan_na` nie pokazuje.
+    _oznacz_potwierdzenie(baza, dziennik)
     sklad_po = _sklad(baza)
     if sklad_po != sklad_przed:
         baza.rollback()

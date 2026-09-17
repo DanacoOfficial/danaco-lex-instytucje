@@ -80,6 +80,10 @@ CREATE TABLE karty (
     edoreczenia TEXT, nip TEXT, regon TEXT, rachunki TEXT, uwagi TEXT,
     jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,
     zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT,
+    -- Dzień, w którym pola karty zostały ostatnio potwierdzone u źródła.
+    -- Globalne `stan_na` mówi, kiedy składano bazę, a nie kiedy sprawdzano
+    -- konkretną kartę — i przez to ukrywa rekordy nieruszane od roku.
+    potwierdzono TEXT,
     szerokosc REAL, dlugosc REAL, dokladnosc_polozenia TEXT, zrodlo_polozenia TEXT
 );
 CREATE TABLE komorki (
