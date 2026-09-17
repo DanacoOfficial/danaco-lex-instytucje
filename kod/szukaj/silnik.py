@@ -1253,6 +1253,32 @@ def stan(baza):
         "obszary_wlasciwosci": baza.execute("SELECT COUNT(*) FROM wlasciwosc").fetchone()[0],
         "dlugosc_klucza_indeksu": baza.dlugosc_klucza(),
     }
+    # Pokrycie podawane wprost. Warstwy prawne obejmują część zasobu, a nie
+    # całość, i odbiorca ma to wiedzieć od razu, a nie odkryć na karcie, która
+    # ich nie ma. Milczenie o pokryciu sprawia wrażenie kompletności, którego
+    # ta baza nie ma prawa robić.
+    wszystkie = liczby["karty"] or 1
+    liczby["pokrycie"] = {}
+    for nazwa, zapytanie in (
+        ("sciezka_odwolawcza",
+         "SELECT COUNT(DISTINCT instytucja_id) FROM sciezki_odwolawcze"),
+        ("podstawa_prawna",
+         "SELECT COUNT(DISTINCT instytucja_id) FROM podstawy_prawne"),
+        ("wlasciwosc_miejscowa",
+         "SELECT COUNT(DISTINCT instytucja_id) FROM wlasciwosc"),
+        ("polozenie", "SELECT COUNT(*) FROM karty WHERE szerokosc IS NOT NULL"),
+        ("edoreczenia", "SELECT COUNT(*) FROM karty WHERE IFNULL(TRIM(edoreczenia),'') <> ''"),
+        ("nip", "SELECT COUNT(*) FROM karty WHERE IFNULL(TRIM(nip),'') <> ''"),
+        ("jednostka_nadrzedna",
+         "SELECT COUNT(*) FROM karty WHERE jednostka_nadrzedna_id IS NOT NULL"),
+    ):
+        try:
+            ile = baza.execute(zapytanie).fetchone()[0]
+        except sqlite3.DatabaseError:
+            continue
+        liczby["pokrycie"][nazwa] = {
+            "kart": ile, "udzial_procent": round(100.0 * ile / wszystkie, 1)}
+
     liczby["grupy"] = [
         {"grupa": w[0], "liczba": w[1]}
         for w in baza.execute("SELECT grupa, COUNT(*) FROM karty GROUP BY 1 ORDER BY 2 DESC")

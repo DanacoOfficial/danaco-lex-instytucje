@@ -6,6 +6,7 @@ bazy odpytywanej.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -146,7 +147,11 @@ async function wczytaj() {
   }
   document.getElementById('metryka').textContent =
     stan.instytucje + ' instytucji w ' + stan.rodzaje + ' rodzajach, ' + stan.komorki +
-    ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych; stan na ' + stan.pobrano;
+    ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych; stan na ' + stan.pobrano
+    + (stan.ze_sciezka_procent != undefined
+        ? '. Ścieżkę odwoławczą ma ' + stan.ze_sciezka_procent + '% kart, podstawę prawną '
+          + stan.z_podstawa_procent + '%.'
+        : '');
   zbudujDrzewo();
   pokazLisc(katalog[0].tree, 0);
 }
@@ -717,6 +722,19 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         "prawa": znak.get("prawa", "© Danaco Holding Group"),
         "witryna": znak.get("witryna", "danaco-lex.pl"),
     }
+    # Pokrycie warstw prawnych podawane wprost. Obejmują część zasobu, nie
+    # całość, a milczenie o tym sprawiałoby wrażenie kompletności, którego ta
+    # baza nie ma prawa robić — czytelnik ma wiedzieć zawczasu, nie odkryć
+    # na karcie, która podstawy prawnej nie ma.
+    wszystkie = metryka["instytucje"] or 1
+    for nazwa, zapytanie in (
+        ("ze_sciezka", "SELECT COUNT(DISTINCT instytucja_id) FROM sciezki_odwolawcze"),
+        ("z_podstawa", "SELECT COUNT(DISTINCT instytucja_id) FROM podstawy_prawne"),
+    ):
+        with contextlib.suppress(sqlite3.DatabaseError):
+            ile = baza.execute(zapytanie).fetchone()[0]
+            metryka[nazwa] = ile
+            metryka[nazwa + "_procent"] = round(100.0 * ile / wszystkie)
     with open(os.path.join(katalog_wyjscia, "dane", "metryka.json"), "w", encoding="utf-8") as plik:
         json.dump(metryka, plik, ensure_ascii=False)
     baza.close()
