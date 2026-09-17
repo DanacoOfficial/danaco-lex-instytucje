@@ -1,15 +1,17 @@
 # Źródła idą przez Git LFS: `robocza/zrodla/` to 134 MB, w tym pliki po kilkadziesiąt
 # megabajtów. Bez LFS repozytorium spuchłoby, a pierwszy push odbiłby się o limit
 # 100 MB na plik.
+#
+# `*.xml` i `*.zip` tu nie stoją celowo: `.gitignore` wyklucza je w całości —
+# to wykazy pobierane hurtem, odtwarzalne jednym poleceniem. Reguła LFS na
+# ścieżce wykluczonej jest martwa i myli czytającego co do zamiaru.
 robocza/zrodla/**/*.zst   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.jsonl filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.json  filter=lfs diff=lfs merge=lfs -text
-robocza/zrodla/**/*.xml   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.csv   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.tsv   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.xls   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.xlsx  filter=lfs diff=lfs merge=lfs -text
-robocza/zrodla/**/*.zip   filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.html  filter=lfs diff=lfs merge=lfs -text
 robocza/zrodla/**/*.pdf   filter=lfs diff=lfs merge=lfs -text
 robocza/etapy/**/*.jsonl  filter=lfs diff=lfs merge=lfs -text

@@ -1,5 +1,12 @@
 # Rozbudowa zasobu i funkcji — sprawozdania
 
+**Jak czytać ścieżki w tych sprawozdaniach.** To relacje z biegów, nie
+instrukcje. Ścieżki robocze, które w nich występują — `.danaco/robocze/*.db`,
+katalogi pobrań w `robocza/zrodla/<dzień>-…`, pliki pośrednie — były kopiami
+na czas pracy i część z nich już nie istnieje. Trwałe są wyłącznie ścieżki
+programów w `kod/` i wytworu w `wytwor/`. Sprawozdanie ma pokazać, skąd wzięto
+materiał i na czym stoi ustalenie, a nie służyć za przepis do powtórzenia.
+
 Katalog trzyma sprawozdania z prac nad rozszerzeniem repozytorium: skąd wzięto
 materiał, co się udało zebrać, czego nie i dlaczego. Sprawozdanie jest częścią
 wytworu, nie jego opakowaniem — przy następnym biegu kwartalnym pozwala odtworzyć

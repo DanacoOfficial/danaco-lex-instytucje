@@ -64,6 +64,14 @@ TABELE_TRESCI = (
 # to ponad cztery tysiące zniknięć bez alarmu.
 PROG_SPADKU = 0.02
 
+# Sufit bezwzględny. `--zmiana-skladu` znosi próg 2 %, bo wydanie korekt
+# scalających dublety musi zmniejszyć liczby. Nie znosi jednak wszystkiego:
+# poniżej tego progu mówimy o urwanym potoku, nie o korekcie, i żadna flaga
+# nie ma prawa tego przepuścić. Audyt z 17.09.2026 wykazał, że flaga stała
+# na sztywno w `wdroz_wytwor.sh`, więc próg spadku nie obowiązywał na żadnym
+# wdrożeniu — baza okrojona do 19 001 kart przeszłaby jako zielona.
+PROG_SPADKU_BEZWZGLEDNY = 0.10
+
 # Sufit czasu jednego zapytania wyszukiwarki. Usługa odpowiada klientom na żywo,
 # więc kandydat wolniejszy od tego progu jest wadliwy, choćby dane miał dobre.
 SUFIT_ZAPYTANIA_S = 1.5
@@ -150,6 +158,19 @@ def wpiecie(pol: sqlite3.Connection) -> list[str]:
     """).fetchone()[0]
     if urzedy_bez_zrodla:
         zarzuty.append(f"urzędy bez źródła albo daty pobrania: {urzedy_bez_zrodla}")
+
+    # Przynależność katalogowa wskazująca kartę, której nie ma. Drzewo do
+    # klikania buduje się z `karty_katalog`, więc taki wiersz obiecuje kartę,
+    # której nie da się otworzyć. Jeden taki wiersz przeszedł przez bramkę
+    # i przeżył audyt — dopóki nikt go nie policzył.
+    with contextlib.suppress(sqlite3.DatabaseError):
+        sieroty_katalogu = pol.execute("""
+            select count(*) from karty_katalog kk
+             where not exists (select 1 from karty k where k.id = kk.karta_id)
+        """).fetchone()[0]
+        if sieroty_katalogu:
+            zarzuty.append(
+                f"karty_katalog: {sieroty_katalogu} przynależności wskazuje nieistniejącą kartę")
     return zarzuty
 
 
@@ -562,11 +583,14 @@ def rozjazd_licznikow(polaczenie) -> int:
 
 
 def odcisk_schematu(polaczenie: sqlite3.Connection) -> str:
-    """Znamię układu tabel i kolumn — zmiana schematu też jest zmianą.
+    """Znamię układu tabel, kolumn i indeksów — zmiana schematu też jest zmianą.
 
     Liczby wierszy milczą, gdy zmieni się sam układ kolumn: zdjęcie kolumny
     `krs` z 23 913 kart czytało się jako bieg pusty, więc wejście na produkcję
-    odmawiało podmiany i poprawka nie miała jak wejść.
+    odmawiało podmiany i poprawka nie miała jak wejść. To samo dotyczy
+    indeksów: dołożenie indeksu na wyrażeniu skróciło trasę właściwości z 21 ms
+    na 7,5 ms, a bramka odczytała bieg jako pusty, bo indeks nie zmienia ani
+    jednego wiersza.
     """
     czesci = []
     for (nazwa,) in polaczenie.execute(
@@ -575,6 +599,11 @@ def odcisk_schematu(polaczenie: sqlite3.Connection) -> str:
     ):
         kolumny = ",".join(w[1] for w in polaczenie.execute(f"PRAGMA table_info({nazwa})"))
         czesci.append(f"{nazwa}({kolumny})")
+    for (nazwa, opis) in polaczenie.execute(
+        "SELECT name, COALESCE(sql, '') FROM sqlite_master WHERE type='index'"
+        " AND name NOT LIKE 'sqlite_%' ORDER BY name"
+    ):
+        czesci.append(f"indeks {nazwa}: {' '.join(opis.split())}")
     return hashlib.sha256("|".join(czesci).encode("utf-8")).hexdigest()[:16]
 
 
@@ -613,6 +642,28 @@ def odcisk_tresci(polaczenie: sqlite3.Connection) -> str:
             skrot.update(wiersz.encode("utf-8"))
             skrot.update(b"\x1e")
     return "" if puste else skrot.hexdigest()[:16]
+
+
+def rozdziel_spadki(spadki: list[str], kandydat: sqlite3.Connection,
+                    biezaca: sqlite3.Connection | None) -> tuple[list[str], list[str]]:
+    """Dzieli spadki na te, które zgoda wolno znieść, i te, których nie wolno.
+
+    Zwraca (płytkie, głębokie). Głęboki to spadek ponad `PROG_SPADKU_BEZWZGLEDNY`
+    — przy takim ubytku nie mówimy o wydaniu korekt, tylko o urwanym potoku.
+    """
+    if biezaca is None:
+        return spadki, []
+    plytkie, glebokie = [], []
+    for wpis in spadki:
+        tabela = wpis.split(":", 1)[0].strip()
+        stara, nowa = licz(biezaca, tabela), licz(kandydat, tabela)
+        if stara > 0 and nowa < stara * (1 - PROG_SPADKU_BEZWZGLEDNY):
+            glebokie.append(
+                "%s: %d → %d — spadek ponad %d %%, zgoda na zmianę składu tego nie znosi"
+                % (tabela, stara, nowa, int(PROG_SPADKU_BEZWZGLEDNY * 100)))
+        else:
+            plytkie.append(wpis)
+    return plytkie, glebokie
 
 
 def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None) -> tuple[list[str], dict, bool]:
@@ -690,6 +741,9 @@ def main() -> int:
         help="pomiń testy jednostkowe — do kroku potwierdzenia po podmianie, "
         "gdzie liczą się kontrole danych, a nie powtórzenie tego samego zestawu")
     ap.add_argument(
+        "--powod-skladu", default="",
+        help="uzasadnienie zgody na zmianę składu — idzie do wyniku i do dziennika")
+    ap.add_argument(
         "--zmiana-skladu",
         action="store_true",
         help="świadome wydanie zmieniające skład kart — spadek liczebności staje się uwagą, "
@@ -729,8 +783,13 @@ def main() -> int:
     if a.zmiana_skladu:
         # Wydanie korekt zmienia skład kart z zamysłu: scalone dublety i usunięte
         # byty nieistniejące muszą zmniejszyć liczby. Próg spadku opisuje bieg
-        # odświeżenia pól, nie wydanie — zostaje uwagą w wyniku, nie zarzutem.
-        uwagi = spadki
+        # odświeżenia pól, nie wydanie — spadek płytki zostaje uwagą. Głęboki
+        # zostaje zarzutem mimo zgody: tam nie ma już mowy o scaleniu dubletów.
+        # Uwagi korekt dopisujemy, a nie nadpisujemy — wcześniej ginęły.
+        plytkie, glebokie = rozdziel_spadki(spadki, pol_k, pol_b)
+        uwagi += plytkie
+        uwagi.append("zgoda na zmianę składu, powód: %s" % (a.powod_skladu or "nie podano"))
+        zarzuty += glebokie
     else:
         zarzuty += spadki
 

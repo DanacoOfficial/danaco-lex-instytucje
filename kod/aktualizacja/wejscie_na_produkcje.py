@@ -190,7 +190,7 @@ def policz_zmiany_pol(sciezka: str | None) -> int:
 
 def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False,
                  odniesienie: Path | None = None,
-                 bez_testow: bool = False) -> tuple[str, dict]:
+                 bez_testow: bool = False, powod_skladu: str = "") -> tuple[str, dict]:
     """Porównuje kandydata z odniesieniem; domyślnie z bazą bieżącą.
 
     Po podmianie odniesieniem musi być kopia sprzed podmiany — inaczej test
@@ -201,6 +201,9 @@ def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False,
                  "--biezaca", str(odniesienie or BIEZACA), "--wynik", str(wynik)]
     if zmiana_skladu:
         polecenie.append("--zmiana-skladu")
+        # Powód zgody idzie do bramki, a stamtąd do wyniku i do dziennika —
+        # zgoda bez uzasadnienia nie zostawia po sobie śladu, kto i po co ją dał.
+        polecenie += ["--powod-skladu", powod_skladu]
     if bez_testow:
         polecenie.append("--bez-testow")
     proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
@@ -288,6 +291,8 @@ def main() -> int:
     ap.add_argument("--kandydat", required=True)
     ap.add_argument("--zmiana-skladu", action="store_true",
                     help="świadome wydanie zmieniające skład kart — przekazywane bramce")
+    ap.add_argument("--powod-skladu", default="",
+                    help="uzasadnienie zgody na zmianę składu; wymagane przy --zmiana-skladu")
     ap.add_argument("--na-sucho", action="store_true",
                     help="przeprowadź test w przedsionku, nie dotykaj produkcji")
     ap.add_argument("--bieg", default=None,
@@ -309,9 +314,14 @@ def main() -> int:
     shutil.copy2(kandydat_zrodlowy, w_przedsionku)
 
     # 2. Test
-    werdykt, wynik = uruchom_test(w_przedsionku, PRZEDSIONEK / "WYNIK-TESTU.json", a.zmiana_skladu)
+    werdykt, wynik = uruchom_test(w_przedsionku, PRZEDSIONEK / "WYNIK-TESTU.json",
+                                  a.zmiana_skladu, powod_skladu=a.powod_skladu)
     wpis = {"bieg": bieg, "kandydat": str(kandydat_zrodlowy), "werdykt": werdykt,
-            "zarzuty": wynik.get("zarzuty", []), "czas": teraz()}
+            "zarzuty": wynik.get("zarzuty", []), "czas": teraz(),
+            # Zgoda na zmianę składu to decyzja człowieka — w dzienniku ma
+            # zostać ślad, że padła, i po co.
+            "zmiana_skladu": {"zgoda": bool(a.zmiana_skladu),
+                              "powod": a.powod_skladu}}
     print(f"test: {werdykt}" + (f" — {'; '.join(wynik.get('zarzuty', []))}" if wynik.get("zarzuty") else ""))
 
     if a.na_sucho:

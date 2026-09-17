@@ -51,6 +51,11 @@ KOLEJNOSC = (
     # Na końcu, bo czyta gotową taksonomię: słownik spraw dla asystenta
     # musi opisać rodzaje w brzmieniu, w jakim zostały po wszystkich korektach.
     ("slownik_asystenta", "opis spraw i nazw potocznych przy każdym rodzaju"),
+    # Na samym końcu: ujednolicenie wartości słownikowych i porządek schematu.
+    # Obie korekty czytają stan po wszystkich pozostałych, więc muszą je widzieć
+    # domknięte — inaczej sprzątałyby po sobie nawzajem.
+    ("ujednolicenie_wartosci", "wartości słownikowe w jednym zapisie, sieroty katalogu"),
+    ("porzadek_schematu", "indeksy pod trasy i kolumna świeżości karty"),
 )
 
 

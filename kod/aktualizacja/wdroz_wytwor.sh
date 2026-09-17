@@ -13,22 +13,42 @@
 #
 #     kod/aktualizacja/wdroz_wytwor.sh --na-sucho
 #     kod/aktualizacja/wdroz_wytwor.sh --zatwierdzam
+#     kod/aktualizacja/wdroz_wytwor.sh --zatwierdzam --zmiana-skladu "scalenie dubletów"
 set -uo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN" || exit 1
 
 WYTWOR="wytwor/scalona/instytucje.db"
 TRYB=""
+# Zgoda na zmianę składu kart jest decyzją człowieka, nie własnością skryptu.
+# Do 17.09.2026 flaga stała tu na sztywno, więc próg spadku 2 % nie obowiązywał
+# na żadnym wdrożeniu: baza okrojona do 19 001 kart przeszłaby jako zielona.
+ZMIANA_SKLADU=""
+POWOD_SKLADU=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --na-sucho) TRYB="--na-sucho" ;;
     --zatwierdzam) TRYB="zatwierdzone" ;;
     --wytwor) shift; WYTWOR="${1:-$WYTWOR}" ;;
+    --zmiana-skladu)
+      shift
+      POWOD_SKLADU="${1:-}"
+      if [ -z "$POWOD_SKLADU" ]; then
+        echo "--zmiana-skladu wymaga powodu, np. --zmiana-skladu 'scalenie 173 par dubletów'" >&2
+        exit 2
+      fi
+      ZMIANA_SKLADU="tak"
+      ;;
     *) echo "nieznany argument: $1" >&2; exit 2 ;;
   esac
   shift
 done
+
+ZGODA=()
+if [ -n "$ZMIANA_SKLADU" ]; then
+  ZGODA=(--zmiana-skladu --powod-skladu "$POWOD_SKLADU")
+fi
 
 if [ -z "$TRYB" ]; then
   cat >&2 <<'KONIEC'
@@ -59,12 +79,12 @@ echo "wdrożenie wytworu $WYTWOR ($BIEG)" | tee -a "$DZIENNIK"
 
 if [ "$TRYB" = "--na-sucho" ]; then
   python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$WYTWOR" --na-sucho \
-    --zmiana-skladu 2>&1 | tee -a "$DZIENNIK"
+    "${ZGODA[@]}" 2>&1 | tee -a "$DZIENNIK"
   exit "${PIPESTATUS[0]}"
 fi
 
 python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$WYTWOR" --bieg "$BIEG" \
-  --zmiana-skladu 2>&1 | tee -a "$DZIENNIK"
+  "${ZGODA[@]}" 2>&1 | tee -a "$DZIENNIK"
 KOD="${PIPESTATUS[0]}"
 echo "wejście zakończone kodem $KOD" | tee -a "$DZIENNIK"
 

@@ -34,4 +34,6 @@ robocza/zrodla/**/*.gotowe
 
 # Wykaz podmiotów publicznych — 40 MB materiału pobranego, odtwarzalny
 # poleceniem z `kod/aktualizacja/zrodla.tsv`. Nie trzymamy go w repozytorium.
-robocza/zrodla/2026-09-17-kpp/
+# Wzorzec, nie nazwa katalogu: reguła z datą przestawała działać przy każdym
+# kolejnym pobraniu, a materiał wchodziłby do repozytorium bez ostrzeżenia.
+robocza/zrodla/*-kpp/

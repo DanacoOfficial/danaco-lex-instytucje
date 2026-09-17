@@ -14,22 +14,29 @@ i obciążenie CC BY-SA na warstwie dyplomatycznej.
 
 | sprawdzenie | wynik |
 |---|---|
+Stan po naprawach z 17.09.2026 (audyt wykazał w poprzedniej wersji tego
+dokumentu cztery wiersze niezgodne z zasobem — poprawione poniżej wraz
+z przyczyną).
+
 | `PRAGMA integrity_check` | ok |
 | sieroty w `karty_katalog` | 0 |
 | karty poza drzewem katalogowym | 0 |
 | liczniki gałęzi wobec zawartości | zgodne |
 | ścieżki wskazujące nieistniejącą kartę | 0 |
 | ścieżki wskazujące nieistniejący organ | 0 |
-| kroki bez wskazanego organu | 0 |
+| kroki bez wskazanego `organ_id` | 179 — organu nie ustalono z przepisu, pole `pewnosc` mówi „nieustalona" |
+| kroki bez podstawy prawnej | 0 |
 | kroki wskazujące urząd zamiast organu | 0 |
 | luki w numeracji kroków wariantu | 0 |
 | właściwość i podstawy prawne wskazujące widmo | 0 |
 | adresy poczty bez znaku @ | 0 |
 | adresy witryn bez schematu | 0 |
+| adresy witryn z podwójnym przedrostkiem `www.https://` | 0 (był 1, zdjęty korektą) |
+| wartości `pewnosc` poza słownikiem | 0 (było 2 668 w zapisie „zależna", ujednolicone) |
 
-Kroków bez podstawy prawnej jest 179 — to karty, dla których organu nie dało
+Kroków bez wskazanego organu jest 179 — to sprawy, dla których organu nie dało
 się ustalić z przepisu; niosą to wprost w polu `pewnosc` („nieustalona"),
-a nie udają wiedzy, której nie ma.
+a nie udają wiedzy, której nie ma. Podstawę prawną ma każdy krok bez wyjątku.
 
 ## Pokrycie pól
 
@@ -42,7 +49,7 @@ a nie udają wiedzy, której nie ma.
 | współrzędne | 95,8 | REGON | 42,5 |
 | TERYT siedziby | 81,7 | NIP | 37,0 |
 
-Warstwa odwoławcza obejmuje 21 363 kart (77,8 %), 66 393 kroki. Rodzaje bez
+Warstwa odwoławcza obejmuje 21 363 karty (77,8 %), 66 393 kroki. Rodzaje bez
 ścieżki są wyliczone w `ZLECENIA-STAN.md` wraz z powodem — w każdym wypadku
 jednostka sama nie rozstrzyga.
 
@@ -82,6 +89,6 @@ bramce.
 
 ## Kod i testy
 
-192 testy zielone, `ruff` wedle wzorca zapisanego w `pyproject.toml` bez
+Testy zielone, `ruff` wedle wzorca zapisanego w `pyproject.toml` bez
 zastrzeżeń. Łańcuch korekt (26 modułów) daje się nanieść ponownie na bazę,
 która już je ma — sprawdzone biegiem powtórzonym.

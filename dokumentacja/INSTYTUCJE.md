@@ -82,7 +82,8 @@ adresy elektroniczne, adresy do e-doręczeń, pocztę, telefony i osoby kierują
   Adresy: `https://danaco-lex.pl/instytucje`, `/instytucje/wlasciwosc?miejsce=…`, `/instytucje/jednostka/<id>`.
 * **e-kancelaria.app** — most `ekancelaria-most-instytucje` (danaco-web, 127.0.0.1:3400 →
   10.66.0.2:8772, biała lista czynności, bramka 6 równoległych, limit 8 s; wzór `most_przepisy.py`),
-  strony Next.js `src/app/instytucje/{page,wlasciwosc/page,jednostka/[id]/page}.tsx`, klient `src/lib/instytucje.ts`,
+  strony Next.js `src/app/instytucje/{page,wlasciwosc/page,jednostka/[id]/page}.tsx`, klient `src/lib/instytucje.ts`
+  (ścieżki w repozytorium e-kancelarii, nie w tym projekcie),
   linki w nawigacji, stopce, mapie strony i mapie witryny. Adres: `https://e-kancelaria.app/instytucje`.
 
 ## 5. Jak sprawdzić

@@ -70,6 +70,12 @@ TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
 START = time.time()
 OKRES_PAMIECI = 300
 PROG_GZIP = 1024
+
+# Sufit wiersza dostępowego w dzienniku. Zapytanie jest przycinane w silniku,
+# ale wiersz dostępowy wypisywał cały adres: zapytanie na pięć tysięcy znaków
+# dawało w dzienniku wpis tej samej długości, więc anonimowy klient mógł
+# zapychać dziennik kosztem bliskim zeru.
+SUFIT_WIERSZA_DZIENNIKA = 400
 # Praca silnika jest w całości pythonowa, więc blokada interpretera i tak ją
 # szereguje; równoległe wątki dokładają wyłącznie przełączeń. Zmierzone przy
 # 32 wątkach klienta: sufit 1 — 88 żądań/s i p95 388 ms, sufit 4 — 26 żądań/s
@@ -178,7 +184,10 @@ class Obsluga(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, wzor, *argumenty):
-        _dziennik.info("%s %s", self.address_string(), wzor % argumenty)
+        wiersz = (wzor % argumenty) if argumenty else wzor
+        if len(wiersz) > SUFIT_WIERSZA_DZIENNIKA:
+            wiersz = wiersz[:SUFIT_WIERSZA_DZIENNIKA] + "…(przycięte)"
+        _dziennik.info("%s %s", self.address_string(), wiersz)
 
     def _wydawca(self):
         """Znak wydawcy z metryki bazy — dokładany do każdej odpowiedzi.

@@ -57,6 +57,12 @@ KATALOG = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KATALOG)
 from instytucje_db import norm  # noqa: E402
 
+NAGLOWKI_OCHRONNE = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+}
+
 SCIEZKA_BAZY = os.environ.get("DANACO_INSTYTUCJE_DB", os.path.join(KATALOG, "instytucje.db"))
 STREFA_PL = ZoneInfo("Europe/Warsaw")
 MAKS_CIALO_B = 16 * 1024
@@ -890,6 +896,11 @@ class Obsluga(BaseHTTPRequestHandler):
         self.send_response(kod)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(dane)))
+        # Nagłówki ochronne — takie same jak w usłudze wyszukiwania. Odpowiedź
+        # jest JSON-em, więc zgadywanie typu przez przeglądarkę i osadzanie
+        # w ramce nie mają tu żadnego zastosowania poza nadużyciem.
+        for nazwa, wartosc in NAGLOWKI_OCHRONNE.items():
+            self.send_header(nazwa, wartosc)
         for nazwa, wartosc in (naglowki or {}).items():
             self.send_header(nazwa, str(wartosc))
         self.end_headers()

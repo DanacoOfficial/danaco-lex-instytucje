@@ -19,11 +19,13 @@ baza serwowana leży w `produkcja/biezaca/instytucje.db`.
 | `instytucje_db.py` | wspólny dostęp do bazy i normalizacja nazw; przywożony przez `api_instytucje.py` |
 | `schemat.sql` | schemat warstwy zastanej — czyta go `instytucje_db.py` przy zakładaniu bazy |
 | `most_instytucje.py` | most po stronie e-kancelaria.app; kopia wersjonowana tutaj, działa na danaco-web |
-| `danaco-instytucje-api.service`, `danaco-instytucje-szukaj.service`, `danaco-instytucje-api.service.d/pamiec.conf` | kopie jednostek systemowych; plik czynny leży w `/etc/systemd/system` |
+| `danaco-instytucje-api.service`, `danaco-instytucje-api.service.d/pamiec.conf` | kopie jednostek systemowych usługi 8772; plik czynny leży w `/etc/systemd/system` |
 
-Wzorzec jednostki wieloprocesowej wyszukiwarki:
-`kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor` —
-przenosi go na miejsce `kod/warty/wlacz_procesy.sh`.
+Jednostka wyszukiwarki ma **jedną** wersjonowaną kopię —
+`kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor`, z
+`DANACO_SZUKAJ_PROCESOW=4`. Druga kopia leżała tutaj bez tej zmiennej i
+odtworzenie z niej cofało wieloprocesowość bez żadnego sygnału; zdjęta
+17.09.2026. Na miejsce przenosi wzorzec `kod/warty/wlacz_procesy.sh`.
 
 Bieg odświeżania danych **nie jest tutaj**: prowadzi go `kod/aktualizacja/`
 kwartalnie, a produkcja zmienia się wyłącznie przez przedsionek

@@ -12,7 +12,9 @@
 
 ## B. Funkcje (grupa 2)
 - [x] 2.1 właściwość po adresie — trasa /wlasciwe
-- [x] 2.2 ścieżki odwoławcze — 46 858 kroków
+- [x] 2.2 ścieżki odwoławcze — 66 393 kroki na 21 363 kartach (77,8 % zasobu);
+      liczba 46 858 w poprzedniej wersji tego wykazu opisywała stan sprzed
+      rozszerzeń z 17.09.2026
 - [x] 2.3 podstawy prawne ELI — 1 197
 - [x] 2.8 geokodowanie — 26 315 kart
 - [x] 2.9 eksport kancelaryjny — /eksport (blok, vCard, CSV)
@@ -120,6 +122,37 @@ zaskarża się tamtą decyzję, nie placówkę. Muzeum, uczelnia, konsulat honor
 i zespół kuratorskiej służby sądowej nie wydają rozstrzygnięć w rozumieniu
 k.p.a. Nadzór wodny pominięto z innego powodu: przypisania nadzór → zarząd
 zlewni baza nie ma, a zlewnie biegną wzdłuż rzek, nie granic województw.
+
+## H. Naprawy po audycie z 17.09.2026
+- [x] zgoda na zmianę składu zdjęta ze sztywna z `wdroz_wytwor.sh` — jest
+      argumentem wymagającym powodu, powód idzie do dziennika biegów; ponad
+      `PROG_SPADKU_BEZWZGLEDNY = 0.10` zgoda niczego już nie znosi. Cztery
+      testy, w tym regresyjny na treść skryptu.
+- [x] uwagi korekt przestały ginąć — przy zgodzie na zmianę składu były
+      nadpisywane wykazem spadków, więc 39 zastrzeżeń nie docierało do wyniku.
+- [x] sierota w `karty_katalog` (karta 1056) zdjęta; bramka liczy takie
+      wiersze i traktuje jako zarzut.
+- [x] `pewnosc` w jednym zapisie — 2 668 kroków „zależna" → „zależne";
+      klient filtrujący po tej wartości gubił je bez śladu.
+- [x] adres witryny z podwójnym przedrostkiem `www.https://` — 1 karta.
+- [x] kolumna `potwierdzono` założona w bazie; świeżość przy karcie działa,
+      a nie schodzi po cichu do daty całej bazy.
+- [x] indeksy pod trasę właściwości: `wlasciwosc(teryt)`, `wlasciwosc(obszar)`
+      oraz indeks na wyrażeniu `karty(substr(teryt,1,4), rodzaj)` — trasa
+      `/wlasciwe` z 21 ms na 10,7 ms mierzone przez usługę (7,5 ms w samym
+      silniku).
+- [x] bramka widzi zmianę indeksów — `odcisk_schematu` obejmuje teraz
+      `sqlite_master`; dołożenie indeksu czytało się jako bieg pusty.
+- [x] sufit wiersza dostępowego w dzienniku usługi (400 znaków) — zapytanie
+      na pięć tysięcy znaków dawało wpis tej samej długości.
+- [x] nagłówki ochronne w API 8772 (`nosniff`, `DENY`, `no-referrer`) —
+      wcześniej miała je tylko wyszukiwarka.
+- [x] zdjęty dublet jednostki systemowej wyszukiwarki; została jedna kopia,
+      ta z `DANACO_SZUKAJ_PROCESOW=4`.
+- [x] sprzeczność `.gitignore` z `.gitattributes` na `*.xml` i `*.zip`;
+      katalog KPP ignorowany wzorcem `*-kpp/`, nie nazwą z datą.
+- [x] cztery nieprawdziwe wiersze w `WERYFIKACJA-KONCOWA.md` i liczba kroków
+      w tym wykazie doprowadzone do stanu zasobu.
 
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Trzy rejestry wojewódzkie pozostają
