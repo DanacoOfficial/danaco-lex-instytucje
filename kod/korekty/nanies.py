@@ -35,6 +35,8 @@ KOLEJNOSC = (
     # Ścieżki odwoławcze idą na końcu: czytają TERYT, powiązania instancyjne
     # i nazwy organów, czyli wynik wszystkich wcześniejszych modułów.
     ("sciezki_odwolawcze", "droga odwoławcza, organ właściwy i termin"),
+    # Obszar kolegiów odtwarzamy z gotowych ścieżek, więc po nich.
+    ("wlasciwosc_kolegiow", "obszar właściwości kolegiów odwoławczych"),
 )
 
 
