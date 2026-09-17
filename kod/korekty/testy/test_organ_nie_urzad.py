@@ -26,3 +26,11 @@ def test_kolegium_i_sad_zostaja_nietkniete():
     assert k.organ("Samorządowe Kolegium Odwoławcze w Kielcach") == ""
     assert k.organ("Naczelny Sąd Administracyjny") == ""
     assert k.organ("organu nie ustalono") == ""
+
+
+def test_siedziba_po_we_i_bez_siedziby():
+    """„we Wrocławiu" i nazwa bez miasta — oba kształty muszą przejść."""
+    assert k.organ("Dolnośląski Urząd Wojewódzki we Wrocławiu") == "Wojewoda Dolnośląski"
+    assert k.organ("Wojewódzki Inspektorat Weterynarii") == "Wojewódzki Lekarz Weterynarii"
+    assert k.organ("Wojewódzki Inspektorat Weterynarii z Siedzibą w Krośnie") == \
+        "Wojewódzki Lekarz Weterynarii w Krośnie"

@@ -16,14 +16,17 @@ import re
 
 PRZEPISANIA = (
     # Wojewoda: przymiotnik województwa stoi już w nazwie urzędu.
-    (re.compile(r"^([\w-]+) Urząd Wojewódzki w .+$"), r"Wojewoda \1"),
+    (re.compile(r"^([\w-]+) Urząd Wojewódzki (?:w|we) .+$"), r"Wojewoda \1"),
     (re.compile(r"^Izba Administracji Skarbowej (w|we) (.+)$"),
      r"Dyrektor Izby Administracji Skarbowej \1 \2"),
     (re.compile(r"^Wojewódzki Inspektorat Nadzoru Budowlanego (w|we) (.+)$"),
      r"Wojewódzki Inspektor Nadzoru Budowlanego \1 \2"),
     (re.compile(r"^Wojewódzka Stacja Sanitarno-Epidemiologiczna (w|we) (.+)$"),
      r"Państwowy Wojewódzki Inspektor Sanitarny \1 \2"),
-    (re.compile(r"^Wojewódzki Inspektorat Weterynarii (w|we) (.+)$"),
+    # Bywa „z Siedzibą w Krośnie" i bywa sama nazwa bez miasta — stąd człon
+    # siedziby nieobowiązkowy i dopuszczone „we".
+    (re.compile(r"^Wojewódzki Inspektorat Weterynarii(?:\s+z Siedzibą)?"
+                r"(?:\s+(w|we)\s+(.+))?$"),
      r"Wojewódzki Lekarz Weterynarii \1 \2"),
     (re.compile(r"^Główny Inspektorat Weterynarii$"), "Główny Lekarz Weterynarii"),
     (re.compile(r"^Wojewódzki Inspektorat Ochrony Roślin i Nasiennictwa (w|we) (.+)$"),
@@ -43,10 +46,15 @@ PRZEPISANIA = (
 
 
 def organ(nazwa):
-    """Nazwa piastuna albo pusty ciąg, gdy kształt nazwy nic nie przesądza."""
+    """Nazwa piastuna albo pusty ciąg, gdy kształt nazwy nic nie przesądza.
+
+    Człon siedziby bywa nieobecny (sam „Wojewódzki Inspektorat Weterynarii"),
+    a wtedy podstawienie zostawia po sobie puste miejsca — zwijamy je, żeby
+    nazwa organu nie kończyła się spacjami.
+    """
     for wzor, zamiana in PRZEPISANIA:
         if wzor.match(nazwa or ""):
-            return wzor.sub(zamiana, nazwa)
+            return " ".join(wzor.sub(zamiana, nazwa).split())
     return ""
 
 
