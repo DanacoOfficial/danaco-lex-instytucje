@@ -116,8 +116,15 @@ k.p.a. Nadzór wodny pominięto z innego powodu: przypisania nadzór → zarząd
 zlewni baza nie ma, a zlewnie biegną wzdłuż rzek, nie granic województw.
 
 ## F. Otwarte — z podaniem przyczyny
-- 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
-  wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.
+- 1.7 pomoc społeczna: 1 312 z ~3 000. Trzy rejestry wojewódzkie pozostają
+  poza zasięgiem, każdy z innego powodu, sprawdzone ponownie 2026-09-17:
+  * śląski — `katowice.uw.gov.pl` odpowiada, ale kodem 404 na każdą ścieżkę
+    wraz z własną stroną główną; przy okazji certyfikat wystawia prywatny
+    urząd (cyber_Folks S.A.), więc połączenie i tak nie daje się zweryfikować;
+  * wielkopolski i świętokrzyski — `poznan.uw.gov.pl` i `kielce.uw.gov.pl`
+    zrywają uzgodnienie TLS; port 443 otwarty, odpowiedzi brak.
+  Dokończenie wymaga albo naprawy po stronie urzędów, albo pobrania z innej
+  sieci. Reszta zbioru pochodzi z czternastu rejestrów, które odpowiadają.
 - 1.2 identyfikatory: NIP 37 %, REGON 42 %. Reszta nie występuje w wykazach
   otwartych do pobrania hurtem. Droga bez źródła komercyjnego istnieje:
   API BIR GUS (`wyszukiwarkaregon.stat.gov.pl/wsBIR`) wydaje REGON i NIP
