@@ -191,6 +191,32 @@ def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False,
     return dane.get("werdykt", "czerwony"), dane
 
 
+# Ile odrzuconych kandydatów trzymamy z ich bazą. Powód odrzucenia zostaje
+# zawsze — waży kilka kilobajtów i mówi, co poszło nie tak. Sama baza waży
+# ponad sto megabajtów i jest odtwarzalna ze składania, więc po kilku biegach
+# staje się balastem: pięć nieudanych wdrożeń zajęło 564 MB.
+ZACHOWANYCH_COFNIEC = 3
+
+
+def posprzataj_cofniete(zachowanych: int = ZACHOWANYCH_COFNIEC) -> int:
+    """Kasuje bazy najstarszych odrzuconych kandydatów, zostawiając powody."""
+    katalog = AKTUALIZACJE / "cofniete"
+    if not katalog.is_dir():
+        return 0
+    biegi = sorted((k for k in katalog.iterdir() if k.is_dir()), reverse=True)
+    skasowanych = 0
+    for bieg in biegi[zachowanych:]:
+        baza = bieg / "instytucje.db"
+        if baza.exists():
+            baza.unlink()
+            skasowanych += 1
+        for ogon in ("instytucje.db-wal", "instytucje.db-shm"):
+            resztka = bieg / ogon
+            if resztka.exists():
+                resztka.unlink()
+    return skasowanych
+
+
 def zdejmij_kopie(bieg: str) -> Path:
     """Jedna kopia, nadpisywana, z datą w manifeście — jak przy bazie prawa."""
     KOPIA.mkdir(parents=True, exist_ok=True)
@@ -290,6 +316,7 @@ def main() -> int:
         return 2
 
     # 3-5. Kopia bezpieczeństwa, ostemplowanie kandydata i podmiana
+    posprzataj_cofniete()
     kopia = zdejmij_kopie(bieg)
     stempel = ostempluj(w_przedsionku, bieg, policz_zmiany_pol(a.zmiany_pol))
     kody = podmien(w_przedsionku)
