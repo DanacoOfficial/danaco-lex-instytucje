@@ -37,6 +37,7 @@ KOLEJNOSC = (
     ("sciezki_odwolawcze", "droga odwoławcza, organ właściwy i termin"),
     # Obszar kolegiów odtwarzamy z gotowych ścieżek, więc po nich.
     ("wlasciwosc_kolegiow", "obszar właściwości kolegiów odwoławczych"),
+    ("wlasciwosc_nadrzednych", "obszar jednostek nadrzędnych z obszarów podległych"),
 )
 
 
