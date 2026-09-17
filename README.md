@@ -47,7 +47,7 @@ jest wysyłane.
 <!--liczba:z-nadrzedna-->18 236<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
 <!--liczba:wlasciwosc-->26 306<!--/liczba--> obszarów właściwości,
 <!--liczba:powiazania-->132 604<!--/liczba--> powiązań, 0 zerwanych.
-Indeks słowny: <!--liczba:slowa-->510 481<!--/liczba--> wpisów.
+Indeks słowny: <!--liczba:slowa-->474 853<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
 Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.
 

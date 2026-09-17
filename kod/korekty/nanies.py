@@ -38,6 +38,9 @@ KOLEJNOSC = (
     # Obszar kolegiów odtwarzamy z gotowych ścieżek, więc po nich.
     ("wlasciwosc_kolegiow", "obszar właściwości kolegiów odwoławczych"),
     ("wlasciwosc_nadrzednych", "obszar jednostek nadrzędnych z obszarów podległych"),
+    # Taksonomia na końcu: przypisuje grupy rodzajom, które wcześniejsze moduły
+    # mogły dołożyć albo przemianować.
+    ("taksonomia", "rozdzielenie gałęzi zbiorczej na grupy właściwe"),
 )
 
 
