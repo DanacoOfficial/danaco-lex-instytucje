@@ -73,7 +73,12 @@
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
   wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.
 - 1.2 identyfikatory: NIP 37 %, REGON 42 %. Reszta nie występuje w wykazach
-  otwartych — uzupełnienie wymagałoby źródła komercyjnego, czego Operator zakazał.
+  otwartych do pobrania hurtem. Droga bez źródła komercyjnego istnieje:
+  API BIR GUS (`wyszukiwarkaregon.stat.gov.pl/wsBIR`) wydaje REGON i NIP
+  bezpłatnie, ale po klucz użytkownika trzeba wystąpić do GUS — środowisko
+  próbne zwraca dane fikcyjne, więc bez klucza produkcyjnego biegu nie ma sensu
+  uruchamiać. Po otrzymaniu klucza: bieg po ~17 tys. kart bez identyfikatora,
+  dowiązanie po nazwie i adresie, wynik przez bramkę jak każda korekta.
 - Audyt licencyjny 87 źródeł: warunek rzeczoznawcy przed rozmową sprzedażową.
   Cztery źródła MSZ na CC BY-SA 4.0 (klauzula „na tych samych warunkach").
 - Wieloprocesowość usługi wymaga uruchomienia `kod/warty/wlacz_procesy.sh`
