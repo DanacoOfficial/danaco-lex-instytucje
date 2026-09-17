@@ -28,6 +28,9 @@ KOLEJNOSC = (
     ("porzadek_osob", "odpad parsera i dublety w wykazie osób"),
     ("wielokrotny_katalog", "przynależność jednostki do kilku gałęzi"),
     ("hierarchia_i_teryt", "zwierzchnictwo sądów i tożsamość terytorialna"),
+    # Organ prowadzący wiąże po terytorium, więc musi widzieć gminę i powiat
+    # ustalone przez `teryt_i_dublety` i `hierarchia_i_teryt`.
+    ("organ_prowadzacy", "organ prowadzący jednostek gminnych i powiatowych"),
     # Ścieżki odwoławcze idą na końcu: czytają TERYT, powiązania instancyjne
     # i nazwy organów, czyli wynik wszystkich wcześniejszych modułów.
     ("sciezki_odwolawcze", "droga odwoławcza, organ właściwy i termin"),

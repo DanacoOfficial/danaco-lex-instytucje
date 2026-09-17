@@ -453,6 +453,10 @@ def main() -> int:
     ap.add_argument("--biezaca", default=None)
     ap.add_argument("--wynik", default=None, help="gdzie zapisać werdykt w JSON")
     ap.add_argument(
+        "--bez-testow", action="store_true",
+        help="pomiń testy jednostkowe — do kroku potwierdzenia po podmianie, "
+        "gdzie liczą się kontrole danych, a nie powtórzenie tego samego zestawu")
+    ap.add_argument(
         "--zmiana-skladu",
         action="store_true",
         help="świadome wydanie zmieniające skład kart — spadek liczebności staje się uwagą, "
@@ -478,7 +482,12 @@ def main() -> int:
     zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
     zarzuty += zarzuty_s
     zarzuty += zarzuty_trafnosci(kandydat_p)
-    zarzuty += zarzuty_testow()
+    # Testy jednostkowe stoją na bazie syntetycznej, więc ich wynik nie zależy
+    # od kandydata. Przy potwierdzeniu po podmianie liczą się kontrole danych,
+    # a nie powtórzenie tego samego zestawu — bieg trwał przez to dwa razy
+    # dłużej i nic nowego nie sprawdzał.
+    if not a.bez_testow:
+        zarzuty += zarzuty_testow()
     zarzuty += zarzuty_dokumentacji(kandydat_p)
     czasy.update(czasy_s)
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)

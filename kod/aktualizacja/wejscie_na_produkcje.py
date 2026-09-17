@@ -169,7 +169,8 @@ def policz_zmiany_pol(sciezka: str | None) -> int:
 
 
 def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False,
-                 odniesienie: Path | None = None) -> tuple[str, dict]:
+                 odniesienie: Path | None = None,
+                 bez_testow: bool = False) -> tuple[str, dict]:
     """Porównuje kandydata z odniesieniem; domyślnie z bazą bieżącą.
 
     Po podmianie odniesieniem musi być kopia sprzed podmiany — inaczej test
@@ -180,6 +181,8 @@ def uruchom_test(kandydat: Path, wynik: Path, zmiana_skladu: bool = False,
                  "--biezaca", str(odniesienie or BIEZACA), "--wynik", str(wynik)]
     if zmiana_skladu:
         polecenie.append("--zmiana-skladu")
+    if bez_testow:
+        polecenie.append("--bez-testow")
     proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
     try:
         dane = json.loads(proces.stdout)
@@ -295,6 +298,7 @@ def main() -> int:
     werdykt_po, wynik_po = uruchom_test(
         BIEZACA, PRZEDSIONEK / "WYNIK-POTWIERDZENIA.json", a.zmiana_skladu,
         odniesienie=kopia if kopia and kopia.exists() else None,
+        bez_testow=True,
     )
     zywa = usluga_zywa()
     zdrowie = odpytaj_zdrowie()
