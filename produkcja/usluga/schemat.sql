@@ -1,4 +1,4 @@
--- Repozytorium Instytucji — schemat bazy /srv/danaco/45-repozytorium-instytucji/instytucje.db
+-- Repozytorium Instytucji — schemat warstwy zastanej w produkcja/biezaca/instytucje.db
 -- Danaco Core CRS — projekt "repozytorium instytucji", 2026-09-05
 -- Zasada: kazdy rekord merytoryczny ma zrodlo_url i pobrano. Braki = NULL.
 
