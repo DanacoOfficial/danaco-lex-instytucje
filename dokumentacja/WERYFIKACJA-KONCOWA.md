@@ -42,7 +42,7 @@ a nie udają wiedzy, której nie ma.
 | współrzędne | 95,8 | REGON | 42,5 |
 | TERYT siedziby | 81,7 | NIP | 37,0 |
 
-Warstwa odwoławcza obejmuje 20 917 kart (76,2 %), 65 947 kroków. Rodzaje bez
+Warstwa odwoławcza obejmuje 21 363 kart (77,8 %), 66 393 kroki. Rodzaje bez
 ścieżki są wyliczone w `ZLECENIA-STAN.md` wraz z powodem — w każdym wypadku
 jednostka sama nie rozstrzyga.
 
@@ -82,6 +82,6 @@ bramce.
 
 ## Kod i testy
 
-188 testów zielonych, `ruff` wedle wzorca zapisanego w `pyproject.toml` bez
+192 testy zielone, `ruff` wedle wzorca zapisanego w `pyproject.toml` bez
 zastrzeżeń. Łańcuch korekt (26 modułów) daje się nanieść ponownie na bazę,
 która już je ma — sprawdzone biegiem powtórzonym.
