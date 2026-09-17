@@ -45,6 +45,9 @@ def zastosuj(baza):
             liczby["indeksow_dolozonych"] += 1
 
     if "potwierdzono" not in _kolumny(baza, "karty"):
+        # Definicja jak w schemacie scalenia: pusty ciąg zamiast NULL-a, żeby
+        # odczyt nie musiał rozstrzygać, czy brak daty znaczy „nie sprawdzano",
+        # czy „kolumny jeszcze nie było".
         baza.execute("ALTER TABLE karty ADD COLUMN potwierdzono TEXT NOT NULL DEFAULT ''")
         liczby["kolumna_potwierdzono"] = 1
     baza.execute("ANALYZE")

@@ -242,7 +242,7 @@ def odswiez_kierownictwo(baza, katalog_zrodel, dziennik):
 def _oznacz_potwierdzenie(baza, dziennik):
     """Zapisuje dzień potwierdzenia przy kartach dotkniętych biegiem."""
     with contextlib.suppress(sqlite3.DatabaseError):
-        baza.execute("ALTER TABLE karty ADD COLUMN potwierdzono TEXT")
+        baza.execute("ALTER TABLE karty ADD COLUMN potwierdzono TEXT NOT NULL DEFAULT ''")
     dzien = time.strftime("%Y-%m-%d")
     dotkniete = {wpis["karta_id"] for wpis in dziennik if wpis.get("karta_id")}
     for poczatek in range(0, len(dotkniete := sorted(dotkniete)), 500):

@@ -83,7 +83,7 @@ CREATE TABLE karty (
     -- Dzień, w którym pola karty zostały ostatnio potwierdzone u źródła.
     -- Globalne `stan_na` mówi, kiedy składano bazę, a nie kiedy sprawdzano
     -- konkretną kartę — i przez to ukrywa rekordy nieruszane od roku.
-    potwierdzono TEXT,
+    potwierdzono TEXT NOT NULL DEFAULT '',
     szerokosc REAL, dlugosc REAL, dokladnosc_polozenia TEXT, zrodlo_polozenia TEXT
 );
 CREATE TABLE komorki (
