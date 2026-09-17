@@ -51,3 +51,30 @@
 - [x] znak wydawcy w danych, nie w indeksie
 - [x] brak odnośników do cudzych serwisów
 - [x] skróty z dwukropkiem, linki mailto/www, wydziały rozwijane, drzewo zwinięte
+
+## E. Usterki zgłoszone przez weryfikatora — domknięcie
+- [x] adres wklejony w nazwę (rejestry wojewódzkie) — 135 kart rozdzielonych, nazwa
+      źródłowa zachowana w `nazwa_glowna`
+- [x] adresy witryn bez schematu — 243 uzupełnione o `https://`
+- [x] REGON-y zapisane notacją wykładniczą arkusza — 4 pola wyczyszczone
+      (liczba w takim zapisie identyfikatorem nie jest)
+- [x] placówki akredytowane dla Polski z siedzibą za granicą — 54 karty w osobnej
+      gałęzi katalogu zamiast w rodzaju krajowym
+- [x] w ścieżce odwoławczej organ zamiast urzędu obsługującego — 6 233 kroki,
+      65 nazw (wojewoda, dyrektor IAS, inspektorzy)
+- [x] ścieżka odwoławcza wydawana na karcie i w podglądzie — dotąd leżała
+      w bazie i liczył ją wyłącznie miernik strony głównej
+- [x] `/wlasciwe?kod=` schodzi do sektora pocztowego, gdy pod kodem nie siedzi
+      żadna instytucja (81-701 → Sopot, 28 organów)
+- [x] bramka widzi poprawkę wartości, nie tylko liczby wierszy — znamię treści
+      kart (`odcisk_tresci`); bez niego korekta 135 kart czytała się jako bieg pusty
+
+## F. Otwarte — z podaniem przyczyny
+- 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
+  wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.
+- 1.2 identyfikatory: NIP 37 %, REGON 42 %. Reszta nie występuje w wykazach
+  otwartych — uzupełnienie wymagałoby źródła komercyjnego, czego Operator zakazał.
+- Audyt licencyjny 87 źródeł: warunek rzeczoznawcy przed rozmową sprzedażową.
+  Cztery źródła MSZ na CC BY-SA 4.0 (klauzula „na tych samych warunkach").
+- Wieloprocesowość usługi wymaga uruchomienia `kod/warty/wlacz_procesy.sh`
+  z prawami administratora, żeby weszła do jednostki systemowej.

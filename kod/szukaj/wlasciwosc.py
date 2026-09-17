@@ -252,16 +252,30 @@ def gminy_wedle_kodu(baza, kod):
     if len(czysty) != 5:
         raise BladWlasciwosci("kod pocztowy ma pięć cyfr, otrzymano %r" % kod)
     wzor = "%s-%s" % (czysty[:2], czysty[2:])
-    teryty = set()
-    for wiersz in baza.execute(
-        "SELECT COALESCE(NULLIF(teryt_jednostki, ''), teryt_siedziby) FROM karty"
-        " WHERE kod_pocztowy = ?",
-        (wzor,),
-    ):
-        kandydat = (wiersz[0] or "")[:DLUGOSC_TERYT_GMINY]
-        if len(kandydat) == DLUGOSC_TERYT_GMINY:
-            teryty.add(sprowadz_do_gminy(baza, kandydat))
-    return [opis_gminy(baza, teryt) for teryt in sorted(teryty)]
+
+    def _gminy(warunek, wartosc):
+        teryty = set()
+        for wiersz in baza.execute(
+            "SELECT COALESCE(NULLIF(teryt_jednostki, ''), teryt_siedziby) FROM karty"
+            " WHERE kod_pocztowy " + warunek,
+            (wartosc,),
+        ):
+            kandydat = (wiersz[0] or "")[:DLUGOSC_TERYT_GMINY]
+            if len(kandydat) == DLUGOSC_TERYT_GMINY:
+                teryty.add(sprowadz_do_gminy(baza, kandydat))
+        return sorted(teryty)
+
+    teryty = _gminy("= ?", wzor)
+    if teryty:
+        return [opis_gminy(baza, teryt) for teryt in teryty]
+
+    # Żadna instytucja nie siedzi dokładnie pod tym kodem. Sektor pocztowy —
+    # cztery pierwsze cyfry — nie wykracza poza jedną miejscowość, więc gminy
+    # znalezione po nim są wskazaniem prawdziwym, choć wywiedzionym pośrednio.
+    # Gdy sektor wskazuje więcej niż jedną gminę, wynik i tak wraca jako
+    # niejednoznaczny i użytkownik rozstrzyga sam.
+    sasiednie = _gminy("LIKE ?", "%s-%s%%" % (czysty[:2], czysty[2:3]))
+    return [dict(opis_gminy(baza, teryt), z_sektora_kodu=True) for teryt in sasiednie]
 
 
 def _dolacz(zebrane, karta, podstawa, pewnosc, uwaga=""):

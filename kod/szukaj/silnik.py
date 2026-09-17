@@ -1071,6 +1071,32 @@ def podstawy_prawne(baza, ident):
         return []
 
 
+def sciezka_odwolawcza(baza, ident):
+    """Droga odwołania od rozstrzygnięcia tej jednostki, wariantami i krokami.
+
+    Wariant to odrębna droga — inna dla decyzji, inna dla czynności materialno-
+    technicznej — więc kroki grupujemy wariantami, a nie sypiemy jednym ciągiem.
+    Bazę złożoną przed tą warstwą obsługujemy pustym wykazem, żeby starsza
+    produkcja dalej wydawała karty.
+    """
+    try:
+        wiersze = baza.execute(
+            "SELECT wariant, krok, warunek, tryb, organ_id, organ_nazwa,"
+            " podstawa_prawna, pewnosc, uwaga FROM sciezki_odwolawcze"
+            " WHERE instytucja_id = ? ORDER BY wariant, krok", (int(ident),)
+        ).fetchall()
+    except sqlite3.DatabaseError:
+        return []
+    warianty = {}
+    for wiersz in wiersze:
+        krok = dict(wiersz)
+        numer = krok.pop("wariant")
+        wariant = warianty.setdefault(
+            numer, {"wariant": numer, "warunek": krok.get("warunek"), "kroki": []})
+        wariant["kroki"].append(krok)
+    return [warianty[n] for n in sorted(warianty)]
+
+
 def karta(baza, ident):
     """Pełna karta: dane jednostki, komórki, osoby, właściwość, rachunki, powiązania."""
     wiersz = baza.execute("SELECT * FROM karty WHERE id = ?", (int(ident),)).fetchone()
@@ -1133,6 +1159,7 @@ def karta(baza, ident):
         )
     ]
     rekord["podstawy_prawne"] = podstawy_prawne(baza, ident)
+    rekord["sciezka_odwolawcza"] = sciezka_odwolawcza(baza, ident)
     znak = znak_wydawcy(baza)
     # Świeżość karty, nie całej bazy: odbiorca ma widzieć, kiedy sprawdzano
     # właśnie tę jednostkę, a nie kiedy składano bazę.

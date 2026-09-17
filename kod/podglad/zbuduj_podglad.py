@@ -458,6 +458,24 @@ async function pokazKarte(id) {
     html += '</table></details>';
   }
 
+  if ((k.sciezka_odwolawcza || []).length) {
+    html += '<details><summary>Ścieżka odwoławcza</summary>';
+    k.sciezka_odwolawcza.forEach(w => {
+      if (w.warunek) html += '<p class="liczba">' + bezpieczny(w.warunek) + '</p>';
+      html += '<table>';
+      w.kroki.forEach(s => {
+        const opis = '<div><strong>' + bezpieczny(s.organ_nazwa) + '</strong></div>' +
+          (s.podstawa_prawna
+            ? '<div class="liczba">' + bezpieczny(s.podstawa_prawna) + '</div>' : '') +
+          (s.uwaga ? '<div class="liczba">' + bezpieczny(s.uwaga) + '</div>' : '') +
+          (s.pewnosc ? '<div class="liczba">ustalenie: ' + bezpieczny(s.pewnosc) + '</div>' : '');
+        html += wiersz('krok ' + s.krok + ' — ' + bezpieczny(String(s.tryb || '').replace(/_/g, ' ')), opis);
+      });
+      html += '</table>';
+    });
+    html += '</details>';
+  }
+
   if (k.wlasciwosc && k.wlasciwosc.length) {
     html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>' +
       k.wlasciwosc.map(o => bezpieczny(o.obszar)
@@ -601,6 +619,7 @@ def szczegoly(baza, ident):
             )
         ],
         "podstawy_prawne": podstawy_prawne(baza, ident),
+        "sciezka_odwolawcza": sciezka_odwolawcza(baza, ident),
     }
 
 
@@ -623,6 +642,30 @@ def podstawy_prawne(baza, ident):
         return [dict(x) for x in baza.execute(ZAPYTANIE_PODSTAW, (ident,))]
     except sqlite3.DatabaseError:
         return []
+
+
+def sciezka_odwolawcza(baza, ident):
+    """Droga odwołania od rozstrzygnięcia jednostki, w wariantach i krokach.
+
+    Podgląd buduje się także z baz sprzed tej warstwy, więc brak tabeli daje
+    kartę bez sekcji, a nie przerwaną budowę.
+    """
+    try:
+        wiersze = baza.execute(
+            "SELECT wariant, krok, warunek, tryb, organ_id, organ_nazwa,"
+            " podstawa_prawna, pewnosc, uwaga FROM sciezki_odwolawcze"
+            " WHERE instytucja_id = ? ORDER BY wariant, krok", (ident,)
+        ).fetchall()
+    except sqlite3.DatabaseError:
+        return []
+    warianty = {}
+    for wiersz in wiersze:
+        krok = dict(wiersz)
+        numer = krok.pop("wariant")
+        wariant = warianty.setdefault(
+            numer, {"wariant": numer, "warunek": krok.get("warunek"), "kroki": []})
+        wariant["kroki"].append(krok)
+    return [warianty[n] for n in sorted(warianty)]
 
 
 def stale_normalizacji():

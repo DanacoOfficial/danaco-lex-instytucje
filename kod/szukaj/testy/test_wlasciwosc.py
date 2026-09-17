@@ -153,3 +153,21 @@ def test_kod_dzielnicy_sprowadza_sie_do_miasta(baza_wlasciwa):
     assert wlasciwosc.sprowadz_do_gminy(polaczenie, "0264018") == TERYT_WROCLAW
     # Powiat o kilku gminach nie daje się sprowadzić jednoznacznie — kod zostaje.
     assert wlasciwosc.sprowadz_do_gminy(polaczenie, "0201018") == "0201018"
+
+
+def test_kod_nieznany_schodzi_do_sektora_pocztowego(baza_wlasciwa):
+    """Kod, pod którym nie siedzi żadna instytucja, rozstrzyga się po sektorze.
+
+    Cztery pierwsze cyfry kodu nie wykraczają poza jedną miejscowość, więc
+    gmina znaleziona tą drogą jest prawdziwa — wynik oznaczamy `z_sektora_kodu`,
+    żeby było widać, że wskazanie jest pośrednie.
+    """
+    polaczenie = polacz(baza_wlasciwa)
+    gminy = wlasciwosc.gminy_wedle_kodu(polaczenie, "50-049")
+    assert [g["teryt"] for g in gminy] == [TERYT_WROCLAW]
+    assert gminy[0]["z_sektora_kodu"] is True
+
+
+def test_kod_spoza_zasobu_nie_zmysla_gminy(baza_wlasciwa):
+    """Brak trafienia i po kodzie, i po sektorze kończy się pustym wykazem."""
+    assert wlasciwosc.gminy_wedle_kodu(polacz(baza_wlasciwa), "99-999") == []

@@ -40,14 +40,14 @@ jest wysyłane.
 
 ## Stan
 
-**Baza scalona: <!--liczba:karty-->27 462<!--/liczba--> kart w <!--liczba:rodzaje-->188<!--/liczba--> rodzajach katalogowych**,
+**Baza scalona: <!--liczba:karty-->27 462<!--/liczba--> kart w <!--liczba:rodzaje-->189<!--/liczba--> rodzajach katalogowych**,
 <!--liczba:komorki-->2 637<!--/liczba--> komórek organizacyjnych,
 <!--liczba:osoby-->10 001<!--/liczba--> osób funkcyjnych
 (<!--liczba:z-kierownictwem-->8 535<!--/liczba--> jednostek ze wskazanym kierownictwem),
 <!--liczba:z-nadrzedna-->18 534<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
 <!--liczba:wlasciwosc-->26 610<!--/liczba--> obszarów właściwości,
 <!--liczba:powiazania-->132 902<!--/liczba--> powiązań, 0 zerwanych.
-Indeks słowny: <!--liczba:slowa-->481 804<!--/liczba--> wpisów.
+Indeks słowny: <!--liczba:slowa-->482 074<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
 Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.
 

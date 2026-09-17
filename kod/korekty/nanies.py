@@ -40,6 +40,9 @@ KOLEJNOSC = (
     ("wlasciwosc_nadrzednych", "obszar jednostek nadrzędnych z obszarów podległych"),
     # Taksonomia na końcu: przypisuje grupy rodzajom, które wcześniejsze moduły
     # mogły dołożyć albo przemianować.
+    ("adres_z_nazwy", "adres wklejony w nazwę i schemat adresu witryny"),
+    ("placowki_nierezydujace", "placówki akredytowane z siedzibą poza Polską"),
+    ("organ_nie_urzad", "w ścieżce odwoławczej organ, nie urząd obsługujący"),
     ("taksonomia", "rozdzielenie gałęzi zbiorczej na grupy właściwe"),
 )
 

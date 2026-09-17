@@ -518,6 +518,43 @@ def odcisk_schematu(polaczenie: sqlite3.Connection) -> str:
     return hashlib.sha256("|".join(czesci).encode("utf-8")).hexdigest()[:16]
 
 
+# Tabele, których treść liczy się do znamienia biegu. Karty i warstwy, które
+# poprawki zmieniają wartościami, nie liczbą wierszy.
+TABELE_ZNAMIENIA = ("karty", *TABELE_TRESCI)
+
+
+def odcisk_tresci(polaczenie: sqlite3.Connection) -> str:
+    """Znamię wartości w tabelach treści — poprawka pola też jest zmianą.
+
+    Liczniki wierszy, liczniki katalogu i odcisk schematu milczą, gdy poprawka
+    zmienia samą treść kolumny: wydzielenie adresu wklejonego w nazwę zmieniło
+    135 kart, a przepisanie organu w ścieżce odwoławczej 6 233 kroki — bramka
+    odczytała oba biegi jako puste i odmówiła podmiany. Skrót liczony z treści
+    zamyka tę lukę.
+    """
+    skrot = hashlib.sha256()
+    puste = True
+    for tabela in TABELE_ZNAMIENIA:
+        try:
+            kolumny = [w[1] for w in polaczenie.execute(f"PRAGMA table_info({tabela})")]
+        except sqlite3.DatabaseError:
+            continue
+        if not kolumny:
+            continue
+        puste = False
+        sklejka = " || '\x1f' || ".join(
+            "COALESCE(CAST(%s AS TEXT), '')" % k for k in kolumny)
+        skrot.update(tabela.encode("utf-8"))
+        # Porządek po samej sklejce, nie po `rowid`: część tabel jest bez
+        # rowidu, a skrót ma zależeć od treści, nie od układu na dysku.
+        for (wiersz,) in polaczenie.execute(
+            "SELECT %s AS t FROM %s ORDER BY t" % (sklejka, tabela)
+        ):
+            skrot.update(wiersz.encode("utf-8"))
+            skrot.update(b"\x1e")
+    return "" if puste else skrot.hexdigest()[:16]
+
+
 def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None) -> tuple[list[str], dict, bool]:
     """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
     zarzuty, liczby = [], {}
@@ -550,6 +587,12 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
         liczby[tabela] = {"kandydat": nowa, "biezaca": stara}
         if stara is not None and nowa != stara:
             bez_zmian = False
+
+    tresc_k = odcisk_tresci(kandydat)
+    tresc_b = odcisk_tresci(biezaca) if biezaca is not None else None
+    liczby["odcisk_tresci"] = {"kandydat": tresc_k, "biezaca": tresc_b}
+    if tresc_b and tresc_k != tresc_b:
+        bez_zmian = False
 
     schemat_k = odcisk_schematu(kandydat)
     schemat_b = odcisk_schematu(biezaca) if biezaca is not None else None
