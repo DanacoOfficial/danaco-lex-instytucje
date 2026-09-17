@@ -38,6 +38,7 @@ KOLEJNOSC = (
     ("sciezki_zawody_prawnicze", "zaskarżenie czynności notariusza i komornika"),
     ("sciezki_ubezpieczenia_i_orzekanie", "ubezpieczenia, orzekanie o niepełnosprawności, drogi"),
     ("sciezki_sluzby_i_inspekcje", "służby, inspekcje i jednostki szczebla wojewódzkiego"),
+    ("sciezki_pozostale_organy", "Wody Polskie, prokuratury, ARiMR, zakłady karne"),
     # Obszar kolegiów odtwarzamy z gotowych ścieżek, więc po nich.
     ("wlasciwosc_kolegiow", "obszar właściwości kolegiów odwoławczych"),
     ("wlasciwosc_nadrzednych", "obszar jednostek nadrzędnych z obszarów podległych"),

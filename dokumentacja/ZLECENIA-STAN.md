@@ -99,6 +99,22 @@
 - [x] organ zamiast urzędu także w nowych warstwach — 8 474 kroki, 128 nazw
       (wojewódzki lekarz weterynarii, komendant wojewódzki, dyrektor RDLP).
 
+- [x] Wody Polskie, prokuratury rejonowe, oddziały ARiMR, zakłady karne —
+      886 kroków na 535 kartach; pokrycie warstwy 74,2 % → 76,2 %. Prokuratura
+      ma dwie drogi w dwóch wariantach: zażalenie do prokuratora nadrzędnego
+      (art. 302 § 3 k.p.k.) i zażalenie do sądu na odmowę wszczęcia albo
+      umorzenie (art. 306 § 1 k.p.k.). Zakład karny — sąd penitencjarny,
+      którym jest sąd okręgowy (art. 7 § 1 i 2 k.k.w.).
+
+### Rodzaje świadomie bez ścieżki
+Ścieżki nie dostaje jednostka, która sama nie rozstrzyga. Dom pomocy
+społecznej, placówka opiekuńczo-wychowawcza i środowiskowy dom samopomocy
+przyjmują na podstawie decyzji starosty albo ośrodka pomocy społecznej —
+zaskarża się tamtą decyzję, nie placówkę. Muzeum, uczelnia, konsulat honorowy
+i zespół kuratorskiej służby sądowej nie wydają rozstrzygnięć w rozumieniu
+k.p.a. Nadzór wodny pominięto z innego powodu: przypisania nadzór → zarząd
+zlewni baza nie ma, a zlewnie biegną wzdłuż rzek, nie granic województw.
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
   wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.

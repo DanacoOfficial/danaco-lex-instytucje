@@ -294,6 +294,13 @@ PODSTAWY_DOPUSZCZALNE = frozenset({
     "art. 127 § 2 k.p.a. w związku z art. 35 ust. 2 ustawy o lasach",
     "art. 127 § 2 k.p.a. w związku z art. 78 ust. 1 ustawy o ochronie roślin przed agrofagami",
     "art. 99 k.p.w.",
+    # Wody Polskie, prokuratury, ARiMR, zakłady karne — moduł
+    # `kod/korekty/sciezki_pozostale_organy.py`.
+    "art. 14 ust. 6 Prawa wodnego",
+    "art. 302 § 3 k.p.k.",
+    "art. 306 § 1 k.p.k.",
+    "art. 11 ust. 1 ustawy o Agencji Restrukturyzacji i Modernizacji Rolnictwa",
+    "art. 7 § 1 i 2 k.k.w.",
     "art. 767(4) § 1 k.p.c.",
     "art. 83 § 1 ustawy — Prawo o notariacie",
     "art. 82 ust. 3 Prawa budowlanego",
@@ -324,6 +331,13 @@ PRZEDROSTKI_DOPUSZCZALNE = (
     "art. 127 § 2 k.p.a. w związku z art. 35 ust. 2 ustawy o lasach",
     "art. 127 § 2 k.p.a. w związku z art. 78 ust. 1 ustawy o ochronie roślin przed agrofagami",
     "art. 99 k.p.w.",
+    # Wody Polskie, prokuratury, ARiMR, zakłady karne — moduł
+    # `kod/korekty/sciezki_pozostale_organy.py`.
+    "art. 14 ust. 6 Prawa wodnego",
+    "art. 302 § 3 k.p.k.",
+    "art. 306 § 1 k.p.k.",
+    "art. 11 ust. 1 ustawy o Agencji Restrukturyzacji i Modernizacji Rolnictwa",
+    "art. 7 § 1 i 2 k.k.w.",
     "art. 767(4) § 1 k.p.c.",
     "art. 83 § 1 ustawy — Prawo o notariacie",
     "art. 82 ust. 3 Prawa budowlanego",
