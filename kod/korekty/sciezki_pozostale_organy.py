@@ -19,6 +19,12 @@ z ustawy:
   administracyjnego. Biur powiatowych nie obejmujemy: decyzje wydaje kierownik
   biura z upoważnienia dyrektora oddziału i odwołanie i tak trafia do Prezesa,
   ale w bazie brak przypisania biuro → oddział.
+* **Biuro powiatowe ARiMR i oddział celny.** Kierownik biura powiatowego wydaje
+  decyzje z upoważnienia dyrektora oddziału regionalnego, więc organem wyższego
+  stopnia jest Prezes Agencji; oddział celny działa w strukturze izby
+  administracji skarbowej, a organem odwoławczym jest dyrektor izby właściwej
+  dla województwa (art. 221 Ordynacji podatkowej). W obu wypadkach organ
+  wskazujemy po województwie siedziby.
 * **Zakład karny.** Decyzję dyrektora zakładu karnego skazany zaskarża do sądu
   penitencjarnego, którym jest sąd okręgowy, w którego okręgu przebywa
   (art. 7 § 1 i 2 k.k.w.).
@@ -30,12 +36,15 @@ RODZAJ_ARIMR = "Placówki ARiMR"
 RODZAJ_ZK = "Zakłady karne"
 RODZAJ_SO = "Sądy okręgowe"
 RODZAJ_SR = "Sądy rejonowe"
+RODZAJ_CELNY = "Oddziały celne"
+RODZAJ_IAS = "Izby administracji skarbowej"
 
 PODSTAWA_WODY = "art. 14 ust. 6 Prawa wodnego"
 PODSTAWA_PROKURATOR = "art. 302 § 3 k.p.k."
 PODSTAWA_SAD_KARNY = "art. 306 § 1 k.p.k."
 PODSTAWA_ARIMR = "art. 11 ust. 1 ustawy o Agencji Restrukturyzacji i Modernizacji Rolnictwa"
 PODSTAWA_ZK = "art. 7 § 1 i 2 k.k.w."
+PODSTAWA_CELNY = "art. 221 Ordynacji podatkowej"
 
 PEWNOSC_PRZEPIS = "z przepisu"
 
@@ -129,12 +138,32 @@ def _kroki(baza):
             brak(RODZAJ_PROKURATURA)
 
     if prezes_arimr:
+        # Biuro powiatowe wydaje decyzje z upoważnienia dyrektora oddziału,
+        # więc odwołanie i tak trafia do Prezesa — wskazujemy go obu szczeblom.
         for kartoteka, in baza.execute(
-            "SELECT id FROM karty WHERE rodzaj = ? AND nazwa LIKE '%Oddział Regionalny%'",
-            (RODZAJ_ARIMR,)
+            "SELECT id FROM karty WHERE rodzaj = ?", (RODZAJ_ARIMR,)
         ).fetchall():
             wiersze.append((kartoteka, 1, 1, None, "odwolanie_kpa", prezes_arimr[0],
                             prezes_arimr[1], PODSTAWA_ARIMR, PEWNOSC_PRZEPIS, None))
+
+    izby = {}
+    for kartoteka, nazwa, teryt_j, teryt_s in baza.execute(
+        "SELECT id, nazwa, teryt_jednostki, teryt_siedziby FROM karty WHERE rodzaj = ?",
+        (RODZAJ_IAS,)
+    ):
+        kod = ((teryt_j or teryt_s) or "").strip()[:2]
+        if len(kod) == 2 and kod not in izby:
+            izby[kod] = (kartoteka, nazwa)
+    for kartoteka, teryt in baza.execute(
+        "SELECT id, teryt_siedziby FROM karty WHERE rodzaj = ?", (RODZAJ_CELNY,)
+    ).fetchall():
+        izba = _dobierz(izby, teryt, (2,))
+        if izba is None:
+            brak(RODZAJ_CELNY)
+            continue
+        wiersze.append((kartoteka, 1, 1, None, "odwolanie_ordynacja", izba[0], izba[1],
+                        PODSTAWA_CELNY, PEWNOSC_PRZEPIS,
+                        "oddział celny działa w strukturze izby administracji skarbowej"))
 
     for kartoteka, teryt in baza.execute(
         "SELECT id, teryt_siedziby FROM karty WHERE rodzaj = ?", (RODZAJ_ZK,)
@@ -166,7 +195,7 @@ def sprawdz(baza):
     uwagi = []
     for rodzaj, wzorzec in ((RODZAJ_PROKURATURA, "%"), (RODZAJ_ZK, "%"),
                             (RODZAJ_WODY, "Zarząd Zlewni%"),
-                            (RODZAJ_ARIMR, "%Oddział Regionalny%")):
+                            (RODZAJ_CELNY, "%"), (RODZAJ_ARIMR, "%")):
         bez = baza.execute(
             "SELECT COUNT(*) FROM karty k WHERE k.rodzaj = ? AND k.nazwa LIKE ?"
             " AND NOT EXISTS (SELECT 1 FROM sciezki_odwolawcze s"

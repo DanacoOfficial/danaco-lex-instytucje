@@ -18,7 +18,7 @@ def _baza(tmp_path):
     b = sqlite3.connect(tmp_path / "p.db")
     b.executescript(
         "CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT, rodzaj TEXT,"
-        " teryt_siedziby TEXT, jednostka_nadrzedna_id INTEGER);"
+        " teryt_jednostki TEXT, teryt_siedziby TEXT, jednostka_nadrzedna_id INTEGER);"
         "CREATE TABLE wlasciwosc (instytucja_id INTEGER, teryt TEXT);"
         "CREATE TABLE sciezki_odwolawcze (id INTEGER PRIMARY KEY,"
         " instytucja_id INTEGER, wariant INTEGER, krok INTEGER, warunek TEXT,"
@@ -79,3 +79,17 @@ def test_nadzor_wodny_swiadomie_bez_sciezki(tmp_path):
     k.zastosuj(b)
     assert b.execute(
         "SELECT COUNT(*) FROM sciezki_odwolawcze WHERE instytucja_id = 9").fetchone()[0] == 0
+
+
+def test_oddzial_celny_idzie_do_izby_swojego_wojewodztwa(tmp_path):
+    b = _baza(tmp_path)
+    b.executemany(
+        "INSERT INTO karty (id, nazwa, rodzaj, teryt_siedziby) VALUES (?,?,?,?)",
+        [(10, "Izba Administracji Skarbowej w Olsztynie",
+          "Izby administracji skarbowej", "2862011"),
+         (11, "Oddział Celny w Barczewie", "Oddziały celne", "2814013")])
+    b.commit()
+    k.zastosuj(b)
+    assert b.execute(
+        "SELECT organ_nazwa FROM sciezki_odwolawcze WHERE instytucja_id = 11"
+    ).fetchone() == ("Izba Administracji Skarbowej w Olsztynie",)

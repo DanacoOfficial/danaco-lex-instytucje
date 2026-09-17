@@ -106,6 +106,12 @@
       umorzenie (art. 306 § 1 k.p.k.). Zakład karny — sąd penitencjarny,
       którym jest sąd okręgowy (art. 7 § 1 i 2 k.k.w.).
 
+- [x] biura powiatowe ARiMR i oddziały celne — pokrycie 76,2 % → 77,8 %.
+      Kierownik biura powiatowego wydaje decyzje z upoważnienia dyrektora
+      oddziału, więc odwołanie i tak trafia do Prezesa Agencji; oddział celny
+      działa w izbie administracji skarbowej, a organem odwoławczym jest
+      dyrektor izby właściwej dla województwa (art. 221 Ordynacji podatkowej).
+
 ### Rodzaje świadomie bez ścieżki
 Ścieżki nie dostaje jednostka, która sama nie rozstrzyga. Dom pomocy
 społecznej, placówka opiekuńczo-wychowawcza i środowiskowy dom samopomocy
