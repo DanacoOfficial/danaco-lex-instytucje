@@ -174,7 +174,7 @@ wyłącznie tabele warstwy zastanej, więc wolno je puścić na bazie już scalo
 
 ## Podgląd
 
-`wytwor/podglad-katalog/index.html` — drzewo katalogowe po lewej, wykaz i karty
+`produkcja/podglad/index.html` — drzewo katalogowe po lewej, wykaz i karty
 po prawej, wyszukiwarka działająca bez serwera (ta sama zasada kluczy słownych,
 policzona po stronie przeglądarki). Podgląd indeksuje nazwę, miejscowość, rodzaj
 i grupę — bez pozostałej treści karty, dlatego bywa nieco węższy od usługi.

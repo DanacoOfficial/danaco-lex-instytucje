@@ -24,7 +24,7 @@ domyślny (`delete`), więc cokolwiek by tam ustawiono, i tak by zginęło.
 Kopia bezpieczeństwa jest jedna i nadpisywana, z datą w manifeście — tak jak przy
 bazie prawa. Poprzednie pokolenie zostaje obok do następnego udanego biegu.
 
-    python3 wejscie_na_produkcje.py --kandydat wytwor/baza/instytucje-20260915.db
+    python3 wejscie_na_produkcje.py --kandydat wytwor/scalona/instytucje.db
     python3 wejscie_na_produkcje.py --kandydat … --na-sucho
 """
 from __future__ import annotations

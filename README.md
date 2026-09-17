@@ -23,16 +23,16 @@ jest wysyłane.
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
 | `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
 | `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu | tak |
-| `kod/aktualizacja/` | bieg cotygodniowy, test, synchronizacja, cofanie | tak |
-| `dokumentacja/` | opis pakietu, metryka, umowa sekcji, zasady składania | tak |
+| `kod/aktualizacja/` | bieg kwartalny, bramka testu, wejście na produkcję, cofanie | tak |
+| `dokumentacja/` | układ projektu, opis wyszukiwarki, stan zleceń, weryfikacja, audyt licencji | tak |
 | `robocza/zrodla/` | materiał źródłowy, katalog na dzień pobrania | tak (Git LFS) |
 | `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
 | `wytwor/szukaj/` | warstwa katalogowa, wykazy TSV, raporty kontrolne | nie — odtwarzalne |
 | `wytwor/scalona/` | baza scalona i kontrola scalenia | nie — odtwarzalna |
-| `robocza/zaniechane/` | pokolenia, do których nie sięga żadne narzędzie | tak |
-| `wytwor/baza/` | TSV, SQLite, dziennik zmian, kontrola pokrycia | nie — odtwarzalne |
-| `wytwor/podglad/` | podgląd HTML do klikania | nie — odtwarzalny |
-| `produkcja/usluga/` | `api_instytucje.py`, most, bieg aktualizacji, schemat | tak |
+| `wytwor/raporty/` | raport zmian wykazu i kontrola dubletów | nie — odtwarzalne |
+| `wytwor/podglad/` | podgląd zbudowany przez `zloz_baze.sh`, przed przeniesieniem na produkcję | nie — odtwarzalny |
+| `produkcja/podglad/` | zbudowany podgląd, który wydaje brama | nie — odtwarzalny |
+| `produkcja/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat, jednostki | tak |
 | `produkcja/przedsionek/` | baza kandydująca i wynik testu, przed wejściem | nie — stan |
 | `produkcja/biezaca/` | `instytucje.db` serwowana przez usługę | nie — stan |
 | `produkcja/aktualizacje/` | źródła aktualizacji przyjętych i cofniętych, dziennik | nie — stan |
@@ -56,7 +56,7 @@ Liczby powyżej pochodzą wprost z bazy — odświeża je
 `--na-sucho`. Wpisywane ręcznie rozjeżdżały się po każdej korekcie i trzy
 kolejne audyty zgłaszały ten sam zarzut.
 
-Pokrycie pól: `wytwor/baza/KONTROLA-BAZY.md`.
+Pokrycie pól: `wytwor/szukaj/KONTROLA-POKRYCIA.md`.
 
 ### Warstwa katalogowa i wyszukiwarka
 

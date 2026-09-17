@@ -12,9 +12,11 @@ mark: wewnętrzny
 Druga baza obok bazy prawa Danaco LEX: sądy powszechne z wydziałami, prokuratury
 wszystkich szczebli i kancelarie komornicze, z właściwością miejscową (gminy,
 miejscowości, dzielnice) i rzeczową (zakres spraw jednostki, rodzaj spraw wydziału).
-Katalog projektu: `/srv/danaco/45-repozytorium-instytucji`, baza:
-`/srv/danaco/45-repozytorium-instytucji/instytucje.db`
-(SQLite, WAL). Baza prawa `/srv/danaco/lex/lex.db` jest używana **wyłącznie do odczytu**.
+Katalog projektu: `/danaco/projekty/danaco-lex-instytucje`, baza serwowana:
+`produkcja/biezaca/instytucje.db` (SQLite, WAL). Ścieżkę bazy usługa czyta
+ze zmiennej `DANACO_INSTYTUCJE_DB`, a token z `/etc/danaco/instytucje-api.env`
+— dawne ścieżki `/srv/danaco/...` w tym opisie były stanem sprzed przenosin
+i już nie istnieją.
 
 ## 1. Co jest w bazie
 
@@ -50,24 +52,22 @@ ponawianie 1/2/4/8 s, `robots.txt` każdego serwisu jest respektowany (294 hosty
 
 ## 3. Jak aktualizowane
 
-* **Timer** `danaco-instytucje.timer` → `danaco-instytucje.service` → `aktualizuj_instytucje.py`:
-  pierwszy dzień miesiąca 02:30 UTC (+ do 1 h losowego opóźnienia), `Persistent=true`.
-* Kolejność: sądy (`odswiez_sady.sh`) → prokuratury (`aktualizuj_prokuratury.sh`) → komornicy
-  (`aktualizuj_komornikow.sh`) → powiązania komornik↔sąd (`powiaz_komornikow_z_sadami.py`) →
-  kontrola po biegu (spadek aktywnych jednostek > 20 %, rekordy bez źródła, sieroty).
-* Wznawialność: `stan-aktualizacji.json`; przerwany bieg (< 3 dni) jest kontynuowany od
-  pierwszej niezakończonej grupy. Ręcznie: `sudo systemctl start danaco-instytucje.service`
-  albo `venv/bin/python aktualizuj_instytucje.py [--grupa sady|prokuratury|komornicy|powiazania] [--od-nowa]`.
-* Poczta (moduł `/srv/danaco/lex/lex_poczta.py`, styl uzgodniony z Operatorem):
-  `[Danaco LEX] Informacja: repozytorium instytucji — bieg miesięczny zakończony`,
-  `Uwaga: … — nie wykonano grup: …`, `Awaria: … — kontrola po biegu wykryła ubytek danych`.
-  Adresat: `DANACO_INSTYTUCJE_POCZTA` (domyślnie dnaharnowicz@danaco-group.pl); `DANACO_INSTYTUCJE_BEZ_POCZTY=1` wyłącza.
-* Dzienniki: `/srv/danaco/konsolidacja-lex/instytucje/aktualizacja.log` i `aktualizacja-<grupa>.log`.
+Bieg miesięczny starej usługi został wycofany 17.09.2026 wraz ze swoimi
+skryptami: wskazywał katalog `/srv/danaco/danaco-instytucje`, którego na
+serwerze nie ma, a jednostki `danaco-instytucje.timer` nie ma w systemie.
+
+Zastąpił go **bieg kwartalny tego projektu**: jednostka
+`danaco-instytucje-aktualizacja.timer` (ostatnia niedziela marca, czerwca,
+września i grudnia, 04:00, `Persistent=true`) uruchamia
+`kod/aktualizacja/bieg_kwartalny.sh`. Bieg odświeża wyłącznie adresy fizyczne,
+adresy elektroniczne, adresy do e-doręczeń, pocztę, telefony i osoby kierujące
+— nigdy nie dodaje ani nie kasuje instytucji. Opis: `README.md` i
+`dokumentacja/UKLAD.md`.
 
 ## 4. API i sekcje w serwisach
 
 * **API** `api_instytucje.py` — usługa `danaco-instytucje-api` na `10.66.0.2:8772` (łącze prywatne),
-  token w nagłówku `X-Danaco-Instytucje-Token` (plik `/srv/danaco/45-repozytorium-instytucji/.env`), `MemoryMax=512M`.
+  token w nagłówku `X-Danaco-Instytucje-Token` (plik `/etc/danaco/instytucje-api.env`), `MemoryMax=512M`.
   Trasy: `GET /zdrowie`, `/stan`, `/szukaj?q=&rodzaj=&miejscowosc=&kod=`, `/jednostka?id=`,
   `/wydzialy?jednostka_id=`, `/wlasciwosc?miejsce=` (sąd rejonowy→okręgowy→apelacyjny i prokuratura
   rejonowa→okręgowa→regionalna dla miejsca, z wydziałami wg rodzaju spraw i komornikami rewiru),
@@ -89,43 +89,18 @@ ponawianie 1/2/4/8 s, `robots.txt` każdego serwisu jest respektowany (294 hosty
 
 ```bash
 systemctl status danaco-instytucje-api danaco-instytucje.timer
-TOK=$(grep -oP '^DANACO_INSTYTUCJE_TOKEN=\K.*' /srv/danaco/45-repozytorium-instytucji/.env)
+TOK=$(sudo grep -oP '^DANACO_INSTYTUCJE_TOKEN=\K.*' /etc/danaco/instytucje-api.env)
 curl -s -H "X-Danaco-Instytucje-Token: $TOK" http://10.66.0.2:8772/zdrowie
 curl -s -G -H "X-Danaco-Instytucje-Token: $TOK" --data-urlencode 'miejsce=Nowy Sącz' http://10.66.0.2:8772/wlasciwosc
-sqlite3 /srv/danaco/45-repozytorium-instytucji/instytucje.db "select rodzaj,szczebel,count(*) from jednostki where aktywna=1 group by 1,2"
-sqlite3 /srv/danaco/45-repozytorium-instytucji/instytucje.db "select * from biegi_aktualizacji order by id desc limit 5"
-python3 /srv/danaco/45-repozytorium-instytucji/testy/test_schemat.py
+sqlite3 produkcja/biezaca/instytucje.db "select rodzaj,szczebel,count(*) from jednostki where aktywna=1 group by 1,2"
+sqlite3 produkcja/biezaca/instytucje.db "select * from biegi_aktualizacji order by id desc limit 5"
 ```
 
-## 6. Jak cofnąć
+## 6. Stan tego opisu
 
-1. Serwisy: na danaco-web przywrócić `/etc/nginx/sites-enabled/danaco-lex.bak-instytucje-20260905` (+ `nginx -t`, reload);
-   e-kancelaria — przełączyć dowiązanie `/srv/e-kancelaria/current` na poprzednie wydanie i `systemctl restart e-kancelaria`,
-   w źródłach przywrócić pliki `*.bak-instytucje-20260905` i usunąć `src/app/instytucje`, `src/lib/instytucje.ts`;
-   `systemctl disable --now ekancelaria-most-instytucje` i usunąć `/srv/e-kancelaria/most-instytucje` oraz jednostkę.
-2. lex-web: przywrócić `app.py.bak-instytucje-20260905`, `templates/base.html.bak-instytucje-20260905`,
-   usunąć `lex_web_instytucje.py` i `templates/instytucj*.html`, `systemctl restart danaco-lex-web`.
-3. Usługi: `systemctl disable --now danaco-instytucje-api danaco-instytucje.timer`, usunąć jednostki
-   z `/etc/systemd/system/` (`danaco-instytucje-api.service{,.d}`, `danaco-instytucje.{service,timer}`), `daemon-reload`;
-   `ufw delete allow from 10.66.0.3 to any port 8772 proto tcp`.
-4. Dane: `rm -rf /srv/danaco/45-repozytorium-instytucji` (baza, kod, pobrane) — baza prawa nie jest dotknięta.
-
-## 7. Znane luki (stan 05.09.2026)
-
-* Sąd Najwyższy, Naczelny Sąd Administracyjny i 16 wojewódzkich sądów administracyjnych — **załadowane 05.09.2026**
-  (szczeble `najwyzszy` i `wojewodzki`, źródła `www.nsa.gov.pl` i `www.sn.pl`). Mają adres i adres serwisu;
-  telefon i e-mail 16 WSA — brak w źródle, `NULL`. Bez wydziałów i bez obszaru właściwości
-  (rozporządzenie o WSA Dz.U. 2003 poz. 652 dostępne w ELI wyłącznie jako PDF).
-* **Sądy wojskowe, Trybunał Konstytucyjny i Trybunał Stanu — niezaładowane.** Trybunały blokuje
-  `CHECK (rodzaj IN ('sad','prokuratura','kancelaria_komornicza'))` na `jednostki.rodzaj`;
-  wpisanie ich jako sądu byłoby fałszywym opisem instytucji, a rozszerzenie warunku wymaga
-  przebudowy tabeli będącej celem kluczy obcych z pięciu tabel.
-* Wydziały: **377 z 377 sądów powszechnych** (2 116 wydziałów i komórek). Kontakt własny wydziału
-  ma 180 wydziałów (telefon) i 194 (e-mail); pusty = kontakt ogólny jednostki. Przewodniczący 0/2 116
-  — brak otwartego rejestru.
-* Prokuratury: kierownicy 226/415; 8 rejonowych bez strony (kontakt `NULL`); 67 prokuratur wielkomiejskich
-  z właściwością opisaną ulicami (zapisana miejscowość); komórki prokuratur bez kodu rodzaju spraw (słownik sądowy).
-* Komornicy: „przyjmuje sprawy z wyboru wierzyciela" 0/2481 — publikuje prezes sądu rejonowego (art. 8 ust. 9 UKom), brak źródła centralnego.
-* `teryt` pusty; obszary typu `powiat` nie występują (rozporządzenia wyliczają gminy).
-
-Danaco Core CRS v1.0.0 / © Danaco Holding Group
+Rozdziały o cofnięciu wdrożenia z 05.09.2026 i o lukach zasobu z tamtej daty
+zostały zdjęte 17.09.2026: dotyczyły katalogu `/srv/danaco/45-repozytorium-
+instytucji` i jednostek, których na serwerze nie ma, a luki opisane wtedy
+domknęła warstwa scalona tego projektu. Aktualny stan zasobu i zleceń:
+`dokumentacja/ZLECENIA-STAN.md`, sprawdzenie gotowości:
+`dokumentacja/WERYFIKACJA-KONCOWA.md`.
