@@ -110,6 +110,9 @@ PREMIA_KOMPLET_W_NAZWIE = 10.0
 # ze 100 % na 90 % — krótkie nazwy zaczynają wygrywać same z siebie. Jedno
 # zapytanie naprawione kosztem pięciu zepsutych to strata, więc premii nie ma.
 WAGA_FTS = 12.0
+# Udział toru pełnotekstowego w ocenie zapytania słownego. Dobierany miernikiem,
+# nie na oko: zbyt wysoki psuje rodzinę zapytań oczekujących ciszy.
+PREMIA_KOLEJNOSCI = 0.35
 GLEBOKOSC_FTS = 300
 
 WAGI_POL_DOKLADNYCH = {"nazwa_norm": 9.0, "miejscowosc_norm": 7.0, "rodzaj": 5.0, "ulica": 4.0}
@@ -634,6 +637,18 @@ def _oceny_zapytania(baza, zapytanie):
             punkty = czlon.karty.get(ident)
             if punkty:
                 oceny[ident] += punkty * waga_czlonu
+
+    # Tor pełnotekstowy jako stały, trzeci sygnał — nie tylko awaryjny.
+    # Indeks słowny nie zna kolejności słów, a `karty_szukaj` ją zna; to ta
+    # klasa różnic, która dzieli „Sąd Rejonowy w Pile" od „Sąd Rejonowy
+    # Pilski". Waga jest ułamkiem wagi toru głównego i domieszka nie wprowadza
+    # kart spoza zbioru — podnosi tylko te, które już przeszły dobór; inaczej
+    # rodzina zapytań oczekujących ciszy zaczęłaby coś zwracać.
+    if len(czlony_tekstu) >= 2 and zbior:
+        fraza = " ".join('"%s"' % c for c in czlony_tekstu)
+        for ident, punkty in _po_fts(baza, "NEAR(%s, 6)" % fraza, GLEBOKOSC_FTS).items():
+            if ident in oceny:
+                oceny[ident] += punkty * PREMIA_KOLEJNOSCI
     return oceny, czlony_tekstu
 
 
@@ -758,12 +773,26 @@ def _spelnia(wiersz, filtry, galezie=None):
 SUFIT_FASETY = 3000
 
 
-def _fasety_z_wierszy(wiersze):
-    wiersze = wiersze[:SUFIT_FASETY]
+def _fasety_z_wierszy(wiersze, przed_filtrem=None, czynne=None):
+    """Fasety wyniku; faseta pola filtrowanego liczona bez własnego filtru.
+
+    Faseta policzona po zastosowaniu filtru gasi samą siebie: po wybraniu
+    województwa pokazuje jedną wartość i użytkownik nie ma jak przełączyć się
+    na inne. Dla pola, po którym właśnie filtrujemy, liczymy więc ze zbioru
+    sprzed jego nałożenia — wtedy widać, dokąd jeszcze można pójść.
+    """
+    czynne = czynne or {}
     fasety = {}
     for pole, nazwa in FASETY:
+        zrodlo = wiersze
+        if pole in czynne and przed_filtrem is not None:
+            zrodlo = [
+                w for w in przed_filtrem
+                if all(pole != inne and (w[FILTRY[inne]] or "") == wartosc
+                       for inne, wartosc in czynne.items() if inne != pole)
+            ]
         licznik = {}
-        for wiersz in wiersze:
+        for wiersz in zrodlo[:SUFIT_FASETY]:
             wartosc = wiersz[pole]
             if wartosc:
                 licznik[wartosc] = licznik.get(wartosc, 0) + 1
@@ -876,9 +905,11 @@ def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
 
     wiersze = _wiersze_doboru(baza, oceny)
     galezie = baza.galezie_dodatkowe() if "tree" in czynne else None
+    # Zbiór sprzed nałożenia filtrów zostaje, bo faseta pola filtrowanego liczy
+    # się z niego — inaczej gasi samą siebie.
+    wszystkie_dobrane = [wiersze[i] for i in oceny if i in wiersze]
     pasujace = [
-        wiersze[i] for i in oceny
-        if i in wiersze and _spelnia(wiersze[i], czynne, galezie)
+        w for w in wszystkie_dobrane if _spelnia(w, czynne, galezie)
     ]
     if not pasujace:
         return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
@@ -900,7 +931,8 @@ def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
     if polozenie:
         polozenia = baza.polozenia()
         wydawane = [_z_odlegloscia(w, polozenia, *polozenie) for w in wydawane]
-    return len(pasujace), wydawane, _fasety_z_wierszy(pasujace)
+    return (len(pasujace), wydawane,
+            _fasety_z_wierszy(pasujace, wszystkie_dobrane, czynne))
 
 
 def _wiersze_pelne(baza, identyfikatory):
