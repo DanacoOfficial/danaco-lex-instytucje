@@ -890,9 +890,20 @@ def zastosuj(baza):
                  pewnosc, "środek nadzwyczajny, obwarowany ustawowymi wyłączeniami")
             )
 
+    # Ta sama karta bywa dopasowana dwiema regułami do tego samego kroku tego
+    # samego wariantu — wtedy druga reguła nie wnosi nic nowego, a wpis się
+    # powtarza. Liczymy takie zbiegi, żeby było wiadomo, że zachodzą, i
+    # wstawiamy z `OR REPLACE`: bieg korekt musi dać się powtórzyć, a złamanie
+    # warunku jednoznaczności przerywało cały łańcuch.
+    klucze = set()
+    for wiersz in wiersze:
+        klucz = (wiersz[0], wiersz[1], wiersz[2], wiersz[4])
+        if klucz in klucze:
+            liczby["zbiegi_regul"] = liczby.get("zbiegi_regul", 0) + 1
+        klucze.add(klucz)
     baza.executemany(
         """
-        INSERT INTO sciezki_odwolawcze
+        INSERT OR REPLACE INTO sciezki_odwolawcze
             (instytucja_id, wariant, krok, warunek, tryb, organ_id, organ_nazwa,
              podstawa_prawna, pewnosc, uwaga)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

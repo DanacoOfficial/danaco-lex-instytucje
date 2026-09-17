@@ -67,10 +67,13 @@ def zastosuj(baza):
         galezie.update((galaz, poprzednia))
     if galezie:
         # Liczniki gałęzi prowadzą drzewo do klikania — po przeniesieniu muszą
-        # zgadzać się z zasobem, inaczej drzewo obiecuje karty, których tam nie ma.
+        # zgadzać się z zasobem, inaczej drzewo obiecuje karty, których tam nie
+        # ma. Liczymy po `karty_katalog`, nie po `karty.tree`: karta bywa
+        # w kilku gałęziach naraz (izba komornicza stoi i pod komornikami,
+        # i pod korporacjami zawodowymi), a licznik pokazuje zawartość gałęzi.
         baza.execute(
             "UPDATE katalog SET liczba ="
-            " (SELECT COUNT(*) FROM karty WHERE karty.tree = katalog.tree)"
+            " (SELECT COUNT(*) FROM karty_katalog kk WHERE kk.tree = katalog.tree)"
             " WHERE tree IN (%s)" % ",".join("?" * len(galezie)),
             sorted(galezie))
     return liczby
@@ -79,7 +82,7 @@ def zastosuj(baza):
 def sprawdz(baza):
     rozjazd = baza.execute(
         "SELECT COUNT(*) FROM katalog k WHERE k.liczba <>"
-        " (SELECT COUNT(*) FROM karty c WHERE c.tree = k.tree)"
+        " (SELECT COUNT(*) FROM karty_katalog kk WHERE kk.tree = k.tree)"
         " AND k.zrodlo = 'korekta placówek nierezydujących'").fetchone()[0]
     zostale = len(list(_dotkniete(baza)))
     uwagi = []

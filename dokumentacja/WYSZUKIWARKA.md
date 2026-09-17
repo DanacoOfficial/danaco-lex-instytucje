@@ -18,9 +18,9 @@ warstwach w jednym pliku:
 | scalona | `katalog`, `karty`, `komorki`, `osoby`, `wlasciwosc`, `rachunki`, `powiazania`, `slowa`, `karty_szukaj` | wyszukiwarka na porcie 8773 |
 
 Warstwa scalona łączy karty drzewa katalogowego z rekordami warstwy zastanej:
-**<!--liczba:karty-->27 462<!--/liczba--> kart**, z czego
-<!--liczba:zlozone-->22 322<!--/liczba--> powstało ze złożenia obu źródeł,
-a <!--liczba:z-drzewa-->5 140<!--/liczba--> pochodzi wyłącznie z drzewa
+**<!--liczba:karty-->27 460<!--/liczba--> kart**, z czego
+<!--liczba:zlozone-->22 321<!--/liczba--> powstało ze złożenia obu źródeł,
+a <!--liczba:z-drzewa-->5 139<!--/liczba--> pochodzi wyłącznie z drzewa
 katalogowego. Rodzaje bazy
 zastanej bez gałęzi w drzewie (kancelarie notarialne, USC, ośrodki pomocy
 społecznej, jednostki Policji i dalsze) tworzą grupę „Instytucje spoza drzewa

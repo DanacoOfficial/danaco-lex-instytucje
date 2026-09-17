@@ -147,6 +147,7 @@ def zastosuj(baza):
         "witryna_ze_schematem": 0,
         "poczta_uporzadkowana": 0,
         "telefon_rozebrany": 0,
+        "witryna_z_pola_poczty": 0,
     }
 
     for karta_id, ulica in baza.execute(
@@ -205,6 +206,19 @@ def zastosuj(baza):
             baza.execute("UPDATE karty SET www = ? WHERE id = ?", (nowa, karta_id))
             liczby["witryna_ze_schematem"] += 1
 
+    # Adres witryny wpisany w pole poczty. Klient pocztowy dostaje wtedy
+    # adres, pod który nie wyśle listu, a witryna zostaje nieznana, choć jest.
+    # Przenosimy tylko wtedy, gdy pole witryny jest puste — nie nadpisujemy
+    # adresu ustalonego z lepszego źródła.
+    for karta_id, email in baza.execute(
+        "SELECT id, email FROM karty WHERE email <> '' AND email NOT LIKE '%@%'"
+        " AND IFNULL(TRIM(www), '') = ''"
+    ).fetchall():
+        baza.execute(
+            "UPDATE karty SET www = ?, email = '' WHERE id = ?",
+            (_witryna_ze_schematem(email.strip()), karta_id))
+        liczby["witryna_z_pola_poczty"] += 1
+
     for karta_id, email in baza.execute(
         "SELECT id, email FROM karty WHERE email IS NOT NULL AND email <> ''"
     ).fetchall():
@@ -218,6 +232,11 @@ def zastosuj(baza):
 
 def sprawdz(baza):
     uwagi = []
+    bez_malpy = baza.execute(
+        "SELECT COUNT(*) FROM karty WHERE email <> '' AND email NOT LIKE '%@%'"
+    ).fetchone()[0]
+    if bez_malpy:
+        uwagi.append("wartości w polu poczty bez znaku @: %d" % bez_malpy)
     daty = baza.execute(
         r"SELECT COUNT(*) FROM karty WHERE ulica GLOB '*[0-9].0[0-9].200[0-9]*'"
     ).fetchone()[0]
