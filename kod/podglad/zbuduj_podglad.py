@@ -154,7 +154,20 @@ async function wczytaj() {
           + stan.z_podstawa_procent + '%.'
         : '');
   zbudujDrzewo();
-  pokazLisc(katalog[0].tree, 0);
+  // Odnośnik do karty ma działać także wklejony z cudzej wiadomości, nie tylko
+  // klikany na miejscu: bez tego adres „#karta-2832" otwierał stronę główną,
+  // więc wskazanie konkretnej instytucji nie dawało się nikomu przesłać.
+  if (!zKotwicy()) pokazLisc(katalog[0].tree, 0);
+  window.addEventListener('hashchange', zKotwicy);
+}
+
+function zKotwicy() {
+  const dopasowanie = /^#karta-(\d+)$/.exec(window.location.hash || '');
+  if (!dopasowanie) return false;
+  const id = Number(dopasowanie[1]);
+  if (!poSkrocie.has(id)) return false;
+  pokazKarte(id);
+  return true;
 }
 
 function zbudujDrzewo() {
@@ -370,6 +383,10 @@ function odnosnikKarty(id, tekst) {
 
 async function pokazKarte(id) {
   const w = poSkrocie.get(id);
+  // Adres strony ma wskazywać otwartą kartę, żeby dało się ją przesłać dalej.
+  if (window.location.hash !== '#karta-' + id) {
+    history.replaceState(null, '', '#karta-' + id);
+  }
   const dane = await kartyLiscia(w[4]);
   const k = dane.find(x => x.id === id);
   const adres = [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')]
