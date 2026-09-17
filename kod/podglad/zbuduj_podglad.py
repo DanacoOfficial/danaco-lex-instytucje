@@ -147,7 +147,8 @@ async function wczytaj() {
   }
   document.getElementById('metryka').textContent =
     stan.instytucje + ' instytucji w ' + stan.rodzaje + ' rodzajach, ' + stan.komorki +
-    ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych; stan na ' + stan.pobrano
+    ' komórek organizacyjnych, ' + stan.osoby + ' osób funkcyjnych'
+    + (stan.pobrano ? '; stan na ' + stan.pobrano : '')
     + (stan.ze_sciezka_procent != undefined
         ? '. Ścieżkę odwoławczą ma ' + stan.ze_sciezka_procent + '% kart, podstawę prawną '
           + stan.z_podstawa_procent + '%.'
@@ -498,7 +499,7 @@ async function pokazKarte(id) {
 
   html += '<p class="rodzaj znak">' + bezpieczny(k.prawa || '© Danaco Holding Group') + ' · ' +
     bezpieczny(k.wydawca || 'Danaco LEX') + ' · ' + bezpieczny(k.witryna || 'danaco-lex.pl') +
-    ' · stan na ' + stan.pobrano + '</p>';
+    (stan.pobrano ? ' · stan na ' + bezpieczny(stan.pobrano) : '') + '</p>';
   html += '</div>';
 
   const tresc = document.getElementById('tresc');
@@ -712,6 +713,9 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         "prawa": wpisy.get("prawa", "© Danaco Holding Group"),
         "wydawca": wpisy.get("wydawca", "Danaco LEX"),
         "witryna": wpisy.get("witryna", "danaco-lex.pl"),
+        # Data stanu bazy — karta i stopka podają ją czytelnikowi, więc musi
+        # tu dotrzeć; bez niej stopka kończyła się na „stan na .".
+        "stan_na": wpisy.get("stan_na", ""),
     }
     katalog = [
         dict(w)
@@ -760,7 +764,10 @@ def zbuduj(sciezka_bazy, katalog_wyjscia, pobrano):
         "osoby": baza.execute("SELECT COUNT(*) FROM osoby").fetchone()[0],
         "rodzaje": len(katalog),
         "grupy": baza.execute("SELECT COUNT(DISTINCT grupa) FROM karty").fetchone()[0],
-        "pobrano": pobrano,
+        # Data stanu: podana przy wywołaniu, a gdy jej nie podano — z metryki
+        # bazy. Bez tego stopka karty kończyła się zdaniem „stan na ." — kropką
+        # po pustym miejscu, co czyta się jak usterka, bo nią jest.
+        "pobrano": pobrano or znak.get("stan_na", ""),
         "wydawca": znak.get("wydawca", "Danaco LEX"),
         "prawa": znak.get("prawa", "© Danaco Holding Group"),
         "witryna": znak.get("witryna", "danaco-lex.pl"),
