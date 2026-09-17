@@ -736,7 +736,14 @@ def _spelnia(wiersz, filtry, galezie=None):
     return True
 
 
+# Faseta to nawigacja, nie statystyka: różnica w kolejności trzech wiodących
+# wartości przy dwudziestu tysiącach wierszy jest żadna, a koszt przejścia po
+# wszystkich płaci każde zapytanie, niezależnie od żądanego limitu.
+SUFIT_FASETY = 3000
+
+
 def _fasety_z_wierszy(wiersze):
+    wiersze = wiersze[:SUFIT_FASETY]
     fasety = {}
     for pole, nazwa in FASETY:
         licznik = {}

@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from conftest import zapisz_zrodla
+from przybory_aktualizacji import zapisz_zrodla
 
 KORZEN = Path(__file__).resolve().parents[3]
 PROGRAM = KORZEN / "kod" / "aktualizacja" / "odswiez_pola.py"

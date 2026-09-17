@@ -27,3 +27,14 @@ python3 kod/kontrola/sprawdz_scalenie.py --scalona wytwor/scalona/instytucje.db 
         --raport wytwor/scalona/KONTROLA-SCALENIA.md
 python3 kod/podglad/zbuduj_podglad.py --baza wytwor/scalona/instytucje.db \
         --wyjscie wytwor/podglad --pobrano "$DZIEN"
+
+# Statystyki planisty. Bez nich SQLite dobiera plan po omacku na tabelach
+# `WITHOUT ROWID` (`slowa`, `slowa_pelne`) i na złączeniach karty.
+python3 - wytwor/scalona/instytucje.db <<'KONIEC'
+import sqlite3, sys
+baza = sqlite3.connect(sys.argv[1] if len(sys.argv) > 1 else "wytwor/scalona/instytucje.db")
+baza.execute("ANALYZE")
+baza.commit()
+baza.close()
+print("statystyki planisty przeliczone")
+KONIEC

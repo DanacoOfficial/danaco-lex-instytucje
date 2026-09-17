@@ -2,7 +2,7 @@
 
 import eli
 import wypis
-from conftest import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
+from przybory_podstaw import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
 
 
 def test_pagina_i_przeniesienie_nie_psuja_nazwy():

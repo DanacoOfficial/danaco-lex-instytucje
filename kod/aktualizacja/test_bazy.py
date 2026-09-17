@@ -346,7 +346,12 @@ def zarzuty_trafnosci(kandydat: Path) -> list[str]:
 
 
 PYTEST = "/danaco/programy/srodowiska/narzedzia/bin/pytest"
-KATALOGI_TESTOW = ("kod/szukaj/testy", "kod/aktualizacja/testy")
+# Wykaz obejmował dwa katalogi, więc testy korekt i eksportu nie były przez
+# bramkę uruchamiane w ogóle — istniały, a nikt ich nie wołał.
+KATALOGI_TESTOW = (
+    "kod/szukaj/testy", "kod/aktualizacja/testy",
+    "kod/korekty/testy", "kod/eksport/testy",
+)
 
 
 def uwagi_korekt(polaczenie) -> list[str]:

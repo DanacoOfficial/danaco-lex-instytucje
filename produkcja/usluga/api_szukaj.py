@@ -55,6 +55,9 @@ sys.path.insert(0, KOD_SZUKAJ)
 import silnik  # noqa: E402
 import wlasciwosc  # noqa: E402
 
+sys.path.insert(0, os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "eksport")))
+import postacie  # noqa: E402
+
 SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje.db"))
 TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
 START = time.time()
@@ -91,6 +94,9 @@ PARAMETRY = {
     "/podpowiedz": {"q", "limit"},
     "/instytucja": {"id"},
     "/wlasciwe": {"teryt", "gmina", "kod"},
+    # Eksport do pracy kancelaryjnej: `postac` wybiera wytwór, `id` wskazuje
+    # kartę, a `q`/`tree` wykaz do arkusza.
+    "/eksport": {"postac", "id", "q", "tree", "limit"},
     "/katalog": set(),
     "/stan": set(),
     "/zdrowie": set(),
@@ -302,6 +308,54 @@ class Obsluga(BaseHTTPRequestHandler):
             raise ValueError("podaj teryt, gmina albo kod")
         return wlasciwosc.wlasciwe_dla_zapytania(baza(), **wskazania)
 
+    def obsluz_eksport(self, parametry):
+        """Wydaje kartę albo wykaz w postaci do wklejenia do pisma.
+
+        Zwraca krotkę (typ treści, nazwa pliku, bajty) — inaczej niż pozostałe
+        trasy, bo wytworem nie jest JSON, tylko plik, który odbiorca zapisuje.
+        """
+        postac = (pierwszy(parametry, "postac", "") or "").strip().lower()
+        if postac not in ("blok", "vcard", "csv"):
+            raise ValueError("parametr postac: blok, vcard albo csv")
+        polaczenie = baza()
+        stan = (self._wydawca() or {}).get("stan_na", "")
+
+        if postac in ("blok", "vcard"):
+            surowy = pierwszy(parametry, "id")
+            ident = liczba(surowy, "id", 0, 10 ** 9) if surowy is not None else None
+            if not ident:
+                raise ValueError("postać %s wymaga parametru id" % postac)
+            karta = silnik.karta(polaczenie, ident)
+            if karta is None:
+                # Brak karty zgłaszamy jak w pozostałych trasach — przez
+                # `ValueError` obsługiwany wyżej; osobnego wyjątku tu nie ma.
+                raise ValueError("nie znaleziono karty o numerze %d" % ident)
+            if postac == "blok":
+                return ("text/plain; charset=utf-8", "adresat-%d.txt" % ident,
+                        postacie.blok_adresowy(karta).encode("utf-8"))
+            return ("text/vcard; charset=utf-8", "instytucja-%d.vcf" % ident,
+                    postacie.wizytowka(karta, stan).encode("utf-8"))
+
+        fraza = (pierwszy(parametry, "q", "") or "")[: silnik.MAKS_DLUGOSC_ZAPYTANIA]
+        tree = pierwszy(parametry, "tree")
+        if not fraza.strip() and not tree:
+            raise ValueError("wykaz wymaga q albo tree")
+        ile = liczba(pierwszy(parametry, "limit"), "limit", 200, silnik.MAKS_LIMIT)
+        _, wiersze, _ = silnik.szukaj(
+            polaczenie, fraza, limit=ile or 200, **({"tree": tree} if tree else {}))
+        return ("text/csv; charset=utf-8", "wykaz.csv",
+                postacie.wykaz_csv([dict(w) for w in wiersze], stan_na=stan).encode("utf-8"))
+
+    def odpowiedz_plikiem(self, typ, nazwa, dane):
+        self.send_response(200)
+        self.send_header("Content-Type", typ)
+        self.send_header("Content-Disposition", 'attachment; filename="%s"' % nazwa)
+        self.send_header("Content-Length", str(len(dane)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if not getattr(self, "tylko_naglowki", False):
+            self.wfile.write(dane)
+
     def do_HEAD(self):
         self.tylko_naglowki = True
         try:
@@ -367,6 +421,10 @@ class Obsluga(BaseHTTPRequestHandler):
             self.odpowiedz(200, {"podpowiedzi": podpowiedzi})
         elif sciezka == "/najblizej":
             self.odpowiedz(200, self.obsluz_najblizej(parametry))
+        elif sciezka == "/eksport":
+            typ, nazwa, dane = self.obsluz_eksport(parametry)
+            self.odpowiedz_plikiem(typ, nazwa, dane)
+            return
         elif sciezka == "/wlasciwe":
             self.odpowiedz(200, self.obsluz_wlasciwe(parametry))
         elif sciezka == "/instytucja":

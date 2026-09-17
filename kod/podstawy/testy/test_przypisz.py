@@ -2,7 +2,7 @@
 
 import przypisz_podstawy
 import pytest
-from conftest import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
+from przybory_podstaw import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
 
 METRYKI = {
     "DU/2026/492": {
