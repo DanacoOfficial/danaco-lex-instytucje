@@ -88,6 +88,17 @@
       w bazie ani jednego kodu TERYT, więc kolegium dobiera się po kodzie
       odczytanym z przewagi wystąpień w miejscowości.
 
+- [x] służby, inspekcje i jednostki szczebla wojewódzkiego — 6 631 kroków na
+      2 667 kartach; pokrycie warstwy 64,5 % → 74,2 %. Organem wyższego stopnia
+      jest odpowiednik wojewódzki (art. 127 § 2 k.p.a.), a dalej biegnie droga
+      sądowoadministracyjna. Pola jednostki nadrzędnej nie dało się użyć: niesie
+      organ prowadzący albo krajowy (komenda powiatowa PSP ma tam starostwo),
+      więc odpowiednik wojewódzki dobiera się po kodzie województwa. Straż
+      gminna osobno: nie wydaje decyzji, więc wpisana jest wyłącznie droga
+      z odmowy przyjęcia mandatu do sądu rejonowego (art. 99 k.p.w.).
+- [x] organ zamiast urzędu także w nowych warstwach — 8 474 kroki, 128 nazw
+      (wojewódzki lekarz weterynarii, komendant wojewódzki, dyrektor RDLP).
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
   wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.
