@@ -283,18 +283,29 @@ def _dolacz(zebrane, karta, podstawa, pewnosc, uwaga=""):
 def _z_wlasciwosci(baza, teryt, zebrane):
     """Tor pierwszy: wpisy o właściwości miejscowej obejmujące ten obszar."""
     znaki = ",".join("?" * len(OBSZARY_GMINNE))
+    # Miasto na prawach powiatu podzielone na dzielnice ma wpisy o właściwości
+    # zapisane kodem dzielnicy (siódma cyfra 8 albo 9), nie kodem gminy.
+    # Zapytanie o Warszawę kodem gminy 1465011 mijało się przez to z dziewiętnastoma
+    # urzędami skarbowymi i osiemnastoma urzędami dzielnic, choć wszystkie tam są.
+    wzorzec_dzielnic = (
+        teryt[:DLUGOSC_TERYT_POWIATU] + "___" if teryt[6] not in RODZAJE_DZIELNICY else ""
+    )
     wiersze = _wiersze(
         baza,
         """
         SELECT %s, w.rodzaj_obszaru AS rodzaj_obszaru
           FROM wlasciwosc AS w JOIN karty AS k ON k.id = w.instytucja_id
          WHERE (w.rodzaj_obszaru IN (%s) AND w.teryt = ?)
+            OR (w.rodzaj_obszaru IN (%s) AND ? <> '' AND w.teryt LIKE ?)
             OR (w.rodzaj_obszaru = 'powiat' AND w.teryt = ?)
             OR (w.rodzaj_obszaru = 'województwo' AND w.teryt = ?)
         """
-        % (", ".join("k." + nazwa for nazwa in KOLUMNY_ORGANU), znaki),
+        % (", ".join("k." + nazwa for nazwa in KOLUMNY_ORGANU), znaki, znaki),
         list(OBSZARY_GMINNE)
-        + [teryt, teryt[:DLUGOSC_TERYT_POWIATU], teryt[:DLUGOSC_TERYT_WOJEWODZTWA]],
+        + [teryt]
+        + list(OBSZARY_GMINNE)
+        + [wzorzec_dzielnic, wzorzec_dzielnic or "brak",
+           teryt[:DLUGOSC_TERYT_POWIATU], teryt[:DLUGOSC_TERYT_WOJEWODZTWA]],
     )
     # Duże miasto bywa podzielone między kilka sądów rejonowych albo urzędów
     # skarbowych wedle dzielnic i ulic. Baza zna wtedy sam wykaz organów, nie
