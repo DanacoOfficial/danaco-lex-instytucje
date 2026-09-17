@@ -1305,6 +1305,80 @@ def akronim(rodzaj, bez_znakow_fn):
     return skrot if len(skrot) >= NAJKROTSZY_AKRONIM else ""
 
 
+# Podpowiedź liczona na żywo bierze do 4 000 kandydatów z `slowa_pelne`
+# i ocenia każdego w Pythonie — 11–20 ms przy każdym naciśnięciu klawisza,
+# czyli najdroższa trasa usługi. Tutaj liczymy to raz, przy składaniu bazy.
+SCHEMAT_PODPOWIEDZI = """
+CREATE TABLE IF NOT EXISTS przedrostki_nazw (
+    przedrostek TEXT NOT NULL,
+    instytucja_id INTEGER NOT NULL,
+    ranga REAL NOT NULL,
+    PRIMARY KEY (przedrostek, instytucja_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS i_przedrostki_ranga
+    ON przedrostki_nazw(przedrostek, ranga);
+"""
+
+# Ile pierwszych liter słowa zapamiętujemy. Cztery wystarczają: dłuższy
+# przedrostek i tak zawęża zbiór na tyle, że liczenie na żywo jest tanie.
+DLUGOSC_PRZEDROSTKA = 4
+NAJKROTSZY_PRZEDROSTEK_PODPOWIEDZI = 2
+# Ile kart trzymamy na jeden przedrostek. Podpowiedź pokazuje najwyżej
+# kilkanaście pozycji, więc głębszy ogon jest tylko objętością.
+SUFIT_NA_PRZEDROSTEK = 40
+
+
+def zbuduj_przedrostki(baza):
+    """Materializuje ranking podpowiedzi dla przedrostków nazw i miejscowości.
+
+    Ranga koduje to, co dotąd liczone było przy każdym naciśnięciu klawisza:
+    czy słowo zaczyna nazwę, czy zaczyna miejscowość, jak długa jest nazwa.
+    Im wyższa, tym wyżej pozycja.
+    """
+    from normalizacja import bez_znakow, slowa  # noqa: PLC0415
+
+    baza.executescript(SCHEMAT_PODPOWIEDZI)
+    baza.execute("DELETE FROM przedrostki_nazw")
+    najlepsze = {}
+    for ident, nazwa, miejscowosc in baza.execute(
+        "SELECT id, IFNULL(nazwa_norm, ''), IFNULL(miejscowosc_norm, '') FROM karty"
+    ):
+        slowa_nazwy = slowa(nazwa)
+        dlugosc = max(len(nazwa), 1)
+        for pozycja, slowo in enumerate(slowa_nazwy):
+            if len(slowo) < NAJKROTSZY_PRZEDROSTEK_PODPOWIEDZI:
+                continue
+            ranga = 6.0 if pozycja == 0 else 3.0
+            ranga += 40.0 / dlugosc
+            for dlugosc_przedrostka in range(
+                    NAJKROTSZY_PRZEDROSTEK_PODPOWIEDZI,
+                    min(len(slowo), DLUGOSC_PRZEDROSTKA) + 1):
+                klucz = (slowo[:dlugosc_przedrostka], ident)
+                najlepsze[klucz] = max(najlepsze.get(klucz, 0.0), ranga)
+        for slowo in slowa(bez_znakow(miejscowosc)):
+            if len(slowo) < NAJKROTSZY_PRZEDROSTEK_PODPOWIEDZI:
+                continue
+            for dlugosc_przedrostka in range(
+                    NAJKROTSZY_PRZEDROSTEK_PODPOWIEDZI,
+                    min(len(slowo), DLUGOSC_PRZEDROSTKA) + 1):
+                klucz = (slowo[:dlugosc_przedrostka], ident)
+                najlepsze[klucz] = max(najlepsze.get(klucz, 0.0), 4.0 + 40.0 / dlugosc)
+
+    # Przycinamy ogon: na jeden przedrostek zostaje tylu kandydatów, ilu
+    # podpowiedź może pokazać z zapasem na odsiew wcześniejszymi członami.
+    wedle_przedrostka = {}
+    for (przedrostek, ident), ranga in najlepsze.items():
+        wedle_przedrostka.setdefault(przedrostek, []).append((ranga, ident))
+    wiersze = []
+    for przedrostek, wykaz in wedle_przedrostka.items():
+        wykaz.sort(key=lambda x: (-x[0], x[1]))
+        wiersze += [(przedrostek, ident, ranga)
+                    for ranga, ident in wykaz[:SUFIT_NA_PRZEDROSTEK]]
+    baza.executemany(
+        "INSERT OR REPLACE INTO przedrostki_nazw VALUES (?,?,?)", wiersze)
+    return len(wiersze)
+
+
 def zasil_skroty_z_katalogu(baza):
     """Dokłada skróty rodzajów katalogowych do tabeli `skroty`.
 

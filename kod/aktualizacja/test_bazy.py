@@ -46,7 +46,17 @@ WYMAGANE = (
     # Warstwa scalona — na niej stoi wyszukiwarka; bez tych tabel baza jest okrojona.
     "katalog", "karty", "karty_katalog", "komorki", "osoby", "wlasciwosc",
     "rachunki", "powiazania", "slowa", "slowa_pelne", "karty_szukaj",
+    "skroty", "metryka",
     "v_komornicy", "v_wydzialy_pelne",
+)
+
+# Tabele, których sama liczebność rozstrzyga o tym, czy bieg coś zmienił.
+# Bez nich wydanie dokładające 111 skrótów albo warstwę prawną czytało się jako
+# „bez zmian" i wejście na produkcję odmawiało podmiany — wytwór był poprawny,
+# a produkcja zostawała stara.
+TABELE_TRESCI = (
+    "skroty", "przedrostki_nazw", "sciezki_odwolawcze", "podstawy_prawne",
+    "terminy_zaskarzenia",
 )
 
 # Ubytek liczby rekordów, powyżej którego bieg uznajemy za pogorszenie. Próg niższy
@@ -534,6 +544,13 @@ def porownanie(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None)
     liczby["katalog_liczniki"] = {"kandydat": liczniki_k, "biezaca": liczniki_b}
     if liczniki_b is not None and liczniki_k != liczniki_b:
         bez_zmian = False
+    for tabela in TABELE_TRESCI:
+        nowa = licz(kandydat, tabela)
+        stara = licz(biezaca, tabela) if biezaca is not None else None
+        liczby[tabela] = {"kandydat": nowa, "biezaca": stara}
+        if stara is not None and nowa != stara:
+            bez_zmian = False
+
     schemat_k = odcisk_schematu(kandydat)
     schemat_b = odcisk_schematu(biezaca) if biezaca is not None else None
     liczby["odcisk_schematu"] = {"kandydat": schemat_k, "biezaca": schemat_b}

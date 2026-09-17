@@ -90,3 +90,6 @@
 {"zapytanie": "www", "oczekiwane": [], "rodzina": "szum", "maks_liczba": 0, "uwaga": "słowo śmieciowe z indeksu — oczekujemy zera trafień"}
 {"zapytanie": "48", "oczekiwane": [], "rodzina": "szum", "maks_liczba": 300, "uwaga": "prefiks telefoniczny z pola `tekst` — po odsianiu szumu zostają wyłącznie kody pocztowe 48-xxx, więc sufit jest niezerowy"}
 {"zapytanie": "com", "oczekiwane": [], "rodzina": "szum", "maks_liczba": 5, "uwaga": "domena z pola `tekst`; po odsianiu szumu zostaje pojedynczy wpis z pola adresowego"}
+{"zapytanie": "sad rejonowy w Gnieznie", "oczekiwane": [], "rodzina": "odmiana-miejscowosci", "maks_liczba": 40, "uwaga": "nieregularna odmiana: Gniezno → Gnieznie; regula rdzeniowania tego nie zlapie"}
+{"zapytanie": "urzad skarbowy w Pile", "oczekiwane": [], "rodzina": "odmiana-miejscowosci", "maks_liczba": 40, "uwaga": "Pila → Pile"}
+{"zapytanie": "prokuratura w Suwalkach", "oczekiwane": [], "rodzina": "odmiana-miejscowosci", "maks_liczba": 40, "uwaga": "Suwalki → Suwalkach"}

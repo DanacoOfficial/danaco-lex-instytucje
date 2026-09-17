@@ -33,6 +33,7 @@ import queue
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from odmiana_miejscowosci import mianownik as mianownik_miejscowosci  # noqa: E402
 from normalizacja import (  # noqa: E402
     DLUGOSC_KLUCZA,
     KONCOWKI,
@@ -470,6 +471,17 @@ def _dopasuj_slowo(baza, slowo):
         najwyzsza = max(najwyzsza, 8)
 
     if not punkty:
+        # Czwarty tor, najtańszy i najwęższy: nieregularna odmiana nazwy
+        # miejscowej. „Łodzi" nie sprowadza się regułą do „Łódź", więc bez
+        # tego kroku „sąd w Łodzi" mijał się z całym miastem.
+        prosto = mianownik_miejscowosci(slowo)
+        if prosto:
+            trafienia = _po_pelnym(baza, prosto)
+            for ident in trafienia:
+                punkty[ident] = max(punkty.get(ident, 0.0), 6 * MNOZNIK_DOKLADNY)
+                najwyzsza = max(najwyzsza, 6)
+
+    if not punkty:
         for przedrostek in przedrostki(kl):
             krotsze = _po_kluczu(baza, przedrostek, dokladnie=False)
             if krotsze:
@@ -900,6 +912,25 @@ def _wiersze_pelne(baza, identyfikatory):
     }
 
 
+# Ile kandydatów bierzemy z materializowanego rankingu. Więcej niż potrzeba
+# na wynik, bo wcześniejsze człony zapytania jeszcze je odsieją.
+KROTNOSC_KANDYDATOW_PODPOWIEDZI = 12
+
+
+def _kandydaci_z_przedrostkow(baza, przedrostek, limit):
+    """Kandydaci z tablicy `przedrostki_nazw` albo None, gdy tablicy brak."""
+    klucz = przedrostek[:4]
+    try:
+        wiersze = baza.execute(
+            "SELECT instytucja_id FROM przedrostki_nazw WHERE przedrostek = ?"
+            " ORDER BY ranga DESC LIMIT ?",
+            (klucz, max(limit, 1) * KROTNOSC_KANDYDATOW_PODPOWIEDZI),
+        )
+    except sqlite3.DatabaseError:
+        return None
+    return [w[0] for w in wiersze]
+
+
 def podpowiedzi(baza, zapytanie, limit=10):
     """Podpowiedzi nazw: przedrostek ostatniego członu, uporządkowany trafnością.
 
@@ -916,13 +947,20 @@ def podpowiedzi(baza, zapytanie, limit=10):
     if granice is None:
         return []
 
-    kandydaci = [
-        w[0]
-        for w in baza.execute(
-            "SELECT DISTINCT instytucja_id FROM slowa_pelne WHERE slowo >= ? AND slowo < ? LIMIT ?",
-            (granice[0], granice[1], 4000),
-        )
-    ]
+    # Najpierw materializowany ranking przedrostków: jeden przegląd zakresu
+    # zamiast czterech tysięcy kandydatów ocenianych w Pythonie. Gdy tabeli
+    # brak — baza starszego pokolenia — schodzimy do dawnej drogi, tak samo
+    # jak `skroty()` wraca do zestawu wbudowanego.
+    kandydaci = _kandydaci_z_przedrostkow(baza, ostatnie, limit)
+    if kandydaci is None:
+        kandydaci = [
+            w[0]
+            for w in baza.execute(
+                "SELECT DISTINCT instytucja_id FROM slowa_pelne"
+                " WHERE slowo >= ? AND slowo < ? LIMIT ?",
+                (granice[0], granice[1], 4000),
+            )
+        ]
     if not kandydaci:
         return []
 

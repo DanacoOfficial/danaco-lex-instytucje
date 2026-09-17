@@ -363,7 +363,29 @@ class Obsluga(BaseHTTPRequestHandler):
         finally:
             self.tylko_naglowki = False
 
+    def zapisz_bieg(self, sciezka, parametry, liczba_trafien, czas_ms):
+        """Jeden wiersz na żądanie: trasa, czas, liczba trafień, treść zapytania.
+
+        Zbiór zapytań, które zwróciły zero, to najtańsze źródło kolejnych
+        skrótów i wyjątków odmiany — dziś ta wiedza przepadała w całości.
+        Zapytanie zapisujemy przycięte i tylko po to, żeby dało się je
+        policzyć; nie jest kluczem w niczym trwałym.
+        """
+        try:
+            _dziennik.info("%s", json.dumps({
+                "trasa": sciezka,
+                "q": (pierwszy(parametry, "q", "") or "")[:120],
+                "trafien": liczba_trafien,
+                "ms": round(czas_ms, 1),
+                "puste": liczba_trafien == 0,
+            }, ensure_ascii=False))
+        except Exception:  # noqa: BLE001
+            pass
+
     def do_GET(self):
+        # Znacznik czasu na uchwycie, nie w zmiennej lokalnej: rozdział tras
+        # siedzi w osobnej metodzie i musi go widzieć.
+        self.poczatek_zadania = time.time()
         adres = urlsplit(self.path)
         parametry = parse_qs(adres.query)
         sciezka = adres.path.rstrip("/") or "/"
@@ -411,7 +433,11 @@ class Obsluga(BaseHTTPRequestHandler):
                 trwala=True,
             )
         elif sciezka == "/szukaj":
-            self.odpowiedz(200, self.obsluz_szukaj(parametry))
+            tresc = self.obsluz_szukaj(parametry)
+            self.zapisz_bieg(sciezka, parametry, tresc.get("liczba", 0),
+                             (time.time() - getattr(self, "poczatek_zadania",
+                                                    time.time())) * 1000)
+            self.odpowiedz(200, tresc)
         elif sciezka == "/podpowiedz":
             podpowiedzi = silnik.podpowiedzi(
                 baza(),
