@@ -79,6 +79,15 @@
       notarialnych i 68 komorniczych — nie mają ani kodu TERYT, ani sądu
       w nazwie własnej.
 
+- [x] ubezpieczenia społeczne, orzekanie o niepełnosprawności i drogi —
+      2 669 kroków na 1 440 kartach; pokrycie warstwy 59,3 % → 64,5 %.
+      Odwołanie od decyzji ZUS i KRUS do sądu okręgowego — sądu pracy
+      i ubezpieczeń społecznych, dalej apelacja; zespół powiatowy do spraw
+      orzekania → zespół wojewódzki, a od jego orzeczenia sąd; decyzje
+      zarządcy drogi → samorządowe kolegium odwoławcze. Zarządy dróg nie mają
+      w bazie ani jednego kodu TERYT, więc kolegium dobiera się po kodzie
+      odczytanym z przewagi wystąpień w miejscowości.
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Serwery rejestrów śląskiego,
   wielkopolskiego i świętokrzyskiego nieosiągalne w czasie prac.

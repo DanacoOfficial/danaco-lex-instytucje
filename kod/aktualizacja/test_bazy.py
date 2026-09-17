@@ -279,6 +279,13 @@ PODSTAWY_DOPUSZCZALNE = frozenset({
     # notarialnej. Dopisane świadomie wraz z modułem
     # `kod/korekty/sciezki_zawody_prawnicze.py`.
     "art. 767 § 1 k.p.c.",
+    # Ubezpieczenia społeczne, orzekanie o niepełnosprawności i decyzje
+    # zarządcy drogi — moduł `kod/korekty/sciezki_ubezpieczenia_i_orzekanie.py`.
+    "art. 83 ust. 2 ustawy o systemie ubezpieczeń społecznych",
+    "art. 36 ust. 3 ustawy o ubezpieczeniu społecznym rolników",
+    "art. 6a ust. 1 ustawy o rehabilitacji zawodowej i społecznej",
+    "art. 6b(3) ust. 1 ustawy o rehabilitacji zawodowej i społecznej",
+    "art. 17 § 1 pkt 1 k.p.a. w związku z ustawą o drogach publicznych",
     "art. 767(4) § 1 k.p.c.",
     "art. 83 § 1 ustawy — Prawo o notariacie",
     "art. 82 ust. 3 Prawa budowlanego",
@@ -294,6 +301,13 @@ PRZEDROSTKI_DOPUSZCZALNE = (
     # notarialnej. Dopisane świadomie wraz z modułem
     # `kod/korekty/sciezki_zawody_prawnicze.py`.
     "art. 767 § 1 k.p.c.",
+    # Ubezpieczenia społeczne, orzekanie o niepełnosprawności i decyzje
+    # zarządcy drogi — moduł `kod/korekty/sciezki_ubezpieczenia_i_orzekanie.py`.
+    "art. 83 ust. 2 ustawy o systemie ubezpieczeń społecznych",
+    "art. 36 ust. 3 ustawy o ubezpieczeniu społecznym rolników",
+    "art. 6a ust. 1 ustawy o rehabilitacji zawodowej i społecznej",
+    "art. 6b(3) ust. 1 ustawy o rehabilitacji zawodowej i społecznej",
+    "art. 17 § 1 pkt 1 k.p.a. w związku z ustawą o drogach publicznych",
     "art. 767(4) § 1 k.p.c.",
     "art. 83 § 1 ustawy — Prawo o notariacie",
     "art. 82 ust. 3 Prawa budowlanego",
