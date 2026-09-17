@@ -26,6 +26,11 @@ __pycache__/
 robocza/zrodla/**/*.zip
 robocza/zrodla/**/*.xml
 
+# Pamięć podręczna geokodera — surowe odpowiedzi usługi GUGiK-a, dziesiątki
+# megabajtów. W repozytorium zostaje `polozenia.csv`, czyli to, co z nich wynika
+# i czym da się zasilić przebudowaną bazę bez sieci.
+robocza/zrodla/**/odpowiedzi.jsonl
+
 # Znaczniki domkniętego pobrania — stan biegu, nie materiał.
 robocza/zrodla/**/*.gotowe
 

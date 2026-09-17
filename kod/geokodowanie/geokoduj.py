@@ -463,6 +463,36 @@ def zapisz_wyniki(baza, sciezka):
                 wiersz[4]))
 
 
+def wczytaj_wyniki(baza, sciezka):
+    """Nanosi współrzędne z wykazu — przebudowana baza nie musi pytać usługi.
+
+    Scalenie buduje `karty` od nowa i kolumny położenia wstają puste. Wykaz
+    zapisany poprzednim biegiem odtwarza je bez sieci; karty, których w wykazie
+    nie ma (nowe od poprzedniego biegu), zostają puste i weźmie je zwykły bieg.
+    """
+    naniesione, nieznane = 0, 0
+    with open(sciezka, encoding="utf-8") as plik:
+        naglowek = plik.readline()
+        if not naglowek.startswith("id;"):
+            raise ValueError("to nie jest wykaz położeń: %s" % sciezka)
+        for wiersz in plik:
+            czesci = wiersz.rstrip("\n").split(";")
+            if len(czesci) < 5:
+                continue
+            ident, _, szerokosc, dlugosc, dokladnosc = czesci[:5]
+            zmienione = baza.execute(
+                "UPDATE karty SET szerokosc = ?, dlugosc = ?, dokladnosc_polozenia = ?,"
+                " zrodlo_polozenia = ? WHERE id = ?",
+                (float(szerokosc) if szerokosc else None,
+                 float(dlugosc) if dlugosc else None,
+                 dokladnosc, ZRODLO if szerokosc else "", int(ident)),
+            ).rowcount
+            naniesione += zmienione
+            nieznane += 1 - zmienione
+    baza.commit()
+    return naniesione, nieznane
+
+
 def main():
     parser = argparse.ArgumentParser(description="Geokodowanie kart po adresie (PRG/GUGiK)")
     parser.add_argument("--baza", required=True)
@@ -472,12 +502,20 @@ def main():
     parser.add_argument("--ile", type=int, default=0, help="próbka; 0 znaczy wszystkie")
     parser.add_argument("--ponow", action="store_true", help="licz od nowa także umiejscowione")
     parser.add_argument("--tylko-z-pamieci", action="store_true")
+    parser.add_argument("--z-wykazu", metavar="PLIK",
+                        help="nanieś położenia z wykazu i zakończ — bez sieci")
     opcje = parser.parse_args()
 
     baza = sqlite3.connect(opcje.baza)
     baza.row_factory = sqlite3.Row
     dopisz_kolumny(baza)
     baza.commit()
+    if opcje.z_wykazu:
+        naniesione, nieznane = wczytaj_wyniki(baza, opcje.z_wykazu)
+        print("naniesiono %d położeń; %d wpisów wykazu bez karty w bazie"
+              % (naniesione, nieznane))
+        baza.close()
+        return
     karty = karty_do_umiejscowienia(baza, opcje.ponow)
     if opcje.ile:
         karty = karty[: opcje.ile]

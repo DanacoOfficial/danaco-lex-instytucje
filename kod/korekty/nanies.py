@@ -31,6 +31,7 @@ KOLEJNOSC = (
     # Organ prowadzący wiąże po terytorium, więc musi widzieć gminę i powiat
     # ustalone przez `teryt_i_dublety` i `hierarchia_i_teryt`.
     ("organ_prowadzacy", "organ prowadzący jednostek gminnych i powiatowych"),
+    ("identyfikatory", "NIP i REGON z wykazu podmiotów publicznych"),
     # Ścieżki odwoławcze idą na końcu: czytają TERYT, powiązania instancyjne
     # i nazwy organów, czyli wynik wszystkich wcześniejszych modułów.
     ("sciezki_odwolawcze", "droga odwoławcza, organ właściwy i termin"),
