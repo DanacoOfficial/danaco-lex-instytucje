@@ -74,6 +74,12 @@ i własna usługa na porcie 8773. Każde słowo zapytania jest osobnym kluczem:
 
 Opis warstwy: `dokumentacja/WYSZUKIWARKA.md`.
 
+Trzy dokumenty opisują stan zasobu wobec zleceń i wobec prawa:
+`dokumentacja/ZLECENIA-STAN.md` — co wykonano i co zostaje otwarte wraz
+z powodem; `dokumentacja/WERYFIKACJA-KONCOWA.md` — sprawdzenie spójności,
+silnika wyszukiwania i silnika aktualizacji; `dokumentacja/AUDYT-LICENCJI.md`
+— licencje 91 źródeł i jedyne obciążenie zasobu.
+
 ```
 python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
 kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
