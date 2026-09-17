@@ -26,8 +26,19 @@ KATALOG_WYKAZU = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     "robocza", "zrodla", "2026-09-17-teryt",
 )
-PLIK_TERC = "TERC_Urzedowy_2026-09-16.xml"
-PLIK_SIMC = "SIMC_Urzedowy_2026-09-16.xml"
+# Nazwa pliku wykazu niesie datę wydania, a wydanie zmienia się co kwartał.
+# Wpisana na sztywno sprawiała, że nowsze pobranie było dla modułu niewidoczne
+# i trzeba było poprawiać kod, żeby użyć świeższych danych.
+WZORZEC_TERC = "TERC_*.xml"
+WZORZEC_SIMC = "SIMC_*.xml"
+
+
+def _najnowszy(katalog, wzorzec):
+    """Najświeższy plik wykazu w katalogu albo None, gdy żadnego nie ma."""
+    import glob as _glob
+
+    znalezione = sorted(_glob.glob(os.path.join(katalog, wzorzec)))
+    return znalezione[-1] if znalezione else None
 
 RODZAJE_GMINNE = ("Urzędy gmin", "Urzędy stanu cywilnego")
 RODZAJ_POWIATOWY = "Starostwa powiatowe"
@@ -100,11 +111,12 @@ class Wykaz:
         # Wykaz GUS bywa niepobrany — waży kilkadziesiąt megabajtów i nie leży
         # w repozytorium. Brak pliku ma zatrzymać ten moduł, a nie cały łańcuch
         # korekt: jedna niepobrana paczka blokowała dotąd wszystkie poprawki.
-        for sciezka in (os.path.join(katalog, PLIK_TERC), os.path.join(katalog, PLIK_SIMC)):
-            if not os.path.exists(sciezka):
-                raise Wykaz.Brak(sciezka)
-        self._wczytaj_terc(os.path.join(katalog, PLIK_TERC))
-        self._wczytaj_simc(os.path.join(katalog, PLIK_SIMC))
+        terc = _najnowszy(katalog, WZORZEC_TERC)
+        simc = _najnowszy(katalog, WZORZEC_SIMC)
+        if not terc or not simc:
+            raise Wykaz.Brak("%s (%s, %s)" % (katalog, WZORZEC_TERC, WZORZEC_SIMC))
+        self._wczytaj_terc(terc)
+        self._wczytaj_simc(simc)
 
     def _wczytaj_terc(self, sciezka):
         for wiersz in ET.parse(sciezka).getroot().iter("row"):

@@ -265,6 +265,28 @@ PYTEST = "/danaco/programy/srodowiska/narzedzia/bin/pytest"
 KATALOGI_TESTOW = ("kod/szukaj/testy", "kod/aktualizacja/testy")
 
 
+def uwagi_korekt(polaczenie) -> list[str]:
+    """Zastrzeżenia zgłoszone przez moduły korekt, zapisane w metryce bazy.
+
+    Moduł, który zgłasza wątpliwość, nie różnił się dla bramki od modułu
+    czystego: liczba zastrzeżeń szła do metryki i nikt jej nie czytał.
+    To uwaga, nie zarzut — zastrzeżenie znaczy „sprawdź", a nie „nie wydawaj".
+    """
+    try:
+        wiersz = polaczenie.execute(
+            "SELECT wartosc FROM metryka WHERE klucz = 'korekty_zastrzezenia'"
+        ).fetchone()
+        moduly = polaczenie.execute(
+            "SELECT wartosc FROM metryka WHERE klucz = 'korekty_moduly_z_uwagami'"
+        ).fetchone()
+    except sqlite3.DatabaseError:
+        return []
+    if not wiersz or not (wiersz[0] or "").strip().isdigit() or int(wiersz[0]) == 0:
+        return []
+    return ["korekty zgłosiły %s zastrzeżeń (%s)"
+            % (wiersz[0], (moduly[0] if moduly else "") or "moduły nieznane")]
+
+
 def zarzuty_testow() -> list[str]:
     """Testy jednostkowe jako warta bramki.
 
@@ -492,7 +514,7 @@ def main() -> int:
     czasy.update(czasy_s)
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p
-    uwagi = []
+    uwagi = uwagi_korekt(pol_k)
     if a.zmiana_skladu:
         # Wydanie korekt zmienia skład kart z zamysłu: scalone dublety i usunięte
         # byty nieistniejące muszą zmniejszyć liczby. Próg spadku opisuje bieg

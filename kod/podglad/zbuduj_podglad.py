@@ -306,21 +306,47 @@ function wypiszWykaz(tytul, identyfikatory, strona, tree) {
   if (ile > 1) tresc.append(stronicowanie(ile, strona, n => wypiszWykaz(tytul, identyfikatory, n, tree)));
 }
 
+// Treść kart pochodzi z rejestrów zewnętrznych, więc do znaczników wchodzi
+// wyłącznie po ucieczce. Dziś w zasobie nie ma ani jednego znaku „<" w nazwie
+// czy adresie, ale jedno zatrute pole w kwartalnym pobraniu dawałoby trwały
+// skrypt na stronie podglądu — a ta stoi za hasłem i pokazuje całą bazę.
+function bezpieczny(tekst) {
+  return String(tekst == null ? '' : tekst)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// Odnośnik przyjmujemy wyłącznie w schemacie http i https. „javascript:" w polu
+// adresu witryny wykonałby się po kliknięciu; wartość spoza tych schematów
+// pokazujemy jako zwykły tekst, bo bywa nią telefon albo tytuł strony.
+function bezpiecznyAdres(adres) {
+  const wartosc = String(adres || '').trim();
+  return /^https?:\/\//i.test(wartosc) ? wartosc : '';
+}
+
 function wiersz(etykieta, wartosc) {
   if (!wartosc) return '';
-  return '<tr><td class="etykieta">' + etykieta + ':</td><td>' + wartosc + '</td></tr>';
+  return '<tr><td class="etykieta">' + bezpieczny(etykieta) + ':</td><td>'
+    + wartosc + '</td></tr>';
 }
 
 function poczta(adresy) {
   if (!adresy) return '';
   return adresy.split(/[;,]\s*/).filter(Boolean)
-    .map(a => '<a href="mailto:' + a.trim() + '">' + a.trim() + '</a>').join('<br />');
+    .map(a => '<a href="mailto:' + bezpieczny(a.trim()) + '">'
+      + bezpieczny(a.trim()) + '</a>').join('<br />');
 }
 
 function strona(adresy) {
   if (!adresy) return '';
   return adresy.split(/[;\s]+/).filter(Boolean)
-    .map(a => '<a href="' + a + '" target="_blank" rel="noopener">' + a + '</a>').join('<br />');
+    .map(a => {
+      const cel = bezpiecznyAdres(a);
+      return cel
+        ? '<a href="' + bezpieczny(cel) + '" target="_blank" rel="noopener">'
+          + bezpieczny(a) + '</a>'
+        : bezpieczny(a);
+    }).join('<br />');
 }
 
 function nazwaOsoby(o) {
@@ -331,50 +357,55 @@ function nazwaOsoby(o) {
 }
 
 function odnosnikKarty(id, tekst) {
-  return '<a href="#karta-' + id + '" data-karta="' + id + '">' + tekst + '</a>';
+  return '<a href="#karta-' + Number(id) + '" data-karta="' + Number(id) + '">'
+    + bezpieczny(tekst) + '</a>';
 }
 
 async function pokazKarte(id) {
   const w = poSkrocie.get(id);
   const dane = await kartyLiscia(w[4]);
   const k = dane.find(x => x.id === id);
-  const adres = [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')].filter(Boolean).join('<br />');
-  const polozenie = [k.grupa, k.podgrupa, k.rodzaj].filter(Boolean).join(' · ');
+  const adres = [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')]
+    .filter(Boolean).map(bezpieczny).join('<br />');
+  const polozenie = [k.grupa, k.podgrupa, k.rodzaj].filter(Boolean).map(bezpieczny).join(' · ');
 
-  let html = '<div class="karta"><h2>' + k.nazwa + '</h2>';
+  let html = '<div class="karta"><h2>' + bezpieczny(k.nazwa) + '</h2>';
   html += '<div class="rodzaj">' + polozenie + '</div><table>';
   html += wiersz('adres', adres);
-  html += wiersz('tel.', k.telefon);
-  html += wiersz('faks', k.faks);
+  html += wiersz('tel.', bezpieczny(k.telefon));
+  html += wiersz('faks', bezpieczny(k.faks));
   html += wiersz('e-mail', poczta(k.email));
   html += wiersz('www', strona(k.www));
-  html += wiersz('ePUAP', k.epuap);
-  html += wiersz('e-Doręczenia', k.edoreczenia);
-  html += wiersz('NIP', k.nip);
-  html += wiersz('REGON', k.regon);
-  html += wiersz('TERYT', k.teryt_siedziby);
-  html += wiersz('obszar', [k.wojewodztwo, k.powiat, k.gmina].filter(Boolean).join(', '));
+  html += wiersz('ePUAP', bezpieczny(k.epuap));
+  html += wiersz('e-Doręczenia', bezpieczny(k.edoreczenia));
+  html += wiersz('NIP', bezpieczny(k.nip));
+  html += wiersz('REGON', bezpieczny(k.regon));
+  html += wiersz('TERYT', bezpieczny(k.teryt_siedziby));
+  html += wiersz('obszar',
+    [k.wojewodztwo, k.powiat, k.gmina].filter(Boolean).map(bezpieczny).join(', '));
   if (k.jednostka_nadrzedna)
     html += wiersz('jednostka nadrzędna', odnosnikKarty(k.jednostka_nadrzedna.id,
       k.jednostka_nadrzedna.nazwa + ' (' + k.jednostka_nadrzedna.rodzaj + ')'));
   (k.powiazania || []).filter(p => p.rola === 'jednostka odwoławcza').forEach(p => {
-    html += wiersz(p.rola, p.cel_id ? odnosnikKarty(p.cel_id, p.cel_nazwa) : p.cel_nazwa);
+    html += wiersz(p.rola,
+      p.cel_id ? odnosnikKarty(p.cel_id, p.cel_nazwa) : bezpieczny(p.cel_nazwa));
   });
   if ((k.rachunki_wykaz || []).length) {
     const konta = k.rachunki_wykaz.map(r =>
-      '<div class="rachunek"><span class="przeznaczenie">' + r.rodzaj_rachunku + '</span>' +
-      '<span class="numer">' + r.numer + '</span>' +
-      (r.opis ? '<span class="liczba">' + r.opis + '</span>' : '') + '</div>').join('');
+      '<div class="rachunek"><span class="przeznaczenie">' + bezpieczny(r.rodzaj_rachunku)
+      + '</span><span class="numer">' + bezpieczny(r.numer) + '</span>' +
+      (r.opis ? '<span class="liczba">' + bezpieczny(r.opis) + '</span>' : '')
+      + '</div>').join('');
     html += wiersz('rachunki', konta);
   } else if (k.rachunki) {
-    html += wiersz('rachunki', k.rachunki.replace(/\n/g, '<br />'));
+    html += wiersz('rachunki', bezpieczny(k.rachunki).replace(/\n/g, '<br />'));
   }
-  if (k.uwagi) html += wiersz('uwagi', k.uwagi);
+  if (k.uwagi) html += wiersz('uwagi', bezpieczny(k.uwagi));
   html += '</table>';
 
   if ((k.osoby || []).length) {
     html += '<details><summary>Osoby funkcyjne (' + k.osoby.length + ')</summary><table>';
-    k.osoby.forEach(o => { html += wiersz(o.funkcja, nazwaOsoby(o)); });
+    k.osoby.forEach(o => { html += wiersz(o.funkcja, bezpieczny(nazwaOsoby(o))); });
     html += '</table></details>';
   }
 
