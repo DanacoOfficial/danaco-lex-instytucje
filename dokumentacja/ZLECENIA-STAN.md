@@ -31,7 +31,7 @@
 - [x] 8 odmiana nieregularna miejscowości
 - [x] 9 skróty z katalogu rodzajów — 111
 - [x] 10 sufit fasety
-- [x] 11 wieloprocesowość usługi — 86 → 205 zad./s
+- [x] 11 wieloprocesowość usługi — wdrożona i włączona w jednostce (4 procesy)
 - [x] 12 jedna reguła normalizacji
 - [x] 13 trafność wobec odniesienia
 - [x] 14 zapisywany bieg wydajności
@@ -140,8 +140,9 @@ zlewni baza nie ma, a zlewnie biegną wzdłuż rzek, nie granic województw.
   dowiązanie po nazwie i adresie, wynik przez bramkę jak każda korekta.
 - Audyt licencyjny 87 źródeł: warunek rzeczoznawcy przed rozmową sprzedażową.
   Cztery źródła MSZ na CC BY-SA 4.0 (klauzula „na tych samych warunkach").
-- Wieloprocesowość usługi wymaga uruchomienia `kod/warty/wlacz_procesy.sh`
-  z prawami administratora, żeby weszła do jednostki systemowej. Próba
-  z 2026-09-17 odbita przez politykę sudo — jednostka czynna wciąż bez
-  `DANACO_SZUKAJ_PROCESOW`; wzorzec gotowy w
-  `kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor`.
+- ~~Wieloprocesowość usługi~~ — **włączona 17.09.2026**. Jednostka czynna
+  niesie `DANACO_SZUKAJ_PROCESOW=4`; usługa pracuje rodzicem i trzema
+  potomkami, rozdziału połączeń pilnuje jądro przez `SO_REUSEPORT`. Pomiar po
+  przełączeniu: 8 wątków 79 → 156 zad./s, mediana pod tłokiem 100 → 46 ms.
+  Poprzednia jednostka zachowana jako
+  `/etc/systemd/system/danaco-instytucje-szukaj.service.przed-procesami`.
