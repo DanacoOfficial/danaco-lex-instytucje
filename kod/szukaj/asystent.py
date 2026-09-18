@@ -34,7 +34,9 @@ SUFITY = {
 
 BLEDY = {
     "400": "parametr nieznany, poza sufitem albo w złej postaci — treść błędu "
-           "podaje jego nazwę; popraw wywołanie, nie powtarzaj go bez zmian",
+           "podaje jego nazwę; popraw wywołanie, nie powtarzaj go bez zmian. "
+           "Tym samym kodem kończy się `szukaj_instytucji` bez `q` i bez "
+           "żadnego filtru: trasa nie wydaje całego wykazu",
     "404": "nie ma karty o tym identyfikatorze albo trasy o tej nazwie",
     "429": "zbyt wiele pytań naraz — odczekaj i powtórz",
     "503": "usługa przeciążona; powtórz po chwili",
@@ -272,6 +274,16 @@ def otwarcia():
     return {"powitanie": POWITANIE, "propozycje": [dict(o) for o in OTWARCIA]}
 
 
+def _fraza_trafia(baza, fraza):
+    """Czy sama fraza, bez filtrów, cokolwiek znajduje."""
+    try:
+        import silnik
+        ile, _, _ = silnik.szukaj(baza, fraza, limit=1)
+        return ile > 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def wyjasnij_puste(baza, parametry, podpowiedzi_nazw=None):
     """Dlaczego zapytanie nie dało nic i co zrobić dalej.
 
@@ -323,6 +335,17 @@ def wyjasnij_puste(baza, parametry, podpowiedzi_nazw=None):
             "instytucji rodzaju %r" % (miejscowosc, rodzaj))
         kroki.append({"narzedzie": "najblizsze_instytucje",
                       "parametry": {"rodzaj": rodzaj, "teryt": "<kod gminy>"}})
+    if not powody and fraza and _fraza_trafia(baza, fraza):
+        # Fraza sama w sobie coś znajduje — pustka bierze się z połączenia jej
+        # z filtrem, nie z niej. Powiedzenie „żadne słowo nie trafiło w indeks"
+        # byłoby nieprawdą i kazałoby asystentowi szukać literówki tam, gdzie
+        # jej nie ma.
+        uzyte = [n for n in ("rodzaj", "grupa", "podgrupa", "tree", "miejscowosc",
+                             "powiat", "wojewodztwo") if (parametry.get(n) or "").strip()]
+        powody.append(
+            "zapytanie %r znajduje karty, ale nie wśród spełniających filtr: %s"
+            % (fraza, ", ".join(uzyte) if uzyte else "—"))
+        kroki.append({"narzedzie": "szukaj_instytucji", "parametry": {"q": fraza}})
     if not powody and fraza:
         if len(fraza.split()) > 3:
             powody.append(

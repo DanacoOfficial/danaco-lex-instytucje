@@ -186,6 +186,9 @@ ODSYLACZE_DO_KART = (
     ("podstawy_prawne", "instytucja_id"),
     ("przedrostki_nazw", "instytucja_id"),
     ("karty", "jednostka_nadrzedna_id"),
+    # Komórka wskazuje jednostkę, która rozpoznaje odwołania od jej
+    # rozstrzygnięć — 2 195 wskazań, dotąd poza wykazem.
+    ("komorki", "jednostka_odwolawcza_id"),
 )
 
 

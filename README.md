@@ -45,7 +45,7 @@ jest wysyłane.
 <!--liczba:osoby-->10 001<!--/liczba--> osób funkcyjnych
 (<!--liczba:z-kierownictwem-->8 535<!--/liczba--> jednostek ze wskazanym kierownictwem),
 <!--liczba:z-nadrzedna-->18 981<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
-<!--liczba:wlasciwosc-->32 190<!--/liczba--> obszarów właściwości,
+<!--liczba:wlasciwosc-->32 179<!--/liczba--> obszarów właściwości,
 <!--liczba:powiazania-->136 394<!--/liczba--> powiązań, 0 zerwanych.
 Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
@@ -79,6 +79,10 @@ docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`,
 `/slownik` i `/otwarcia`, tablica `opisy_rodzajow` (188 rodzajów opisanych
 sprawami i nazwami potocznymi) oraz wyjaśnienie pustego wyniku w odpowiedzi
 `/szukaj`. Opis: `dokumentacja/ASYSTENT.md`.
+
+**Przejmujesz projekt? Zacznij od `dokumentacja/PRZEKAZANIE-SESJI.md`** — pełny
+stan na dzień przekazania: co zbudowano, czym jest broniony, jakie ma wady i co
+zostaje do zrobienia.
 
 Trzy dokumenty opisują stan zasobu wobec zleceń i wobec prawa:
 `dokumentacja/ZLECENIA-STAN.md` — co wykonano i co zostaje otwarte wraz

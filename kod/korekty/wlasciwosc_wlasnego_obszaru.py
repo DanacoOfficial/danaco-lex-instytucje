@@ -32,9 +32,14 @@ RODZAJE_GMINNE = (
     "Miejskie Ośrodki Pomocy Społecznej/Miejskie Ośrodki Pomocy Rodzinie",
     "Centra usług społecznych",
     "Straże gminne i miejskie",
-    "Urzędy stanu cywilnego",
     "Urzędy gmin",
     "Urzędy dzielnic",
+)
+
+# Rejestracja stanu cywilnego jest zadaniem **zleconym** z zakresu administracji
+# rządowej (art. 4 Prawa o aktach stanu cywilnego), choć wykonuje ją gmina.
+RODZAJE_GMINNE_ZLECONE = (
+    "Urzędy stanu cywilnego",
 )
 
 # Jednostki organizacyjne powiatu — zadanie własne samorządu.
@@ -66,8 +71,28 @@ ZAKRES_ZLECONE = "obszar działania — zadanie zlecone z zakresu administracji 
 # Nazwy, po których poznajemy jednostkę spoza szczebla, którego reguła dotyczy.
 # „Komisariat" i „Komenda Rejonowa" obejmują część powiatu — obszaru im nie
 # wpisujemy wcale, bo wyznacza go zarządzenie, którego w zasobie nie ma.
+# Człony nazwy, po których poznajemy jednostkę spoza szczebla, którego reguła
+# dotyczy: szczebel wyższy (wojewódzki, krajowy), jednostkę obejmującą część
+# powiatu (komisariat, posterunek) i jednostkę zamiejscową macierzy (filia,
+# oddział terenowy, laboratorium). Filii urzędu pracy pierwsza wersja nie
+# odsiewała — dostawała obszar całego powiatu, czyli ten sam błąd, który
+# usuwała komisariatom.
 POMIJANE = ("Wojewódzk", "Komenda Główna", "Główny", "Stołeczn",
-            "Komisariat", "Komenda Rejonowa", "Posterunek", "Rewir")
+            "Komisariat", "Komenda Rejonowa", "Posterunek", "Rewir",
+            "Filia", "Oddział Terenowy", "Oddział terenowy",
+            "Zakład Higieny Weterynaryjnej", "Laboratorium",
+            "Delegatura", "Punkt Obsługi")
+
+
+def pomijana(nazwa):
+    """Czy nazwa wskazuje jednostkę spoza szczebla, którego reguła dotyczy.
+
+    Jedno dopasowanie dla wstawiania, zdejmowania i kontroli. Wcześniej
+    wstawianie szukało członu w dowolnym miejscu nazwy, a zdejmowanie
+    i kontrola — wyłącznie na jej początku: kontrola mówiła „brak uwag"
+    o wpisach, których reguła wstawiania sama by nie utworzyła.
+    """
+    return any(slowo in (nazwa or "") for slowo in POMIJANE)
 
 
 def _kandydaci(baza, rodzaje, kolumna_nazwy, dlugosc):
@@ -84,13 +109,15 @@ def _kandydaci(baza, rodzaje, kolumna_nazwy, dlugosc):
         (*rodzaje, dlugosc),
     ).fetchall()
     for kartoteka, nazwa, obszar, teryt in wiersze:
-        if any(slowo in (nazwa or "") for slowo in POMIJANE):
+        if pomijana(nazwa):
             continue
         yield kartoteka, obszar.strip(), teryt[:dlugosc]
 
 
 REGULY = (
     ("gminnych", RODZAJE_GMINNE, "gmina", "gmina", 7, ZAKRES_SAMORZAD),
+    ("gminnych_zleconych", RODZAJE_GMINNE_ZLECONE, "gmina", "gmina", 7,
+     ZAKRES_ZLECONE),
     ("powiatowych_samorzad", RODZAJE_POWIATOWE_SAMORZAD, "powiat", "powiat", 4,
      ZAKRES_SAMORZAD),
     ("powiatowych_zespolona", RODZAJE_POWIATOWE_ZESPOLONA, "powiat", "powiat", 4,
@@ -114,19 +141,30 @@ def zastosuj(baza):
     return liczby
 
 
+ZAKRESY_WLASNE = (ZAKRES_SAMORZAD, ZAKRES_ZESPOLONA, ZAKRES_ZLECONE)
+
+
 def _zdejmij_bledne(baza):
-    """Zdejmuje wpisy pierwszej wersji: złą podstawę i zły obszar komisariatu."""
-    znaki = ",".join("?" * len(RODZAJE_POWIATOWE_ZESPOLONA + RODZAJE_ZLECONE))
+    """Zdejmuje wpisy własne o złej podstawie i te nadane jednostce pomijanej."""
+    znaki = ",".join("?" * len(RODZAJE_POWIATOWE_ZESPOLONA + RODZAJE_ZLECONE
+                               + RODZAJE_GMINNE_ZLECONE))
     zdjete = baza.execute(
         "DELETE FROM wlasciwosc WHERE zakres = ? AND instytucja_id IN"
         " (SELECT id FROM karty WHERE rodzaj IN (%s))" % znaki,
-        (ZAKRES_SAMORZAD, *RODZAJE_POWIATOWE_ZESPOLONA, *RODZAJE_ZLECONE)).rowcount
-    zdjete += baza.execute(
-        "DELETE FROM wlasciwosc WHERE zakres IN (?, ?, ?) AND instytucja_id IN"
-        " (SELECT id FROM karty WHERE %s)"
-        % " OR ".join("nazwa LIKE ?" for _ in POMIJANE),
-        (ZAKRES_SAMORZAD, ZAKRES_ZESPOLONA, ZAKRES_ZLECONE,
-         *("%s%%" % slowo for slowo in POMIJANE))).rowcount
+        (ZAKRES_SAMORZAD, *RODZAJE_POWIATOWE_ZESPOLONA, *RODZAJE_ZLECONE,
+         *RODZAJE_GMINNE_ZLECONE)).rowcount
+    # Jednostka zamiejscowa albo obejmująca część obszaru — dopasowanie tym
+    # samym przyborem, którym rozstrzyga wstawianie.
+    for kartoteka, nazwa in baza.execute(
+        "SELECT k.id, k.nazwa FROM karty AS k WHERE EXISTS"
+        " (SELECT 1 FROM wlasciwosc w WHERE w.instytucja_id = k.id"
+        "    AND w.zakres IN (?, ?, ?))", ZAKRESY_WLASNE
+    ).fetchall():
+        if pomijana(nazwa):
+            zdjete += baza.execute(
+                "DELETE FROM wlasciwosc WHERE instytucja_id = ?"
+                "   AND zakres IN (?, ?, ?)",
+                (kartoteka, *ZAKRESY_WLASNE)).rowcount
     return zdjete
 
 
@@ -140,12 +178,12 @@ def sprawdz(baza):
     ).fetchone()[0]
     if zle:
         uwagi.append("organy rządowe opisane jako zadanie własne samorządu: %d" % zle)
-    czesciowe = baza.execute(
-        "SELECT COUNT(*) FROM wlasciwosc w JOIN karty k ON k.id = w.instytucja_id"
-        " WHERE w.rodzaj_obszaru = 'powiat' AND (%s)"
-        % " OR ".join("k.nazwa LIKE ?" for _ in POMIJANE),
-        tuple("%s%%" % slowo for slowo in POMIJANE)).fetchone()[0]
+    czesciowe = sum(
+        1 for _, nazwa in baza.execute(
+            "SELECT w.instytucja_id, k.nazwa FROM wlasciwosc w"
+            "  JOIN karty k ON k.id = w.instytucja_id"
+            " WHERE w.zakres IN (?, ?, ?)", ZAKRESY_WLASNE)
+        if pomijana(nazwa))
     if czesciowe:
-        uwagi.append("jednostki obejmujące część powiatu z obszarem całego powiatu: %d"
-                     % czesciowe)
+        uwagi.append("jednostki spoza szczebla z obszarem własnym: %d" % czesciowe)
     return uwagi
