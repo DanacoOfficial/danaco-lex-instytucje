@@ -21,8 +21,9 @@ serwowanej, nie z wcześniejszych dokumentów.
 Repozytorium instytucji publicznych Rzeczypospolitej — **27 460 kart** w 188 rodzajach
 i 19 grupach, z własnym silnikiem wyszukiwania, warstwą prawną (drogi odwoławcze,
 właściwość miejscowa, podstawy ELI), potokiem aktualizacji kwartalnej i podglądem
-do klikania. Zasób jest zbywalny: powstał wyłącznie ze źródeł otwartych, a audyt
-licencyjny 91 źródeł jest gotowy (`dokumentacja/AUDYT-LICENCJI.md`).
+do klikania. Zasób powstał wyłącznie ze źródeł otwartych i publicznych — nigdy komercyjnych.
+Licencja każdego z 91 źródeł stoi w kolumnie `licencja` wykazu
+`kod/aktualizacja/zrodla.tsv`.
 
 Katalog: `/danaco/projekty/danaco-lex-instytucje`. Repozytorium git, 98 rewizji,
 materiał źródłowy przez Git LFS.
@@ -231,12 +232,19 @@ każda pozycja albo jest zgłaszana jako zastrzeżenie, albo opisana w tym dokum
 | karty bez własnej daty potwierdzenia | **5 150** | nie mają rodowodu w warstwie zastanej; dostaną datę przy pierwszym biegu kwartalnym |
 | komisariaty, filie i oddziały bez obszaru właściwości | 512 + 11 | obszar wyznacza zarządzenie albo statut, którego w zasobie nie ma — lepszy brak niż wskazanie nieprawdziwe |
 
-### 8.2. Ryzyko prawne
+### 8.2. Jedyne obciążenie licencyjne
 
-**Cztery źródła MSZ na CC BY-SA 4.0** obciążają warstwę dyplomatyczną (811 kart,
-3 % zasobu). Trzy drogi wyjścia opisane w `dokumentacja/AUDYT-LICENCJI.md`: zostawić
-z notą atrybucyjną, odtworzyć ze stron samych placówek, albo wyłączyć ze sprzedaży.
-**To decyzja Operatora, nie wykonawcy.**
+Trzy wykazy MSZ, z których pochodzi warstwa dyplomatyczna (**811 kart, 3 % zasobu**),
+są wydane na **CC BY-SA 4.0** — licencji z klauzulą „na tych samych warunkach".
+Pozostałe 88 źródeł to informacja publiczna, CC0, CC BY albo warunki dane.gov.pl,
+czyli bez warunku innego niż wskazanie pochodzenia.
+
+Dopóki baza służy Operatorowi i jego serwisom, klauzula nie rodzi obowiązku poza
+wskazaniem źródła. Znaczenie miałaby dopiero przy **udostępnieniu zasobu dalej**
+— wtedy tę warstwę trzeba albo oznaczyć licencją, albo odtworzyć ze stron samych
+placówek, które wydają te same dane jako informację publiczną (jeden bieg
+pobrania). Same fakty — nazwa, adres, telefon placówki — ochronie autorskiej
+nie podlegają; klauzula dotyczy doboru i układu wykazu.
 
 ### 8.3. Otwarte po weryfikacji — wskazane, nienaprawione
 
@@ -325,7 +333,6 @@ z notą atrybucyjną, odtworzyć ze stron samych placówek, albo wyłączyć ze 
 | `dokumentacja/UKLAD.md` | układ projektu, cztery warstwy, standard przedsionka |
 | `dokumentacja/ZLECENIA-STAN.md` | wszystkie zlecenia i ich stan, wraz z otwartymi |
 | `dokumentacja/WERYFIKACJA-KONCOWA.md` | sprawdzenie spójności, silnika i bramki |
-| `dokumentacja/AUDYT-LICENCJI.md` | licencje 91 źródeł, jedyne obciążenie zasobu |
 | `dokumentacja/ASYSTENT.md` | kontrakt dla asystenta na platformie |
 | `dokumentacja/WYSZUKIWARKA.md` | opis silnika, indeksu i reguł normalizacji |
 | `dokumentacja/INSTYTUCJE.md` | warstwa zastana i API 8772 |
@@ -355,9 +362,9 @@ odwoławczej (66 393 kroki z podstawą prawną, niedostępne komercyjnie w Polsc
 we właściwości miejscowej i w silniku z polską fleksją. Gdyby zbywać samą warstwę
 kontaktową, realna wycena spada do ~45 000 zł.
 
-**Przed rozmową z kupcem:** rozstrzygnąć CC BY-SA na warstwie dyplomatycznej
-(pkt 8.2) i zahartować usługi (pkt 8.4) — to jedyne dwie rzeczy, które kompetentny
-nabywca znajdzie w pierwszej godzinie due diligence.
+Operator oświadczył 18.09.2026, że **nie planuje sprzedaży** — wycena powstała
+wyłącznie dla jego wiedzy. Zostawiam ją w dokumencie jako miarę wartości pracy,
+nie jako przygotowanie do transakcji.
 
 ---
 

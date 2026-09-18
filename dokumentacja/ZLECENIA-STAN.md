@@ -281,8 +281,11 @@ prawdopodobne zamiast prawdziwych, a w warstwie prawnej to gorsze niż brak.
   próbne zwraca dane fikcyjne, więc bez klucza produkcyjnego biegu nie ma sensu
   uruchamiać. Po otrzymaniu klucza: bieg po ~17 tys. kart bez identyfikatora,
   dowiązanie po nazwie i adresie, wynik przez bramkę jak każda korekta.
-- Audyt licencyjny 87 źródeł: warunek rzeczoznawcy przed rozmową sprzedażową.
-  Cztery źródła MSZ na CC BY-SA 4.0 (klauzula „na tych samych warunkach").
+- Licencje źródeł: trzy wykazy MSZ, z których pochodzi warstwa dyplomatyczna
+  (811 kart), są na CC BY-SA 4.0 — klauzula „na tych samych warunkach". Przy
+  użytku własnym bez znaczenia; przy udostępnieniu zasobu dalej wymaga
+  oznaczenia albo odtworzenia tej warstwy ze stron samych placówek. Licencja
+  każdego źródła stoi w `kod/aktualizacja/zrodla.tsv`.
 - ~~Wieloprocesowość usługi~~ — **włączona 17.09.2026**. Jednostka czynna
   niesie `DANACO_SZUKAJ_PROCESOW=4`; usługa pracuje rodzicem i trzema
   potomkami, rozdziału połączeń pilnuje jądro przez `SO_REUSEPORT`. Pomiar po

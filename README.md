@@ -84,11 +84,10 @@ sprawami i nazwami potocznymi) oraz wyjaśnienie pustego wyniku w odpowiedzi
 stan na dzień przekazania: co zbudowano, czym jest broniony, jakie ma wady i co
 zostaje do zrobienia.
 
-Trzy dokumenty opisują stan zasobu wobec zleceń i wobec prawa:
-`dokumentacja/ZLECENIA-STAN.md` — co wykonano i co zostaje otwarte wraz
-z powodem; `dokumentacja/WERYFIKACJA-KONCOWA.md` — sprawdzenie spójności,
-silnika wyszukiwania i silnika aktualizacji; `dokumentacja/AUDYT-LICENCJI.md`
-— licencje 91 źródeł i jedyne obciążenie zasobu.
+Dwa dokumenty opisują stan zasobu wobec zleceń: `dokumentacja/ZLECENIA-STAN.md`
+— co wykonano i co zostaje otwarte wraz z powodem; `dokumentacja/WERYFIKACJA-KONCOWA.md`
+— sprawdzenie spójności, silnika wyszukiwania i silnika aktualizacji. Licencja
+każdego źródła stoi w kolumnie `licencja` wykazu `kod/aktualizacja/zrodla.tsv`.
 
 ```
 python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
