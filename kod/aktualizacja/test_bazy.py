@@ -159,18 +159,53 @@ def wpiecie(pol: sqlite3.Connection) -> list[str]:
     if urzedy_bez_zrodla:
         zarzuty.append(f"urzędy bez źródła albo daty pobrania: {urzedy_bez_zrodla}")
 
-    # Przynależność katalogowa wskazująca kartę, której nie ma. Drzewo do
-    # klikania buduje się z `karty_katalog`, więc taki wiersz obiecuje kartę,
-    # której nie da się otworzyć. Jeden taki wiersz przeszedł przez bramkę
-    # i przeżył audyt — dopóki nikt go nie policzył.
-    with contextlib.suppress(sqlite3.DatabaseError):
-        sieroty_katalogu = pol.execute("""
-            select count(*) from karty_katalog kk
-             where not exists (select 1 from karty k where k.id = kk.karta_id)
-        """).fetchone()[0]
-        if sieroty_katalogu:
-            zarzuty.append(
-                f"karty_katalog: {sieroty_katalogu} przynależności wskazuje nieistniejącą kartę")
+    # Odsyłacz do karty, której nie ma — w każdej relacji warstwy scalonej,
+    # nie w jednej. Pierwsza wersja tej kontroli pilnowała wyłącznie
+    # `karty_katalog`, bo taki właśnie wiersz raz przeszedł przez bramkę;
+    # naprawiono wtedy przypadek, a nie klasę. Odbiór z 18.09.2026 wykazał,
+    # że baza z czterdziestoma krokami odwoławczymi wskazującymi nieistniejący
+    # organ dostaje werdykt zielony, a w produkcji siedzi dziesięć sierot
+    # w `przedrostki_nazw`, których nikt nie liczył.
+    zarzuty += zarzuty_odsylaczy(pol)
+    return zarzuty
+
+
+# Relacja → (tablica, kolumna wskazująca kartę). Każda kolumna, którą warstwa
+# scalona wskazuje kartę, musi tu stać: to jedyne miejsce, w którym zerwany
+# odsyłacz jest widziany przed wejściem na produkcję.
+ODSYLACZE_DO_KART = (
+    ("karty_katalog", "karta_id"),
+    ("komorki", "instytucja_id"),
+    ("osoby", "instytucja_id"),
+    ("wlasciwosc", "instytucja_id"),
+    ("rachunki", "instytucja_id"),
+    ("powiazania", "instytucja_id"),
+    ("powiazania", "cel_id"),
+    ("sciezki_odwolawcze", "instytucja_id"),
+    ("sciezki_odwolawcze", "organ_id"),
+    ("podstawy_prawne", "instytucja_id"),
+    ("przedrostki_nazw", "instytucja_id"),
+    ("karty", "jednostka_nadrzedna_id"),
+)
+
+
+def zarzuty_odsylaczy(pol: sqlite3.Connection) -> list[str]:
+    """Wiersze wskazujące kartę, której nie ma — w każdej relacji warstwy.
+
+    Kolumna dopuszczająca NULL-a znaczy „bez wskazania" i nie jest zerwaniem;
+    zerwaniem jest wartość wskazująca kartę, która nie istnieje.
+    """
+    zarzuty = []
+    for tablica, kolumna in ODSYLACZE_DO_KART:
+        with contextlib.suppress(sqlite3.DatabaseError):
+            sieroty = pol.execute(
+                "SELECT COUNT(*) FROM %s AS x WHERE x.%s IS NOT NULL"
+                "   AND NOT EXISTS (SELECT 1 FROM karty k WHERE k.id = x.%s)"
+                % (tablica, kolumna, kolumna)).fetchone()[0]
+            if sieroty:
+                zarzuty.append(
+                    "%s.%s: %d wskazań na nieistniejącą kartę"
+                    % (tablica, kolumna, sieroty))
     return zarzuty
 
 
@@ -439,11 +474,14 @@ def zarzuty_trafnosci(kandydat: Path) -> list[str]:
 PYTEST = "/danaco/programy/srodowiska/narzedzia/bin/pytest"
 # Wykaz obejmował dwa katalogi, więc testy korekt i eksportu nie były przez
 # bramkę uruchamiane w ogóle — istniały, a nikt ich nie wołał.
-# Cały katalog `kod`, nie wykaz podkatalogów. Wskazanie katalogów po kolei
-# zmienia sposób, w jaki pytest ustala korzeń i ścieżkę przywozu, i oprawy
-# `conftest` o tej samej nazwie znów zaczynają się mylić. Uruchomienie całości
-# obejmuje przy okazji każdy nowy katalog testów bez poprawiania tej stałej.
-KATALOGI_TESTOW = ("kod",)
+# Katalogi, nie wykaz plików. Wskazanie plików po kolei zmienia sposób, w jaki
+# pytest ustala korzeń i ścieżkę przywozu, i oprawy `conftest` o tej samej
+# nazwie znów zaczynają się mylić.
+#
+# `produkcja` dopisane 18.09.2026: bramka potwierdzała jakość warstwy HTTP,
+# której nie uruchamiała — dwadzieścia prób nagłówków, wstrzyknięć i wycieku
+# śladu stosu leżało poza biegiem, bo stała mówiła sam `kod`.
+KATALOGI_TESTOW = ("kod", "produkcja")
 
 
 def uwagi_korekt(polaczenie) -> list[str]:

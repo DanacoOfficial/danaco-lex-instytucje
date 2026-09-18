@@ -227,6 +227,43 @@ wykładni akt po akcie — przypisania konkretnej jednostki redakcyjnej do
 konkretnego rodzaju instytucji. Wygenerowanie tego z reguły dałoby cytaty
 prawdopodobne zamiast prawdziwych, a w warstwie prawnej to gorsze niż brak.
 
+## K. Naprawy po odbiorze (18.09.2026)
+- [x] **błąd prawny wprowadzony poprzedniego dnia**: 2 598 wpisów właściwości
+      opisywało powiatową administrację zespoloną (Policja, PSP, nadzór
+      budowlany, sanepid, weterynaria) jako „zadania własne jednostki
+      samorządu". To administracja rządowa pod zwierzchnictwem starosty
+      (art. 33b ustawy o samorządzie powiatowym), nie samorząd. Wpisy zdjęte
+      i wprowadzone na nowo z właściwą podstawą; zadania zlecone (zespoły
+      orzekania) mają trzeci, własny zakres.
+- [x] **512 komisariatów i 7 komend rejonowych straciło obszar całego
+      powiatu** — komisariat obejmuje część powiatu, a jego obszar wyznacza
+      zarządzenie komendanta wojewódzkiego, którego w zasobie nie ma. Lepszy
+      brak niż wskazanie nieprawdziwe. Pokrycie właściwości 55,6 % → **53,4 %**
+      i to jest liczba prawdziwa.
+- [x] bramka pilnowała **jednej relacji z dwunastu**: baza z krokami
+      odwoławczymi wskazującymi nieistniejący organ przechodziła na zielono.
+      `zarzuty_odsylaczy` sprawdza teraz dwanaście kolumn wskazujących kartę;
+      dwa testy, w tym z bazą o zerwanym odsyłaczu.
+- [x] 10 sierot w `przedrostki_nazw` zdjętych; korekta sprząta wszystkie
+      relacje, nie sam katalog.
+- [x] `testpaths` i `KATALOGI_TESTOW` obejmują `produkcja/` — 20 prób warstwy
+      HTTP leżało poza biegiem, którym bramka potwierdza jakość. Testy
+      **255 → 266**.
+- [x] **korekty wpięte w potok**: `zloz_baze.sh` woła `nanies.py` i przebudowuje
+      indeks po korektach. Dotąd nie wołał ich żaden skrypt i baza złożona ze
+      źródeł wychodziła bez dróg odwoławczych i bez właściwości.
+- [x] manifest asystenta 1.0.0 → **1.1.0**: dopisane `tree`, `podgrupa`,
+      `porzadek`, rozbite klucze zbiorcze, sufity liczbowe (`q` 200 znaków,
+      `limit` 200, `offset` 10 000, `ile` 100), kody błędów i opis
+      stronicowania. Test pilnuje zgodności parametrów z białą listą usługi.
+- [x] wyjaśnienie pustego wyniku obejmuje **wszystkie siedem filtrów** —
+      dotąd cztery dawały diagnozę nieprawdziwą („żadne słowo nie trafiło
+      w indeks" przy nieistniejącym województwie).
+- [x] `UKLAD.md` opisuje wszystkie 13 katalogów `kod/` i całą drogę od źródeł
+      do wytworu; zdjęta martwa ścieżka w `INSTYTUCJE.md`; adres nasłuchu API
+      opisany zgodnie ze stanem; `ASYSTENT.md` podaje 53,4 %, wersję 1.1.0,
+      brak tokenu i różnicę 188 rodzajów wobec 189 gałęzi.
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Trzy rejestry wojewódzkie pozostają
   poza zasięgiem, każdy z innego powodu, sprawdzone ponownie 2026-09-17:

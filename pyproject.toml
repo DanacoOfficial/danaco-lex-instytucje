@@ -18,4 +18,7 @@ select = ["F", "E9", "B"]
 [tool.pytest.ini_options]
 # Katalog testów jest jeden; każdy podkatalog niesie własną oprawę, a nazwy
 # pomocnicze są jednoznaczne między katalogami — patrz kod/*/testy.
-testpaths = ["kod"]
+# Obie warstwy: `kod/` i `produkcja/usluga/`. Sam `kod` wycinał dwadzieścia
+# prób warstwy HTTP — nagłówki, wstrzyknięcia, brak śladu stosu — a to ten sam
+# bieg, którym bramka potwierdza jakość przed wejściem na produkcję.
+testpaths = ["kod", "produkcja"]

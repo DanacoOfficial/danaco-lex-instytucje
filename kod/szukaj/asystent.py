@@ -21,7 +21,24 @@ jest błędem — pilnuje tego test `kod/szukaj/testy/test_asystent.py`.
 
 import sqlite3
 
-WERSJA = "1.0.0"
+WERSJA = "1.1.0"
+
+# Sufity, które usługa wymusza. Asystent, który ich nie zna, dowiaduje się
+# o nich odpowiedzią 400 — i nie wie, kiedy przestać stronicować.
+SUFITY = {
+    "q": "do 200 znaków i 12 członów; dłuższe zapytanie jest przycinane",
+    "limit": "do 200 kart w jednym pytaniu",
+    "offset": "do 10 000",
+    "ile": "do 100 przy `najblizsze_instytucje`",
+}
+
+BLEDY = {
+    "400": "parametr nieznany, poza sufitem albo w złej postaci — treść błędu "
+           "podaje jego nazwę; popraw wywołanie, nie powtarzaj go bez zmian",
+    "404": "nie ma karty o tym identyfikatorze albo trasy o tej nazwie",
+    "429": "zbyt wiele pytań naraz — odczekaj i powtórz",
+    "503": "usługa przeciążona; powtórz po chwili",
+}
 
 MANIFEST = {
     "wersja": WERSJA,
@@ -29,6 +46,14 @@ MANIFEST = {
         "Repozytorium instytucji publicznych RP. Narzędzia zwracają dane z bazy; "
         "nie zawierają porady prawnej i nie wolno ich uzupełniać wiedzą modelu. "
         "Każda karta ma `id` — podawaj je użytkownikowi jako odnośnik."
+    ),
+    "sufity": SUFITY,
+    "bledy": BLEDY,
+    "stronicowanie": (
+        "Wynik `/szukaj` niesie `liczba` (wszystkich trafień), `limit` i `offset`. "
+        "Kolejną stronę bierze się przez `offset += limit`, dopóki "
+        "`offset + limit < liczba`. Pytanie o stronę poza `liczba` zwraca pustkę, "
+        "a nie błąd."
     ),
     "zasady": [
         "Odpowiadaj wyłącznie tym, co zwróciło narzędzie. Czego nie ma w wyniku, "
@@ -66,12 +91,16 @@ MANIFEST = {
                 "q": "nazwa albo jej część, miejscowość, rodzaj — pojedyncze słowa",
                 "rodzaj": "dokładna nazwa rodzaju ze `slownik_rodzajow`",
                 "grupa": "gałąź drzewa katalogowego",
+                "podgrupa": "gałąź niższego szczebla, gdy grupa ją ma",
+                "tree": "znak gałęzi katalogu — wskazanie najwęższe",
                 "miejscowosc": "nazwa miejscowości",
                 "powiat": "nazwa powiatu",
                 "wojewodztwo": "nazwa województwa",
-                "limit": "ile kart zwrócić (sufit po stronie usługi)",
-                "offset": "przesunięcie dla kolejnych stron",
-                "szer, dl": "współrzędne — porządkuje wynik wedle odległości",
+                "limit": "ile kart zwrócić, do 200",
+                "offset": "przesunięcie dla kolejnych stron, do 10 000",
+                "porzadek": "`odleglosc` porządkuje wedle odległości od punktu",
+                "szer": "szerokość geograficzna punktu odniesienia",
+                "dl": "długość geograficzna punktu odniesienia",
             },
             "zwraca": "liczbę trafień, karty skrócone (id, nazwa, rodzaj, adres), "
                       "fasety do zawężenia oraz — przy zerze — `przyczyna` "
@@ -107,10 +136,11 @@ MANIFEST = {
             "trasa": "GET /najblizej",
             "opis": "Instytucje danego rodzaju wedle odległości od punktu.",
             "parametry": {
-                "szer, dl": "współrzędne punktu",
+                "szer": "szerokość geograficzna punktu",
+                "dl": "długość geograficzna punktu",
                 "teryt": "albo kod gminy zamiast współrzędnych",
                 "rodzaj": "rodzaj instytucji",
-                "ile": "ile kart zwrócić",
+                "ile": "ile kart zwrócić, do 100",
             },
             "zwraca": "karty wraz z odległością w kilometrach",
         },
@@ -138,9 +168,13 @@ MANIFEST = {
             "parametry": {
                 "postac": "blok | vcard | csv",
                 "id": "identyfikator karty",
-                "q, tree, limit": "albo wynik wyszukiwania do wykazu CSV",
+                "q": "albo zapytanie, z którego powstaje wykaz CSV",
+                "tree": "albo gałąź katalogu do wykazu CSV",
+                "limit": "ile kart w wykazie",
             },
-            "zwraca": "plik tekstowy ze znakiem wydawcy",
+            "zwraca": "plik tekstowy ze znakiem wydawcy — odpowiedź nie jest "
+                      "JSON-em, tylko treścią pliku z nagłówkiem "
+                      "`Content-Disposition: attachment`",
         },
         {
             "nazwa": "manifest_narzedzi",
@@ -269,6 +303,19 @@ def wyjasnij_puste(baza, parametry, podpowiedzi_nazw=None):
     if miejscowosc and not jest("miejscowosc", miejscowosc):
         powody.append("miejscowość %r nie występuje przy żadnej karcie" % miejscowosc)
         kroki.append({"narzedzie": "podpowiedz_nazwe", "parametry": {"q": miejscowosc}})
+
+    # Pozostałe filtry wyszukiwania. Bez nich odpowiedź na zapytanie
+    # z nieistniejącym województwem brzmiała „żadne słowo nie trafiło w indeks
+    # nazw" — czyli nieprawdę, po której asystent powtarza to samo pytanie.
+    for pole, narzedzie in (("wojewodztwo", "drzewo_katalogowe"),
+                            ("powiat", "organy_wlasciwe"),
+                            ("podgrupa", "drzewo_katalogowe"),
+                            ("tree", "drzewo_katalogowe")):
+        wartosc = (parametry.get(pole) or "").strip()
+        kolumna = pole if pole != "tree" else "tree"
+        if wartosc and not jest(kolumna, wartosc):
+            powody.append("%s %r nie występuje przy żadnej karcie" % (pole, wartosc))
+            kroki.append({"narzedzie": narzedzie, "parametry": {}})
 
     if not powody and rodzaj and miejscowosc:
         powody.append(

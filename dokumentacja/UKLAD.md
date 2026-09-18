@@ -66,12 +66,35 @@ Poza repozytorium (`.gitignore`), bo powstaje jednym poleceniem:
 | Katalog | Zadanie |
 |---|---|
 | `pobieranie/` | pozyskanie materiału od wydawców |
+| `zasilanie/` | wczytanie pobranych zbiorów do bazy; wspólne przybory dopisywania kart |
 | `scalanie/` | złożenie bazy z warstwy katalogowej i zastanej |
-| `korekty/` | jednorazowe korekty nanoszone po scaleniu |
-| `szukaj/` | silnik wyszukiwania i kontrola trafności |
+| `korekty/` | korekty nanoszone po scaleniu — 32 moduły, wołane przez `nanies.py` |
+| `geokodowanie/` | współrzędne kart z punktów adresowych |
+| `podstawy/` | podstawy prawne ELI — pobranie, przypisanie, wypis |
+| `szukaj/` | silnik wyszukiwania, kontrola trafności, powierzchnia asystenta |
 | `podglad/` | budowa podglądu do klikania |
-| `kontrola/` | kontrole wytworu — indeks, pokrycie, scalenie |
-| `aktualizacja/` | bieg kwartalny, przedsionek, wejście na produkcję, cofanie |
+| `eksport/` | postacie kancelaryjne: blok adresowy, vCard, wykaz CSV |
+| `kontrola/` | kontrole wytworu — indeks, pokrycie, scalenie, dublety |
+| `aktualizacja/` | bieg kwartalny, bramka, przedsionek, wejście na produkcję, cofanie |
+| `dokumentacja/` | odświeżanie liczb w README i w opisie wyszukiwarki |
+| `warty/` | haczyk przedwysyłkowy, sprzątanie LFS, włączenie wieloprocesowości |
+
+### Droga od źródeł do wytworu
+
+`kod/scalanie/zloz_baze.sh` przechodzi ją w całości, jednym poleceniem:
+
+```
+indeks warstwy katalogowej  →  kontrola indeksu i pokrycia
+      →  scalenie z warstwą zastaną  →  kontrola scalenia
+      →  korekty (kod/korekty/nanies.py, 32 moduły)
+      →  przebudowa indeksu po korektach
+      →  podgląd  →  statystyki planisty
+```
+
+Korekty stoją **wewnątrz** potoku, nie obok niego: do 18.09.2026 nie wołał ich
+żaden skrypt i baza złożona ze źródeł wychodziła bez dróg odwoławczych, bez
+właściwości i bez słownika asystenta. Indeks przebudowuje się **po** korektach,
+bo część z nich zmienia nazwy i rodzaje.
 
 ## Standard przedsionka
 

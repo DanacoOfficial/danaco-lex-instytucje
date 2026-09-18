@@ -32,7 +32,9 @@ Uwierzytelnienie: nagłówek X-Danaco-Instytucje-Token = DANACO_INSTYTUCJE_TOKEN
 
 Zmienne środowiskowe:
     DANACO_INSTYTUCJE_DB      ścieżka bazy (domyślnie instytucje.db obok programu)
-    DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 10.66.0.2)
+    DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 10.66.0.2; jednostka
+                              czynna nasłuchuje na 127.0.0.1, a ruch z innych
+                              maszyn prowadzi brama)
     DANACO_INSTYTUCJE_PORT    port (domyślnie 8772)
     DANACO_INSTYTUCJE_TOKEN   token (wymagany)
     DANACO_INSTYTUCJE_MAKS_WATKOW  sufit równoczesnych żądań (domyślnie 32 → 503)

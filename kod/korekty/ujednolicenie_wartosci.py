@@ -16,7 +16,9 @@ o tym nie dowiaduje.
   nie da się otworzyć.
 """
 
+import contextlib
 import re
+import sqlite3
 
 PEWNOSC_KANONICZNA = {
     "zależna od rodzaju sprawy": "zależne od rodzaju sprawy",
@@ -26,6 +28,23 @@ PEWNOSC_KANONICZNA = {
 PEWNOSC_DOPUSZCZALNA = frozenset(
     {"z przepisu", "zależne od rodzaju sprawy", "nieustalona"})
 PODWOJNY_SCHEMAT = re.compile(r"^www\.(https?://)", re.I)
+
+# Relacje, w których wiersz wskazuje kartę. Ten sam wykaz co w bramce
+# (`kod/aktualizacja/test_bazy.py`): korekta sprząta to, co bramka liczy.
+# Kolumny `jednostka_nadrzedna_id` tu nie ma — karty nie kasujemy za wskazanie,
+# tylko zerujemy je w module scalającym.
+ODSYLACZE_DO_KART = (
+    ("karty_katalog", "karta_id"),
+    ("komorki", "instytucja_id"),
+    ("osoby", "instytucja_id"),
+    ("wlasciwosc", "instytucja_id"),
+    ("rachunki", "instytucja_id"),
+    ("powiazania", "instytucja_id"),
+    ("powiazania", "cel_id"),
+    ("sciezki_odwolawcze", "instytucja_id"),
+    ("podstawy_prawne", "instytucja_id"),
+    ("przedrostki_nazw", "instytucja_id"),
+)
 
 
 def zastosuj(baza):
@@ -43,9 +62,16 @@ def zastosuj(baza):
                      (PODWOJNY_SCHEMAT.sub(r"\1", www), ident))
         liczby["witryna_bez_dubla"] += 1
 
-    liczby["sieroty_katalogu"] = baza.execute(
-        "DELETE FROM karty_katalog WHERE NOT EXISTS"
-        " (SELECT 1 FROM karty k WHERE k.id = karty_katalog.karta_id)").rowcount
+    # Odsyłacz do karty, której nie ma — we wszystkich relacjach warstwy, nie
+    # w samym katalogu. Zostają po scaleniu, które kartę zdjęło, a wiersza nie
+    # sprzątnęło; w produkcji siedziało tak dziesięć przedrostków nazw.
+    liczby["sieroty_katalogu"] = 0
+    for tablica, kolumna in ODSYLACZE_DO_KART:
+        with contextlib.suppress(sqlite3.DatabaseError):
+            liczby["sieroty_katalogu"] += baza.execute(
+                "DELETE FROM %s WHERE %s IS NOT NULL AND NOT EXISTS"
+                " (SELECT 1 FROM karty k WHERE k.id = %s.%s)"
+                % (tablica, kolumna, tablica, kolumna)).rowcount
     if liczby["sieroty_katalogu"]:
         # Licznik gałęzi liczy się z `karty_katalog`, więc po zdjęciu wiersza
         # trzeba go przeliczyć — inaczej bramka zgłosi rozjazd liczników.
@@ -65,9 +91,13 @@ def sprawdz(baza):
         "SELECT COUNT(*) FROM karty WHERE www LIKE 'www.http%'").fetchone()[0]
     if dubel:
         uwagi.append("adresy witryn z podwójnym przedrostkiem: %d" % dubel)
-    sieroty = baza.execute(
-        "SELECT COUNT(*) FROM karty_katalog kk WHERE NOT EXISTS"
-        " (SELECT 1 FROM karty k WHERE k.id = kk.karta_id)").fetchone()[0]
+    sieroty = 0
+    for tablica, kolumna in ODSYLACZE_DO_KART:
+        with contextlib.suppress(sqlite3.DatabaseError):
+            sieroty += baza.execute(
+                "SELECT COUNT(*) FROM %s AS x WHERE x.%s IS NOT NULL AND NOT EXISTS"
+                " (SELECT 1 FROM karty k WHERE k.id = x.%s)"
+                % (tablica, kolumna, kolumna)).fetchone()[0]
     if sieroty:
-        uwagi.append("przynależności katalogowe bez karty: %d" % sieroty)
+        uwagi.append("wiersze wskazujące nieistniejącą kartę: %d" % sieroty)
     return uwagi

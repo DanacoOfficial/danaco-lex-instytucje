@@ -76,7 +76,8 @@ adresy elektroniczne, adresy do e-doręczeń, pocztę, telefony i osoby kierują
   `/urzad?id=` (nadrzędne, podległe, obszar właściwości, rachunki, osoby) i
   `/wlasciwosc_urzedow?miejsce=|teryt=&rodzaj=` (urzędy właściwe dla miejsca). Te same pola przez `POST` z JSON.
   Kody: 400 (wejście), 401 (token), 404 (ścieżka/rekord), 413, 503 (sufit wątków, baza zajęta).
-* **danaco-lex.pl** — sekcja w platformie lex-web (`/srv/danaco/40-witryna-lex/lex_web_instytucje.py`,
+* **danaco-lex.pl** — sekcja w platformie lex-web (moduł `lex_web_instytucje.py`
+  w repozytorium witryny, poza tym projektem;
   szablony `instytucje*.html`, 2 linie w `app.py`, 2 linki w `base.html`); na danaco-web nginx kieruje
   `/instytucje`, `/api/instytucje/` i `/static/` z `danaco-lex.pl` do lex-web (10.66.0.2:8770).
   Adresy: `https://danaco-lex.pl/instytucje`, `/instytucje/wlasciwosc?miejsce=…`, `/instytucje/jednostka/<id>`.

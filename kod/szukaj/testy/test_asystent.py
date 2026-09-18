@@ -52,14 +52,16 @@ def _baza(tmp_path):
     b = sqlite3.connect(tmp_path / "a.db")
     b.executescript(
         "CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT, rodzaj TEXT,"
-        " grupa TEXT, miejscowosc TEXT);"
+        " grupa TEXT, podgrupa TEXT DEFAULT '', tree TEXT DEFAULT '',"
+        " wojewodztwo TEXT DEFAULT '', powiat TEXT DEFAULT '', miejscowosc TEXT);"
         "CREATE TABLE katalog (tree TEXT, grupa TEXT, rodzaj TEXT, liczba INTEGER);"
         "CREATE TABLE opisy_rodzajow (rodzaj TEXT PRIMARY KEY, sprawy TEXT,"
         " potocznie TEXT);")
-    b.execute("INSERT INTO karty VALUES (1,'Urząd Gminy Ruja','Urzędy gmin',"
-              "'Administracja','Ruja')")
-    b.execute("INSERT INTO karty VALUES (2,'Urząd Skarbowy w Legnicy',"
-              "'Urzędy skarbowe','Krajowa administracja skarbowa','Legnica')")
+    b.execute("INSERT INTO karty (id, nazwa, rodzaj, grupa, miejscowosc)"
+              " VALUES (1,'Urząd Gminy Ruja','Urzędy gmin','Administracja','Ruja')")
+    b.execute("INSERT INTO karty (id, nazwa, rodzaj, grupa, miejscowosc)"
+              " VALUES (2,'Urząd Skarbowy w Legnicy','Urzędy skarbowe',"
+              "'Krajowa administracja skarbowa','Legnica')")
     b.execute("INSERT INTO katalog VALUES ('g','Administracja','Urzędy gmin',1)")
     b.executemany("INSERT INTO opisy_rodzajow VALUES (?,?,?)",
                   [("Urzędy gmin", "dowód osobisty, meldunek", "gmina | wójt"),
@@ -99,3 +101,44 @@ def test_pusty_wynik_rozroznia_rodzaj_od_miejsca(tmp_path):
 def test_baza_bez_slownika_nie_wywraca_trasy(tmp_path):
     """Starsza baza nie ma tablicy opisów — słownik ma być pusty, nie wyjątkowy."""
     assert asystent.slownik(sqlite3.connect(tmp_path / "puste.db")) == []
+
+
+def test_parametry_manifestu_zgadzaja_sie_z_biala_lista_uslugi():
+    """Manifest obiecujący parametr, którego usługa nie zna, jest pułapką.
+
+    Odbiór z 18.09.2026: manifest pomijał `tree`, `podgrupa` i `porzadek`,
+    a klucze zbiorcze („szer, dl") podawał jako nazwy parametrów. Asystent
+    wołałby trasę parametrem, na który dostanie 400.
+    """
+    import re
+    tresc = (KORZEN / "produkcja" / "usluga" / "api_szukaj.py").read_text(encoding="utf-8")
+    biala = {}
+    for trasa, wykaz in re.findall(r'"(/[a-z]+)":\s*(\{[^}]*\})', tresc):
+        biala[trasa] = set(re.findall(r'"([a-z_]+)"', wykaz))
+    biala["/szukaj"] |= {"q", "limit", "offset", "szer", "dl", "porzadek",
+                         "tree", "grupa", "podgrupa", "rodzaj", "wojewodztwo",
+                         "powiat", "miejscowosc"}
+    for narzedzie in asystent.MANIFEST["narzedzia"]:
+        trasa = narzedzie["trasa"].split()[-1]
+        znane = biala.get(trasa)
+        if znane is None:
+            continue
+        obce = set(narzedzie["parametry"]) - znane
+        assert not obce, "%s obiecuje parametry spoza białej listy: %s" % (
+            narzedzie["nazwa"], sorted(obce))
+
+
+def test_manifest_podaje_sufity_i_kody_bledow():
+    """Asystent bez sufitów nie wie, kiedy przestać stronicować."""
+    manifest = asystent.MANIFEST
+    assert set(manifest["sufity"]) >= {"q", "limit", "offset"}
+    assert set(manifest["bledy"]) >= {"400", "404"}
+    assert "offset += limit" in manifest["stronicowanie"]
+
+
+def test_wyjasnienie_pustki_obejmuje_kazdy_filtr(tmp_path):
+    """Nieprawdziwa diagnoza jest gorsza od braku diagnozy."""
+    baza = _baza(tmp_path)
+    for pole in ("wojewodztwo", "powiat", "podgrupa", "tree"):
+        wyjasnienie = asystent.wyjasnij_puste(baza, {pole: "nie ma takiego"})
+        assert pole in wyjasnienie["przyczyna"], pole

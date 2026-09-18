@@ -87,12 +87,12 @@ Pole `pewnosc` mówi, jak mocne jest wskazanie:
 * nie wyszukuje po nazwisku osoby jako funkcji — wyszukiwanie prowadzi się po
   danych instytucji (decyzja Operatora);
 * nie obiecuje kompletności tam, gdzie jej nie ma: ścieżkę odwoławczą ma 77,8 %
-  kart, podstawę prawną ELI 4,4 %, właściwość miejscową 33 %. Gdy karta ich nie
-  ma, asystent mówi „baza tego nie zawiera", a nie uzupełnia z siebie.
+  kart, właściwość miejscową 53,4 %, podstawę prawną ELI 4,4 %. Gdy karta ich
+  nie ma, asystent mówi „baza tego nie zawiera", a nie uzupełnia z siebie.
 
 ## Wersjonowanie
 
-`GET /narzedzia` zwraca pole `wersja` (dziś `1.0.0`). Platforma pobiera manifest
+`GET /narzedzia` zwraca pole `wersja` (dziś `1.1.0`). Platforma pobiera manifest
 na starcie sesji i porównuje wersję; zmiana wersji znaczy, że zestaw narzędzi
 się zmienił i trzeba przeładować definicje funkcji. Trasa dołożona bez wpisu
 w manifeście jest dla asystenta niewidoczna — pilnuje tego test
@@ -100,11 +100,22 @@ w manifeście jest dla asystenta niewidoczna — pilnuje tego test
 
 ## Dostęp
 
-Usługa nasłuchuje na `127.0.0.1:8773`. Do wystawienia platformie:
-`DANACO_SZUKAJ_TOKEN` w jednostce systemowej włącza nagłówek
-`X-Danaco-Szukaj-Token`; bez tokenu wolno pracować wyłącznie na pętli zwrotnej.
-Ruch z platformy prowadzi się przez bramę, nie wprost — tak samo jak przy
-usłudze 8772.
+Usługa nasłuchuje na `127.0.0.1:8773` i **dziś pracuje bez tokenu** — broni jej
+wyłącznie nasłuch na pętli zwrotnej. Przed wystawieniem platformie trzeba
+ustawić `DANACO_SZUKAJ_TOKEN` w jednostce systemowej: wtedy usługa wymaga
+nagłówka `X-Danaco-Szukaj-Token`. Ruch z platformy prowadzi się przez bramę,
+nie wprost — tak samo jak przy usłudze 8772.
+
+## Liczby, które asystent musi znać
+
+Manifest niesie je w polach `sufity`, `bledy` i `stronicowanie`: `q` do 200
+znaków i 12 członów, `limit` do 200, `offset` do 10 000, `ile` do 100.
+Stronicowanie: `offset += limit`, dopóki `offset + limit < liczba`.
+
+Uwaga o liczbie rodzajów: słownik ma **188** rodzajów, a `/stan` podaje
+**189 gałęzi** drzewa — „Izby komornicze" stoją w dwóch gałęziach naraz
+(pod sądami i pod korporacjami zawodowymi). To nie jest sprzeczność: jedno
+liczy rodzaje, drugie gałęzie.
 
 ## Co zostaje do zrobienia po stronie platformy
 

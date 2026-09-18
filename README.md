@@ -45,7 +45,7 @@ jest wysyłane.
 <!--liczba:osoby-->10 001<!--/liczba--> osób funkcyjnych
 (<!--liczba:z-kierownictwem-->8 535<!--/liczba--> jednostek ze wskazanym kierownictwem),
 <!--liczba:z-nadrzedna-->18 981<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
-<!--liczba:wlasciwosc-->32 810<!--/liczba--> obszarów właściwości,
+<!--liczba:wlasciwosc-->32 190<!--/liczba--> obszarów właściwości,
 <!--liczba:powiazania-->136 394<!--/liczba--> powiązań, 0 zerwanych.
 Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.

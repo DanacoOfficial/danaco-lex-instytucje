@@ -25,6 +25,31 @@ python3 kod/scalanie/scal_bazy.py --katalogowa wytwor/szukaj/instytucje-szukaj.d
 python3 kod/kontrola/sprawdz_scalenie.py --scalona wytwor/scalona/instytucje.db \
         --zastana "$ZASTANA" --katalogowa wytwor/szukaj/instytucje-szukaj.db \
         --raport wytwor/scalona/KONTROLA-SCALENIA.md
+
+# Korekty. Do 18.09.2026 żaden skrypt ich nie wołał: łańcuch 32 modułów stał
+# obok potoku, a odtworzenie bazy ze źródeł dawało wytwór bez dróg
+# odwoławczych, bez właściwości i bez słownika asystenta. Bieg jest
+# powtarzalny, więc wchodzi tu bezwarunkowo.
+python3 kod/korekty/nanies.py --baza wytwor/scalona/instytucje.db \
+        --dziennik wytwor/scalona/KOREKTY.jsonl
+
+# Indeks po korektach: część z nich zmienia nazwy i rodzaje, więc indeks
+# zbudowany przed nimi opisywałby zasób, którego już nie ma.
+python3 - wytwor/scalona/instytucje.db <<'KONIEC'
+import sqlite3, sys
+sys.path.insert(0, "kod/zasilanie")
+sys.path.insert(0, "kod/szukaj")
+sys.path.insert(0, "kod/scalanie")
+from wspolne import zaindeksuj
+import scal_bazy
+baza = sqlite3.connect(sys.argv[1])
+print("wpisów indeksu po korektach:", zaindeksuj(baza))
+baza.execute("INSERT OR REPLACE INTO metryka VALUES ('indeks_wersja', ?)",
+             (scal_bazy.wersja_regul(),))
+baza.commit()
+baza.close()
+KONIEC
+
 python3 kod/podglad/zbuduj_podglad.py --baza wytwor/scalona/instytucje.db \
         --wyjscie wytwor/podglad --pobrano "$DZIEN"
 
