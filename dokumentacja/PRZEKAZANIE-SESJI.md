@@ -381,6 +381,26 @@ Zlecenia Operatora: **53 wykonane**, 2 otwarte z przyczyn zewnętrznych
 
 ---
 
+## 14a. Skąd wziąć zapis dotychczasowej pracy
+
+Sesja, w której powstała całość opisana w tym dokumencie:
+
+```
+numer sesji   6a32514d-5c7b-4bf3-9dd5-5a41fb6c7dbd
+zapis         /danaco/uzytkownik/danaco-root/.claude/projects/
+              -danaco-projekty-danaco-lex-instytucje/
+              6a32514d-5c7b-4bf3-9dd5-5a41fb6c7dbd.jsonl   (37 MB)
+konto         danaco-root
+katalog       /danaco/projekty/danaco-lex-instytucje
+```
+
+Zapis jest pełną historią rozmowy i wszystkich wywołań narzędzi — sięgaj do niego
+wyłącznie po szczegół, którego nie ma w tym dokumencie ani w historii git
+(`git log` liczy 99 rewizji z opisem każdej zmiany i jej powodu). Czytanie go
+w całości nie ma sensu: 37 MB przepełni każdy kontekst.
+
+---
+
 ## 15. Następny projekt
 
 Operator zapowiedział kolejne zlecenie: **kalkulator odsetkowy, kalkulator
