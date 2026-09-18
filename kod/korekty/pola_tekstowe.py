@@ -78,7 +78,10 @@ KIERUNKOWE = {
 KOMORKOWE = {"45", "50", "51", "53", "57", "60", "66", "69", "72", "73", "78", "79", "88"}
 DZIEWIECIOCYFROWE_SPECJALNE = {"703", "708", "800", "801", "804"}
 
-RE_WEWNETRZNY = re.compile(r"\bwew\.?\s*(\d+)", re.IGNORECASE)
+# Numer wewnętrzny bywa zapisany na cztery sposoby: „wew. 31", „wewn. 31",
+# „w. 31" i „w 31". Wzorzec obejmujący tylko pierwszy odrzucał całe pole —
+# numer główny przepadał razem z wewnętrznym.
+RE_WEWNETRZNY = re.compile(r"\b(?:wewn?|w)\.?\s*(\d{1,4})\b(?!\d)", re.IGNORECASE)
 # Zakres numerów wydawca zapisuje dwojako: „624-62-85 do 20” i „216-88-40 i 45”.
 RE_ZAKRES = re.compile(r"\b(?:do|i)\s+\d{1,3}\s*$", re.IGNORECASE)
 

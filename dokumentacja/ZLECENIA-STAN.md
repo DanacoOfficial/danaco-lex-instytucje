@@ -193,6 +193,40 @@ w Pile występuje trzy razy, bo dwie karty to jego jednostki lokalne z REGON-em
 czternastoznakowym. Zwinięcie któregokolwiek z tych zestawów usunęłoby
 prawdziwy adres. Zamiast zwijania — wiązanie.
 
+## J. Domknięcie braków (18.09.2026)
+- [x] testy warstw dotąd niepokrytych: usługa HTTP (20 prób — trasy, kody,
+      biała lista parametrów, nagłówki na każdej ścieżce, 304, wydanie pliku,
+      HEAD, wstrzyknięcia, brak śladu stosu), zasilanie (7), podgląd (5),
+      kontrola dubletów (3), scalanie (7), pobieranie (6). Testy 209 → **235**.
+- [x] `teryt_jednostki` dopisane do schematu scalenia — kolumna, na której stoi
+      trasa właściwości i osiem korekt, nie była w nim zadeklarowana; baza
+      złożona samym schematem wywracała `/wlasciwe` na „no such column".
+      Wyszło z prób warstwy usług, nie z audytu.
+- [x] właściwość miejscowa **33,1 % → 55,6 %** (15 276 kart): jednostki gminne
+      i powiatowe dostały obszar własny, bo ich właściwość wynika z ustroju,
+      a nie z rozporządzenia. Notariuszy i komorników świadomie pominięto —
+      notariusz obszaru nie ma, a rewir komornika wyznacza sąd rejonowy, nie
+      gmina kancelarii.
+- [x] telefony **400 → 222**; numer wewnętrzny rozpoznawany we wszystkich
+      czterech zapisach („wew.", „wewn.", „w.", „w"), zapis sprzed 2005 roku
+      z zerem przed kierunkowym, człon nierozpoznany zachowany jako tekst.
+
+### Czego nie da się naprawić bez zgadywania
+Pozostałe **222 telefony** to usterki źródła, nie zapisu: numer urwany
+(`(41) 368-24-4`), kierunkowy, którego nie ma (`(39) 324-70-25`), numer
+siedmiocyfrowy sprzed reformy numeracji, sama infolinia. Dopisanie brakującej
+cyfry byłoby wpisaniem numeru, pod którym nikt nie odbiera. Pole zostaje
+w brzmieniu źródła i jest liczone przez bramkę.
+
+**5 150 kart bez własnej daty potwierdzenia** nie ma rodowodu w warstwie
+zastanej, z której daty się bierze. Dostaną ją przy pierwszym biegu kwartalnym,
+który je dotknie; do tego czasu bramka je zgłasza.
+
+**Podstawy prawne ELI (4,4 %)** zostają jak są. Podniesienie ich wymaga
+wykładni akt po akcie — przypisania konkretnej jednostki redakcyjnej do
+konkretnego rodzaju instytucji. Wygenerowanie tego z reguły dałoby cytaty
+prawdopodobne zamiast prawdziwych, a w warstwie prawnej to gorsze niż brak.
+
 ## F. Otwarte — z podaniem przyczyny
 - 1.7 pomoc społeczna: 1 312 z ~3 000. Trzy rejestry wojewódzkie pozostają
   poza zasięgiem, każdy z innego powodu, sprawdzone ponownie 2026-09-17:

@@ -76,6 +76,11 @@ CREATE TABLE karty (
     grupa TEXT, podgrupa TEXT, rodzaj TEXT,
     ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT, miejscowosc_norm TEXT,
     wojewodztwo TEXT, powiat TEXT, gmina TEXT, teryt_siedziby TEXT,
+    -- Kod TERYT obszaru, którym jednostka zarządza, wobec kodu jej adresu.
+    -- Zasilanie zapisuje go od początku (`POLA_KARTY`), a trasa właściwości
+    -- na nim stoi — brak w schemacie znaczył, że baza złożona wyłącznie tym
+    -- schematem wywracała `/wlasciwe` na „no such column".
+    teryt_jednostki TEXT,
     telefon TEXT, faks TEXT, email TEXT, www TEXT, epuap TEXT,
     edoreczenia TEXT, nip TEXT, regon TEXT, rachunki TEXT, uwagi TEXT,
     jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,

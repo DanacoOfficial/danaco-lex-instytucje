@@ -251,6 +251,18 @@ def zastosuj(baza):
 
 def sprawdz(baza):
     uwagi = []
+    # Telefony, których nie da się sprowadzić do postaci kanonicznej. To nie są
+    # usterki zapisu, tylko usterki źródła: numer urwany („(41) 368-24-4”),
+    # kierunkowy, którego nie ma („(39) 324-70-25”), numer siedmiocyfrowy sprzed
+    # reformy albo sama infolinia. Zgadywanie brakujących cyfr byłoby wpisaniem
+    # do bazy numeru, pod którym nikt nie odbiera, więc pole zostaje w brzmieniu
+    # źródła — ale ma być policzone, a nie przemilczane.
+    poza_postacia = baza.execute(
+        "SELECT COUNT(*) FROM karty WHERE telefon <> '' AND telefon NOT LIKE '+%'"
+    ).fetchone()[0]
+    if poza_postacia:
+        uwagi.append("telefony poza postacią kanoniczną (usterka źródła): %d"
+                     % poza_postacia)
     bez_malpy = baza.execute(
         "SELECT COUNT(*) FROM karty WHERE email <> '' AND email NOT LIKE '%@%'"
     ).fetchone()[0]

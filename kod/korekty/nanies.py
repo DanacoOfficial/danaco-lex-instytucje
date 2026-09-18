@@ -56,6 +56,7 @@ KOLEJNOSC = (
     # domknięte — inaczej sprzątałyby po sobie nawzajem.
     ("ujednolicenie_wartosci", "wartości słownikowe w jednym zapisie, sieroty katalogu"),
     ("jednostki_lokalne", "oddziały wiązane z kartą instytucji macierzystej"),
+    ("wlasciwosc_wlasnego_obszaru", "obszar własny jednostek gminnych i powiatowych"),
     ("porzadek_schematu", "indeksy pod trasy i kolumna świeżości karty"),
 )
 

@@ -151,7 +151,11 @@ def baza_wlasciwa(tmp_path):
     # produkcji kolumna jest. Dokładamy ją tu wprost, żeby próba stała na tym
     # samym kształcie tablicy co baza wydawana użytkownikowi.
     if "teryt_jednostki" not in {w[1] for w in polaczenie.execute("PRAGMA table_info(karty)")}:
-        polaczenie.execute("ALTER TABLE karty ADD COLUMN teryt_jednostki TEXT")
+        # Kolumna stoi dziś w schemacie scalenia; wcześniej dokładały ją
+        # warstwy późniejsze, więc oprawa dokładała ją sama.
+        if "teryt_jednostki" not in {w[1] for w in polaczenie.execute(
+                "PRAGMA table_info(karty)")}:
+            polaczenie.execute("ALTER TABLE karty ADD COLUMN teryt_jednostki TEXT")
     for ident, nazwa, rodzaj, teryt_jednostki, teryt_siedziby, kod, miejscowosc in KARTY_WLASCIWE:
         polaczenie.execute(
             "INSERT INTO karty(id, nazwa, nazwa_norm, rodzaj, grupa, podgrupa, miejscowosc,"

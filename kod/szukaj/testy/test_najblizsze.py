@@ -43,7 +43,11 @@ def baza_polozona(tmp_path):
     sciezka = tmp_path / "polozona.db"
     polaczenie = sqlite3.connect(sciezka)
     polaczenie.executescript(scal_bazy.SCHEMAT)
-    polaczenie.execute("ALTER TABLE karty ADD COLUMN teryt_jednostki TEXT")
+    # Kolumna stoi dziś w schemacie scalenia; wcześniej dokładały ją warstwy
+    # późniejsze, więc oprawa dokładała ją sama.
+    if "teryt_jednostki" not in {w[1] for w in polaczenie.execute(
+            "PRAGMA table_info(karty)")}:
+        polaczenie.execute("ALTER TABLE karty ADD COLUMN teryt_jednostki TEXT")
     for ident, nazwa, rodzaj, miejscowosc, szerokosc, dlugosc, dokladnosc in KARTY_POLOZONE:
         polaczenie.execute(
             "INSERT INTO karty(id, nazwa, nazwa_norm, rodzaj, grupa, podgrupa, miejscowosc,"
