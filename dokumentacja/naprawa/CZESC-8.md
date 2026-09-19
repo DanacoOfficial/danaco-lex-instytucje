@@ -14,10 +14,13 @@ Gałąź `naprawa/8-jakosc`, od rewizji `a4ba596`. Katalog pracy
 `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` (z kopią bazy),
 `ruff check`, `mypy`, `typos`, `shellcheck`, `gitleaks`.
 
-**Wynik zbiorczy testów:** `pytest -q` w katalogu pracy — **284 passed w 131 s**
-(z kopią bazy zdjętą wg K1). Moje moduły: **63 testy** (korekty + rejestr).
-`ruff check` na plikach części 8 — czysto. `mypy` na plikach części 8 — czysto
-(35 plików). `typos` na całym `kod/produkcja/dokumentacja` — czysto.
+**Wynik zbiorczy testów (po rundzie 2):** `pytest kod/korekty kod/rodzaje -q`
+w katalogu pracy — **132 passed** (z kopią bazy wg K1; runda 1 miała 63 testy
+moich modułów — doszły testy 15 modułów korekt). Pełny `pytest -q` — patrz
+„Poprawki — runda 2". `ruff check` na plikach części 8 — czysto,
+`grep -c non-enabled` → 0. `mypy` bez argumentów działa; pliki części 8 czyste
+(35 plików). `typos`, `shellcheck`, `gitleaks` — czysto. **Sekcja „Poprawki —
+runda 2" na końcu zbiera dowód dla każdego zarzutu weryfikatora.**
 
 ## Pozycje
 
@@ -56,9 +59,10 @@ Procedura opisana i **przećwiczona w całości na klonie** w
 `.dane-robocze/czesc-8/proba/` (nie na głównym repozytorium):
 `kod/dokumentacja/PODZIAL-KOD-DANE.md`. Rewizja `7c536db`.
 
-**Dowód z próby (rewizja bazowa `a4ba596`):**
-- repo danych: klon + `git lfs fetch --all` → **471 obiektów LFS**, zbiór sum
-  identyczny ze źródłem (różnica pusta), `git lfs fsck` OK;
+**Dowód z próby (rewizja bazowa `a4ba596`) — liczby poprawione w rundzie 2:**
+- repo danych: klon + `git lfs fetch --all` → **467 obiektów LFS** (nie 471 —
+  patrz „Poprawki — runda 2", zdarzenie `a0a6c98`), zbiór sum identyczny ze
+  źródłem (różnica pusta), `git lfs fsck` OK;
 - 5 plików `robocza/zrodla/2026-09-16-lex-drzewo/*.json` w gicie jako zwykłe
   wbrew regule LFS — po `git add --renormalize` + `git lfs migrate import` są
   wskaźnikami LFS, ich OID = suma SHA-256 treści sprzed migracji (bez utraty);
@@ -136,13 +140,14 @@ i `identyfikatory.py` czytają z rejestru. **Dowód:** test
 duplikatów (`taksonomia.PRZYPISANIE is rejestr.GRUPA`). Rewizja `9a92272`,
 `386cd9f`.
 
-### 66 — układ pakietowy zamiast sys.path.insert; dwa word_drogi_kultura — CZĘŚCIOWO (przepis)
-Pełny układ pakietowy dotyka 57 wystąpień `sys.path.insert` we wszystkich
-częściach i mechanizmu ładowania korekt w `nanies.py` (część 4) — nie da się go
-wprowadzić jednostronnie bez złamania importów innych części. W plikach części 8
-wpięcie rejestru rodzajów zrobiono zgodnie z istniejącym idiomem (bez dokładania
-martwych `noqa`). Ujednolicenie dwóch `word_drogi_kultura.py`
-(`kod/pobieranie/` i `kod/zasilanie/`) dotyka plików części 3. Przepis niżej.
+### 66 — układ pakietowy zamiast sys.path.insert; dwa word_drogi_kultura — CZĘŚCIOWO (przepis) — poprawione w rundzie 2
+Pełny układ pakietowy dotyka **83** wystąpień `sys.path.insert` w rewizji bazowej
+`a4ba596` (`git grep -c sys.path.insert a4ba596 -- kod produkcja` → 83; **nie 57**)
+oraz mechanizmu ładowania korekt w `nanies.py` (część 4) — nie da się go wprowadzić
+jednostronnie bez złamania importów innych części. W rundzie 2 testy części 8
+przeszły na `[tool.pytest.ini_options] pythonpath` zamiast wstawek — patrz
+„Poprawki — runda 2". Ujednolicenie dwóch `word_drogi_kultura.py` **wycofane**:
+oba są martwym kodem listy C do usunięcia (pamięć projektu). Przepis niżej.
 
 ### testy modułów korekt — WYKONANE (rozszerzenie)
 Dodane testy dla dotąd nietkniętych modułów: `test_pochodzenie.py`,
@@ -395,3 +400,216 @@ sprawdzone własnymi poleceniami w `.galezie/czesc-8`.
 11. **Pkt 81 — drobne:** liczby w `kod/korekty/README.md` nie są sprawdzane
     przez żadną bramkę (`test_bazy.py:543` bierze tylko `README.md`
     i `WYSZUKIWARKA.md`) — dopisać do „Zmian wymaganych u innych” (część 1).
+
+## Poprawki — runda 2
+
+Weryfikator zwrócił pracę do poprawy. Poniżej każdy zarzut z dowodem. Kontrola
+po poprawkach: `ruff check kod produkcja` — pliki części 8 czyste,
+`… --output-format concise | grep -c non-enabled` → **0**; `mypy` bez argumentów
+działa; `kod/korekty kod/rodzaje` — 132 testy zielone; `shellcheck` czysto.
+
+### 68 — pokrycie widzi wszystkie 81 modułów (było 57)
+`pyproject.toml [tool.coverage.report] include_namespace_packages = true`. Bez
+tego coverage szukał niewykonanych plików tylko w podkatalogach z `__init__.py`.
+**Dowód:** pełny bieg `COVERAGE_FILE=<tmp> pytest -q --cov --cov-report=` +
+`coverage report` — raport wymienia **81 modułów** (przed poprawką 57).
+Rewizja `pyproject.toml` z rundy 2.
+
+### 71 — BLE001 i PLC0415 włączone; pliki części 8 czyste; bez „--fix na wszystkim"
+`select` dołożył `BLE001` i `PLC0415`. Naprawione 9 trafień części 8:
+- BLE001 (`except Exception` → `except sqlite3.OperationalError`, bo chodzi o brak
+  tablicy): `sciezki_odwolawcze.py:928`, `slownik_asystenta.py:50`,
+  `wlasciwosc_kolegiow.py:39` (dodany `import sqlite3`);
+- PLC0415 (import na szczyt modułu): `higiena_pol.py:163`
+  (`from pola_tekstowe import kanoniczny_telefon`), `teryt_i_dublety.py:38/372/484`
+  (`glob`, `sqlite3` na górę), `test_rejestr.py:35/36` (importy `identyfikatory`,
+  `taksonomia` na górę — dzięki `pythonpath`).
+
+`E501` (długość wiersza) świadomie **nie włączone** — patrz „Kroki wymagające
+decyzji Operatora" (201 trafień w całości, 28 w części 8). **Dowód:**
+`ruff check kod produkcja --output-format concise | grep -c non-enabled` → **0**;
+`ruff check kod/korekty kod/rodzaje kod/warty kod/dokumentacja` → „All checks
+passed!". Przepis dla scalającego niżej **nie** zawiera `--fix` na wszystkim.
+
+### 70 — mypy wpięty (`files`), README z poleceniami, pełny wykaz 27 plików
+`[tool.mypy] files = ["kod", "produkcja/usluga"]` — `mypy` bez argumentów działa
+(przed: „Missing target"). **Dowód:** `mypy` → „Found 117 errors in 27 files
+(checked 86 source files)"; `mypy kod/korekty kod/rodzaje kod/dokumentacja` →
+„no issues found in 35 source files". Polecenia kontroli opisane w README
+(„Kontrola"). Pełny wykaz 27 plików — w „Zmiany u innych".
+
+### 66 — pythonpath zamiast nowych wstawek w testach; pełny przepis
+Testy rejestru rodzajów przeszły na `[tool.pytest.ini_options] pythonpath =
+["kod/rodzaje", "kod/korekty", "kod/szukaj"]`; zdjęto 3 wstawki `sys.path.insert`
+z `kod/rodzaje/testy/{conftest.py,test_rejestr.py}`. **Liczby poprawione:** baza
+`a4ba596` ma **83** `sys.path.insert` (nie 57), HEAD po rundzie 1 miał 88; po
+rundzie 2 (zdjęte 3 w testach) — 85. Dwa runtime'owe wpięcia w
+`identyfikatory.py`/`taksonomia.py` idą idiomem istniejącym w repozytorium
+(`pola_tekstowe.py`, `esad_i_wydzialy.py` też wstawiają `szukaj`) i znikają
+dopiero z docelowym układem pakietowym. Przepis 83→pakiet — w „Zmiany u innych".
+
+### 75/78 — procedura poprawiona i próba powtórzona dokładnie wg dokumentu
+`kod/dokumentacja/PODZIAL-KOD-DANE.md` przepisany; próba `proba2` wykonana tą
+procedurą (nie ręcznie). Poprawki wobec rundy 1:
+- **zwykły klon z drzewem roboczym** (nie `--mirror`) — `git add --renormalize`
+  i `commit` działają; przy kilku gałęziach pobranie ich jako lokalnych;
+- **krok układu drzewa** (pkt 89): `kod/dokumentacja/uklad_drzewa.py` przenosi
+  196 plików do `pobrania/<grupa>/<rodzaj>/<źródło>/<data>/`, indeks do
+  `_calosc/`; przed przeniesieniem reguła LFS na docelowe ścieżki (bez niej
+  `git mv` zapisuje treść surowo — próba to wykazała i poprawka temu zapobiega);
+- **repozytorium danych wyłącznie z danymi:** `git ls-files | grep -vE
+  '^(pobrania|zrodlo-prawdy|teryt|kpp)/'` → **0**;
+- **0 surowych blobów JSON/XML** we wszystkich gałęziach (jedyny blob spoza LFS
+  to pusty `317_41.jsonl`, 0 B — LFS pustego pliku nie owija);
+- **sumy po treści:** dla każdego z 467 obiektów `sha256sum` treści == nazwa
+  (OID), zbiór == `git lfs ls-files --all --long` (467 = 467);
+- **XML do LFS** (pkt 78): `SIMC` `6e4e9aee…`, `TERC` `84d4419a…`, OID = suma
+  treści;
+- **origin i blokada:** z repozytorium danych zdjęty `origin`, hook `pre-push`
+  odmawia wypchnięcia; przepis na `zsynchronizuj_zdalne.sh` (zdjęcie
+  `git lfs push --all origin`) — w „Zmiany u innych";
+- **git-filter-repo bez `sudo chmod`:** wołany przez `python3` (bez bitu +x),
+  polecenia instalacji z konta root, SHA-256 pliku
+  `67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94`, gotowy wpis
+  do `/context/rejestr` — w dokumencie procedury;
+- **układ `KORZEN/dane` + `KORZEN/.git`** z `.galezie/*` opisany (krok 5).
+
+Repozytorium kodu po podziale: 0 blobów danych, 0 wskaźników LFS, `gitleaks`
+„no leaks found", drzewa `kod/`/`produkcja/usluga`/`dokumentacja` identyczne z
+`a4ba596`, `.git` 380 MB → 1,2 MB. Pełny dowód: `PODZIAL-KOD-DANE.md`, „Dowód
+z próby".
+
+### .gitignore — dane/, robocze/, wydania/
+Dopisane. **Dowód:** `git check-ignore dane/x robocze/x wydania/x` → zwraca
+wszystkie trzy.
+
+### Liczby i zdarzenie a0a6c98 (raport)
+- **467, nie 471.** Historia `a4ba596` wskazuje **467** obiektów LFS. Cztery
+  pozostałe (`4f53cda1…`, `fc9ff4a2…`, `fe7694fe…`, `ba9bb2d8…`) zapisała do
+  `.git/lfs/objects` **19.09 o 03:12:56 rewizja tej gałęzi `a0a6c98`** —
+  przypadkowa konwersja 5 plików `robocza/zrodla/2026-09-16-lex-drzewo/*.json`
+  do LFS (dwa pliki mają tę samą treść, stąd 4 unikatowe OID-y), **cofnięta
+  w `d6b1b98`**. Te cztery OID-y to dokładnie te, które w kroku 2 procedury
+  powstają celowo przy migracji 5 plików. **Zalecenie dla scalającego:** gałąź
+  `naprawa/8-jakosc` scalić **ze zgnieceniem** (`--squash`), bo jej historia
+  dotyka `robocza/` (zapis i cofnięcie), a do `main` ma trafić wyłącznie treść
+  końcowa bez tych śladów.
+- **83/88 `sys.path.insert`,** nie 57 (patrz pkt 66 wyżej).
+
+### 79 — README wg WYMAGANIA-STALE
+Przepisane albo oznaczone jako stan dotychczasowy z odesłaniem do pozycji: w. 52
+(podgląd — 5.5, 6, pkt 49/58), w. 62–65 (warstwa zastana 8772 — 2.2, pkt 90),
+w. 98–99 (budowa ze źródła prawdy zamiast drzewa wi.lex.pl — 1.3, 2.1, pkt 103),
+w. 129–134 (zakres biegu z NIP/REGON, pola wielokrotne wg 3.5 — 3.3, 3.5),
+w. 136/150–160 (werdykt pomarańczowy, ręczne wydanie — 3.6, 4.2, pkt 83–84),
+w. 144 (`robocze/` zamiast `wytwor/raporty`). Do „Zmiany u innych" dopisany
+`produkcja/kopia-bezpieczenstwa/README.md:16` (nieistniejące `--cofnij`).
+
+### Testy modułów korekt — 15 modułów uzupełnionych
+Dodane pliki testów (funkcje czyste + `zastosuj` na bazie syntetycznej + `sprawdz`
++ bieg powtórzony) dla: `adres_z_nazwy`, `dublety_adresowe`, `esad_i_wydzialy`,
+`hierarchia_i_teryt`, `katalog_i_wlodarze`, `kierownictwo_sadow`, `odwolawczosc`,
+`placowki_nierezydujace`, `pola_tekstowe`, `porzadek_osob`, `slownik_asystenta`,
+`teryt_i_dublety`, `wielokrotny_katalog`, `wlasciwosc_kolegiow`,
+`wlasciwosc_nadrzednych`. **Dowód:** `pytest kod/korekty kod/rodzaje -q` → **132
+passed**; pełny `pytest -q -rs` (z kopią bazy wg K1) → **353 passed** bez
+pominięć (runda 1: 284).
+
+### 23/66 — martwy kod listy C w NARZEDZIA-RECZNE
+`NARZEDZIA-RECZNE.md` ma sekcję „Do usunięcia po scaleniu — martwy kod (lista C)"
+z modułami z pamięci projektu (`kod/zasilanie/*` poza `wspolne.py`,
+`kod/pobieranie/{pobierz_drzewo,karta_drzewa,scal_czesci,nauka,pobierz_wlodarzy,
+word_drogi_kultura}`, `kod/kontrola/{porownaj_z_katalogiem,sprawdz_katalog,
+sprawdz_scalenie}`, `kod/podglad/zbuduj_podglad.py`,
+`kod/aktualizacja/podglad_przedsionka.sh`) oznaczonymi **nie wpinać — do
+usunięcia**. Zdjęte zdanie „żaden moduł nie znika"; `word_drogi_kultura` **nie**
+ujednolicane (oba na liście C).
+
+### 82 — sprzatanie.sh z jawnym celem
+Skrypt przyjmuje `--repo <dane/>`, nie wylicza celu z położenia, odmawia (kod ≠ 0)
+bez celu i dla repozytorium z `kod/`. **Dowód:** uruchomienie bez celu → kod **2**;
+`--repo .` (repo z `kod/`) → kod **4**; `shellcheck` czysto.
+
+### 81 — bramka liczb (do „Zmiany u innych")
+`test_bazy.py:543` bierze do sprawdzenia tylko `README.md` i `WYSZUKIWARKA.md`
+(potwierdzone) — `kod/korekty/README.md` nie jest sprawdzany żadną bramką.
+Dopisanie go do bramki należy do części 1 — patrz „Zmiany u innych".
+
+## Zmiany u innych — uzupełnienie po rundzie 2
+
+### mypy — 117 niezgodności w 27 plikach (`mypy | cut -d: -f1 | sort | uniq -c`)
+Wzór naprawy jak w części 8 (adnotacje pustych kontenerów, typ krotkowy stałych,
+jawna obsługa `None`). **Nie naprawiać plików listy C — do usunięcia (C).**
+
+| plik | liczba | właściciel (K3) |
+|---|---:|---|
+| `produkcja/usluga/api_instytucje.py` | 29 | część 7 |
+| `kod/scalanie/scal_bazy.py` | 16 | część 4 |
+| `kod/szukaj/silnik.py` | 10 | część 6 |
+| `kod/pobieranie/pobierz_prezesow.py` | 7 | część 3 (narzędzie ręczne) |
+| `kod/podstawy/przypisz_podstawy.py` | 6 | część 4 (ELI) |
+| `kod/pobieranie/word_drogi_kultura.py` | 5 | **C — do usunięcia** |
+| `produkcja/usluga/instytucje_db.py` | 4 | część 7 |
+| `kod/zasilanie/przetwarzanie/przetworz.py` | 4 | **C** |
+| `kod/szukaj/zbuduj_indeks.py` | 4 | część 6 |
+| `kod/szukaj/wlasciwosc.py` | 4 | część 6 |
+| `kod/kontrola/sprawdz_katalog.py` | 4 | **C** |
+| `kod/aktualizacja/odswiez_pola.py` | 4 | część 3 |
+| `kod/zasilanie/edoreczenia_dopasowanie.py` | 3 | **C** |
+| `kod/zasilanie/wczytaj_zbiory.py` | 2 | **C** |
+| `kod/pobieranie/pobierz_drzewo.py` | 2 | **C** |
+| `kod/kontrola/porownaj_z_katalogiem.py` | 2 | **C** |
+| `produkcja/usluga/api_szukaj.py` | 1 | część 6 |
+| `kod/zasilanie/wspolne.py` | 1 | część 3 (zostaje) |
+| `kod/zasilanie/word_drogi_kultura.py` | 1 | **C** |
+| `kod/zasilanie/przetwarzanie/wyluskaj.py` | 1 | **C** |
+| `kod/zasilanie/przetwarzanie/ujednolic.py` | 1 | **C** |
+| `kod/szukaj/kontrola_trafnosci.py` | 1 | część 6 |
+| `kod/podglad/zbuduj_podglad.py` | 1 | **C** |
+| `kod/pobieranie/scal_czesci.py` | 1 | **C** |
+| `kod/pobieranie/nauka.py` | 1 | **C** |
+| `kod/pobieranie/karta_drzewa.py` | 1 | **C** |
+| `kod/geokodowanie/geokoduj.py` | 1 | część 3 (narzędzie ręczne) |
+
+Do naprawy (spoza C): **88** niezgodności w 13 plikach. Reszta (**29**) w plikach
+listy C — znika z kodem.
+
+### ruff — trafienia poza częścią 8 (`ruff check kod produkcja`)
+Bez „`--fix` na wszystkim" — `--fix` skasowałby dyrektywy `noqa` wskazujące
+reguły teraz włączone (BLE001, PLC0415). Naprawa ręczna przez właściciela, wzór
+jak w części 8. Pliki listy C **pomijać**. Rozkład reguł: PLC0415 29, RUF100 25,
+E402 23, PLW2901 12, SIM115 7, BLE001 3, S110 2, N802 2. Skupienia poza C m.in.:
+`kod/scalanie/scal_bazy.py` (część 4), `kod/aktualizacja/odswiez_pola.py`
+(część 3), `produkcja/usluga/{api_instytucje,most_instytucje,api_szukaj}.py`
+(część 7/6), `kod/szukaj/*` i ich testy (część 6), `kod/podstawy/przypisz_podstawy.py`
+(część 4), `kod/geokodowanie/geokoduj.py` (część 3). Pliki listy C z trafieniami
+(`kod/zasilanie/*`, `kod/pobieranie/{word_drogi_kultura,nauka,pobierz_drzewo,
+karta_drzewa}`, `kod/kontrola/*`, `kod/podglad/zbuduj_podglad.py`) — **nie
+naprawiać, do usunięcia**.
+
+### `zsynchronizuj_zdalne.sh` (część 2/3)
+`kod/aktualizacja/zsynchronizuj_zdalne.sh:33–34` wykonuje `git lfs push --all
+origin` i `git push -u origin main`. Po podziale wypchnęłoby dane. Przepisać na
+samo repozytorium kodu: **usunąć** `git lfs push --all origin`, zostawić `git push
+origin main`. Właściciel wg K3 albo agent scalający.
+
+### bramka liczb — `kod/korekty/README.md` (część 1)
+`kod/aktualizacja/test_bazy.py:543` (po przemianowaniu `bramka_bazy.py`) sprawdza
+tylko `README.md` i `WYSZUKIWARKA.md`. Dopisać `kod/korekty/README.md`, żeby
+liczby modułu korekt też były pod wartą (pkt 81).
+
+### `produkcja/kopia-bezpieczenstwa/README.md:16` (część 2)
+Opisuje nieistniejące polecenie `kod/aktualizacja/wejscie_na_produkcje.py
+--cofnij` (`grep -c cofnij …` → 0). Przepisać wg układu wzorem Vercela: cofnięcie
+przestawia wskaźnik `produkcja` (pkt 30, 104) — należy do części 2 wraz z
+`UKLAD.md`.
+
+### przepis 83→pakiet (pkt 66)
+Docelowo pakiet zamiast 83 (bazowo) / 88 (HEAD rundy 1) `sys.path.insert`.
+Miejsca wg właściciela: `kod/szukaj/*` i testy (część 6), `kod/korekty/*`
+(część 4/8 — `nanies.py` część 4), `kod/scalanie/*` (część 4), `kod/pobieranie/*`
+i `kod/zasilanie/*` (część 3; te z listy C znikają), `kod/aktualizacja/*`
+(części 1/2/3), `produkcja/usluga/*` (część 6/7). Docelowo: katalogi z `__init__.py`
+tworzące pakiet `kod`, import w `nanies.py` przez `importlib.import_module`
+z pełną ścieżką pakietu, kolejność `KOLEJNOSC` bez zmian. Zniesienie wstawek to
+zmiana ponad częściami — do rozstrzygnięcia przy scalaniu.
