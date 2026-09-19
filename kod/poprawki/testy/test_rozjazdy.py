@@ -35,12 +35,19 @@ def test_osoba_kierujaca_sn_zweryfikowana():
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_email_do_wykazu_z_opisem_czego_szukano():
+def test_email_ustalony_ze_strony_kontaktowej():
+    # adres ustalony ze strony kontaktowej → zmiana z URL i cytatem;
+    # rozjazd bez ustalonego adresu → wykaz ze wskazaniem strony kontaktowej
     z, w = generuj(BAZA, WYJSCIE)
-    assert not any(x["pole"] == "email" for x in z.wiersze)
-    mail = [x for x in w.wiersze if x["pole"] == "email"]
-    assert mail
-    assert all("sprawdzono" in x["czego_szukano"].lower() for x in mail)
+    mail_z = [x for x in z.wiersze if x["pole"] == "email"]
+    assert mail_z, "brak zmian e-mail ustalonych ze stron kontaktowych"
+    for x in mail_z:
+        assert "@" in x["po"]
+        assert x["zrodlo_domena"].startswith("http")
+        assert "strona kontaktowa" in x["dowod"].lower()
+    mail_w = [x for x in w.wiersze if x["pole"] == "email"]
+    assert mail_w
+    assert all("strona kontaktowa" in x["czego_szukano"].lower() for x in mail_w)
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")

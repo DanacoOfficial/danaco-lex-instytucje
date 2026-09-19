@@ -11,14 +11,18 @@ Zakres (za planem): telefony, e-maile, osoby kierujące, właściwość, rachunk
   NIP/REGON. Gdy KPP niesie pojedynczy numer inny niż karta — wpisujemy go
   (postać kanoniczna). Numer wielokrotny → wykaz (nie zmniejszamy liczby wartości,
   pkt 87).
-* **E-mail.** KPP nie zawiera pola e-mail (sprawdzono). Każda różnica → wykaz ze
-  wskazaniem strony instytucji (z KPP/warstwy zastanej) do odczytu adresu.
+* **E-mail.** Adres ustalany ze strony kontaktowej instytucji — plik
+  `wejscie/pkt16-email.jsonl` (kid, adres, URL, cytat). Rozjazd z ustalonym adresem
+  → zmiana warstwy, która się różni (karta i/lub zastana), z URL i cytatem. Rozjazd
+  bez ustalonego adresu → wykaz ze wskazaniem strony kontaktowej do odczytu.
 * **Osoby kierujące.** Zweryfikowane poprawki (np. Pierwszy Prezes SN) z pliku
-  `wejscie/pkt16-osoby.jsonl`. Pozostałe różnice nazwisk tej samej funkcji między
-  `osoby` a `osoby_funkcyjne`, a także rekordy zniekształcone przy ładowaniu →
-  wykaz (sprawdzić na stronie instytucji).
-* **Właściwość i rachunki.** Różnice między warstwami → wykaz (kod TERYT obszaru
-  właściwości prostuje pkt 12).
+  `wejscie/pkt16-osoby.jsonl`. Pozostałe różnice nazwisk tej samej funkcji → wykaz
+  z opisem, co sprawdzono (obie warstwy, ta sama funkcja, różne nazwisko;
+  nierozstrzygnięte źródłem — do ustalenia na stronie/BIP).
+* **Właściwość.** Zbiór kodów TERYT warstwy bieżącej (`wlasciwosc`) porównywany ze
+  zbiorem warstwy zastanej (`wlasciwosc_miejscowa`/`urzedy_wlasciwosc_miejscowa`);
+  różnica → wykaz z wypisem kodów po obu stronach (rozstrzygnąć rozporządzeniem).
+* **Rachunki.** Różnice między warstwami → wykaz (nie usuwać wartości).
 
 Uruchomienie:
     python3 kod/poprawki/gen_rozjazdy.py <baza> <katalog_wyjscia>
@@ -59,6 +63,25 @@ def _kpp_dla(nip_idx, regon_idx, nip, regon):
     return None
 
 
+def _email_ustalone(katalog):
+    """Mapa kid → {po, url, cytat} — adresy ustalone ze stron kontaktowych.
+
+    Plik `wejscie/pkt16-email.jsonl` powstaje z odczytu stron kontaktowych
+    instytucji (URL i cytat w rekordzie); treść poza kodem (K2.4). Adresów
+    nieustalonych plik nie zawiera — rozjazd bez wpisu trafia do wykazu.
+    """
+    sciezka = os.path.join(katalog, "wejscie", "pkt16-email.jsonl")
+    mapa = {}
+    if not os.path.exists(sciezka):
+        return mapa
+    with open(sciezka, encoding="utf-8") as f:
+        for linia in f:
+            if linia.strip():
+                r = json.loads(linia)
+                mapa[str(r["kid"])] = r
+    return mapa
+
+
 def _osoby_zweryfikowane(katalog, c, z):
     """Nanosi zweryfikowane poprawki osób z pliku wejściowego. Zwraca zbiór kluczy."""
     sciezka = os.path.join(katalog, "wejscie", "pkt16-osoby.jsonl")
@@ -88,12 +111,13 @@ def generuj(baza, katalog):
     z = Zestaw(16)
     w = Wykaz(16)
     osoby_objete = _osoby_zweryfikowane(katalog, c, z)
+    email_ust = _email_ustalone(katalog)
 
     for warstwa in ("urzedy", "jednostki"):
         www_kol = "www"
         for r in c.execute(
                 f"select k.id kid,k.telefon kt,k.email ke,k.nip,k.regon,"
-                f"z.telefon zt,z.email ze,z.{www_kol} zwww from karty k "
+                f"z.id zid,z.telefon zt,z.email ze,z.{www_kol} zwww from karty k "
                 f"join {warstwa} z on k.tabela_zastana='{warstwa}' "
                 f"and k.id_zastany=z.id"):
             # --- telefon: różnica wartości (nie samego formatu) ---
@@ -119,16 +143,31 @@ def generuj(baza, katalog):
                                 "brak pojedynczego numeru w KPP — ustalić aktualny ze "
                                 "strony instytucji, nie zmniejszając liczby wartości"
                                 + trop)
-            # --- e-mail: KPP nie ma adresu; różnica na stronę instytucji ---
+            # --- e-mail: adres aktualny ze strony kontaktowej instytucji ---
             if r["ke"] and r["ze"] and r["ke"].strip().lower() != r["ze"].strip().lower():
-                kpp = _kpp_dla(nip_idx, regon_idx, r["nip"], r["regon"])
-                www = (kpp[1] if kpp else "") or (r["zwww"] or "")
-                w.dodaj("karty", r["kid"], "email",
-                        f"karta '{r['ke']}' vs zastana '{r['ze']}'",
-                        "sprawdzono: Katalog Podmiotów Publicznych (dane.gov.pl) nie "
-                        "zawiera pola e-mail; adres do odczytu ze strony instytucji"
-                        + (f" ({www})" if www else "") ,
-                        uwagi="pkt 16: rozjazd e-maila")
+                ust = email_ust.get(str(r["kid"]))
+                if ust is not None:
+                    po = ust["po"]
+                    dowod = (f"karta {r['kid']}: adres ze strony kontaktowej "
+                             f"instytucji ({ust['url']}): {ust['cytat']}")
+                    # poprawiamy tę warstwę, która różni się od ustalonego adresu
+                    if (r["ke"] or "").strip().lower() != po.strip().lower():
+                        z.dodaj("karty", r["kid"], "email", r["ke"], po,
+                                ust["url"], dowod, uwagi="pkt 16: e-mail ze strony")
+                    if (r["ze"] or "").strip().lower() != po.strip().lower():
+                        z.dodaj(warstwa, r["zid"], "email", r["ze"], po,
+                                ust["url"], dowod,
+                                uwagi="pkt 16: e-mail ze strony (warstwa zastana)")
+                else:
+                    kpp = _kpp_dla(nip_idx, regon_idx, r["nip"], r["regon"])
+                    www = (kpp[1] if kpp else "") or (r["zwww"] or "")
+                    w.dodaj("karty", r["kid"], "email",
+                            f"karta '{r['ke']}' vs zastana '{r['ze']}'",
+                            "adres nieustalony automatycznie w tej rundzie; strona "
+                            "kontaktowa do odczytu: "
+                            + (www or "brak URL w KPP i warstwie zastanej")
+                            + " — odczytać adres i uzupełnić wejscie/pkt16-email.jsonl",
+                            uwagi="pkt 16: rozjazd e-maila (do odczytu ze strony)")
 
     # --- osoby kierujące: różnice nazwisk tej samej funkcji między warstwami ---
     for r in c.execute(
@@ -147,10 +186,47 @@ def generuj(baza, katalog):
             w.dodaj("osoby", r["oid"], "nazwisko",
                     f"karta '{okart}' vs zastana '{ozast}' (funkcja {r['of']}, "
                     f"instytucja {r['nazwa']})",
-                    "ustalić aktualną osobę kierującą ze strony instytucji "
-                    "(BIP/kierownictwo); rekord warstwy zastanej bywa zniekształcony "
-                    "przy ładowaniu",
-                    uwagi="pkt 16: rozjazd osoby kierującej")
+                    "sprawdzono: obie warstwy niosą tę samą funkcję "
+                    f"('{r['of']}'), lecz różne nazwisko osoby kierującej; "
+                    "zgodności nie rozstrzygnięto źródłem publicznym w tej rundzie "
+                    "(nie zgadujemy, która warstwa jest aktualna) — ustalić bieżącą "
+                    "osobę na stronie/BIP instytucji, część rekordów zastanych bywa "
+                    "zniekształcona przy ładowaniu",
+                    uwagi="pkt 16: rozjazd osoby kierującej (nierozstrzygnięty)")
+
+    # --- właściwość: porównanie zbiorów TERYT warstwy bieżącej i zastanej ---
+    # wlasciwosc (karta) vs wlasciwosc_miejscowa (jednostki) / urzedy_wlasciwosc_miejscowa (urzedy)
+    def _teryt_karty(kid):
+        return {x["teryt"] for x in c.execute(
+            "select teryt from wlasciwosc where instytucja_id=? and "
+            "coalesce(teryt,'')!='' and rodzaj_obszaru!='zakres spraw'", (kid,))}
+
+    zastane = {
+        "jednostki": ("wlasciwosc_miejscowa", "jednostka_id"),
+        "urzedy": ("urzedy_wlasciwosc_miejscowa", "urzad_id"),
+    }
+    for warstwa, (tab_z, kol_z) in zastane.items():
+        for r in c.execute(
+                f"select k.id kid,k.nazwa,z.id zid from karty k "
+                f"join {warstwa} z on k.tabela_zastana='{warstwa}' "
+                f"and k.id_zastany=z.id"):
+            ka = _teryt_karty(r["kid"])
+            za = {x["teryt"] for x in c.execute(
+                f"select teryt from {tab_z} where {kol_z}=? and "
+                f"coalesce(teryt,'')!='' and coalesce(aktywna,'1')='1'", (r["zid"],))}
+            if not ka or not za or ka == za:
+                continue
+            tylko_k = sorted(ka - za)
+            tylko_z = sorted(za - ka)
+            w.dodaj("wlasciwosc", r["kid"], "teryt",
+                    f"instytucja {r['nazwa']}: zbiór TERYT właściwości warstwy "
+                    f"bieżącej (wlasciwosc) i zastanej ({tab_z}) różny",
+                    "sprawdzono: porównano kody TERYT obu warstw; tylko w karcie "
+                    f"({len(tylko_k)}): {', '.join(tylko_k) or '—'}; tylko w "
+                    f"warstwie zastanej ({len(tylko_z)}): {', '.join(tylko_z) or '—'}"
+                    "; rozbieżność rozstrzygnąć obszarem właściwości z rozporządzenia "
+                    "(t.j. Dz.U. 2026 poz. 492), nie usuwając wartości",
+                    uwagi="pkt 16: rozjazd właściwości (zbiór TERYT)")
 
     # --- rachunki: różnice między warstwami ---
     for r in c.execute(
