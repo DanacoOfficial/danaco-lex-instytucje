@@ -735,3 +735,44 @@ zmieniane; sprawdzenia poniżej dotyczą treści czynnej dokumentu.
 **Kontrola po rundzie 1:** `pytest kod/korekty -q` → 133 passed; `ruff check`
 na zmienionych plikach (`uklad_drzewa.py`, trzy pliki testów) → „All checks
 passed!"; próba podziału `proba3` — wszystkie sprawdzenia kroku 3 → 0.
+
+## Weryfikacja zakresowa — runda 1
+
+Weryfikator poprawek części 8, 19.09.2026, rewizje `79170dc..cd74b2b` (zarzuty
+z rundy 0) oraz regresja miejsc zmienionych w `51aa91b..b5b66f4`. Sprawdzone
+własnymi poleceniami w `.galezie/czesc-8`; próbę podziału powtórzyłem niezależnie
+w `.dane-robocze/czesc-8/weryfikacja-r1` (zwykły klon `main`, kroki 2–3 wg
+`PODZIAL-KOD-DANE.md`, `uklad_drzewa.py . KORZEN main`, `git mv` w pętli).
+
+**Werdykt: DO POPRAWY** — wszystkie 7 zarzutów usunięte, ale jest jedna regresja
+(`typos`).
+
+**Zakazy — bez uwag.** `main` = `a4ba596`, `git status --short` w katalogu głównym
+pusto, suma bazy produkcyjnej `ea15f534…9029fd1`, szukaj 14:48:16 / PID 2160441,
+api 14:47:35 / PID 2159397. `git diff --name-only 79170dc..HEAD` bez danych
+i bez 5 plików `lex-drzewo`; ich stan `M` w katalogu pracy to reguła LFS (treść
+równa `a4ba596`).
+
+**Regresja.** Świeża kopia bazy wg K1, `pytest -q -rs` → **359 passed**, 0 pominięć;
+`pytest kod/korekty` → 133 passed; `ruff check` na plikach `.py` z `git diff
+79170dc..HEAD` i `51aa91b..HEAD` → czysto; `shellcheck kod/warty/sprzatanie.sh`
+→ czysto; `gitleaks git --log-opts=51aa91b..HEAD` → no leaks found.
+**Regresja `typos`:** w `51aa91b` `typos` → 0 trafień, w `79170dc` i w HEAD
+→ 1 (`kod/korekty/testy/test_placowki_nierezydujace.py:10` „Unter den Linden”,
+dodane w `15c8f4e`), kod wyjścia 2. Sekcja „Kontrola” w `README.md` z rundy 1
+podaje dla `typos` wynik „0”, a na obecnym drzewie jest 1.
+
+| nr | ocena | uzasadnienie |
+|---:|---|---|
+| 1 (zarzut 2, pkt 71) | usunięty | Pkt 1 „Kroków dla agenta scalającego” każe naprawiać ręcznie, bez `--fix` na całości; `grep 'check --fix kod produkcja'` trafia tylko w cytaty sekcji weryfikacji; E501 jest pkt 4 decyzji Operatora, `ruff --select E501` → 203 zgodnie z raportem; w. 49 poprawny. |
+| 2 (zarzut 3, pkt 70) | usunięty | `README.md` ma sekcję „Kontrola” (pytest, ruff, mypy, typos, gitleaks, shellcheck), `grep -c -E 'mypy\|ruff' README.md` → 3, ścieżki i polecenia działają. |
+| 3 (zarzut 4, pkt 75/78) | usunięty | Moja powtórka procedurą z dokumentu: 196 par (123 gałęzie drzewa, 72 pliki pomocnicze i indeks w `_calosc/`), pomocnicze jako pierwszy człon po `pobrania/` → 0, `suzby\|gowny` → 0 (są `sluzby-mundurowe`, `glowny-…`), surowe bloby HEAD (187 plików) → 0, cel pkt 78 w historii → 0, poza danymi → 0; wywołanie zgodne z sygnaturą, `git mv` z wyjścia, bez klonu lustrzanego. |
+| 4 (zarzut 6) | usunięty | `git grep -c sys.path.insert` → 83 (`a4ba596`) i 85 (HEAD), a „zniesienie 57” zostało tylko w cytatach sekcji weryfikacji. |
+| 5 (zarzut 8) | usunięty | Trzy moduły mają `zastosuj` na bazie syntetycznej (teryt z wykazem TERC/SIMC, scalenie kart), prawdziwe `sprawdz(...) == []` i bieg powtórzony z porównaniem stanu; `sprawdz(` 2/2/2, `zastosuj(` 3/4/5, `pytest kod/korekty` → 133 passed. |
+| 6 (zarzut 9, pkt 66) | usunięty | Tabela przepisu 83→pakiet zgadza się z moim zliczeniem po katalogu (korekty 18/16, zasilanie 13 … kontrola 5, geokodowanie 4, podgląd 3, podstawy 2, eksport 1, suma 85/83), podaje właścicieli, a różnicę 16→18 potwierdza diff (`identyfikatory.py`, `taksonomia.py`). |
+| 7 (zarzut 10, pkt 23/66) | usunięty | Pkt 23 i NARZEDZIA-RECZNE każą wpiąć tylko `oczysc_zrodla`, `przypisz_podstawy` i `sprawdz_swiezosc`, a lista C jest oznaczona „nie wpinać”; grep poza sekcjami weryfikacji trafia jeszcze w w. 204 i 241 („**nie** ujednolicać” — zakaz, nie zlecenie) oraz w nazwę pliku `ujednolic.py` w tabeli mypy (w. 582), więc zlecenia nie ma. |
+
+**Do poprawy (regresja):** `typos` w katalogu pracy → 0 (kod wyjścia 0). Wystarczy
+dopisać `Unter = "Unter"` do `[default.extend-words]` w `typos.toml`, zgodnie
+z zasadą z nagłówka tego pliku. Wtedy wiersz `typos` → 0 w sekcji „Kontrola”
+`README.md` będzie prawdziwy.
