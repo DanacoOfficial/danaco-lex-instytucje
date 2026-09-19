@@ -296,6 +296,46 @@ def test_zatwierdzenie_bez_zatwierdzajacego_konczy_kodem_2(srodowisko, tmp_path,
     assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w0.resolve()
 
 
+def test_odmowa_na_niezmigrowanym_ukladzie_bez_zapisu_zrodla(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Stary układ (`produkcja/` to katalog): odmowa PRZED zapisem do źródła prawdy —
+    `zastosuj_zestaw` nie wołane, brak `zrodlo_zastosowane` w manifeście (zarzut 2, pkt 104)."""
+    # Kandydat pomarańczowy w przedsionku z zestawem zmian w dzienniku.
+    bazak = mala_baza(tmp_path / "kand.db", user_version=20260927)
+    wc = wydania.zbuduj_wydanie(bazak, werdykt="pomaranczowy", bieg="20260927",
+                                data="2026-09-27",
+                                dodatki_manifestu={"stan_na": "2026-09-27"})
+    wydania.przestaw_wskaznik(srodowisko.PRZEDSIONEK, wc)
+    zestaw = wydania.ust.dziennik_wydania(wc) / "zestaw-zmian.jsonl"
+    zestaw.write_text(json.dumps({"id_zmiany": "zm-1", "tabela": "karty"}) + "\n",
+                      encoding="utf-8")
+    # Stary układ: produkcja/ to zwykły katalog stanu (biezaca/instytucje.db), nie wskaźnik.
+    biezaca = srodowisko.PRODUKCJA / "biezaca"
+    biezaca.mkdir(parents=True, exist_ok=True)
+    mala_baza(biezaca / "instytucje.db")
+    assert not srodowisko.uklad_zmigrowany()  # układ NIE zmigrowany — podmiana i tak odmówi
+    # Atrapa części 4 licząca wywołania zastosuj_zestaw.
+    licznik = {"zastosuj": 0}
+    mod = types.ModuleType("zrodlo")
+
+    def zastosuj_zestaw(sciezka, zatwierdzajacy, powod):
+        licznik["zastosuj"] += 1
+        return "rew-zp-1"
+
+    mod.zastosuj_zestaw = zastosuj_zestaw
+    mod.zbuduj_baze = lambda cel, rewizja=None: mala_baza(cel, user_version=0)
+    monkeypatch.setitem(sys.modules, "zrodlo", mod)
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
+                        lambda *a, **k: ("zielony", {"zarzuty": []}))
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "op",
+                         "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 2
+    assert licznik["zastosuj"] == 0  # źródła prawdy nie tknięto
+    assert "zrodlo_zastosowane" not in wydania.czytaj_manifest(wc)
+    # Produkcja nietknięta — nadal stary katalog, nie wskaźnik na wydanie.
+    assert not srodowisko.PRODUKCJA.is_symlink()
+
+
 def test_zgoda_skladu_z_manifestu_idzie_do_bramki(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     """Zgoda na zmianę składu zapisana w manifeście kandydata trafia do ponownej bramki
     przy zatwierdzeniu (zarzut 5c, pkt 84)."""

@@ -10,6 +10,8 @@ Odmawia, jeżeli:
 * kandydata nie ma albo nie czeka w przedsionku (werdykt inny niż pomarańczowy);
 * produkcja zmieniła się od chwili postawienia kandydata — wydanie cofnęłoby
   zmiany wprowadzone w międzyczasie (pkt 84);
+* układ nie jest zmigrowany na wydania (``produkcja/`` to zwykły katalog) —
+  odmowa zapada przed zapisem do źródła prawdy, bo podmiana i tak by odmówiła (pkt 104);
 * ponowny bieg bramki daje werdykt czerwony.
 
 Zapis do źródła prawdy i przebudowa bazy idą przez interfejs części 4
@@ -230,6 +232,20 @@ def main() -> int:
               f"(kandydat wobec {manifest.get('przy_produkcji')}, teraz {biezaca_nazwa}) — "
               "wydanie cofnęłoby zmiany z międzyczasu; zbuduj kandydata na nowo",
               file=sys.stderr)
+        return 2
+
+    # Układ musi być zmigrowany na wydania PRZED zapisem do źródła prawdy (zarzut 2).
+    # Na starym układzie (``produkcja/`` to zwykły katalog) podmiana i tak odmówi
+    # z ``RuntimeError`` przed zatrzymaniem usług — gdybyśmy najpierw zbudowali bazę
+    # ze źródła prawdy, ``zastosuj_zestaw`` zapisałby rewizję, której podmiana nigdy
+    # nie wprowadzi. Sprawdzamy tu, zanim dotkniemy źródła prawdy.
+    if not ust.uklad_zmigrowany():
+        print("zatwierdzenie odmówione przed zapisem do źródła prawdy — układ nie "
+              f"zmigrowany na wydania ({ust.PRODUKCJA} jest katalogiem, nie wskaźnikiem); "
+              "uruchom migrację (pkt 104)", file=sys.stderr)
+        dopisz_dziennik({"bieg": manifest.get("bieg"), "wydanie": kandydat.name,
+                         "czas": teraz(),
+                         "decyzja": "zatwierdzenie odmówione — układ nie zmigrowany"})
         return 2
 
     # Zgoda na zmianę składu z manifestu kandydata (zarzut 5c): ponowna bramka musi
