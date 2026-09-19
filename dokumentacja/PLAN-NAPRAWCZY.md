@@ -42,6 +42,7 @@ własnego weryfikatora; na końcu agent scalający. Kontrakty, własność plik�
 | **6** | Wyszukiwarka i kontrakt asystenta | 39, 40, 41, 42, 43, 44, 45, 47, 48, 15 (wystawienie terminów), 37, 50, 52, 54, 55, 56, 102 (pole), 58 (niekolejne id, płytkie stronicowanie) | **`WYSZUKIWARKA.md`**, **`ASYSTENT.md`** |
 | **7** | Bezpieczeństwo, usługi, ochrona przed pobieraniem, podgląd | 57, 58 (budżet, limity, wykrywanie, powiadomienia), 51, 59, 60, 61, 62, 63, 64, 65, 73, 49; testy 8772 i uwierzytelnienia 8773 | **`INSTYTUCJE.md`** |
 | **8** | Jakość kodu, repozytorium, dokumentacja | 68, 70, 71, 75 (procedura i próba), 77, 78, 79, 80, 81, 82, 23, 74, 66 (przygotowanie); testy modułów korekt | `README.md` |
+| **D** | Domknięcie — agent domykający z weryfikatorem, po scaleniu | 105, 106, 107, 108 | dokumenty wiążące |
 | **S** | Scalanie (po wszystkich weryfikacjach) | scalenie ośmiu gałęzi, zmiany wymagane między częściami, 66, 70, 71 na całości, zastosowanie zestawów zmian w źródle prawdy, 75 (podział kod/dane i wypchnięcie kodu do prywatnego repozytorium), pierwsze wydanie w nowym układzie jako kandydat w przedsionku, pakiet przełączenia produkcji dla Operatora | — |
 
 **Stan końcowy orkiestracji:** wszystko scalone i sprawdzone, kandydat w przedsionku
@@ -151,6 +152,26 @@ tylko pierwszą.
   **Kopia bezpieczeństwa przestaje być osobnym bytem — jest nią poprzednie wydanie.** Znika kopiowanie bazy przed podmianą, a z nim wady z audytu: dwa niezgodne manifesty kopii, `cp` żywej bazy WAL, kopia samej bazy bez kodu. Przechowywanie: trzy ostatnie działające wydania gotowe do przełączenia; ze starszych i z odrzuconych na zawsze zostają `MANIFEST.json` i `dziennik/`, a ciężka baza — odtwarzalna z rewizji kodu i danych — może zejść (pkt 33, 99). Przełączenie wskaźnika atomowe; usługi restartowane po przełączeniu, a usługa przy starcie sprawdza zgodność kodu z bazą (pkt 98). Porządek dzisiejszego `produkcja/aktualizacje/` (17 luźnych plików) — przeniesienie do dzienników wydań, których dotyczą. Obejmuje i porządkuje pkt 21, 30, 31, 32, 33, 99; `UKLAD.md` przepisany według tego wzoru (pkt 79). **Katalog `wytwor/` znika — jego rolę przejmuje `robocze/`** (Operator 19.09.2026: katalog `wytwor/` usunięty w całości jako nieaktualny — `scalona` była kopią produkcji, identyczną treścią poza dziennikiem biegów, `raporty` i `szukaj` pochodziły z 16.09 z drzewa wi.lex.pl; baza ma być budowana wyłącznie ze źródła prawdy). **Nie odtwarzać `wytwor/`.** Ścieżki `wytwor/` wpisane na sztywno przestawić na `ROBOCZE` z `kod/ustawienia.py`: `zloz_baze.sh` (część 4), `wdroz_wytwor.sh` i `bieg_kwartalny.sh` (część 2), `bieg_raport.sh` i `raport_zmian.py` (część 3), `bieg_wydajnosci.sh` (część 6), opis w jednostce `danaco-instytucje-raport.service` (część 7).
 
 
+## A3. Domknięcie po orkiestracji — przepięcia i usunięcia (Operator 19.09.2026)
+
+Zakres ustalony w trakcie działania orkiestracji. Wykonuje **agent domykający (Opus 5, effort max)
+z weryfikatorem (Opus 5, effort xhigh)**, po agencie scalającym. Gałąź `naprawa/9-domkniecie`
+scala jako pierwszą — niesie ten zapis planu.
+
+- [ ] **105.** **Przepięcia i usunięcia w pakiecie przełączenia produkcji.** Każda pozycja dotyka produkcji, więc agent wbudowuje ją w pakiet przełączenia jako krok z warunkiem bezpieczeństwa i sprawdza kompletność; wykonuje się wyłącznie przy ręcznym uruchomieniu pakietu przez Operatora:
+
+  | co | krok w pakiecie |
+  |---|---|
+  | `produkcja/biezaca/` | **przepiąć** → pierwsze wydanie `wydania/2026-09-18-01/` (kod, baza, podgląd, manifest, dziennik); wskaźnik `produkcja` na nie |
+  | `produkcja/aktualizacje/` (dzienniki wdrożeń, listy, `cofniete/`, `dodane/`) | **przepiąć** → `dziennik/` wydań, których dotyczą; nic nie przepada |
+  | `produkcja/kopia-bezpieczenstwa/` | **przepiąć** na wydanie poprzednie, jeśli da się przypisać jej rewizję kodu; inaczej **usunąć** dopiero, gdy istnieją dwa wydania i cofnięcie zostało sprawdzone |
+  | `produkcja/podglad/` (zrzut statyczny, 93 MB) | **usunąć** dopiero po sprawdzeniu, że podgląd na żywo odpowiada pod test.danaco-lex.pl |
+  | `produkcja/przedsionek/README.md`, `produkcja/kopia-bezpieczenstwa/README.md` | **usunąć** razem z katalogami (opisują stary układ i nieistniejące `--cofnij`) |
+
+- [ ] **106.** **Usunięcie martwego kodu** — kodem nośnym jest wyłącznie kod pierwszego finalnego wydania; artefakty porzuconej koncepcji do kosza, historię zachowuje git (Operator 19.09.2026; **zastępuje brzmienie pkt 23** „wpiąć albo opisać”). Po sprawdzeniu, że po scaleniu nic ich nie woła: `kod/pobieranie/{pobierz_drzewo,karta_drzewa,scal_czesci,nauka,word_drogi_kultura,pobierz_wlodarzy}.py`; `kod/zasilanie/*` poza `wspolne.py`, wraz z `przetwarzanie/README.md`; `kod/kontrola/{porownaj_z_katalogiem,sprawdz_katalog,sprawdz_scalenie}.py`; `kod/podglad/zbuduj_podglad.py`; `kod/aktualizacja/podglad_przedsionka.sh`. Pełne testy po usunięciu.
+- [ ] **107.** **Model dwóch repozytoriów** (Operator 19.09.2026). Repozytorium kodu — wyłącznie kod, prywatne na GitHubie. Repozytorium danych `dane/` — własny git, **tylko na serwerze**, z blokadą wypchnięcia (hook `pre-push` odrzucający wszystko) i bez adresu zdalnego. Drzewo robocze `dane/` = wyłącznie stan bieżący (aktualne źródło prawdy, najnowsze pobranie każdego źródła); starsze wersje i pobrania zostają w historii jako dokumentacja. Propozycje biegu i ich pobrania wyłącznie w przedsionku; **akceptacja = jedna rewizja w `dane/` z opisem: co, gdzie, kiedy, dlaczego, kto zatwierdził**. **Cofnięcie jednym poleceniem** przestawia produkcję na wskazane wydanie i przywraca `dane/` do rewizji z manifestu tego wydania (jako rewizja z opisem); zatwierdzenie tak samo w jednym kroku — nigdy dwie osobne czynności. Warta spójności: bramka i usługa przy starcie porównują rewizję `dane/` z manifestem wydania na produkcji; rozjazd zgłaszany natychmiast.
+- [ ] **108.** **Dokumenty wiążące zgodne z pkt 105–107:** `WYMAGANIA-STALE.md` (2.1, 2.3 — model dwóch repozytoriów, cofanie w parze), plan (75, 89, 96, 30, 23), `KONTRAKTY.md` (K4); odhaczenie w `STAN-PRAC.md`.
+
 ## A. Pilne — przed pierwszym działającym biegiem automatycznym (≈ 12 h)
 
 - [ ] **1.** Kod wyjścia `bieg_kwartalny.sh` zgodny z wynikiem: 0 dla „pomarańczowy — do weryfikacji” i „bez zmian” (zwykły wynik biegu), inny niż 0 dla „czerwony” i awarii — żeby systemd nie zgłaszał awarii co kwartał, a nieudany bieg nie meldował sukcesu.
@@ -181,7 +202,7 @@ tylko pierwszą.
 - [ ] **20.** → wchłonięty przez pkt 89 (źródło prawdy zamiast wypisu samej warstwy zastanej).
 - [ ] **21.** **Wydanie = kod + baza + podgląd** (decyzja Operatora 19.09.2026). Wydanie to jeden katalog z jednym numerem i manifestem (rewizja kodu, rewizja źródła prawdy, sumy kontrolne); produkcja wskazuje bieżące wydanie. Kandydat w przedsionku zawiera kod i bazę, a bramka testuje je razem. Usługi uruchamiane z kodu wydania, nie z `kod/`. *Dziś 8773 ładuje kod wprost z `kod/szukaj/` z pominięciem przedsionka — zmiana z 18.09 14:45 weszła na produkcję bez testu.* → realizowane w układzie z pkt 104.
 - [ ] **22.** Wpiąć `zbuduj_przedrostki()` do potoku.
-- [ ] **23.** 16 modułów osieroconych: wpiąć w potok albo opisać jako narzędzia ręczne z poleceniem uruchomienia (w tym `kod/podstawy/` — warstwa ELI).
+- [ ] **23.** 16 modułów osieroconych: wpiąć w potok albo opisać jako narzędzia ręczne z poleceniem uruchomienia (w tym `kod/podstawy/` — warstwa ELI). → **zastąpione przez pkt 106** (usunięcie martwego kodu zamiast opisywania).
 - [ ] **24.** Wpiąć w bieg kontrolę świeżości źródeł i sprawdzenie kopii.
 - [ ] **25.** Przenieść logikę z heredoców powłoki do plików `.py`.
 - [ ] **26.** Usunąć zaszytą datę w `zloz_baze.sh` (ścieżka pytest — w pkt 4).

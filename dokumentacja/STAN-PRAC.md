@@ -156,5 +156,11 @@ odhacza jej weryfikator w chwili zatwierdzenia; sekcję scalenia — agent scala
 - [ ] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy
 - [ ] pakiet przełączenia produkcji przygotowany
 
+## D. Domknięcie (agent domykający, po scaleniu)
+- [ ] 105 pakiet przełączenia: przepięcie `biezaca/` i `aktualizacje/` do wydań; kopia bezpieczeństwa, zrzut podglądu i stare README — usunięte w warunkach bezpieczeństwa
+- [ ] 106 martwy kod usunięty; pkt 23 zastąpiony
+- [ ] 107 dwa repozytoria: `dane/` z własnym gitem, tylko serwer, blokada wypchnięcia; cofnięcie i zatwierdzenie w parze z danymi; warta spójności
+- [ ] 108 dokumenty wiążące zgodne z 105–107
+
 ## Decyzja Operatora
 - [ ] przełączenie produkcji na nowe wydanie — ręcznie, po weryfikacji
