@@ -679,3 +679,91 @@ resztę i dodano brakujące testy. Kontrola całości: `pytest -q kod/aktualizac
 11. **Naruszenie zakazu `sudo` w teście cofnięcia.** Usunięte (jak pkt 6: autouse-fikstura
     `_poczta_na_sucho` obejmuje `test_cofniecie_wysyla_powiadomienie`). Sprawdzenie atrapą
     `sudo` w `PATH`: pełny przebieg testów części 2 — zero wywołań `sudo`/`msmtp`/`systemctl`.
+
+## Weryfikacja zakresowa — runda 1
+
+Weryfikator poprawek części 2, 19.09.2026, rewizja sprawdzana `dbe19e2` (zakres
+`ae91fbd..dbe19e2`). **Werdykt: do poprawy.**
+
+**Kontrola.** Pełny `pytest -q` z kopią bazy wedle K1 i z atrapami `sudo`, `msmtp`,
+`systemctl` w `PATH` — **327 passed**, log atrap pusty. `ruff check` na zmienionych plikach
+i na `kod produkcja` — bez zarzutów; `shellcheck` na zmienionych skryptach — kod 0. Zakazy:
+`main` = `a4ba596`, status głównego katalogu pusty, SHA-256 bazy produkcyjnej
+`ea15f534…29fd1`, usługi z niezmienionym czasem startu i PID (szukaj 14:48:16 / 2160441,
+api 14:47:35 / 2159397), w `ae91fbd..HEAD` wyłącznie pliki `kod/` i `dokumentacja/`.
+Własne scenariusze na piaskownicy `przybory_wydania.py` (plik poza repozytorium) uruchomiłem
+na kodzie gałęzi i dla porównania na `ae91fbd`. Migrację sprawdziłem na kopii układu
+z repozytorium próbnym w `.dane-robocze/czesc-2/`; po sprawdzeniu kopię usunąłem.
+
+**Ocena zarzutów.**
+
+1. Usunięty: w0→w1→w2, dwa cofnięcia dają kolejno w1 i w0, a wydanie zdjęte cofnięciem ma
+   werdykt „cofniete” i wypada z `wydania_sprawne`.
+2. Nieusunięty w części: „zielony” pojawia się dopiero po udanej podmianie, bez podwójnego
+   zapisu (usługi oporne dwukrotnie: kandydat pomarańczowy, `zastosuj_zestaw` wywołane raz,
+   ponowienie się udaje). Na niezmigrowanym układzie droga części 4 nadal zapisuje zestaw
+   w źródle prawdy **przed** odmową podmiany (`RuntimeError`): 1 wywołanie
+   `zastosuj_zestaw`, oczekiwane 0.
+3. Nieusunięty w części. Kod usunięty: migracja kopii przez `git mv` daje 13 × R i zero D,
+   `kod/usluga` z `api_*`, domyślne `zbuduj_wydanie` niesie kod usług, a bez niego odmawia.
+   Dokumentacja nie: `UKLAD.md` w. 75–77 nadal twierdzi, że `produkcja/usluga` zostaje
+   źródłem migawki do decyzji części 7. Opis migracji (w. 201–204) pomija przeniesienie do
+   `kod/usluga`, a droga odwrotu (w. 224–225) nie przywraca kodu usług do
+   `produkcja/usluga`.
+4. Usunięty: pliki w `kod/`, `kod/usluga` i `podglad/` kandydata trafiają do wydania
+   produkcyjnego, a `rewizja_kodu` pochodzi z manifestu kandydata.
+5. Usunięty: `--zatwierdzajacy` jest w liście, wydruku, `zatwierdz_bieg.sh` i `UKLAD.md`.
+   `wdroz_wytwor.sh --zatwierdzam` bez zatwierdzającego kończy się kodem 2, a z nim go
+   przekazuje. Wejście zapisuje zgodę składu w manifeście, a zatwierdzenie podaje ją obu
+   bramkom. Kosmetyka: przykład w docstringu `zatwierdzenie.py` w. 20 nadal nie ma
+   `--zatwierdzajacy`.
+6. Usunięty: w pełnym przebiegu z atrapami w `PATH` zero wywołań `sudo`, `msmtp`
+   i `systemctl`.
+7. Usunięty: `dane/` jako podkatalog repozytorium kodu daje `None`, a korzeń własnego
+   repozytorium daje rewizję.
+8. Usunięty: odniesieniem bramki jest `produkcja/biezaca/instytucje.db`. Droga bez
+   `--na-sucho` korzysta z tej samej funkcji.
+9. Usunięty: (a) `BaseException` z ponownym zgłoszeniem, usługi podniesione przy
+   `KeyboardInterrupt`; (b) docstring zgodny z kodem; (c) katalog tymczasowy zamiast
+   głównego; (d) `UKLAD.md` w. 57 poprawiony; (e) `slad_biegu.py`, w `bieg_kwartalny.sh`
+   nie ma heredoców.
+10. Nieusunięty w części: część 6 i okres przejściowy są dopisane. Raport ogłasza jednak
+    usunięcie zarzutów 2 i 3 („Poprawki zakresowe — runda 1”, pkt 2 i 3), a „Kroki
+    wymagające decyzji Operatora” pkt 2 nadal opisuje migrację jako samą archiwizację
+    `produkcja/usluga`.
+11. Usunięty: jak w zarzucie 6.
+
+**Regresja w miejscu zmienionym (`przelaczanie._sprawdz_zgode`).** Trwały znacznik
+`zatwierdzone` otwiera podmianę bez względu na werdykt. Wydanie „nieudany” (kontrola zdrowia
+padła) przyjmuje więc jako cel `cofnij(do=…)` albo `cofnij.sh --do` z dowolnym
+zatwierdzającym. Scenariusz: kandydat idzie drogą zastępczą, kontrola zdrowia pada, werdykt
+zmienia się na „nieudany” przy `zatwierdzone: true`. Wtedy
+`przelaczanie.cofnij(do=kandydat, zatwierdzajacy="ktokolwiek", restartuj=False)` przestawia
+produkcję. Na `ae91fbd` to samo kończyło się `PermissionError`. Ten sam mechanizm otwiera
+wydania „cofniete” i „zastapiony” ze znacznikiem.
+
+**Do poprawy.**
+
+1. Zarzut 2, `kod/aktualizacja/zatwierdzenie.py`: sprawdzić `ust.uklad_zmigrowany()` przed
+   `zbuduj_ze_zrodla_prawdy`. Sprawdzenie: piaskownica z `produkcja/` jako katalogiem
+   (`biezaca/instytucje.db`), kandydat pomarańczowy z `zestaw-zmian.jsonl`, atrapa `zrodlo`
+   licząca wywołania, `zatwierdzenie.main --bieg 20260927 --zatwierdzajacy op`. Oczekiwane:
+   kod 2, **0** wywołań `zastosuj_zestaw`, w manifeście kandydata brak
+   `zrodlo_zastosowane`. Potrzebny test.
+2. Zarzut 3, `dokumentacja/UKLAD.md`: w. 75–77, 201–204 i 224–225 opisać kod usług po
+   migracji w `kod/usluga` (`git mv`, `ust.KOD_USLUGA`), a drogę odwrotu uzupełnić
+   o przeniesienie `kod/usluga` z powrotem. Sprawdzenie: `grep -n "zostaje jako źródło
+   migawki" dokumentacja/UKLAD.md` → pusto; opis migracji wymienia `kod/usluga`.
+3. Zarzut 10, ten raport: poprawić „Kroki wymagające decyzji Operatora” pkt 2 (migracja
+   przenosi kod usług do `kod/usluga`) i stan zarzutów 2 i 3 po poprawce.
+4. Regresja, `kod/aktualizacja/przelaczanie.py::_sprawdz_zgode`: `zatwierdzone` ma
+   autoryzować tylko wydanie przed wejściem (`pomaranczowy`, `zatwierdzany`); można też
+   zdejmować znacznik w `oznacz_nieudane`. Sprawdzenie: scenariusz wyżej →
+   `PermissionError`. Potrzebny test.
+
+Uwaga poza zakresem, bez zarzutu: po migracji kopii `git status` pokazuje nieśledzone
+i niewykluczone `wydania/`, `robocze/` i `stan-dawny-produkcja/{biezaca,podglad,aktualizacje}/`
+(w tym bazę 148 MB). Tak samo było przed poprawkami. Przed migracją żywego układu należy
+dopisać je do `.gitignore`, żeby dane nie trafiły do repozytorium kodu.
+
+`STAN-PRAC.md` pozostaje bez zmian.
