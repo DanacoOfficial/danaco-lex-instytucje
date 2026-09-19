@@ -54,9 +54,20 @@ miernik liczy pierwszą trafną pozycję, więc różnica to skutek przepisania 
 - `ochrona.sprawdz(zadanie)` na wejściu każdego żądania z danymi; `zadanie` to
   słownik `{"uzytkownik", "adres", "trasa", "parametry", "naglowki"}`; zwrot
   `None` przepuszcza, trójka `(kod, naglowki, tresc)` jest odpowiedzią;
-- `ochrona.odnotuj_karte(uzytkownik, id_publiczny)` po wydaniu karty przez
-  `/instytucja` i każdej karty w `/eksport`.
-Tożsamość użytkownika: nagłówek `X-Danaco-Uzytkownik`, inaczej adres klienta.
+- `ochrona.odnotuj_karte(uzytkownik, id_publiczny)` po wydaniu karty. Wliczane
+  są wszystkie trasy niosące dane kontaktowe kart: `/instytucja`, każda karta
+  `/eksport` (blok, vCard, wykaz CSV) oraz karty w wynikach `/szukaj`
+  i `/najblizej` (przez `_odnotuj_karty`). Podpowiedzi (`/podpowiedz`) nie liczą
+  się do budżetu — niosą tylko nazwę, miejscowość, rodzaj i id. `id_publiczny`
+  jest zawsze kanoniczny (`identyfikatory.publiczny(wewnetrzny)`), ten sam, który
+  wyszedł w odpowiedzi — warianty zapisu parametru `id` (małe litery, wiodące
+  zero base32) trafiają w jeden wpis.
+
+Tożsamość użytkownika: nagłówek `X-Danaco-Uzytkownik` przyjmowany **wyłącznie**
+przy ustawionym `DANACO_SZUKAJ_TOKEN` (żądanie dociera tu po sprawdzeniu tokenu,
+więc nagłówek jest wiarygodny); bez tokenu tożsamością jest adres klienta, bo
+inaczej dowolny klient podmieniałby identyfikator i zerował budżet. Część 7
+dobiera budżet według tego kontraktu (K4).
 
 ## Zmiany wymagane u innych
 
@@ -409,3 +420,31 @@ Do poprawy (runda 2, tylko zarzut 6):
 Uwaga, która nie blokuje: `/wlasciwe` niesie klucz `zrodlo` („teryt”, „gmina”,
 „kod pocztowy”). Oznacza on sposób wskazania miejsca, a nie pochodzenie danych,
 więc nie narusza pkt 54. Nazwę można zmienić przy okazji.
+
+## Poprawki zakresowe — runda 2
+
+- **Zarzut 6 (kanoniczny id do budżetu).** Co zrobiono: w `produkcja/usluga/api_szukaj.py`
+  `/instytucja` (dawniej `:663`) i `/eksport` blok/vCard (dawniej `:492`) przekazują
+  do `ochrona.odnotuj_karte` kanoniczny id publiczny `wydawane.publiczny_id(wewnetrzny)`
+  zamiast surowego parametru `id`. Nowy pomocnik `wydawane.publiczny_id`
+  (`identyfikatory.publiczny`) jest odwrotnością `wewnetrzny_id`. Trasy `/szukaj`
+  i `/najblizej` już wliczały karty po id publicznym z `wydawane` (bez zmian).
+  Polecenie i wynik: `pytest -q produkcja/usluga/testy/test_naglowki_i_ochrona.py`
+  → **12 passed**; test `test_budzet_liczy_kanoniczny_id_a_nie_surowy_parametr`
+  podstawia `api.ochrona`, woła `/instytucja?id=<kanon>`, `…=<małe litery>`,
+  `…=0<kanon>` oraz `/eksport?postac=blok&id=<małe litery>` — każdy zapis równy
+  `<kanon>` (`identyfikatory.publiczny(1)`).
+
+- **Zarzut 6 (dokumentacja rozstrzygnięcia).** Co zrobiono: sekcja „Wywołania
+  ochrony (K4)” wyżej i `WYSZUKIWARKA.md` rozdz. 3 mówią teraz, że nagłówek
+  `X-Danaco-Uzytkownik` jest przyjmowany wyłącznie przy ustawionym
+  `DANACO_SZUKAJ_TOKEN` (inaczej adres klienta), że do budżetu wliczają się także
+  karty w wynikach `/szukaj` i `/najblizej` (nie tylko `/instytucja` i `/eksport`),
+  że `/podpowiedz` się nie liczy, oraz że `odnotuj_karte` dostaje kanoniczny id
+  publiczny. Część 7 dobiera budżet według tego kontraktu (K4).
+
+- **Weryfikacja całości.** `pytest -q` → **322 passed** (kopia bazy produkcyjnej
+  w `produkcja/biezaca/instytucje.db` wedle K1). `ruff check` na plikach zmienionych
+  (`kod/szukaj/wydawane.py`, `produkcja/usluga/api_szukaj.py`,
+  `produkcja/usluga/testy/test_naglowki_i_ochrona.py`) → czysto. Skryptów powłoki
+  nie zmieniano.

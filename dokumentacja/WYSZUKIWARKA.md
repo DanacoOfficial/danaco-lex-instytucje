@@ -89,15 +89,23 @@ powiadomienia — należy do części 7, `produkcja/usluga/ochrona.py`):
   szyfr — właściwą obroną są budżet kart i wykrywanie wzorca (część 7).
 - **Płytkie stronicowanie.** `offset` sięga płytko; głębiej wynik ciągnie się
   wyłącznie po zawężeniu filtrem obszaru albo rodzaju, nie stroną po stronie.
-- **Eksport wliczany do budżetu kart.** Każda karta wydana przez `/eksport`
-  przechodzi przez `ochrona.odnotuj_karte`, więc eksport nie jest drogą obejścia
-  limitu.
+- **Karty wliczane do budżetu.** Do budżetu wchodzi każda trasa niosąca dane
+  kontaktowe kart: `/instytucja`, `/eksport` (blok, vCard, wykaz CSV) oraz karty
+  w wynikach `/szukaj` i `/najblizej`. Bez wliczania `/szukaj` i `/najblizej`
+  zasób dałoby się pobrać filtrami rodzaj × obszar, a eksportem — stroną po
+  stronie, bez dotknięcia limitu. Podpowiedzi (`/podpowiedz`) do budżetu nie
+  liczą się (nazwa, miejscowość, rodzaj, id — bez kontaktów). Do `odnotuj_karte`
+  trafia zawsze **kanoniczny** identyfikator publiczny
+  (`identyfikatory.publiczny(wewnetrzny)`), więc warianty zapisu parametru `id`
+  (małe litery, wiodące zero base32) liczą się jako jeden wpis.
 - **Import warunkowy ochrony.** `api_szukaj.py` woła `ochrona.sprawdz(zadanie)`
   na wejściu każdego żądania i `ochrona.odnotuj_karte(uzytkownik, id)` po wydaniu
   karty; dopóki moduł części 7 nie istnieje, usługa działa bez ochrony (nasłuch
   na pętli zwrotnej). Tożsamość użytkownika bierze się z nagłówka
-  `X-Danaco-Uzytkownik` (platforma przekazuje zalogowanego człowieka), inaczej
-  z adresu klienta.
+  `X-Danaco-Uzytkownik` **wyłącznie przy ustawionym `DANACO_SZUKAJ_TOKEN`**
+  (żądanie dociera tu dopiero po sprawdzeniu tokenu, więc nagłówek jest
+  wiarygodny); bez tokenu tożsamością jest adres klienta, bo inaczej dowolny
+  klient podmieniałby identyfikator przy każdym żądaniu i zerował budżet.
 
 ## 4. Biała lista pól i stopka źródła
 
