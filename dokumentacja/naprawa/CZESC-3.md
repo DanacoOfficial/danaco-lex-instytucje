@@ -1175,3 +1175,84 @@ Kopia bazy wedle K1: `.dane-robocze/czesc-3/kopia/instytucje.db` (tryb ro).
   niepobrany z rejestru". Testy pobieracza na zapisanych stronach obu rejestrów
   (`kod/pobieranie/testy/test_rejestry.py`), testy scalenia
   (`kod/zrodla_otwarte/testy/test_przygotuj_kancelarie.py`).
+
+## Weryfikacja zakresowa — runda 3
+
+**Werdykt: do poprawy.** Sprawdzona rewizja: `c791f77` (poprawki `7368660..c791f77`).
+Bieg próbny odtworzony niezależnie kodem z HEAD, z `7368660` i z `bbda59d` (pełny KPP
+z 13.08.2026, świeża kopia produkcji wg K1, izolowane ROBOCZE, DANE, pobrania i lista
+odrzuceń). Wyniki: 10 991 / 10 980 / 11 359 podmian; 1 328 / 1 328 / 1 159 pól do
+wykazu; 149 konfliktów. Zestaw, wykaz, konflikty i niedopasowane z HEAD są treściowo
+identyczne z `biegi/proba-r1`. Czytnik wydziałów uruchomiłem na żywo
+(`--wydzialy --tylko 8795,9807`). Pobieracz rejestrów i `przygotuj_kancelarie --rejestry`
+sprawdziłem na próbie i na pełnym pobraniu w toku. Testy: `pytest -q` → 404 passed,
+kod 0, bez pominięć. `ruff check` na zmienionych plikach jest czysty, skryptów powłoki
+w zmianach brak. Zakazy dotrzymane: `main` = a4ba596, status głównego katalogu pusty,
+suma bazy produkcji zgodna, obie usługi bez restartu (te same PID i czas startu).
+W zmianach nie ma danych instytucji ani plików `lex-drzewo`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| R2 (regresja) | usunięty | Na zestawie `Z` z HEAD wynik to 11 z 11 kart (1115…10289). Różnica wobec `7368660` to dokładnie tych 11 wierszy „ulica”. Polecenia (a)/(b)/(c) oraz „sama wielkość liter”, „podwojony przedrostek” i „sam numer przy pustym przed” dają 0. Test odwrócony. |
+| R3 | usunięty | `podmiany_karty` na danych z zarzutu daje „https://a.pl; https://nowa-strona.gov.pl” (zastąpiony b.pl). Przy odwróconych datach zastępowany jest a.pl, a przy pozycjach `{wartosc,data}` wynik jest ten sam. Liczba wartości nie maleje, wartość potwierdzona bez daty pozostaje chroniona. |
+| R4 | usunięty | Bieg na żywo: wydziały „w bazie, nieobecna na stronie” to tylko 446 i 447, `uniq -d` jest pusty, 35 komórek ma dane kontaktowe, 0 skażeń. |
+| R5 | nieusunięty | Pobieracz, próba, bieg w tle (oba PID żyją, pliki postępu rosną) i zapisy w raporcie są. Wadliwe dane daje jednak pięć usterek: parser gubi numer wpisu „…/ADW/…”, pobieracz czyta tylko 1. stronę spisu miasta, miejscowość radcy to nazwa z adresu strony (slug), radcy są dopasowywani do wpisów po samym imieniu i nazwisku, a rekordy nie mają cytatu. Nieprawdziwe jest też ustalenie, że rejestrradcow.pl przekierowuje do szukajradcy.pl. |
+| R11 | nieusunięty | Liczby 11 359 i 1 159 są poprawne, ale rozbicie 199 + 169 jest niezgodne z biegiem. Z biegu wynika 213 pozornych zmian i 155 adresów z datą, a wykaz rośnie o 155 + 14. „Wytworzone zestawy zmian” podają nadal 10 980 podmian i stary zestaw wydziałów (36 komórek, wykaz 42). |
+
+### Do poprawy (sprawdzalnie)
+
+- **R5a — numer wpisu adwokata** (`kod/pobieranie/pobierz_rejestry.py`, `_NUMER_WPISU`).
+  Wyrażenie `/Adw/` rozróżnia wielkość liter. Profil z „(WAW/ADW/12106)”
+  (`/adwokat/abramczyk-magdalena-89169`) daje pusty numer i puste nazwisko, więc
+  `przygotuj_kancelarie` (indeks po numerze) odrzuca pobrany adres. W próbie dotyczy
+  to 13 z 38 adresów, w pełnym pobraniu 19 z 52.
+  - `jq -r 'select(.numer_wpisu=="" and (.miejsca_wykonywania|length)>0)|.url' <kat>/adwokaci.jsonl | wc -l` → 0.
+  - Pobieracz nie zapisuje surowych stron, a profil, którego nie udało się pobrać, też
+    trafia do pliku postępu. Po poprawce parsera te profile trzeba więc pobrać od nowa.
+    Profil niepobrany nie może być oznaczany jako zrobiony.
+- **R5b — stronicowanie spisu miasta** (`bieg_radcowie`). Strony miast szukajradcy.pl
+  mają kolejne strony (`?radcowie_page_<miasto>=N`; zapisana `radca-miasto.html` —
+  Białystok — odsyła do stron 2 i 3), a pobieracz czyta tylko pierwszą. Oszacowanie
+  „~3 tys. profili” zaniża więc pobieracz, a nie dobrowolność katalogu.
+  - Test na zapisanej stronie: zbierane są adresy kolejnych stron, a bieg przechodzi
+    wszystkie strony każdego miasta. Oszacowanie w raporcie trzeba policzyć od nowa.
+- **R5c — miejscowość radcy** (`parsuj_radce`, `bieg_radcowie`). Do karty trafia
+  końcówka adresu strony miasta zamiast nazwy miejscowości.
+  - `jq -r 'select(.dowod|test("odświeżony z rejestru"))|.karta.miejscowosc' <kat>/kancelarie-radcowskie.jsonl | grep -c '^[a-z-]*$'`
+    → 0 (dziś „bilgoraj”, „bialystok”, „bielsko-biala”). Nazwa miejscowości jest na
+    stronie, np. w tytule „Radca prawny Białystok”.
+- **R5d — dopasowanie radcy do wpisu** (`przygotuj_kancelarie._klucz_osoby`,
+  `_indeks_radcow`, `_radcowie_scaleni`, `_dowod_rad`). Dopasowanie po samym imieniu
+  i nazwisku przypisuje adres imiennikom z innych izb. Przy 455 pobranych rekordach
+  15 kluczy trafia do więcej niż jednego wpisu (32 wpisy). Przykład: „Agnieszka Duda”
+  z kodem 86-300 Grudziądz → WA-11395, KT3991 i KR-2354.
+  - Żaden rekord odświeżenia nie może być przypisany do więcej niż jednego wpisu bazy.
+    Dopasowanie idzie po numerze wpisu, gdy profil go podaje. Izba albo obszar muszą
+    być zgodne. Przypadek niejednoznaczny trafia do wykazu, a nie do adresu. Potrzebny
+    test na dwóch imiennikach.
+- **R5e — cytat.** Rekord niesie `url` i etykietę `dowod`, ale nie ma cytatu ze strony,
+  którego zarzut wymaga.
+  - Każdy rekord z adresem ma pole z dosłownym fragmentem profilu, a w tym fragmencie
+    jest adres.
+- **R5f — ustalenie o rejestrradcow.pl.** Serwis nie przekierowuje: odpowiada HTTP 200
+  i nie ma robots.txt (404). Ma własny wykaz `POST /Home/GetDataW` z parametrem
+  `page` (3 836 stron, ok. 57,5 tys. wpisów). Wykaz podaje nazwisko, imiona, numer
+  wpisu, OIRP, miejscowość (siedzibę izby) i stan wykonywania zawodu, ale nie adres.
+  - Trzeba sprostować docstring `pobierz_rejestry.py` i ten raport. Stan radców należy
+    odświeżyć z tego wykazu, bo to rejestr wskazany decyzją Operatora. Karty z adresem
+    z szukajradcy.pl mają dziś `zrodlo_domena` = „rejestrradcow.pl”; ma być domena
+    faktycznego źródła adresu.
+- **R5g — polecenia w raporcie.** Polecenie wznowienia (ścieżki względne) nie działa
+  ani z katalogu pracy (nie ma w nim `.dane-robocze`), ani z głównego katalogu (nie ma
+  tam skryptu). Trzeba podać ścieżki bezwzględne. Pełne pobranie w toku
+  (PID 3753295, 3753296) działa na wadliwym kodzie z punktów a–c. Po poprawce trzeba
+  je wznowić od nowa i zapisać nowe PID oraz nowe oszacowanie.
+- **R11 — liczby** (`dokumentacja/naprawa/CZESC-3.md`).
+  - Sekcja 103 i „Poprawki zakresowe — runda 3”: spadek 11 359 → 10 991 (−368) to
+    **213** pozornych zmian ulicy (ten sam `_ulica_klucz`) + **155** adresów z datą
+    przeniesionych do wykazu. Wykaz rośnie o 169 = 155 + **14** kart, których baza
+    już ma adres zniekształcony tak samo jak KPP, więc wcześniej nie było podmiany
+    (np. 25450, 25554, 27759).
+  - „Wytworzone zestawy zmian”: 10 991 podmian (nie 10 980). Zestaw
+    `proba-wydzialy-r4` trzeba wytworzyć bieżącym kodem albo opisać jako sprzed rundy 3.
+    Bieżący kod daje 35 komórek i wykaz 37, raport podaje 36 i 42.
