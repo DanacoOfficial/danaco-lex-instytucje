@@ -776,3 +776,15 @@ podaje dla `typos` wynik „0”, a na obecnym drzewie jest 1.
 dopisać `Unter = "Unter"` do `[default.extend-words]` w `typos.toml`, zgodnie
 z zasadą z nagłówka tego pliku. Wtedy wiersz `typos` → 0 w sekcji „Kontrola”
 `README.md` będzie prawdziwy.
+
+## Poprawki zakresowe — runda 2
+
+**Zarzut 1 (regresja `typos`).** Dopisano `Unter = "Unter"` do sekcji
+`[default.extend-words]` w `typos.toml`, zgodnie z zasadą z nagłówka pliku
+(nowe fałszywe trafienie dopisz do słownika, nie wyłączaj kontroli). „Unter den
+Linden” to poprawna nazwa własna ulicy w Berlinie w teście placówek
+nierezydujących, nie literówka.
+Polecenie: `typos` w katalogu pracy → **0 trafień, kod wyjścia 0**
+(przed poprawką: 1 trafienie w kodzie plus wystąpienia w tym raporcie, kod
+wyjścia 2). Wiersz `typos` → 0 w sekcji „Kontrola” `README.md` jest teraz
+prawdziwy.
