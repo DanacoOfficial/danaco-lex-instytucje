@@ -1,0 +1,11 @@
+# Wyjątki gitleaks — odciski trafień uznanych po sprawdzeniu za fałszywe.
+#
+# Każdy wiersz to odcisk trafienia w postaci
+#   <rewizja>:<ścieżka>:<reguła>:<numer linii>
+# którą wypisuje `gitleaks detect --report-format json`. Dopisuje się go
+# tutaj dopiero po ręcznym potwierdzeniu, że dana wartość nie jest sekretem
+# (np. przykład w dokumentacji, stały identyfikator publiczny). Poświadczenia
+# należą do `/etc/danaco/`, nigdy do repozytorium (WYMAGANIA-STALE.md 1.8) —
+# ten plik nie służy do przemycania sekretu obok kontroli.
+#
+# Stan 19.09.2026: gitleaks na całej historii — 0 trafień, plik pusty.

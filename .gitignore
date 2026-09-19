@@ -20,6 +20,12 @@ __pycache__/
 # Pamięć podręczna narzędzi.
 .ruff_cache/
 .pytest_cache/
+.mypy_cache/
+
+# Pomiar pokrycia testów — stan biegu, nie materiał do wersjonowania.
+.coverage
+.coverage.*
+htmlcov/
 
 # Wykazy urzędowe pobierane w całości — odtwarzalne jednym poleceniem,
 # a ważą dziesiątki megabajtów. W repozytorium zostaje to, co z nich wynika.

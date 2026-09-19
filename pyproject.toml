@@ -5,15 +5,39 @@
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco"]
+exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco", "dane"]
 
 [tool.ruff.lint]
-# Wybór wąski i celowy: F — prawdziwe błędy (nieużyte i nieznane nazwy),
-# E9 — składnia, B — pułapki bugbeara (domyślne argumenty mutowalne, pętle
-# z odwołaniem do zmiennej pętli). Reguł stylistycznych nie włączamy: kod
-# jest pisany po polsku, a większość z nich kłóciłaby się z tym zapisem,
-# nie wskazując żadnej usterki.
-select = ["F", "E9", "B"]
+# Wybór wąski i celowy. Trzon jak dawniej: F — prawdziwe błędy (nieużyte
+# i nieznane nazwy), E9 — składnia, B — pułapki bugbeara (domyślne argumenty
+# mutowalne, pętle z odwołaniem do zmiennej pętli). Reguł stylistycznych nie
+# włączamy: kod jest pisany po polsku, a większość z nich kłóciłaby się z tym
+# zapisem, nie wskazując usterki.
+#
+# Dołożone (pkt 71 planu): SIM115 — plik otwarty bez menedżera kontekstu
+# (wyciek uchwytu przy wyjątku), S110/S112 — puste `except: pass|continue`
+# gubiące błąd, PLW2901 — nadpisanie zmiennej pętli, RUF100 — martwa
+# dyrektywa `noqa`. E402 i N802 stały za dyrektywami `noqa` w kodzie i teraz
+# są włączone, więc te dyrektywy albo znaczą, albo padają pod RUF100.
+select = ["F", "E9", "B", "E402", "N802", "SIM115", "S110", "S112", "PLW2901", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+# Testy sięgają do modułu badanego przez `sys.path` i asercje — S101 i tak
+# poza wyborem, ale trzymamy próg czytelny.
+"kod/**/testy/*" = ["E402"]
+"produkcja/**/testy/*" = ["E402"]
+
+[tool.mypy]
+# Kontrola typów włączona (pkt 70). `check_untyped_defs` jest tu konieczny:
+# kod nie ma adnotacji, więc bez niego mypy nie zaglądałby do wnętrza funkcji
+# i nie wykryłby niczego. `ignore_missing_imports` — moduły wiązane przez
+# `sys.path` (normalizacja, wspólne) nie są pakietem, mypy ich nie rozwija;
+# po pkt 66 (układ pakietowy) można to zdjąć.
+python_version = "3.13"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false
+exclude = ['(^|/)(robocza|wytwor|dane)/', '(^|/)testy/', '(^|/)test_[^/]*\.py$', 'produkcja/podglad/']
 
 [tool.pytest.ini_options]
 # Katalog testów jest jeden; każdy podkatalog niesie własną oprawę, a nazwy
@@ -22,3 +46,23 @@ select = ["F", "E9", "B"]
 # prób warstwy HTTP — nagłówki, wstrzyknięcia, brak śladu stosu — a to ten sam
 # bieg, którym bramka potwierdza jakość przed wejściem na produkcję.
 testpaths = ["kod", "produkcja"]
+
+[tool.coverage.run]
+# Pomiar pokrycia obejmuje wszystkie moduły, także nietknięte przez żaden test
+# (pkt 68). Bez `source` coverage widziałby tylko moduły zaimportowane w biegu
+# testów i milczał o 24 pozostałych; z `source` wykazuje je jako 0 %, więc luka
+# jest widoczna, a nie ukryta.
+source = ["kod", "produkcja/usluga"]
+branch = true
+omit = [
+    "*/testy/*",
+    "*/test_*.py",
+    "*/conftest.py",
+    "*/__init__.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+# Moduł bez ani jednej linii wykonanej nadal ma się pokazać na liście.
+skip_empty = false
