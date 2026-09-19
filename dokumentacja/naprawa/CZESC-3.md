@@ -551,3 +551,211 @@ Zdanie „już czyta potwierdzone" usunięte. Stany 103, 29, 38 opisane zgodnie 
 zarzutami (konflikty, TERYT postbackiem, kancelarie bez zgadywania). Docstring
 `kpp.pobierz` zgodny z kodem: liczy i zapisuje sumę po pobraniu, nie przelicza
 sumy istniejącego pliku.
+
+---
+
+## Weryfikacja — runda 2: do poprawy
+
+Weryfikator części 3, 19.09.2026. Sprawdzona rewizja `17f639f` gałęzi `naprawa/3-zrodla`
+(baza `a4ba596`). **Werdykt: do poprawy.** Sprawdzane były poprawki Z1–Z17 i regresja tych
+miejsc; wszystkie liczby odtworzone własnymi poleceniami w katalogu pracy
+`.galezie/czesc-3`. Ścieżki danych względem `/danaco/projekty/danaco-lex-instytucje/`.
+
+Bieg odtworzony poleceniem (dalej `Z` = `/tmp/w/zestaw-zmian-weryf.jsonl`):
+
+```bash
+DANACO_INSTYTUCJE_ROBOCZE=/tmp/r python3 kod/aktualizacja/przygotuj_podmiany.py \
+  --bieg weryf --wyjscie /tmp/w --baza produkcja/biezaca/instytucje.db \
+  --kpp /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/pobrania/_calosc/kpp/2026-08-13/export_gov.csv \
+  --pobrania /tmp/p/_calosc --bez-pobierania
+```
+
+### Co sprawdzono i zgadza się
+
+- **Zakazy K2 — bez naruszeń.** `git rev-parse main` = `a4ba596011c505c80ddb22c6ecff8b63c9e11270`,
+  `git status --short` w katalogu głównym pusty; `sha256sum produkcja/biezaca/instytucje.db` =
+  `ea15f534…9029fd1`; `ExecMainStartTimestamp`: szukaj `Fri 2026-09-18 14:48:16 UTC`, api
+  `Fri 2026-09-18 14:47:35 UTC`. `git diff --name-only a4ba596..HEAD` — 25 plików, wyłącznie
+  części 3 wedle K3 (z testami) i raport; danych instytucji w gicie brak. Zmienione wskaźniki LFS
+  `robocza/zrodla/2026-09-16-lex-drzewo/*` niezatwierdzone (skutek założenia katalogu pracy).
+- **Testy (kopia bazy zdjęta na nowo wedle K1):** `pytest -q` — **361 passed**, `pytest -q kod` —
+  **341 passed**, bez pominięć; `ruff check kod produkcja` — czysto;
+  `shellcheck kod/aktualizacja/bieg_raport.sh` — czysto.
+- **Bieg odtworzony:** kod 0, 12 159 podmian — zbiór identyczny z zestawem wykonawcy (różnica 0);
+  0 wierszy z pustym „po”; 0 pól wielokrotnych z malejącą liczbą wartości.
+- **Z1** — `scal([('a@x',F),('b@x',F)],['c@x','a@x'],'email')` → `['a@x','c@x']`; każdy wiersz
+  tablicy z pkt 87 w każdej permutacji strony — zgodny.
+- **Z3** — `grep -cE '"klucz": "(5921|…|10683)", "pole": "regon"' Z` → 0. **Z4** — `grep -cE
+  '"klucz": "(6207|…|10264)"' Z` → 0; 149 kart w konfliktach.
+- **Z6** — 144 wyciągi w układzie drzewa; `.zrodlo` niesie sumę równą `sha256sum export_gov.csv`;
+  dowód „KPPID KPPP100572, wiersz oryginału 80212” zgodny z wierszem 80212 pliku CSV.
+- **Z7 (część)** — poprawka `sys.path` działa: kopia `kod/` z `kod/zrodlo/__init__.py`
+  (`wczytaj` zwraca jedną kartę), bez PYTHONPATH → kod 0, `kart_w_zrodle` 1.
+- **Z8, Z11, Z16** — zgodne (pobrania z `polozenia.katalog_pobran()`, klucze komórek i osób po
+  `id`, `ROBOCZE` z `polozenia.robocze()`, lex-drzewo opisane w „Krokach dla agenta scalającego”).
+- **Z9 (działanie)** — wpis w `$DANACO_INSTYTUCJE_ROBOCZE/odrzucone-podmian.jsonl`, wywołanie bez
+  `--odrzucone` → `podmian_pominietych_odrzuconych` 1.
+- **Z13 (pobieranie)** — `teryt.zapewnij_rejestr` uruchomiony przez weryfikatora pobrał na żywo
+  TERC 205 660 B i SIMC 5 566 752 B, stan 2026-01-01; sumy identyczne z plikami wykonawcy.
+- **Z14 (część)** — izba poza kluczem; 0 kart radcowskich z miejscowością (miasta izby nie ma).
+
+### Zarzuty (każdy sprawdzalny)
+
+**R1. Z5; WYMAGANIA 1.2, 2.6, 3.4; K4 (formaty) — telefony i faksy ze śmieciami i w obcym zapisie.**
+`kpp._wyczysc` przy nieudanym `kanoniczny_telefon` przepuszcza wartość surową
+(`… or (rekord.get("telefon") or "").strip()`), a `tozsamosc("telefon")` nie zdejmuje numeru
+kierunkowego kraju 48. W `Z`:
+- `grep -cE '"pole": "(telefon|faks)", "przed": "[^"]*", "po": "[^"]*E\+' Z` → **147** (zapis
+  wykładniczy z arkusza; karta 6165: telefon „+48 83 345 07 20” → „8, 30833E+11”, faks
+  „+48 83 345 07 21” → „8, 30833E+11”);
+- `jq -r 'select(.pole=="telefon" or .pole=="faks") | . as $r | ($r.przed|[splits("[,;] *")]) as $p | [$r.po|splits("[,;] *")|select(length>0)|select(. as $n | $p|index($n)|not)|select(test("^\\+48 (\\d{2} \\d{3} \\d{2} \\d{2}|\\d{3} \\d{3} \\d{3})$")|not)] | select(length>0) | $r.klucz' Z | wc -l`
+  → **922** wiersze z nowym numerem spoza formatu K4; w 397 poprawny numer `+48 …` zastąpiony
+  zniekształconym (karta 162: „+48 58 880 83 78” → „5888008378”; 1618: „+48 23 672 52 16” →
+  „0230236725216”; 12156: „+48 31 880 32 35” → „318803235” — ten sam numer);
+- 14 wierszy o niezmienionym zbiorze numerów krajowych (np. „(43) 827-55-50 wew. 210-211” →
+  „(43) 827-55-50 wew. 210-211, +48 43 827 55 50”) — zdanie z „Poprawek — runda 2”
+  „telefony różniące się tylko zapisem = 0” jest nieprawdziwe.
+
+Oczekiwane: wartość źródła, której nie da się sprowadzić do formatu K4, nie jest proponowana
+(trafia do wykazu); tożsamość numeru po numerze krajowym (bez 48/0048/0); oba polecenia → 0;
+testy na „318803235” wobec „+48 31 880 32 35”, na „8, 30833E+11” i na „5888008378”.
+
+**R2. Z5; WYMAGANIA 2.6, 3.4 — ulica: ta sama wartość w innym zapisie i pogorszenia.**
+- `jq -r 'select(.pole=="ulica" and .przed!="" and (.przed|ascii_downcase)==(.po|ascii_downcase))|.klucz' Z | wc -l`
+  → **138** (karta 306: „Warszawska 38A” → „Warszawska 38a”);
+- `jq -r 'select(.pole=="ulica" and (.po|test("^(pl\\. Plac|al\\. Aleja|ul\\. Ulica)")))|.klucz' Z | wc -l`
+  → **79** (karta 419: „Plac Wolności 6” → „pl. Plac Wolności 6”); ogółem 731 wartości „po”
+  z przedrostkiem skrótu wobec 55 w „przed” — drugi format zapisu pola;
+- `jq -r 'select(.pole=="ulica" and .przed=="" and (.po|test("[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]")|not))|.klucz' Z | wc -l`
+  → **52** (karta 15829: „” → „-”). Z5 oczekiwał adresu bez ulicy w postaci
+  „<miejscowość> <numer>”; przy niepustym „przed” sam numer jest dziś pomijany, więc zmiana
+  numeru budynku w miejscowości bez ulic w ogóle nie dociera do weryfikacji.
+
+Oczekiwane: `ulica` ze źródła sprowadzona do formatu bazy (przedrostki jak w bazie, bez
+podwojeń); porównanie bez względu na wielkość liter i przedrostek; adres bez ulicy składany jako
+„<miejscowość> <numer>”; wszystkie trzy polecenia → 0; testy.
+
+**R3. Z2; pkt 87, WYMAGANIA 3.5 — pomost z daty `potwierdzono` przywraca dopisywanie bez końca.**
+`_potwierdzone_pola` uznaje wszystkie bieżące wartości za potwierdzone przez stronę, gdy karta
+ma `potwierdzono` — a to data pobrania rekordu warstwy zastanej
+(`kod/korekty/porzadek_schematu.py`), nie potwierdzenie przez stronę instytucji; niesie ją
+22 310 z 27 460 kart. Skutek:
+`jq -r 'select(.pole=="www" and .przed!="" and (.przed|contains(";")|not) and (.po|contains(";")))|.klucz' Z | wc -l`
+→ **664** karty z drugim adresem strony (karta 6056: „http://www.uggolub-dobrzyn.pl” →
+„http://www.uggolub-dobrzyn.pl; https://www.golub-dobrzyn.pl”), do tego 828 dopisań ePUAP.
+Po ostemplowaniu `potwierdzono` przez część 2 powtórzy się to co kwartał — to dokładnie wada
+opisana w pkt 87 („nieaktualny zostaje na zawsze”). „Najdłużej niepotwierdzona” nadal
+rozstrzygana jest pozycją w komórce (Z2 oczekiwał testu z datą potwierdzenia), a docstring
+`pola_wielokrotne` i „Poprawki — runda 2” twierdzą inaczej.
+Oczekiwane: potwierdzenie przez stronę wyłącznie jawne (pole `potwierdzone` ze źródła prawdy,
+z datą, jeżeli reguła ma wybierać „najdłużej niepotwierdzoną”); data rodowodu karty nie jest
+potwierdzeniem; polecenie → 0 dla kart bez jawnego potwierdzenia; test.
+
+**R4. Z10, Z12; pkt 93, 94; WYMAGANIA 1.2, 3.2, 3.4 — czytnik wydziałów przypisuje wydziałom
+dane innych jednostek.** Bieg próbny wykonawcy (`.dane-robocze/czesc-3/biegi/proba-wydzialy/`):
+13 rekordów komórek, z czego 11 bez żadnego pola, 0 osób; dwa niepuste niosą dane ze stopki
+strony (ostatni blok wydziału w `czytaj_wydzialy` sięga końca strony). Polecenie:
+`head -1 …/kpp/2026-08-13/export_gov.csv > /tmp/n.csv; DANACO_INSTYTUCJE_ROBOCZE=/tmp/r python3 kod/aktualizacja/przygotuj_podmiany.py --bieg wyd --wyjscie /tmp/wyd --kpp /tmp/n.csv --baza produkcja/biezaca/instytucje.db --pobrania /tmp/p/_calosc --bez-pobierania --komorki-zrodlo .dane-robocze/czesc-3/biegi/proba-wydzialy/komorki-wydzialow.jsonl --osoby-zrodlo .dane-robocze/czesc-3/biegi/proba-wydzialy/osoby-wydzialow.jsonl`
+→ **4 podmiany, wszystkie błędne**: komórka 431 (VII Wydział Karny Odwoławczy SO w Katowicach)
+ulica „Andrzeja 16/18” → „ul. Francuska 38”, e-mail „w7ko@katowice.so.gov.pl” →
+„informacja@katowice.so.gov.pl”; komórka 2856 → trzy adresy BOI i
+„ul. Marszałkowska 82, 00-517 Warszawa” (kod i miasto w polu ulicy).
+Ponadto: pokój wyczytany, ale nigdzie nie przekazany (brak w rekordzie i w
+`KOMORKA_POJEDYNCZE`); `pozostali` zawsze `[]` — pozostałe osoby funkcyjne nie są czytane,
+choć meldunek twierdzi inaczej; funkcje „Przewodniczący I Wydziału” i „Kierownik sekretariatu
+I Wydziału” nie występują w tabeli `osoby` (0 wierszy), więc osoba nigdy nie zostanie
+dopasowana; telefon wydziału nie jest sprowadzany do formatu K4; test tylko na stronie
+wymyślonej, nie na zapisanej stronie sądu.
+Z12: wydziały z bazy nieobecne na stronie nie trafiają do wykazu (sąd 8795: 16 z 23, sąd 9807:
+23 z 29), a „II Wydział Cywilny” sądu 9807 (w bazie id 762, numer pusty) trafił do wykazu jako
+„nowa” — dopasowanie wyłącznie po numerze.
+Oczekiwane: blok wydziału ograniczony do jego sekcji (bez stopki); powyższe polecenie → 0
+podmian błędnych (sprawdzone ręcznie ze stroną sądu); test na zapisanych prawdziwych stronach
+co najmniej dwóch sądów; pokój i pozostałe osoby czytane albo w raporcie jawnie opisane jako
+brak pola w bazie; osoby dopasowywane do funkcji istniejących w bazie (albo do wykazu z opisem);
+wykaz obejmuje wydziały z bazy nieznalezione na stronie; wydział dopasowywany także po nazwie,
+gdy numer jest pusty.
+
+**R5. Z14; pkt 38; K4 — kancelarie: bez odświeżenia, bez pomiaru, identyfikatory powtórzone.**
+- Odświeżenia z rejestrów nie ma: `przygotuj_kancelarie.py` czyta tabele `adwokaci`
+  i `radcowie_prawni` z bazy (stan z chwili ładowania). Dla adwokatów brak nawet uzasadnienia;
+  dla radców raport sam stwierdza, że miejsce wykonywania jest w profilach rejestru
+  (rejestrradcow.pl, wyszukiwarka KIRP) — to nie „udokumentowany brak danych w rejestrze”
+  (Z14), tylko niewykonane odświeżenie.
+- Pomiaru wydajności silnika, rozmiaru indeksu i podglądu przy ok. 99 tys. kart nie ma;
+  0,75 s to czas zapisu JSONL, nie pomiar z pkt 38 (Z14: wykonalny na kopii z próbnie
+  dopisanymi kartami, obecnym silnikiem).
+- `jq -r .id_zmiany .dane-robocze/czesc-3/kancelarie/kancelarie-adwokackie.jsonl | sort | uniq -d | wc -l`
+  → **2 455** powtórzonych `id_zmiany` (5 180 wierszy: adwokat z filią daje dwie karty o tym
+  samym kluczu; karta bez numeru wpisu ma klucz „izba:nazwa”, np. „Warszawa:Kancelaria
+  Adwokacka”) — zestawu nie da się zatwierdzać ani odrzucać pozycjami (pkt 97, K4);
+  `test_zestaw_ma_format_k4` jednoznaczności nie sprawdza.
+- `jq -r 'select(.karta.nazwa=="Filia Kancelarii Adwokackiej")|.klucz' .dane-robocze/czesc-3/kancelarie/kancelarie-adwokackie.jsonl | wc -l`
+  → **2 516** kart o nazwie bez imienia i nazwiska (niewyszukiwalne po nazwie; łączone między
+  różnymi adwokatami pod jednym adresem).
+- Format pól karty (WYMAGANIA 2.6, K4): 26 031 telefonów spoza `+48 …`, w tym adres e-mail
+  w polu telefonu; 9 208 ulic z przedrostkiem „ul./al./pl.” wobec 16 876 bez.
+
+Oczekiwane: odświeżenie z rejestrów (albo dowód, że rejestr tych danych nie wydaje) przed
+wytworzeniem kart; pomiar z liczbami w raporcie; `uniq -d` → 0 i test jednoznaczności; filia
+jako miejsce wykonywania kancelarii tego samego adwokata albo z nazwą z imieniem i nazwiskiem;
+pola w formacie K4.
+
+**R6. Z15; pkt 103 — stan pozycji i źródła rodzaj po rodzaju.**
+`grep -n '^### 103' dokumentacja/naprawa/CZESC-3.md` → „— wykonane”. Wykazu rodzaj → źródło
+dla 9 373 kart niedopasowanych (96 rodzajów, m.in. 3 578 kancelarii notarialnych, 2 736
+komorników, 436 domów pomocy społecznej, 211 konsulatów honorowych) nie ma — jest ogólne
+„strona instytucji”, dla której poza sądami nie ma czytnika; e-mail nie ma źródła dla żadnej
+karty. Oczekiwane (jak w Z15): 103 „częściowo” i tabela rodzaj → źródło (z liczbą kart).
+
+**R7. Z7; pkt 95 — ciche przełączenie na bazę nadal możliwe.** `_przez_zrodlo` łapie każdy
+`ImportError`, także zgłoszony z wnętrza `kod/zrodlo`. Próba: `git archive HEAD kod | tar -x -C /tmp/k7`,
+`kod/zrodlo/__init__.py` z wierszem `import nieistniejacy_modul_wewnetrzny`, wywołanie jak
+wyżej z `--baza` i bez PYTHONPATH → **kod 0, `kart_w_zrodle` 27 460 z bazy**.
+`test_wejscie_z_symulowanym_zrodlem_konczy_sie_kodem_0` ustawia PYTHONPATH, więc nie sprawdza
+poprawki `sys.path`. Oczekiwane: pominięcie źródła wyłącznie przy braku modułu
+(`importlib.util.find_spec("zrodlo") is None` albo `blad.name == "zrodlo"`); próba → kod ≠ 0;
+test z modułem w `kod/zrodlo/` i bez PYTHONPATH.
+
+**R8. Z4 — plik konfliktów bez rekordu KPP.**
+`jq -c 'select(has("kpp_id")|not)' .dane-robocze/czesc-3/biegi/proba-2026-08-13/konflikty-proba20260813.jsonl | wc -l`
+→ **88** ze 149 (sama karta i powód). Oczekiwane (Z4: „karta, rekord KPP, powód”): każdy
+wiersz z KPPID (przy identyfikatorze wspólnym — wszystkimi) i numerem wiersza oryginału → 0.
+
+**R9. Z9 — położenie listy odrzuconych i test.** Lista domyślna działa, ale leży w `ROBOCZE`
+(warstwa, w której powstaje wydanie), a Z9 wskazał katalog danych — to pamięć decyzji
+człowieka, ma przetrwać wydania. Test przywołany w „Poprawkach” podaje `--odrzucone` jawnie;
+testu wywołania bez `--odrzucone` nie ma, a `_uruchom` nie izoluje `ROBOCZE` (testy czytają
+`robocze/` katalogu pracy). Oczekiwane: położenie w `polozenia.katalog_danych()` albo
+uzasadnienie w raporcie; test bez `--odrzucone` z listą tymczasową wskazaną zmienną środowiskową.
+
+**R10. Z13 — rejestr TERYT poza biegiem.**
+`grep -rn zapewnij_rejestr kod --include=*.py | grep -v testy` → wyłącznie definicja;
+`przygotuj_podmiany.py` (jedyne wejście K4) go nie woła, choć jego docstring mówi, że pobiera
+rejestr TERYT; nagłówek `teryt.py` nadal twierdzi, że pobranie „wymaga wskazania adresu”.
+Oczekiwane: `zapewnij_rejestr` wołany w biegu z datą wersji bieżącej albo sprostowane docstringi
+i jednoznaczny opis dla części 1 w „Zmianach wymaganych u innych” (skąd data).
+
+**R11. Z17 — raport.** Raport: „17 947 dopasowanych, 140 w konfliktach”;
+`podsumowanie-proba20260813.json`: **17 938 i 149**. Nieprawdziwe: „0” w Z5 (R1, R2), „czyta
+pokój … pozostałe osoby” i „13 wydziałów dopasowanych” bez informacji, że 11 jest pustych,
+a 2 błędne (R4), wydajność (R5); nagłówek „38 — wykonane” wobec „częściowo” w meldunku;
+„103 — wykonane” (R6). Oczekiwane: raport zgodny z wynikami poleceń powyżej.
+
+### Ocena pozycji
+
+| pozycja | ocena | zarzuty |
+|---|---|---|
+| 103 | częściowo | R1, R2, R3, R6, R8 |
+| 28 | zgodne (w 103) | — |
+| 29 (rejestr) | częściowo — pobieranie działa, bieg go nie woła | R10 |
+| 87 | częściowo | R3 |
+| 93 | częściowo | R4 |
+| 94 | częściowo | R4 |
+| 95 | częściowo | R7 |
+| 97 | częściowo | R9 |
+| 8 | zgodne po stronie części 3; zapis do `biegi_aktualizacji` — część 2 (K3) | — |
+| 38 | częściowo | R5 |
+| `wytwor/` → ROBOCZE | zgodne | — |
+
+`STAN-PRAC.md` — bez zmian do czasu zatwierdzenia.
