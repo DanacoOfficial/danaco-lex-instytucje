@@ -24,8 +24,8 @@ import sys
 
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rodzaje"))
-from rejestr import GRUPA as PRZYPISANIE  # noqa: E402
-from rejestr import WOREK  # noqa: E402
+from rejestr import GRUPA as PRZYPISANIE
+from rejestr import WOREK
 
 
 def zastosuj(baza):
