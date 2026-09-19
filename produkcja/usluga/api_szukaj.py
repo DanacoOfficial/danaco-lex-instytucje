@@ -4,22 +4,25 @@
 Silnik jest odrębny od API repozytorium (`api_instytucje.py`, port 8772): ma
 własny indeks słowny, własne trasy i własny port, choć od scalenia obie usługi
 czytają tę samą bazę `produkcja/biezaca/instytucje.db` — API repozytorium warstwę
-zastaną, wyszukiwarka warstwę scaloną (`karty`). Każde słowo zapytania jest
-osobnym kluczem, więc „sądy” zwraca wykaz sądów, a „wrocław” wszystkie
-instytucje z Wrocławia.
+zastaną, wyszukiwarka warstwę scaloną (`karty`).
+
+Okno bez filtrów szuka **wyłącznie po nazwie instytucji** (WYMAGANIA-STALE.md
+5.2): słowa w dowolnej kolejności i odmianie, każde musi pasować do nazwy, a
+słowo niepasujące daje „brak pozycji w bazie" ze wskazaniem tego słowa. Każde
+inne kryterium (NIP, REGON, telefon, e-mail, TERYT, imię i nazwisko) jest
+jawnym filtrem `pole=` z wpisem wymuszonym wzorem formatu zapisu w bazie.
 
 Trasy (GET z parametrami w adresie):
     /zdrowie                       kontrola procesu, bez dotykania bazy
     /stan                          liczby kart, rodzajów i wpisów indeksu
     /katalog                       drzewo katalogowe: grupa, podgrupa, rodzaj, liczba
-    /szukaj    q, tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat,
+    /szukaj    q, pole, tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat,
                miejscowosc, limit, offset, szer, dl, porzadek
     /podpowiedz q, limit           podpowiedzi nazw do pola wyszukiwania
     /instytucja id                 karta wraz z komórkami i powiązaniami
     /wlasciwe  teryt, gmina, kod   komplet organów właściwych dla miejsca
     /najblizej szer, dl albo teryt gminy, rodzaj, ile — karty wedle odległości
     /narzedzia                     manifest narzędzi dla asystenta na platformie
-    /slownik   q, limit            rodzaje wraz z opisem spraw i nazwami potocznymi
     /otwarcia                      powitanie i propozycje na start rozmowy
 
 Nieznany parametr kończy się odpowiedzią 400 z jego nazwą — parametr nie ginie
@@ -61,9 +64,20 @@ sys.path.insert(0, KOD_SZUKAJ)
 import asystent  # noqa: E402
 import silnik  # noqa: E402
 import wlasciwosc  # noqa: E402
+import wydawane  # noqa: E402
+import wzory  # noqa: E402
 
 sys.path.insert(0, os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "eksport")))
 import postacie  # noqa: E402
+
+# Ochrona przed pobieraniem maszynowym pisze część 7 (`produkcja/usluga/ochrona.py`).
+# Import warunkowy wedle kontraktu K4: dopóki modułu nie ma, usługa działa bez
+# ochrony (nasłuch na pętli zwrotnej), a gdy jest — każde żądanie przechodzi
+# przez `sprawdz`, a wydanie karty przez `odnotuj_karte`.
+try:
+    import ochrona  # noqa: E402
+except ImportError:
+    ochrona = None
 
 SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje.db"))
 TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
@@ -111,19 +125,21 @@ _pamiec = {}
 
 FILTRY_SZUKANIA = ("tree", "grupa", "podgrupa", "rodzaj", "wojewodztwo", "powiat", "miejscowosc")
 PARAMETRY = {
-    "/szukaj": {"q", "limit", "offset", "szer", "dl", "porzadek"} | set(FILTRY_SZUKANIA),
+    # `pole` wybiera jawny filtr zaawansowany (nazwa domyślnie, NIP, REGON,
+    # telefon, e-mail, TERYT, imię i nazwisko) — pkt 39.
+    "/szukaj": {"q", "pole", "limit", "offset", "szer", "dl", "porzadek"} | set(FILTRY_SZUKANIA),
     "/najblizej": {"szer", "dl", "teryt", "rodzaj", "ile"},
     "/podpowiedz": {"q", "limit"},
     "/instytucja": {"id"},
     "/wlasciwe": {"teryt", "gmina", "kod"},
     # Eksport do pracy kancelaryjnej: `postac` wybiera wytwór, `id` wskazuje
-    # kartę, a `q`/`tree` wykaz do arkusza.
-    "/eksport": {"postac", "id", "q", "tree", "limit"},
+    # kartę, a `q`/`tree`/`pole` wykaz do arkusza.
+    "/eksport": {"postac", "id", "q", "pole", "tree", "limit"},
     "/katalog": set(),
-    # Powierzchnia dla asystenta na platformie docelowej: manifest narzędzi,
-    # słownik spraw i otwarcia rozmowy. Opis: dokumentacja/ASYSTENT.md.
+    # Powierzchnia dla asystenta na platformie docelowej: manifest narzędzi
+    # i otwarcia rozmowy. Trasa `/slownik` wycofana (pkt 42): fakty bierze się
+    # z bazy, a przekład słów użytkownika na rodzaj prowadzi model na platformie.
     "/narzedzia": set(),
-    "/slownik": {"q", "limit"},
     "/otwarcia": set(),
     "/stan": set(),
     "/zdrowie": set(),
@@ -217,7 +233,70 @@ class Obsluga(BaseHTTPRequestHandler):
                 _WYDAWCA = {}
         return _WYDAWCA
 
-    def odpowiedz(self, kod, tresc, trwala=False):
+    def _uzytkownik(self):
+        """Tożsamość, na którą liczy się budżet kart.
+
+        Platforma łączy się tokenem i przekazuje identyfikator zalogowanego
+        człowieka nagłówkiem `X-Danaco-Uzytkownik` — limity liczone per człowiek
+        (pkt 58). Nagłówek przyjmujemy wyłącznie od klienta z poprawnym tokenem
+        platformy: bez tokenu (`DANACO_SZUKAJ_TOKEN` pusty) dowolny klient mógłby
+        podmieniać identyfikator przy każdym żądaniu i zerować budżet, więc
+        wtedy liczymy po adresie. Gdy token jest ustawiony, żądanie dociera tu
+        dopiero po jego sprawdzeniu w `do_GET`, więc nagłówek jest wiarygodny.
+        """
+        if TOKEN:
+            uzytkownik = (self.headers.get("X-Danaco-Uzytkownik") or "").strip()
+            if uzytkownik:
+                return uzytkownik
+        return self.address_string()
+
+    def _odnotuj_karty(self, publiczne_id):
+        """Wlicza wydane karty do budżetu użytkownika po kanonicznym id publicznym.
+
+        Wynik `/szukaj` i `/najblizej` niesie dane kontaktowe kart, więc karty
+        muszą liczyć się do budżetu — inaczej zasób da się pobrać filtrami
+        rodzaj × obszar bez dotknięcia limitu (pkt 58). `odnotuj_karte` dostaje
+        identyfikator publiczny, ten sam, który wyszedł w odpowiedzi.
+        """
+        if ochrona is None:
+            return
+        with contextlib.suppress(Exception):
+            uzytkownik = self._uzytkownik()
+            for pid in publiczne_id:
+                if pid:
+                    ochrona.odnotuj_karte(uzytkownik, pid)
+
+    def _zadanie_ochrony(self, sciezka, parametry):
+        """Opis żądania dla `ochrona.sprawdz` — kształt uzgodniony w K4."""
+        return {
+            "uzytkownik": self._uzytkownik(),
+            "adres": self.address_string(),
+            "trasa": sciezka,
+            "parametry": {n: w[0] if isinstance(w, list) else w for n, w in parametry.items()},
+            "naglowki": self.headers,
+        }
+
+    def _odpowiedz_ochrony(self, kod, naglowki, tresc):
+        """Odpowiedź podana wprost przez ochronę (np. 429 z czasem ponowienia).
+
+        Nagłówki z ochrony (np. `Retry-After`) przekazujemy także dla treści
+        `dict`/`list` — bez tego 429 wychodziło bez czasu ponowienia (pkt 58).
+        """
+        if isinstance(tresc, (dict, list)):
+            self.odpowiedz(kod, tresc, naglowki_dodatkowe=naglowki)
+            return
+        dane = tresc if isinstance(tresc, bytes) else str(tresc).encode("utf-8")
+        self.send_response(kod)
+        for nazwa, wartosc in (naglowki or {}).items():
+            self.send_header(nazwa, wartosc)
+        self.send_header("Content-Length", str(len(dane)))
+        for nazwa, wartosc in NAGLOWKI_OCHRONNE:
+            self.send_header(nazwa, wartosc)
+        self.end_headers()
+        if not getattr(self, "tylko_naglowki", False):
+            self.wfile.write(dane)
+
+    def odpowiedz(self, kod, tresc, trwala=False, naglowki_dodatkowe=None):
         if isinstance(tresc, dict) and "wydawca" not in tresc:
             tresc = {**tresc, "wydawca": self._wydawca()}
         dane = json.dumps(tresc, ensure_ascii=False).encode("utf-8")
@@ -232,6 +311,9 @@ class Obsluga(BaseHTTPRequestHandler):
             return
 
         naglowki = [("Content-Type", "application/json; charset=utf-8"), ("ETag", znacznik)]
+        # Nagłówki z ochrony (np. Retry-After przy 429) idą razem z treścią JSON.
+        for nazwa, wartosc in (naglowki_dodatkowe or {}).items():
+            naglowki.append((nazwa, wartosc))
         naglowki.append(
             ("Cache-Control", "public, max-age=%d" % OKRES_PAMIECI if trwala else "no-cache")
         )
@@ -270,35 +352,64 @@ class Obsluga(BaseHTTPRequestHandler):
         # wkleił akapit, ma dostać wynik dla jego początku. Sufit stoi
         # w silniku, tutaj tylko mówimy klientowi, że przycięliśmy.
         fraza = (pierwszy(parametry, "q", "") or "")[: silnik.MAKS_DLUGOSC_ZAPYTANIA]
+        pole = (pierwszy(parametry, "pole", "nazwa") or "nazwa").strip().lower()
+        if pole not in wzory.POLA:
+            raise ValueError("nieznane pole: %s (dozwolone: %s)"
+                             % (pole, ", ".join(wzory.POLA)))
         filtry = {n: pierwszy(parametry, n) for n in FILTRY_SZUKANIA}
         filtry = {n: w for n, w in filtry.items() if w}
         if not fraza.strip() and not filtry:
             raise ValueError("podaj q albo co najmniej jeden filtr")
+        if pole != "nazwa" and not fraza.strip():
+            raise ValueError("filtr %s wymaga wartości w q" % pole)
         zadany = liczba(pierwszy(parametry, "limit"), "limit", 25, 1000)
         if zadany > silnik.MAKS_LIMIT:
             raise ValueError("parametr limit ponad dopuszczalne %d" % silnik.MAKS_LIMIT)
         offset = liczba(pierwszy(parametry, "offset"), "offset", 0, silnik.MAKS_OFFSET)
+        # Płytkie stronicowanie (pkt 58): dalej niż sufit wynik ciągnie się
+        # wyłącznie po zawężeniu filtrem obszaru albo rodzaju — nie stroną po stronie.
+        if offset + (zadany or 25) > silnik.MAKS_OFFSET + silnik.MAKS_LIMIT:
+            raise ValueError("głębiej sięgniesz wyłącznie zawężając filtrem obszaru"
+                             " albo rodzaju — stronicowanie jest płytkie")
         szerokosc, dlugosc = polozenie_z_parametrow(parametry)
+        raport = {}
         ile, wiersze, fasety = silnik.szukaj(
-            baza(), fraza, limit=zadany or 25, offset=offset,
+            baza(), fraza, pole=pole, limit=zadany or 25, offset=offset,
             szerokosc=szerokosc, dlugosc=dlugosc,
-            porzadek=pierwszy(parametry, "porzadek"), **filtry
+            porzadek=pierwszy(parametry, "porzadek"), raport=raport, **filtry
         )
         odpowiedz = {
             "liczba": ile,
             "limit": zadany or 25,
             "offset": offset,
-            "wyniki": wiersze,
+            "pole": pole,
+            "wyniki": wydawane.wyniki(wiersze),
             "fasety": fasety,
         }
+        # Nazwa powtórzona w wielu miejscowościach — podpowiedź filtru obszaru (pkt 47).
+        if raport.get("podpowiedz_obszar"):
+            odpowiedz["podpowiedz_obszar"] = raport["podpowiedz_obszar"]
         if not ile:
-            # Pusty wynik bez powodu jest dla asystenta zaproszeniem do
-            # zmyślania („widocznie takiej instytucji nie ma"). Zwykle jest,
-            # tylko filtr nie pasuje do zasobu — mówimy wprost, co się nie
-            # zgadza i czym zapytać dalej.
-            bliskie = silnik.podpowiedzi(baza(), fraza, 5) if fraza.strip() else []
-            odpowiedz.update(asystent.wyjasnij_puste(
-                baza(), dict(filtry, q=fraza), bliskie))
+            niepasujace = raport.get("niepasujace")
+            if pole != "nazwa":
+                # Filtr zaawansowany bez trafienia: wpis przeszedł wzór, ale
+                # żadna karta nie ma tej wartości — mówimy to wprost.
+                odpowiedz["komunikat"] = (
+                    "Brak instytucji o podanej wartości pola %s." % pole)
+            elif niepasujace:
+                # Słowo, które nie pada w żadnej nazwie, daje „brak pozycji w bazie"
+                # ze wskazaniem tego słowa — nie ciche pominięcie (pkt 40, 43).
+                odpowiedz["komunikat"] = (
+                    "Brak pozycji w bazie: %s nie pasuje do żadnej nazwy instytucji."
+                    % ", ".join("»%s«" % s for s in niepasujace))
+                odpowiedz["slowa_niepasujace"] = niepasujace
+            else:
+                # Pusty wynik bez powodu jest dla asystenta zaproszeniem do
+                # zmyślania. Mówimy wprost, co się nie zgadza i czym zapytać dalej.
+                bliskie = (silnik.podpowiedzi(baza(), fraza, 5)
+                           if pole == "nazwa" and fraza.strip() else [])
+                odpowiedz.update(asystent.wyjasnij_puste(
+                    baza(), dict(filtry, q=fraza), wydawane.podpowiedzi(bliskie)))
         return odpowiedz
 
     def obsluz_najblizej(self, parametry):
@@ -325,12 +436,15 @@ class Obsluga(BaseHTTPRequestHandler):
             rodzaj=parametry.get("rodzaj") or None,
             ile=liczba(pierwszy(parametry, "ile"), "ile", 10, silnik.MAKS_NAJBLIZSZYCH),
         )
+        # Białą listą i publicznym id; karty wliczone do budżetu (pkt 58).
+        wydane = wydawane.wyniki(wyniki)
+        self._odnotuj_karty(w.get("id") for w in wydane)
         return {
             "punkt": {"szerokosc": szerokosc, "dlugosc": dlugosc},
             "odniesienie": odniesienie,
             "zastrzezenie": ZASTRZEZENIE_ODLEGLOSCI,
-            "liczba": len(wyniki),
-            "wyniki": wyniki,
+            "liczba": len(wydane),
+            "wyniki": wydane,
         }
 
     def obsluz_wlasciwe(self, parametry):
@@ -360,29 +474,52 @@ class Obsluga(BaseHTTPRequestHandler):
 
         if postac in ("blok", "vcard"):
             surowy = pierwszy(parametry, "id")
-            ident = liczba(surowy, "id", 0, 10 ** 9) if surowy is not None else None
-            if not ident:
+            if surowy is None:
                 raise ValueError("postać %s wymaga parametru id" % postac)
+            try:
+                ident = wydawane.wewnetrzny_id(surowy)
+            except ValueError:
+                raise ValueError("nie znaleziono karty o identyfikatorze %s" % surowy) from None
             karta = silnik.karta(polaczenie, ident)
             if karta is None:
                 # Brak karty zgłaszamy jak w pozostałych trasach — przez
                 # `ValueError` obsługiwany wyżej; osobnego wyjątku tu nie ma.
-                raise ValueError("nie znaleziono karty o numerze %d" % ident)
+                raise ValueError("nie znaleziono karty o identyfikatorze %s" % surowy)
+            if ochrona is not None:
+                # Eksport karty wlicza się do budżetu kart użytkownika (pkt 50, 58):
+                # gdyby był poza budżetem, byłby drogą obejścia limitu.
+                with contextlib.suppress(Exception):
+                    # Kanoniczny id publiczny, nie surowy parametr — inaczej te
+                    # same karty w wariantach zapisu liczyłyby się osobno (pkt 58).
+                    ochrona.odnotuj_karte(
+                        self._uzytkownik(), wydawane.publiczny_id(ident))
             if postac == "blok":
-                return ("text/plain; charset=utf-8", "adresat-%d.txt" % ident,
+                return ("text/plain; charset=utf-8", "adresat-%s.txt" % surowy,
                         postacie.blok_adresowy(karta).encode("utf-8"))
-            return ("text/vcard; charset=utf-8", "instytucja-%d.vcf" % ident,
+            return ("text/vcard; charset=utf-8", "instytucja-%s.vcf" % surowy,
                     postacie.wizytowka(karta, stan).encode("utf-8"))
 
         fraza = (pierwszy(parametry, "q", "") or "")[: silnik.MAKS_DLUGOSC_ZAPYTANIA]
+        pole = (pierwszy(parametry, "pole", "nazwa") or "nazwa").strip().lower()
         tree = pierwszy(parametry, "tree")
         if not fraza.strip() and not tree:
             raise ValueError("wykaz wymaga q albo tree")
         ile = liczba(pierwszy(parametry, "limit"), "limit", 200, silnik.MAKS_LIMIT)
         _, wiersze, _ = silnik.szukaj(
-            polaczenie, fraza, limit=ile or 200, **({"tree": tree} if tree else {}))
+            polaczenie, fraza, pole=pole, limit=ile or 200,
+            **({"tree": tree} if tree else {}))
+        # Pełne kolumny wykazu — inaczej sześć kolumn (gmina, ePUAP,
+        # e-Doręczenia, NIP, REGON, TERYT) wychodziłoby pustych (pkt 50).
+        pelne = silnik.karty_do_wykazu(polaczenie, [w["id"] for w in wiersze])
+        oczyszczone = wydawane.eksport(pelne)
+        if ochrona is not None:
+            # Cały wykaz wlicza się do budżetu kart — inaczej stronicowanie
+            # eksportu otwierałoby drogę do pobrania całości (pkt 50, 58).
+            with contextlib.suppress(Exception):
+                for wiersz in oczyszczone:
+                    ochrona.odnotuj_karte(self._uzytkownik(), wiersz.get("id"))
         return ("text/csv; charset=utf-8", "wykaz.csv",
-                postacie.wykaz_csv([dict(w) for w in wiersze], stan_na=stan).encode("utf-8"))
+                postacie.wykaz_csv(oczyszczone, stan_na=stan).encode("utf-8"))
 
     def odpowiedz_plikiem(self, typ, nazwa, dane):
         self.send_response(200)
@@ -452,6 +589,18 @@ class Obsluga(BaseHTTPRequestHandler):
             self.odpowiedz(401, {"blad": "brak uprawnień"})
             return
 
+        # Ochrona przed pobieraniem maszynowym (część 7, K4): wywoływana na
+        # wejściu każdego żądania z danymi. Zwraca None (przepuść) albo trójkę
+        # (kod, nagłówki, treść) — wtedy odpowiadamy nią i nie dotykamy bazy.
+        if ochrona is not None:
+            odmowa = None
+            with contextlib.suppress(Exception):
+                odmowa = ochrona.sprawdz(self._zadanie_ochrony(sciezka, parametry))
+            if odmowa is not None:
+                kod, naglowki, tresc = odmowa
+                self._odpowiedz_ochrony(kod, naglowki, tresc)
+                return
+
         try:
             self.sprawdz_parametry(sciezka, parametry)
             with _przepustka:
@@ -468,23 +617,20 @@ class Obsluga(BaseHTTPRequestHandler):
         elif sciezka == "/katalog":
             self.odpowiedz(
                 200,
-                z_pamieci("katalog", lambda: {"katalog": silnik.katalog(baza())}),
+                z_pamieci("katalog",
+                          lambda: {"katalog": wydawane.katalog(silnik.katalog(baza()))}),
                 trwala=True,
             )
         elif sciezka == "/szukaj":
             tresc = self.obsluz_szukaj(parametry)
+            # Karty wydane w wyniku niosą dane kontaktowe — liczą się do budżetu (pkt 58).
+            self._odnotuj_karty(w.get("id") for w in tresc.get("wyniki", []))
             self.zapisz_bieg(sciezka, parametry, tresc.get("liczba", 0),
                              (time.time() - getattr(self, "poczatek_zadania",
                                                     time.time())) * 1000)
             self.odpowiedz(200, tresc)
         elif sciezka == "/narzedzia":
             self.odpowiedz(200, asystent.MANIFEST, trwala=True)
-        elif sciezka == "/slownik":
-            self.odpowiedz(200, {"rodzaje": asystent.slownik(
-                baza(),
-                pierwszy(parametry, "q", "") or "",
-                liczba(pierwszy(parametry, "limit"), "limit", 0, 300) or None,
-            )}, trwala=True)
         elif sciezka == "/otwarcia":
             self.odpowiedz(200, asystent.otwarcia(), trwala=True)
         elif sciezka == "/podpowiedz":
@@ -493,24 +639,36 @@ class Obsluga(BaseHTTPRequestHandler):
                 pierwszy(parametry, "q", "") or "",
                 liczba(pierwszy(parametry, "limit"), "limit", 10, 50),
             )
-            self.odpowiedz(200, {"podpowiedzi": podpowiedzi})
+            self.odpowiedz(200, {"podpowiedzi": wydawane.wyniki(podpowiedzi)})
         elif sciezka == "/najblizej":
-            self.odpowiedz(200, self.obsluz_najblizej(parametry))
+            self.odpowiedz(200, wydawane._zewnetrznie(self.obsluz_najblizej(parametry)))
         elif sciezka == "/eksport":
             typ, nazwa, dane = self.obsluz_eksport(parametry)
             self.odpowiedz_plikiem(typ, nazwa, dane)
             return
         elif sciezka == "/wlasciwe":
-            self.odpowiedz(200, self.obsluz_wlasciwe(parametry))
+            self.odpowiedz(200, wydawane._zewnetrznie(self.obsluz_wlasciwe(parametry)))
         elif sciezka == "/instytucja":
             ident = pierwszy(parametry, "id")
             if ident is None:
                 raise ValueError("brak parametru id")
-            rekord = silnik.karta(baza(), liczba(ident, "id", 0, 10**9))
+            try:
+                wewnetrzny = wydawane.wewnetrzny_id(ident)
+            except ValueError:
+                self.odpowiedz(404, {"blad": "nie znaleziono"})
+                return
+            rekord = silnik.karta(baza(), wewnetrzny)
             if rekord is None:
                 self.odpowiedz(404, {"blad": "nie znaleziono"})
             else:
-                self.odpowiedz(200, rekord)
+                if ochrona is not None:
+                    with contextlib.suppress(Exception):
+                        # Budżet po kanonicznym id publicznym, nie po surowym
+                        # parametrze — warianty (małe litery, wiodące zero) mają
+                        # trafiać w jeden wpis (pkt 58).
+                        ochrona.odnotuj_karte(
+                            self._uzytkownik(), wydawane.publiczny_id(wewnetrzny))
+                self.odpowiedz(200, wydawane.karta(rekord))
         else:
             self.odpowiedz(404, {"blad": "nieznana trasa"})
 

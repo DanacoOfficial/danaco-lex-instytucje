@@ -21,14 +21,15 @@ jest błędem — pilnuje tego test `kod/szukaj/testy/test_asystent.py`.
 
 import sqlite3
 
-WERSJA = "1.1.0"
+WERSJA = "1.2.0"
 
 # Sufity, które usługa wymusza. Asystent, który ich nie zna, dowiaduje się
 # o nich odpowiedzią 400 — i nie wie, kiedy przestać stronicować.
 SUFITY = {
     "q": "do 200 znaków i 12 członów; dłuższe zapytanie jest przycinane",
     "limit": "do 200 kart w jednym pytaniu",
-    "offset": "do 10 000",
+    "offset": "do 200 — stronicowanie jest płytkie; głębiej wyłącznie po"
+              " zawężeniu filtrem obszaru albo rodzaju",
     "ile": "do 100 przy `najblizsze_instytucje`",
 }
 
@@ -54,44 +55,41 @@ MANIFEST = {
     "stronicowanie": (
         "Wynik `/szukaj` niesie `liczba` (wszystkich trafień), `limit` i `offset`. "
         "Kolejną stronę bierze się przez `offset += limit`, dopóki "
-        "`offset + limit < liczba`. Pytanie o stronę poza `liczba` zwraca pustkę, "
-        "a nie błąd."
+        "`offset + limit < liczba`. Stronicowanie jest płytkie (offset do 200): "
+        "gdy trafień jest więcej, zawęź wynik filtrem obszaru albo rodzaju, "
+        "nie przewijaj. Pytanie o stronę poza `liczba` zwraca pustkę, nie błąd."
     ),
     "zasady": [
-        "Odpowiadaj wyłącznie tym, co zwróciło narzędzie. Czego nie ma w wyniku, "
-        "tego nie dopowiadaj.",
-        "Nie wpisuj całych zdań w parametr `q`. Rozłóż pytanie na filtry: rodzaj, "
-        "miejscowość, powiat, województwo.",
-        "Gdy nie wiesz, jaki rodzaj odpowiada sprawie, zawołaj najpierw "
-        "`slownik_rodzajow`.",
+        "Fakty bierz wyłącznie z bazy. Wiedza językowa służy tylko do ułożenia "
+        "zapytania: adres, telefon, NIP, termin i organ właściwy pochodzą z wyniku "
+        "narzędzia, nigdy z wiedzy modelu.",
+        "Okno bez filtru (`szukaj_instytucji` z samym `q`) szuka WYŁĄCZNIE po "
+        "nazwie instytucji. Nazwa potoczna (»skarbówka«, »pośredniak«) nie znajduje "
+        "nic — przełóż ją sam na oficjalny rodzaj z `drzewo_katalogowe` i podaj "
+        "go w `rodzaj`. Gdy nie masz pewności co do rodzaju — dopytaj użytkownika.",
+        "Każde kryterium inne niż nazwa podawaj jawnie: NIP, REGON, telefon, "
+        "e-mail, TERYT i nazwisko przez `pole=` z wpisem w formacie zapisu bazy; "
+        "obszar i rodzaj przez filtry `wojewodztwo`, `powiat`, `miejscowosc`, "
+        "`rodzaj`. Usługa niczego nie zgaduje ani nie przekształca.",
         "Gdy pytanie dotyczy tego, kto rozpozna sprawę albo gdzie się odwołać, "
         "użyj `organy_wlasciwe` dla miejsca, a przy konkretnej instytucji — "
-        "`karta_instytucji` i jej pole `sciezka_odwolawcza`.",
-        "Wynik pusty nie znaczy, że takiej instytucji nie ma: przeczytaj pole "
-        "`przyczyna` i postąp wedle `podpowiedzi`.",
+        "`karta_instytucji` i jej pole `sciezka_odwolawcza` (każdy krok niesie "
+        "`termin_zaskarzenia`).",
+        "Wynik pusty czytaj z pola `przyczyna`: gdy jest `slowa_niepasujace`, "
+        "znaczy to, że wskazane słowo nie pada w żadnej nazwie — nie zmyślaj.",
     ],
     "narzedzia": [
         {
-            "nazwa": "slownik_rodzajow",
-            "trasa": "GET /slownik",
-            "opis": "Wykaz rodzajów instytucji wraz z tym, jakie sprawy się w nich "
-                    "załatwia i jak ludzie je nazywają potocznie. Wołaj to najpierw, "
-                    "gdy użytkownik opisuje sprawę, a nie instytucję.",
-            "parametry": {
-                "q": "opcjonalnie — słowo ze sprawy albo nazwa potoczna; zwraca "
-                     "rodzaje pasujące do niego",
-                "limit": "opcjonalnie — ile rodzajów zwrócić (domyślnie wszystkie)",
-            },
-            "zwraca": "rodzaj, grupa, liczba kart, sprawy, nazwy potoczne",
-        },
-        {
             "nazwa": "szukaj_instytucji",
             "trasa": "GET /szukaj",
-            "opis": "Wyszukiwanie kart instytucji. Łącz filtry zamiast opisywać "
-                    "sprawę zdaniem.",
+            "opis": "Wyszukiwanie kart instytucji. Okno bez `pole` szuka po nazwie; "
+                    "łącz filtry zamiast opisywać sprawę zdaniem.",
             "parametry": {
-                "q": "nazwa albo jej część, miejscowość, rodzaj — pojedyncze słowa",
-                "rodzaj": "dokładna nazwa rodzaju ze `slownik_rodzajow`",
+                "q": "wartość: po nazwie pojedyncze słowa nazwy/miejscowości/rodzaju, "
+                     "a przy `pole` — wpis w formacie zapisu bazy",
+                "pole": "jawny filtr wartości: nazwa (domyślnie), nip, regon, "
+                        "telefon, email, teryt, imie_nazwisko",
+                "rodzaj": "dokładna nazwa rodzaju z `drzewo_katalogowe`",
                 "grupa": "gałąź drzewa katalogowego",
                 "podgrupa": "gałąź niższego szczebla, gdy grupa ją ma",
                 "tree": "znak gałęzi katalogu — wskazanie najwęższe",
@@ -99,14 +97,14 @@ MANIFEST = {
                 "powiat": "nazwa powiatu",
                 "wojewodztwo": "nazwa województwa",
                 "limit": "ile kart zwrócić, do 200",
-                "offset": "przesunięcie dla kolejnych stron, do 10 000",
+                "offset": "przesunięcie dla kolejnych stron, do 200 (stronicowanie płytkie)",
                 "porzadek": "`odleglosc` porządkuje wedle odległości od punktu",
                 "szer": "szerokość geograficzna punktu odniesienia",
                 "dl": "długość geograficzna punktu odniesienia",
             },
             "zwraca": "liczbę trafień, karty skrócone (id, nazwa, rodzaj, adres), "
-                      "fasety do zawężenia oraz — przy zerze — `przyczyna` "
-                      "i `podpowiedzi`",
+                      "fasety do zawężenia, `podpowiedz_obszar` przy nazwie w wielu "
+                      "miastach oraz — przy zerze — `przyczyna`/`slowa_niepasujace`",
         },
         {
             "nazwa": "karta_instytucji",
@@ -114,8 +112,9 @@ MANIFEST = {
             "opis": "Pełna karta: adres, kontakt, kierownictwo, komórki, "
                     "właściwość miejscowa, podstawy prawne i ścieżka odwoławcza.",
             "parametry": {"id": "identyfikator karty z wyniku wyszukiwania"},
-            "zwraca": "komplet pól karty wraz z `sciezka_odwolawcza` "
-                      "(warianty i kroki: organ, tryb, podstawa prawna)",
+            "zwraca": "komplet pól karty wraz z `sciezka_odwolawcza` (warianty "
+                      "i kroki: organ, tryb, podstawa prawna, `termin_zaskarzenia`) "
+                      "oraz `zrodlo_domena` do stopki źródła",
         },
         {
             "nazwa": "organy_wlasciwe",
@@ -204,15 +203,18 @@ OTWARCIA = (
     {
         "tekst": "Znajdź urząd w mojej miejscowości",
         "narzedzie": "organy_wlasciwe",
-        "parametry": {"gmina": "<nazwa gminy albo kod pocztowy>"},
-        "podpowiedz": "Podaj nazwę gminy albo kod pocztowy — wskażę komplet "
-                      "organów właściwych dla tego miejsca.",
+        # Kod pocztowy idzie w `kod`, nie w `gmina` — inaczej trasa szuka gminy
+        # o nazwie będącej kodem i nie znajduje nic (pkt 52).
+        "parametry": {"kod": "<kod pocztowy>"},
+        "podpowiedz": "Podaj kod pocztowy albo — parametrem `gmina` — nazwę gminy; "
+                      "wskażę komplet organów właściwych dla tego miejsca.",
     },
     {
         "tekst": "Gdzie załatwię konkretną sprawę",
-        "narzedzie": "slownik_rodzajow",
-        "parametry": {"q": "<opis sprawy, np. dowód osobisty>"},
-        "podpowiedz": "Opisz sprawę zwykłymi słowami — dobiorę rodzaj instytucji.",
+        "narzedzie": "drzewo_katalogowe",
+        "parametry": {},
+        "podpowiedz": "Opisz sprawę zwykłymi słowami — dobiorę z drzewa oficjalny "
+                      "rodzaj instytucji i wyszukam go filtrem `rodzaj`.",
     },
     {
         "tekst": "Gdzie się odwołać od decyzji",
@@ -240,33 +242,6 @@ POWITANIE = (
     "prokuraturę, komornika albo notariusza, wskażę organ właściwy dla adresu "
     "i pokażę drogę odwołania od decyzji. Powiedz, czego szukasz, albo wybierz:"
 )
-
-
-def slownik(baza, q="", limit=None):
-    """Rodzaje wraz z opisem spraw; z `q` — tylko pasujące do szukanego słowa."""
-    try:
-        wiersze = baza.execute(
-            "SELECT o.rodzaj, o.sprawy, o.potocznie,"
-            "       (SELECT k.grupa FROM katalog k WHERE k.rodzaj = o.rodzaj LIMIT 1),"
-            "       (SELECT COUNT(*) FROM karty c WHERE c.rodzaj = o.rodzaj)"
-            "  FROM opisy_rodzajow o ORDER BY o.rodzaj"
-        ).fetchall()
-    except sqlite3.DatabaseError:
-        return []
-    szukane = (q or "").strip().casefold()
-    wynik = []
-    for rodzaj, sprawy, potocznie, grupa, ile in wiersze:
-        if szukane and szukane not in " ".join(
-                (rodzaj, sprawy, potocznie)).casefold():
-            continue
-        wynik.append({
-            "rodzaj": rodzaj,
-            "grupa": grupa,
-            "kart": ile,
-            "sprawy": sprawy,
-            "potocznie": [n for n in potocznie.split(" | ") if n],
-        })
-    return wynik[:limit] if limit else wynik
 
 
 def otwarcia():
@@ -308,7 +283,7 @@ def wyjasnij_puste(baza, parametry, podpowiedzi_nazw=None):
 
     if rodzaj and not jest("rodzaj", rodzaj):
         powody.append("rodzaj %r nie występuje w katalogu" % rodzaj)
-        kroki.append({"narzedzie": "slownik_rodzajow", "parametry": {"q": rodzaj}})
+        kroki.append({"narzedzie": "drzewo_katalogowe", "parametry": {}})
     if grupa and not jest("grupa", grupa):
         powody.append("grupa %r nie występuje w drzewie katalogowym" % grupa)
         kroki.append({"narzedzie": "drzewo_katalogowe", "parametry": {}})
@@ -351,7 +326,7 @@ def wyjasnij_puste(baza, parametry, podpowiedzi_nazw=None):
             powody.append(
                 "zapytanie jest zdaniem; wyszukiwarka pracuje na słowach nazwy, "
                 "miejscowości i rodzaju")
-            kroki.append({"narzedzie": "slownik_rodzajow", "parametry": {"q": fraza}})
+            kroki.append({"narzedzie": "drzewo_katalogowe", "parametry": {}})
         else:
             powody.append("żadne słowo zapytania nie trafiło w indeks nazw")
             kroki.append({"narzedzie": "podpowiedz_nazwe", "parametry": {"q": fraza}})

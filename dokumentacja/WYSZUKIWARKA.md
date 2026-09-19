@@ -1,184 +1,194 @@
 ---
 name: WYSZUKIWARKA
-description: Repozytorium katalogowe instytucji i osobny silnik wyszukiwania — układ grup, indeks słowny, usługa, podgląd
+description: Silnik wyszukiwarki instytucji — okno po nazwie, jawne filtry zaawansowane, ochrona przed pobieraniem, identyfikatory publiczne, trasy usługi 8773
 product: Danaco LEX — instytucje
-version: 1.0.0
-date: 16.09.2026
-mark: jedna baza, dwie warstwy, osobny silnik wyszukiwania
+version: 2.0.0
+date: 19.09.2026
+mark: okno szuka wyłącznie po nazwie; reszta wyłącznie jawnym filtrem
 ---
 
-# Repozytorium katalogowe i wyszukiwarka instytucji
+# Wyszukiwarka instytucji
 
-Projekt prowadzi **jedną bazę** — `produkcja/biezaca/instytucje.db` — o dwóch
-warstwach w jednym pliku:
+Dokument opisuje silnik wyszukiwania (`kod/szukaj/`) i usługę `api_szukaj.py`
+(port 8773) po ustaleniach Operatora z 19.09.2026 (`WYMAGANIA-STALE.md` pkt 5).
+Zasady nadrzędne: `dokumentacja/WYMAGANIA-STALE.md` → `dokumentacja/PLAN-NAPRAWCZY.md`.
 
-| Warstwa | Tabele | Kto czyta |
+Silnik jest odrębny od API repozytorium (`api_instytucje.py`, port 8772): ma
+własny indeks, własne trasy i własny port. Obie usługi czytają tę samą bazę
+`produkcja/biezaca/instytucje.db` — jedno źródło, żadna usługa nie trzyma
+niezależnej kopii danych.
+
+## 1. Okno wyszukiwania — wyłącznie po nazwie instytucji
+
+Okno bez filtrów szuka **wyłącznie po nazwie instytucji**. Nazwą bywa imię
+i nazwisko — kancelaria komornicza, notarialna, adwokacka.
+
+- **Słowa w dowolnej kolejności i odmianie.** Słowo sprowadzamy do postaci bez
+  znaków diakrytycznych i do rdzenia (jedna polska końcówka fleksyjna), więc
+  „sądy", „sąd" i „sądowi" trafiają w ten sam wpis. Rdzeń liczymy też w wariancie
+  obocznym (ą/ę, o/ó oraz oboczność spółgłoski rdzenia), więc „urzędu" trafia
+  w „urząd", „Białegostoku" w „Białystok", a „Wrocławiu" w „Wrocław". Głębokie
+  wymiany („urzędzie" → „urząd") potrafią jeszcze umknąć.
+- **Każde słowo musi pasować do nazwy.** Słowo, które nie pada w żadnej nazwie,
+  daje odpowiedź „brak pozycji w bazie" ze wskazaniem tego słowa
+  (`slowa_niepasujace`) — nigdy ciche pominięcie. Dawne `sad rejonowy xyzqwerty`
+  → 3 223 trafienia już nie występuje.
+- **Forma potoczna daje „brak pozycji".** „skarbówka", „pośredniak", „ratusz",
+  „magistrat" nie znajdują niczego — słownik nazw potocznych został wyjęty
+  z silnika. Skróty oficjalne rodzajów (SR, US, ZUS, NSA, PUP…) zostają:
+  to nazwy własne, rozwijane wyłącznie tam, gdzie człony rozwinięcia stoją
+  w nazwie obok siebie.
+- **Miejsce wskazuje filtr obszaru, nie okno.** Okno na „wrocław" daje instytucje
+  z Wrocławiem **w nazwie**; wszystkie instytucje miasta zwraca filtr obszaru
+  (`miejscowosc`, `powiat`, `wojewodztwo`). Gdy nazwa powtarza się w wielu
+  miejscowościach, odpowiedź niesie `podpowiedz_obszar` — podpowiedź zawężenia.
+
+Dobór po nazwie idzie osobnym indeksem (`NazwaIndeks`), budowanym w usłudze
+z pól `nazwa_norm` i `nazwa_skrocona`. Wspólny indeks `slowa` obejmuje też
+miejscowość, rodzaj, adres i nazwiska osób funkcyjnych — okno go nie używa, żeby
+nie trafiać w kartę przez słowo spoza nazwy (nazwisko urzędnika, ulicę).
+
+Ocena trafności łączy odwrotną częstość członu, premię za dosłowne wystąpienie
+w nazwie i premię za kolejność słów liczoną na rdzeniach. Fraza w cudzysłowie
+(`"sąd okręgowy"`) wymusza dopasowanie dosłowne — rdzenie muszą paść w nazwie
+w tej samej kolejności.
+
+## 2. Filtry zaawansowane, jawne
+
+Każde kryterium inne niż nazwa jest jawnym filtrem: użytkownik wskazuje, w którym
+polu szukać. Parametr `pole=` w API, panel „Filtry zaawansowane" w podglądzie.
+
+| `pole=` | wzór (format zapisu w bazie) | uwagi |
 |---|---|---|
-| zastana | `jednostki`, `urzedy`, `wydzialy`, `osoby_funkcyjne`, `wlasciwosc_miejscowa`, `urzedy_*`, `szukaj` | API repozytorium na porcie 8772 (bez zmian) |
-| scalona | `katalog`, `karty`, `komorki`, `osoby`, `wlasciwosc`, `rachunki`, `powiazania`, `slowa`, `karty_szukaj` | wyszukiwarka na porcie 8773 |
+| `nazwa` (domyślnie) | słowa nazwy | dobór po nazwie (rozdz. 1) |
+| `nip` | 10 cyfr bez odstępów, cyfra kontrolna | `5213199092` |
+| `regon` | 9 albo 14 cyfr z zerami, cyfra kontrolna | |
+| `teryt` | 7 cyfr z zerem na początku | siedziba, jednostka albo miejscowość |
+| `telefon` | `+48 22 270 70 69` / `+48 660 558 097` | trafienie w którykolwiek z numerów karty |
+| `email` | adres z @ i domeną | |
+| `imie_nazwisko` | imię i nazwisko albo samo nazwisko | osoby funkcyjne i kancelarie |
 
-Warstwa scalona łączy karty drzewa katalogowego z rekordami warstwy zastanej:
-**<!--liczba:karty-->27 460<!--/liczba--> kart**, z czego
-<!--liczba:zlozone-->22 321<!--/liczba--> powstało ze złożenia obu źródeł,
-a <!--liczba:z-drzewa-->5 139<!--/liczba--> pochodzi wyłącznie z drzewa
-katalogowego. Rodzaje bazy
-zastanej bez gałęzi w drzewie (kancelarie notarialne, USC, ośrodki pomocy
-społecznej, jednostki Policji i dalsze) tworzą grupę „Instytucje spoza drzewa
-katalogowego”. Przyporządkowanie prowadzi `kod/scalanie/mapa_rodzajow.json`.
+**Wzór pola jest dokładnie formatem zapisu w bazie i jest wymuszony.**
+Wyszukiwarka niczego nie przekształca ani nie zgaduje. Wpis niezgodny ze wzorem
+albo z cyfrą kontrolną kończy się komunikatem o wzorze (kod 400), **nie**
+odpowiedzią „brak pozycji". Warunkiem jest jeden format każdego pola w źródle
+prawdy, pilnowany wartą w bramce (`WYMAGANIA-STALE.md` 2.6, pkt 101). Filtr
+`imie_nazwisko` jest dozwolony (np. komornik o danym nazwisku); to jawny filtr,
+nie wyszukiwanie po nazwisku w oknie.
 
-Silnik wyszukiwania pozostaje odrębny: własny indeks, własne trasy, własny port.
-Nic z tego nie dotyka bazy prawa `danaco-lex`.
+## 3. Ochrona przed pobieraniem maszynowym
 
-## Układ katalogu
+Warstwa części 6 (reszta — budżet kart, limity zapytań, wykrywanie wzorca,
+powiadomienia — należy do części 7, `produkcja/usluga/ochrona.py`):
 
-Dziesięć grup głównych, 119 rodzajów katalogowych:
+- **Identyfikatory publiczne, niekolejne.** Karta ma w API identyfikator wyliczany
+  z numeru wewnętrznego siecią Feistela (24 bity, zapis base32). Kolejne numery
+  wewnętrzne dają identyfikatory rozrzucone po całej przestrzeni, więc skrypt nie
+  przejdzie `id=1…30000`. Odwzorowanie jest odwracalne (odnośnik jest stały)
+  i trzyma je część 6 (`kod/szukaj/identyfikatory.py`). To zaciemnienie, nie
+  szyfr — właściwą obroną są budżet kart i wykrywanie wzorca (część 7).
+- **Płytkie stronicowanie.** `offset` sięga płytko; głębiej wynik ciągnie się
+  wyłącznie po zawężeniu filtrem obszaru albo rodzaju, nie stroną po stronie.
+- **Karty wliczane do budżetu.** Do budżetu wchodzi każda trasa niosąca dane
+  kontaktowe kart: `/instytucja`, `/eksport` (blok, vCard, wykaz CSV) oraz karty
+  w wynikach `/szukaj` i `/najblizej`. Bez wliczania `/szukaj` i `/najblizej`
+  zasób dałoby się pobrać filtrami rodzaj × obszar, a eksportem — stroną po
+  stronie, bez dotknięcia limitu. Podpowiedzi (`/podpowiedz`) do budżetu nie
+  liczą się (nazwa, miejscowość, rodzaj, id — bez kontaktów). Do `odnotuj_karte`
+  trafia zawsze **kanoniczny** identyfikator publiczny
+  (`identyfikatory.publiczny(wewnetrzny)`), więc warianty zapisu parametru `id`
+  (małe litery, wiodące zero base32) liczą się jako jeden wpis.
+- **Import warunkowy ochrony.** `api_szukaj.py` woła `ochrona.sprawdz(zadanie)`
+  na wejściu każdego żądania i `ochrona.odnotuj_karte(uzytkownik, id)` po wydaniu
+  karty; dopóki moduł części 7 nie istnieje, usługa działa bez ochrony (nasłuch
+  na pętli zwrotnej). Tożsamość użytkownika bierze się z nagłówka
+  `X-Danaco-Uzytkownik` **wyłącznie przy ustawionym `DANACO_SZUKAJ_TOKEN`**
+  (żądanie dociera tu dopiero po sprawdzeniu tokenu, więc nagłówek jest
+  wiarygodny); bez tokenu tożsamością jest adres klienta, bo inaczej dowolny
+  klient podmieniałby identyfikator przy każdym żądaniu i zerował budżet.
 
-| Grupa | Rodzajów |
-|---|---:|
-| Sądy i komornicy | 16 |
-| Prokuratury | 4 |
-| Krajowa administracja skarbowa | 5 |
-| Administracja | 25 |
-| Instytucje działalności gospodarczej | 20 |
-| Organy prawniczych korporacji zawodowych | 13 |
-| Służby mundurowe | 11 |
-| Instytucje finansowe | 13 |
-| Instytucje związane z ochroną zdrowia | 5 |
-| Instytucje europejskie | 7 |
+## 4. Biała lista pól i stopka źródła
 
-Dwa rodzaje — Wojewódzkie Sztaby Wojskowe i Graniczne Stacje
-Sanitarno-Epidemiologiczne — są u źródła puste; pozostają w katalogu jako gałąź
-bez kart.
+Usługa wydaje użytkownikowi **wyłącznie pola użytkowe** (`kod/szukaj/wydawane.py`).
+Na produkcji nie widać pól wewnętrznych (`nazwa_norm`, `id_zastany`, `tekst`…)
+ani żadnych opisów pochodzenia danych i tekstów licencyjnych (`zrodla`,
+`zrodlo_polozenia`, `zrodlo_url`, `telefon_zrodlowy`). Znak wydawcy (`wydawca`,
+`prawa`, `witryna`) zostaje.
 
-Podgrupy (np. „Państwowa Inspekcja Sanitarna”, „Nadzór budowlany”, „Służba
-więzienna”, „Urzędy Pracy”) zachowują pośredni szczebel drzewa.
+Jedyny wyjątek od zakazu pochodzenia: pole `zrodlo_domena` — domena **źródła
+instytucjonalnego** danych kontaktowych karty (strona instytucji albo oficjalny
+rejestr), do stopki „Źródło: <domena>" na stronie instytucji. Nigdy serwis
+pośredniczący. Dopóki bieg (część 3) nie zapisze źródła instytucjonalnego przy
+wartościach, pole jest puste; stopka staje się obowiązkowa od pierwszej
+aktualizacji (27.12.2026).
 
-## Zakres karty
+## 5. Trasy usługi (port 8773)
 
-| Grupa pól | Zawartość |
-|---|---|
-| tożsamość | nazwa, nazwa skrócona, rodzaj katalogowy, grupa, podgrupa, rodzaj i szczebel warstwy zastanej |
-| adres i łączność | ulica, kod pocztowy, miejscowość, telefon, faks, poczta elektroniczna, strony, ePUAP |
-| identyfikatory | NIP, REGON, TERYT siedziby |
-| położenie | województwo, powiat, gmina |
-| pieniądze | rachunek bieżący i rachunki szczegółowe (1 977 rachunków urzędów skarbowych) |
-| ludzie | osoby funkcyjne, z wyróżnieniem kierującego jednostką — prokuratora rejonowego, naczelnika, starosty, dziekana rady |
-| struktura | komórki organizacyjne z własnym adresem, łącznością, rodzajem spraw i przewodniczącym |
-| zależności | jednostka nadrzędna, jednostki podległe, jednostka odwoławcza |
-| właściwość | obszar właściwości miejscowej wraz z kodem TERYT, zakres spraw |
-| pochodzenie | wykaz źródeł karty i adres karty źródłowej |
+Nasłuch domyślnie na `127.0.0.1`; token w nagłówku `X-Danaco-Szukaj-Token`
+(pusty token dopuszczalny wyłącznie przy nasłuchu na pętli zwrotnej).
 
-**Odwołania wedle wydziału.** Dla wydziału sądu rejonowego wskazany jest nie tylko
-sąd okręgowy, lecz właściwy **wydział odwoławczy** tego sądu: sprawy cywilne
-i rodzinne — wydział cywilny odwoławczy, karne — karny odwoławczy, z zakresu pracy
-— wydział pracy i ubezpieczeń społecznych. Wskazania nie stawia się dla wydziałów
-zamiejscowych i e-Sądu, gdzie reguła ogólna nie rozstrzyga. Wskazanych wydziałów
-odwoławczych: 1 828.
+| Trasa | Parametry | Zwraca |
+|---|---|---|
+| `/zdrowie` | — | stan procesu; dotyka bazy i sprawdza zgodność reguł indeksu |
+| `/stan` | — | liczby kart, rodzajów, wpisów indeksu, pokrycie warstw, rozkład grup |
+| `/katalog` | — | drzewo katalogowe z liczbą kart w rodzaju |
+| `/szukaj` | `q`, `pole`, `tree`, `grupa`, `podgrupa`, `rodzaj`, `wojewodztwo`, `powiat`, `miejscowosc`, `limit`, `offset`, `szer`, `dl`, `porzadek` | wyniki, fasety, `podpowiedz_obszar`, przy zerze `komunikat`/`slowa_niepasujace`/`przyczyna` |
+| `/podpowiedz` | `q`, `limit` | podpowiedzi nazw do pola wyszukiwania |
+| `/instytucja` | `id` | pełna karta: komórki, osoby, kierownictwo, nadrzędna, podległe, właściwość, rachunki, podstawy prawne, ścieżka odwoławcza z terminami |
+| `/wlasciwe` | `teryt`, `gmina`, `kod` | komplet organów właściwych dla miejsca, z podstawą i pewnością |
+| `/najblizej` | `szer`+`dl` albo `teryt`, `rodzaj`, `ile` | karty wedle odległości, z zastrzeżeniem właściwości |
+| `/eksport` | `postac` (blok/vcard/csv), `id` albo `q`/`tree`/`pole`, `limit` | plik do pobrania ze znakiem wydawcy; wliczany do budżetu kart |
+| `/narzedzia` | — | manifest narzędzi dla asystenta na platformie (`dokumentacja/ASYSTENT.md`) |
+| `/otwarcia` | — | powitanie i propozycje na start rozmowy |
 
-## Silnik wyszukiwania
+Nieznany parametr kończy się odpowiedzią 400 z jego nazwą. `/szukaj` bez `q`
+i bez filtru odmawia wydania całego wykazu. Identyfikatory w odpowiedziach są
+publiczne; `/instytucja` i `/eksport` przyjmują identyfikator publiczny.
 
-Zasada: **każde słowo zapytania jest osobnym kluczem**. Słowo sprowadzamy do
-postaci bez znaków diakrytycznych, obcinamy jedną polską końcówkę fleksyjną
-i skracamy do sześciu znaków; klucze kojarzymy przedrostkowo. Dzięki temu:
+**Trasa `/slownik` została wycofana** (Operator 19.09.2026, pkt 42): fakty bierze
+się z bazy, a przekład słów potocznych na oficjalny rodzaj prowadzi model na
+platformie, sięgając do `/katalog`.
 
-- „sądy”, „sąd”, „sądowi” trafiają w ten sam wpis — zapytanie *sądy* zwraca wykaz sądów;
-- „wrocław”, „Wrocławiu”, „WROCŁAW” dają wszystkie instytucje z Wrocławia;
-- słowa zapytania łączy koniunkcja — *urząd skarbowy Kraków* zawęża wynik do jednej pozycji.
+Warstwa HTTP: HTTP/1.1 z podtrzymaniem połączenia, gzip przy `Accept-Encoding`,
+`ETag`/`Cache-Control` dla odpowiedzi niezmiennych, nagłówki ochronne na każdej
+ścieżce (także 304 i wydanie pliku).
 
-Trafność liczy się wagą pola: nazwa 8, miejscowość 6, rodzaj 5, grupa 3, adres 2,
-pozostała treść karty 1. Wagi trafionych słów sumują się, przy remisie wygrywa
-nazwa krótsza. Obok indeksu słownego baza ma indeks pełnotekstowy FTS5 bez znaków
-diakrytycznych — do wyszukiwania frazy.
+## 6. Ścieżka odwoławcza i terminy
 
-### Tabele warstwy scalonej
+Karta niesie `sciezka_odwolawcza` (warianty, w każdym kroki: organ, tryb,
+podstawa prawna, pewność). Każdy krok niesie `termin_zaskarzenia` dobrany po
+trybie z tablicy `terminy_zaskarzenia` — usługa wystawia termin wprost przy
+kroku, żeby asystent nie składał go z osobnego wykazu ani nie zgadywał (pkt 15).
+Krok o trybie, dla którego termin nie jest jeszcze wpisany, dostaje `null` —
+luka jest widoczna, nie zmyślana (część 5 uzupełnia brakujące tryby).
 
-| Tabela | Zawartość |
-|---|---|
-| `katalog` | drzewo katalogowe: grupa, podgrupa, rodzaj, kolejność, liczba kart, źródło gałęzi |
-| `karty` | karty jednostek — pola rozebrane, identyfikatory, wskazanie jednostki nadrzędnej |
-| `komorki` | komórki organizacyjne wraz ze wskazaniem jednostki i wydziału odwoławczego |
-| `osoby` | osoby funkcyjne, znacznik `kieruje` dla kierującego jednostką |
-| `wlasciwosc` | obszary właściwości miejscowej i zakres spraw |
-| `rachunki` | rachunki bankowe jednostki |
-| `powiazania` | odesłania między jednostkami wraz z rolą |
-| `slowa` | indeks słowny: klucz, jednostka, waga |
-| `slowa_pelne` | pełne słowa nazw, miejscowości, rodzajów i nazwisk — podpowiedzi |
-| `karty_szukaj` | indeks pełnotekstowy FTS5 |
+## 7. Odległość
 
-## Usługa
+Karty niosą współrzędne z punktów adresowych PRG oraz `dokladnosc_polozenia`.
+`/najblizej` przyjmuje punkt (`szer`, `dl`) albo TERYT gminy (punkt odniesienia:
+siedziba urzędu gminy). Odległość nie rozstrzyga właściwości: dla ZUS-u, KRUS-u,
+ARiMR-u, urzędów pracy i Policji „najbliższy" bywa odpowiedzią właściwą, dla
+sądów, prokuratur i urzędów skarbowych właściwość wynika z rozporządzenia
+i rozstrzyga ją `/wlasciwe`.
 
-`danaco-instytucje-szukaj.service`, port 8773, nasłuch domyślnie na 127.0.0.1,
-baza `produkcja/biezaca/instytucje.db` — ta sama, którą czyta API repozytorium.
-Token w nagłówku `X-Danaco-Szukaj-Token` (zmienna `DANACO_SZUKAJ_TOKEN`); pusty
-token dopuszczalny wyłącznie przy nasłuchu na pętli zwrotnej.
+## 8. Miernik trafności
 
-| Trasa | Zwraca |
-|---|---|
-| `/zdrowie` | stan procesu, bez dotykania bazy |
-| `/stan` | liczby kart, rodzajów, wpisów indeksu, rozkład grup |
-| `/katalog` | drzewo katalogowe z liczbą kart w rodzaju |
-| `/szukaj` | wyniki wraz z fasetami: `q`, `tree`, `grupa`, `miejscowosc`, `limit`, `offset` |
-| `/podpowiedz` | podpowiedzi nazw do pola wyszukiwania |
-| `/instytucja` | pełna karta: komórki, osoby, kierownictwo, nadrzędna, podległe, właściwość, rachunki |
-| `/wlasciwe` | komplet organów właściwych dla miejsca: `teryt`, `gmina` albo `kod` |
-| `/najblizej` | karty wedle odległości: `szer` i `dl` albo `teryt` gminy, `rodzaj`, `ile` |
+`kod/szukaj/kontrola_trafnosci.py` uruchamia zapytania kontrolne
+(`zapytania_kontrolne.jsonl`) i liczy MRR, trafienie w piątce, czystość czołówki
+i milczenie na szumie; porównuje z odniesieniem (`odniesienie-trafnosci.json`).
+Oczekiwania przepisano wedle zasad z 19.09.2026 (pkt 48): formy potoczne
+i literówki niepasujące dają „brak pozycji"; rodzina „miejscowosc" oczekuje w oknie
+kart z miastem **w nazwie**, a komplet instytucji miasta sprawdza osobna rodzina
+„miejscowosc-filtr" przez filtr obszaru (`filtry: {"miejscowosc": …}`); rodziny
+„nazwisko" oczekują wyłącznie kart z nazwiskiem w nazwie, a karty, w których
+nazwisko nosi tylko urzędnik, stoją w `zakazane`. Miernik obejmuje też filtry jawne
+i `/podpowiedz`. Odniesienie po przebudowie: MRR 95,9 %, trafienie w piątce 98,9 %,
+czystość i milczenie 100 %.
 
-`/wlasciwe` odpowiada słownikiem „rodzaj organu → wykaz kart", a przy każdej
-karcie podaje podstawę przypisania (`właściwość miejscowa`, `powiązanie`,
-`zgodność TERYT`) i pewność (`wysoka`, `średnia`, `niska`). Rodzaje, dla
-których baza nie ma podstawy, wracają w `brak_danych` wraz z przyczyną —
-zgadywania po najbliższej siedzibie tu nie ma. Nazwa gminy i kod pocztowy
-bywają rozpięte na kilka gmin; odpowiedź ma wtedy `niejednoznaczne: true`
-i sam wykaz kandydatów, bez wyboru jednego z nich.
-
-## Odległość
-
-Karty niosą współrzędne (`szerokosc`, `dlugosc`) wzięte z punktów adresowych
-Państwowego Rejestru Granic, a przy każdej stoi `dokladnosc_polozenia`:
-`punkt adresowy`, `ulica`, `miejscowosc` albo `nieustalona`. Współrzędnej
-zgadywanej nie ma — karta bez rozpoznanego adresu zostaje z pustym polem.
-
-`/najblizej` przyjmuje punkt wprost (`szer`, `dl`) albo kod TERYT gminy;
-w drugim razie punktem odniesienia jest siedziba urzędu tej gminy, nie środek
-obszaru — środka granic w bazie nie ma. `/szukaj` z parametrami `szer` i `dl`
-dokłada do każdego wyniku `odleglosc_km`, a `porzadek=odleglosc` układa wyniki
-od najbliższego.
-
-Odległość nie rozstrzyga właściwości. Dla ZUS-u, KRUS-u, ARiMR-u, urzędów
-pracy i jednostek Policji właściwość bywa faktyczna i „najbliższy" jest
-odpowiedzią właściwą; dla sądów, prokuratur i urzędów skarbowych wynika
-z rozporządzenia i rozstrzyga ją `/wlasciwe`. Odpowiedź `/najblizej` niesie
-to zastrzeżenie w treści.
-
-Bieg geokodowania: `python3 kod/geokodowanie/geokoduj.py --baza <baza>`.
-Odpowiedzi usługi zostają w `robocza/zrodla/<dzień>-geokodowanie/`, więc bieg
-powtórny — po przebudowie bazy — nie dotyka sieci.
-
-## Jak odtworzyć
-
-```
-cd /danaco/projekty/danaco-lex-instytucje
-python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
-kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
-```
-
-Pobranie jest wznawialne: liść z plikiem `<tree>.jsonl.gotowe` pomija się przy
-kolejnym uruchomieniu, a wykaz pozycji liścia zostaje w `<tree>.wykaz.json`.
-Duży liść wolno pobrać równolegle — `--udzial 2/6` bierze co szóstą pozycję,
-`scal_czesci.py` składa części w jeden plik.
-
-`zloz_baze.sh` przechodzi całą drogę: warstwa katalogowa → kontrola indeksu →
-kontrola pokrycia → scalenie z warstwą zastaną → kontrola scalenia → podgląd.
-Całość zajmuje około 25 sekund. Scalenie jest powtarzalne: czyta z bazy wejściowej
-wyłącznie tabele warstwy zastanej, więc wolno je puścić na bazie już scalonej.
-
-## Podgląd
-
-`produkcja/podglad/index.html` — drzewo katalogowe po lewej, wykaz i karty
-po prawej, wyszukiwarka działająca bez serwera (ta sama zasada kluczy słownych,
-policzona po stronie przeglądarki). Podgląd indeksuje nazwę, miejscowość, rodzaj
-i grupę — bez pozostałej treści karty, dlatego bywa nieco węższy od usługi.
+Pomiar wydajności: `kod/szukaj/bieg_wydajnosci.sh [adres]` — wynik do
+`ROBOCZE/szukaj/WYDAJNOSC.md` (ścieżka z `kod/ustawienia.py`; katalog `wytwor/`
+zniknął).
 
 ---
 
-Danaco Core CRS v1.1.0 / © Danaco Holding Group
+Danaco Core CRS v2.0.0 / © Danaco Holding Group

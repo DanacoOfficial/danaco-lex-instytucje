@@ -15,9 +15,10 @@ Wagę pola mnożymy przez odwrotną częstość członu w korpusie, więc słowo
 obecne na kilkunastu tysiącach kart nie waży tyle, co nazwisko. Człony
 pospolite przestają zawężać dobór — dokładają tylko punkty.
 
-Skróty („SR”, „US”, „ZUS”, „skarbówka”, „ratusz”) czyta tabela `skroty`
-w bazie. Rozwinięcie nie zastępuje oryginału: staje się jego wariantem
-z premią, a karta trafia do wyniku, gdy pasuje do któregokolwiek wariantu.
+Skróty oficjalne rodzajów („SR”, „US”, „ZUS”) czyta tabela `skroty` w bazie.
+Rozwinięcie nie zastępuje oryginału: staje się jego wariantem z premią, a karta
+trafia do wyniku, gdy pasuje do któregokolwiek wariantu. Form potocznych
+(„skarbówka”, „ratusz”) w słowniku nie ma — dają „brak pozycji” (WYMAGANIA 5.4).
 
 Połączenie z bazą jest osobne dla każdego wątku; żadna tabela tymczasowa nie
 jest współdzielona, więc równoległe żądania nie mieszają sobie wyników.
@@ -33,20 +34,21 @@ import queue
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from odmiana_miejscowosci import mianownik as mianownik_miejscowosci  # noqa: E402
+import wzory  # noqa: E402
 from normalizacja import (  # noqa: E402
     DLUGOSC_KLUCZA,
     KONCOWKI,
-    NAJKROTSZY_PRZEDROSTEK,
     NIETYKALNE,
     WERSJA_REGUL,
     bez_znakow,
-    klucz,
-    przedrostki,
+    bez_znakow_oboczny,
+    klucz_oboczny,
     rdzen,
     slowa,
+    slowa_oboczne,
     zakres,
 )
+from odmiana_miejscowosci import mianownik  # noqa: E402
 
 KOLUMNY_SKROTU = (
     "id",
@@ -68,6 +70,7 @@ KOLUMNY_DOBORU = (
     "tree",
     "nazwa",
     "nazwa_norm",
+    "nazwa_skrocona",
     "grupa",
     "rodzaj",
     "miejscowosc",
@@ -89,31 +92,22 @@ MAKS_DLUGOSC_ZAPYTANIA = 200
 MAKS_CZLONOW = 12
 
 MAKS_LIMIT = 200
-MAKS_OFFSET = 10000
+# Płytkie stronicowanie (pkt 58): dalej niż tutaj wynik ciągnie się wyłącznie
+# przez zawężenie filtrem obszaru albo rodzaju. Głębokie przewijanie otwierało
+# drogę do przejścia całego zasobu stroną po stronie, więc offset jest płytki.
+MAKS_OFFSET = 200
 SUFIT_KANDYDATOW = 20000
 SUFIT_DOKLADNYCH = 400
-PROG_POSPOLITOSCI = 0.30
-WAGA_POLA_SMIECIOWEGO = 2
 
 MNOZNIK_DOKLADNY = 3.0
 MNOZNIK_RDZENIA = 1.0
-MNOZNIK_PRZEDROSTKA = 0.3
 PREMIA_WARIANTU = 1.2
 
 PREMIA_POCZATEK_NAZWY = 14.0
 PREMIA_PELNA_NAZWA = 26.0
 PREMIA_KOMPLET_W_NAZWIE = 10.0
-# Premii za pokrycie nazwy zapytaniem tu NIE ma i to jest decyzja, nie
-# przeoczenie. Pomysł był taki, żeby krótsza nazwa wyczerpana zapytaniem biła
-# dłuższą („ZUS Kraków" ma oddać Oddział w Krakowie, nie jego inspektoraty).
-# Zmierzone: MRR spada z 96,6 % na 96,0 %, a rodzina zapytań o miejscowość
-# ze 100 % na 90 % — krótkie nazwy zaczynają wygrywać same z siebie. Jedno
-# zapytanie naprawione kosztem pięciu zepsutych to strata, więc premii nie ma.
-WAGA_FTS = 12.0
-# Udział toru pełnotekstowego w ocenie zapytania słownego. Dobierany miernikiem,
-# nie na oko: zbyt wysoki psuje rodzinę zapytań oczekujących ciszy.
+# Premia za kolejność członów liczona na rdzeniach (pkt 45).
 PREMIA_KOLEJNOSCI = 0.35
-GLEBOKOSC_FTS = 300
 
 WAGI_POL_DOKLADNYCH = {"nazwa_norm": 9.0, "miejscowosc_norm": 7.0, "rodzaj": 5.0, "ulica": 4.0}
 
@@ -139,6 +133,13 @@ FILTRY = {
 }
 FILTRY_UPROSZCZONE = {"miejscowosc"}
 
+PUSTE_FASETY = {"grupy": [], "rodzaje": [], "miejscowosci": []}
+
+# Od tylu różnych miejscowości w wyniku okna bez filtru obszaru podpowiadamy
+# filtr obszaru: nazwa powtarza się w wielu miastach i użytkownik zawęzi wynik
+# filtrem szybciej, niż przewijając strony (pkt 47).
+PROG_PODPOWIEDZI_OBSZARU = 3
+
 SKROTY_WBUDOWANE = (
     ("sr", "sad rejonowy"),
     ("so", "sad okregowy"),
@@ -153,7 +154,6 @@ SKROTY_WBUDOWANE = (
     ("us", "urzad skarbowy"),
     ("ias", "izba administracji skarbowej"),
     ("kas", "krajowa administracja skarbowa"),
-    ("skarbowka", "urzad skarbowy"),
     ("zus", "zaklad ubezpieczen spolecznych"),
     ("krus", "kasa rolniczego ubezpieczenia spolecznego"),
     ("nfz", "narodowy fundusz zdrowia"),
@@ -178,11 +178,18 @@ SKROTY_WBUDOWANE = (
     ("usc", "urzad stanu cywilnego"),
     ("um", "urzad miasta"),
     ("ug", "urzad gminy"),
-    ("ratusz", "urzad miasta"),
-    ("ratusz", "urzad miejski"),
-    ("magistrat", "urzad miasta"),
     ("sady", "sad"),
 )
+
+# Formy potoczne wycofane ze słownika silnika (Operator 19.09.2026,
+# WYMAGANIA-STALE.md 5.4): okno szuka wyłącznie po nazwie, a nazwa potoczna
+# („skarbówka", „pośredniak", „ratusz") daje „brak pozycji w bazie". Skróty
+# oficjalne rodzajów (SR, US, ZUS) zostają — to nazwy własne, nie formy potoczne.
+# Zestaw zamknięty: jeżeli tablica `skroty` niesie którąś z tych form,
+# odsiewamy ją przy wczytaniu, żeby nie wróciła tylnymi drzwiami.
+SKROTY_POTOCZNE = frozenset({
+    "skarbowka", "ratusz", "magistrat", "posredniak", "posredniaku",
+})
 
 _zamek = threading.Lock()
 
@@ -195,6 +202,115 @@ class Wynik(list):
 
     def fetchall(self):
         return list(self)
+
+
+import bisect
+
+
+def _wspolny_przedrostek(a, b):
+    """Długość wspólnego przedrostka dwóch słów."""
+    n = 0
+    for x, y in zip(a, b, strict=False):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+class NazwaIndeks:
+    """Indeks słowny zbudowany wyłącznie z nazwy instytucji.
+
+    Okno wyszukiwania bez filtrów szuka wyłącznie po nazwie instytucji
+    (WYMAGANIA-STALE.md 5.2). Wspólny indeks `slowa` obejmuje też miejscowość,
+    rodzaj, adres i nazwiska osób funkcyjnych, więc na jego podstawie okno
+    trafiałoby w kartę przez słowo spoza nazwy — nazwisko urzędnika, ulicę.
+    Ten indeks bierze tokeny wyłącznie z `nazwa` i `nazwa_skrocona`, dzięki
+    czemu dobór po nazwie jest dokładnie tym, czym ma być, a słowo, które nie
+    pada w żadnej nazwie, daje się rozpoznać i wskazać (pkt 40).
+
+    Klucze rdzeniowe (`klucze`) budujemy foldem nosówek (`klucz_oboczny`), więc
+    „urząd" i „urzędu" trafiają w ten sam wpis mimo oboczności ą/ę (pkt 40, 43).
+    Dodatkowo, gdy w nazwie stoi odmieniona nazwa miejscowa, dopisujemy kartę
+    pod jej mianownikiem: przez wykaz `odmiana_miejscowosci` (Łodzi→Łódź) oraz —
+    dla miast spoza wykazu — przez zbieżność z `miejscowosc_norm` samej karty
+    (Sopocie→Sopot). Miasto trafia do indeksu tylko wtedy, gdy naprawdę pada
+    w nazwie, więc okno nie zwraca kart bez miasta w nazwie (WYMAGANIA 5.2).
+    """
+
+    def __init__(self, wiersze, dlugosc_klucza):
+        self.pelne = {}
+        self.klucze = {}
+        self.surowe = {}
+        self.nazwy = {}
+        self.rdzenie = {}
+        self.dlugosc = dlugosc_klucza
+        for wiersz in wiersze.values():
+            ident = wiersz["id"]
+            nazwa_norm = wiersz["nazwa_norm"] or ""
+            self.nazwy[ident] = nazwa_norm
+            self.rdzenie[ident] = [rdzen(t) for t in slowa(nazwa_norm)]
+            zrodlo = " ".join(
+                s for s in (wiersz.get("nazwa"), wiersz.get("nazwa_skrocona")) if s
+            ) or nazwa_norm
+            toks = slowa(zrodlo)
+            toks_ob = slowa_oboczne(zrodlo)
+            pary = list(zip(toks, toks_ob, strict=False))
+            for token, token_ob in pary:
+                if len(token) < 2:
+                    continue
+                self._wpisz(ident, token, token_ob, dlugosc_klucza)
+                nom = mianownik(token)
+                if nom and nom != token:
+                    self._wpisz(ident, nom, bez_znakow_oboczny(nom), dlugosc_klucza)
+            # Odmieniona nazwa miejscowa spoza wykazu: dopisujemy mianownik
+            # miasta karty, gdy któreś słowo nazwy jest jego formą (zbieżny
+            # przedrostek) — Sopocie→Sopot, Białymstoku→Białystok.
+            for ct in slowa(wiersz.get("miejscowosc_norm") or ""):
+                if len(ct) < 3:
+                    continue
+                if any(_wspolny_przedrostek(t, ct) >= max(4, 0.6 * len(ct)) for t in toks):
+                    self._wpisz(ident, ct, bez_znakow_oboczny(ct), dlugosc_klucza)
+        self._klucze_sorted = sorted(self.klucze)
+        self._surowe_sorted = sorted(self.surowe)
+
+    def _wpisz(self, ident, token, token_ob, dlugosc_klucza):
+        self.pelne.setdefault(token, set()).add(ident)
+        self.surowe.setdefault(token, set()).add(ident)
+        self.klucze.setdefault(klucz_oboczny(token_ob, dlugosc_klucza), set()).add(ident)
+
+    def po_kluczu(self, kl, dokladnie):
+        if not kl:
+            return set()
+        if dokladnie:
+            return self.klucze.get(kl, set())
+        granice = zakres(kl)
+        if granice is None:
+            return self.klucze.get(kl, set())
+        lewa = bisect.bisect_left(self._klucze_sorted, granice[0])
+        prawa = bisect.bisect_left(self._klucze_sorted, granice[1])
+        wynik = set()
+        for i in range(lewa, prawa):
+            wynik |= self.klucze[self._klucze_sorted[i]]
+        return wynik
+
+    def po_przedrostku_surowym(self, slowo):
+        """Karty, których słowo nazwy zaczyna się od zapytania (bez rdzeniowania).
+
+        Ratunek dla wyrazów, którym stemmer obcina człon rdzenia jak końcówkę:
+        „Radom" → „rad" mija „Radomiu", choć miasto jest to samo. Porównanie na
+        formach surowych (zapytanie jest przedrostkiem słowa nazwy) trafia
+        „Radom" w „Radomiu", a zarazem nie łączy form potocznych („skarbówka"
+        nie jest przedrostkiem „skarbowy") ani literówek.
+        """
+        granice = zakres(slowo)
+        if granice is None:
+            return set()
+        lewa = bisect.bisect_left(self._surowe_sorted, granice[0])
+        prawa = bisect.bisect_left(self._surowe_sorted, granice[1])
+        wynik = set()
+        for i in range(lewa, prawa):
+            wynik |= self.surowe[self._surowe_sorted[i]]
+        return wynik
 
 
 class Polaczenie:
@@ -224,6 +340,7 @@ class Polaczenie:
         self._skroty = None
         self._galezie = None
         self._karty = None
+        self._nazwa_indeks = None
         self._liczba_kart = None
         self._dlugosc_klucza = None
         self._polozenie = None
@@ -364,6 +481,20 @@ class Polaczenie:
                     self._karty = slownik
         return self._karty
 
+    def nazwa_indeks(self):
+        """Indeks słowny z samych nazw — budowany raz na proces (pkt 40, 43)."""
+        if self._nazwa_indeks is None:
+            # Wejścia pobierane poza ryglem: `karty_doboru` i `dlugosc_klucza`
+            # same sięgają po `_zamek`, a jest nierekurencyjny — trzymanie go tutaj
+            # zakleszczyłoby proces.
+            wiersze = self.karty_doboru()
+            dlugosc = self.dlugosc_klucza()
+            indeks = NazwaIndeks(wiersze, dlugosc)
+            with _zamek:
+                if self._nazwa_indeks is None:
+                    self._nazwa_indeks = indeks
+        return self._nazwa_indeks
+
     def galezie_dodatkowe(self):
         """Karty należące do gałęzi innej niż własna — zwykle kilkanaście.
 
@@ -404,7 +535,10 @@ class Polaczenie:
                     ] or pary
                 slownik = {}
                 for skrot, rozwiniecie in pary:
-                    slownik.setdefault(bez_znakow(skrot), []).append(slowa(rozwiniecie))
+                    klucz_skrotu = bez_znakow(skrot)
+                    if klucz_skrotu in SKROTY_POTOCZNE:
+                        continue
+                    slownik.setdefault(klucz_skrotu, []).append(slowa(rozwiniecie))
                 self._skroty = slownik
         return self._skroty
 
@@ -421,95 +555,6 @@ class Polaczenie:
 
 def polacz(sciezka):
     return Polaczenie(sciezka)
-
-
-def _po_kluczu(baza, kl, dokladnie):
-    """Karty spod klucza indeksu: dokładnie albo zakresem przedrostkowym."""
-    if not kl:
-        return {}
-    if dokladnie:
-        wiersze = baza.execute(
-            "SELECT instytucja_id, waga FROM slowa WHERE klucz = ?", (kl,)
-        )
-    else:
-        granice = zakres(kl)
-        if granice is None:
-            return {}
-        wiersze = baza.execute(
-            "SELECT instytucja_id, MAX(waga) FROM slowa WHERE klucz >= ? AND klucz < ? GROUP BY instytucja_id",
-            granice,
-        )
-    wynik = {}
-    for ident, waga in wiersze:
-        if waga > wynik.get(ident, 0):
-            wynik[ident] = waga
-    return wynik
-
-
-def _po_pelnym(baza, slowo):
-    """Karty, na których pada dokładnie to słowo — bez skracania rdzenia."""
-    return {
-        w[0]: 1
-        for w in baza.execute("SELECT instytucja_id FROM slowa_pelne WHERE slowo = ?", (slowo,))
-    }
-
-
-def _dopasuj_slowo(baza, slowo):
-    """Trzy tory dopasowania jednego słowa. Zwraca (punkty kart, najwyższa waga pola)."""
-    dlugosc = baza.dlugosc_klucza()
-    kl = klucz(slowo, dlugosc)
-    punkty = {}
-    najwyzsza = 0
-
-    def dodaj(trafienia, mnoznik):
-        wierzch = 0
-        for ident, waga in trafienia.items():
-            ocena = waga * mnoznik
-            if ocena > punkty.get(ident, 0.0):
-                punkty[ident] = ocena
-            wierzch = max(wierzch, waga)
-        return wierzch
-
-    dokladnie = len(kl) < NAJKROTSZY_PRZEDROSTEK or len(kl) >= dlugosc
-    najwyzsza = max(najwyzsza, dodaj(_po_kluczu(baza, kl, dokladnie), MNOZNIK_RDZENIA))
-
-    for ident in _po_pelnym(baza, slowo):
-        punkty[ident] = max(punkty.get(ident, 0.0), 8 * MNOZNIK_DOKLADNY)
-        najwyzsza = max(najwyzsza, 8)
-
-    if not punkty:
-        # Czwarty tor, najtańszy i najwęższy: nieregularna odmiana nazwy
-        # miejscowej. „Łodzi" nie sprowadza się regułą do „Łódź", więc bez
-        # tego kroku „sąd w Łodzi" mijał się z całym miastem.
-        prosto = mianownik_miejscowosci(slowo)
-        if prosto:
-            trafienia = _po_pelnym(baza, prosto)
-            for ident in trafienia:
-                punkty[ident] = max(punkty.get(ident, 0.0), 6 * MNOZNIK_DOKLADNY)
-                najwyzsza = max(najwyzsza, 6)
-
-    if not punkty:
-        for przedrostek in przedrostki(kl):
-            krotsze = _po_kluczu(baza, przedrostek, dokladnie=False)
-            if krotsze:
-                najwyzsza = max(najwyzsza, dodaj(krotsze, MNOZNIK_PRZEDROSTKA))
-                break
-    return punkty, najwyzsza
-
-
-class Czlon:
-    """Jeden człon zapytania wraz z wariantami rozwinięcia skrótu."""
-
-    def __init__(self, tekst):
-        self.tekst = tekst
-        self.karty = {}
-        self.najwyzsza_waga = 0
-        self.pospolity = False
-        self.smieciowy = False
-
-    def dolicz(self, karty, wspolczynnik):
-        for ident, punkty in karty.items():
-            self.karty[ident] = self.karty.get(ident, 0.0) + punkty * wspolczynnik
 
 
 def _sasiadujace(nazwa, rdzenie_rozwiniecia):
@@ -531,38 +576,6 @@ def _sasiadujace(nazwa, rdzenie_rozwiniecia):
     return False
 
 
-def _zloz_czlon(baza, tekst, skroty):
-    czlon = Czlon(tekst)
-    warianty = [([tekst], 1.0)]
-    for rozwiniecie in skroty.get(tekst, []):
-        if rozwiniecie and rozwiniecie != [tekst]:
-            warianty.append((rozwiniecie, PREMIA_WARIANTU))
-
-    for skladniki, premia in warianty:
-        czesciowe = None
-        for slowo in skladniki:
-            punkty, najwyzsza = _dopasuj_slowo(baza, slowo)
-            czlon.najwyzsza_waga = max(czlon.najwyzsza_waga, najwyzsza)
-            if czesciowe is None:
-                czesciowe = punkty
-            else:
-                czesciowe = {i: czesciowe[i] + p for i, p in punkty.items() if i in czesciowe}
-            if not czesciowe:
-                break
-        if czesciowe and premia != 1.0 and len(skladniki) > 1:
-            # Rozwinięcie skrótu uznajemy wyłącznie tam, gdzie jego człony
-            # stoją w nazwie obok siebie — patrz `_sasiadujace`.
-            rdzenie_rozw = [rdzen(s) for s in skladniki]
-            nazwy = baza.nazwy(list(czesciowe))
-            czesciowe = {
-                i: p for i, p in czesciowe.items()
-                if _sasiadujace(nazwy.get(i, ""), rdzenie_rozw)
-            }
-        if czesciowe:
-            czlon.dolicz(czesciowe, premia / max(1, len(skladniki)))
-    return czlon
-
-
 def przytnij_zapytanie(zapytanie):
     """Zapytanie sprowadzone do rozmiaru, który wolno policzyć.
 
@@ -579,92 +592,6 @@ def przytnij_zapytanie(zapytanie):
         if len(czlony) >= MAKS_CZLONOW:
             break
     return tekst, czlony
-
-
-def _oceny_zapytania(baza, zapytanie):
-    """Zwraca słownik karta → ocena wstępna albo None, gdy zapytanie puste."""
-    _, czlony_przyciete = przytnij_zapytanie(zapytanie)
-    czlony_tekstu = [s for s in czlony_przyciete if len(s) >= 2]
-    if not czlony_tekstu:
-        return None, []
-
-    skroty = baza.skroty()
-    wszystkie = baza.liczba_kart()
-    czlony = [_zloz_czlon(baza, tekst, skroty) for tekst in czlony_tekstu]
-    for czlon in czlony:
-        czlon.pospolity = len(czlon.karty) > wszystkie * PROG_POSPOLITOSCI
-        # Człon pospolity, który pada wyłącznie w polu `tekst` albo w adresie,
-        # to resztka indeksu — `https`, `www`, `com`, prefiks telefoniczny `48`.
-        czlon.smieciowy = czlon.pospolity and czlon.najwyzsza_waga <= WAGA_POLA_SMIECIOWEGO
-    if all(c.smieciowy for c in czlony if c.karty) and any(c.karty for c in czlony):
-        return {}, czlony_tekstu
-    czlony = [c for c in czlony if not c.smieciowy]
-    if not czlony:
-        return {}, czlony_tekstu
-
-    zawezajace = [c for c in czlony if c.karty and not c.pospolity]
-    if not zawezajace:
-        zawezajace = [c for c in czlony if c.karty]
-    if not zawezajace:
-        return {}, czlony_tekstu
-
-    zbior = None
-    for czlon in sorted(zawezajace, key=lambda c: len(c.karty)):
-        zbior = set(czlon.karty) if zbior is None else (zbior & set(czlon.karty))
-        if not zbior:
-            break
-    if not zbior:
-        # Literówka albo człon spoza zasobu: schodzimy do najliczniejszego
-        # podzbioru, zamiast oddawać pustkę.
-        licznik = {}
-        for czlon in zawezajace:
-            for ident in czlon.karty:
-                licznik[ident] = licznik.get(ident, 0) + 1
-        if not licznik:
-            return _po_fts(baza, " AND ".join('"%s"*' % c for c in czlony_tekstu)), czlony_tekstu
-        najlepsze = max(licznik.values())
-        if najlepsze < 2 and len(zawezajace) > 1:
-            return {}, czlony_tekstu
-        zbior = {i for i, n in licznik.items() if n == najlepsze}
-
-    if len(zbior) > SUFIT_KANDYDATOW:
-        zbior = set(sorted(zbior, key=lambda i: -sum(c.karty.get(i, 0) for c in czlony))[:SUFIT_KANDYDATOW])
-
-    oceny = dict.fromkeys(zbior, 0.0)
-    for czlon in czlony:
-        waga_czlonu = baza.idf(czlon.tekst, len(czlon.karty) or wszystkie)
-        for ident in zbior:
-            punkty = czlon.karty.get(ident)
-            if punkty:
-                oceny[ident] += punkty * waga_czlonu
-
-    # Tor pełnotekstowy jako stały, trzeci sygnał — nie tylko awaryjny.
-    # Indeks słowny nie zna kolejności słów, a `karty_szukaj` ją zna; to ta
-    # klasa różnic, która dzieli „Sąd Rejonowy w Pile" od „Sąd Rejonowy
-    # Pilski". Waga jest ułamkiem wagi toru głównego i domieszka nie wprowadza
-    # kart spoza zbioru — podnosi tylko te, które już przeszły dobór; inaczej
-    # rodzina zapytań oczekujących ciszy zaczęłaby coś zwracać.
-    if len(czlony_tekstu) >= 2 and zbior:
-        fraza = " ".join('"%s"' % c for c in czlony_tekstu)
-        for ident, punkty in _po_fts(baza, "NEAR(%s, 6)" % fraza, GLEBOKOSC_FTS).items():
-            if ident in oceny:
-                oceny[ident] += punkty * PREMIA_KOLEJNOSCI
-    return oceny, czlony_tekstu
-
-
-def _oceny_frazy(baza, fraza):
-    """Dobór po frazie w podanej kolejności — wyłącznie torem pełnotekstowym.
-
-    Fraza idzie do indeksu w całości, z jednoliterowymi członami włącznie:
-    w polskich nazwach urzędowych „w" jest częścią frazy („Sąd Rejonowy w Pile"),
-    a jego pominięcie daje ciąg, który w treści nie występuje i nie znajduje nic.
-    Człony krótkie odsiewa się przy zapytaniu słownym, nie przy frazie.
-    """
-    czlony = slowa(fraza)
-    if not czlony:
-        return None, []
-    znaczace = [s for s in czlony if len(s) >= 2]
-    return _po_fts(baza, '"%s"' % " ".join(czlony), SUFIT_DOKLADNYCH), znaczace or czlony
 
 
 def sprawdz_zgodnosc_indeksu(baza):
@@ -719,32 +646,13 @@ def _premie_dokladne(wiersz, czlony, oczekiwana_nazwa):
                 punkty += waga
         if czlon in slowa_nazwy:
             trafione_w_nazwie += 1
-    if trafione_w_nazwie == len(czlony):
+    if czlony and trafione_w_nazwie == len(czlony):
         punkty += PREMIA_KOMPLET_W_NAZWIE
-    if nazwa_norm.startswith(czlony[0]):
+    if czlony and nazwa_norm.startswith(czlony[0]):
         punkty += PREMIA_POCZATEK_NAZWY
     if nazwa_norm == oczekiwana_nazwa:
         punkty += PREMIA_PELNA_NAZWA
     return punkty
-
-
-def _po_fts(baza, wyrazenie, glebokosc=GLEBOKOSC_FTS):
-    """Karty z indeksu pełnotekstowego, w porządku BM25.
-
-    `karty_szukaj` był zbudowany i nigdy nieodpytywany. Umie to, czego indeks
-    słowny nie umie: dopasować frazę w podanej kolejności. Silnik sięga po
-    niego w dwóch miejscach — przy zapytaniu ujętym w cudzysłów i wtedy, gdy
-    tor słowny nie dobrał niczego.
-    """
-    try:
-        wiersze = baza.execute(
-            "SELECT rowid FROM karty_szukaj WHERE karty_szukaj MATCH ? "
-            "ORDER BY bm25(karty_szukaj, 10.0, 6.0, 4.0, 3.0, 1.0) LIMIT ?",
-            (wyrazenie, glebokosc),
-        ).fetchall()
-    except sqlite3.Error:
-        return {}
-    return {w[0]: WAGA_FTS / (1.0 + miejsce / 12.0) for miejsce, w in enumerate(wiersze, 1)}
 
 
 def _fraza_w_cudzyslowie(zapytanie):
@@ -847,8 +755,251 @@ def _przegladaj(baza, filtry, limit, offset, polozenie=None):
     return ile, [dict(w) for w in wiersze], fasety
 
 
-def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
-           porzadek=None, **filtry):
+def _po_kluczu_ob(indeks, kl, dlugosc):
+    """Karty spod klucza obocznego — dopasowanie dokładne.
+
+    W oknie słowo zapytania jest wyrazem pełnym, nie przedrostkiem (przedrostek
+    obsługuje osobno `/podpowiedz`). Porównujemy więc klucze dokładnie: bez tego
+    „ratusz" łączył się z dłuższym „Ratuszniak", a „Radom" z „Radomsko" (pkt 8).
+    Odmianę fleksyjną niesie sam klucz oboczny (wspólny rdzeń), nie zakres.
+    """
+    if not kl:
+        return set()
+    return indeks.po_kluczu(kl, True)
+
+
+def _dopasuj_nazwa(indeks, slowo, slowo_ob, dlugosc):
+    """Dwa tory dopasowania słowa do nazwy: dokładnie i rdzeniowo (fold nosówek).
+
+    Toru przedrostkowego na formie surowej tu nie ma i to jest decyzja: łączył
+    zapytanie z dłuższym, innym wyrazem nazwy — „ratusz" trafiał w „Ratuszniak",
+    „Radom" w „Radomsko" (pkt 8/43). Odmianę fleksyjną z obocznością ą/ę niesie
+    klucz oboczny („urzędu"→„urzad"); odmianę nazw miejscowych — mianownik
+    z wykazu i zbieżność z miastem karty, wpisane wprost do indeksu. Forma
+    potoczna, o innym rdzeniu, dalej daje „brak pozycji".
+    """
+    punkty = {}
+    kandydaci_dokladni = set(indeks.pelne.get(slowo, ()))
+    nom = mianownik(slowo)
+    if nom and nom != slowo:
+        kandydaci_dokladni |= indeks.pelne.get(nom, set())
+    for ident in kandydaci_dokladni:
+        punkty[ident] = MNOZNIK_DOKLADNY
+    for ident in _po_kluczu_ob(indeks, klucz_oboczny(slowo_ob, dlugosc), dlugosc):
+        punkty[ident] = max(punkty.get(ident, 0.0), MNOZNIK_RDZENIA)
+    if nom and nom != slowo:
+        for ident in _po_kluczu_ob(indeks, klucz_oboczny(bez_znakow_oboczny(nom), dlugosc), dlugosc):
+            punkty[ident] = max(punkty.get(ident, 0.0), MNOZNIK_RDZENIA)
+    return punkty
+
+
+def _kolejnosc_w_nazwie(rdzenie_nazwy, rdzenie_zapytania):
+    """Czy rdzenie zapytania padają w nazwie w tej samej kolejności (podciąg).
+
+    Premia za kolejność liczona na rdzeniach (pkt 45): „sąd rejonowy Wrocław"
+    ma stać wyżej dla „Sąd Rejonowy dla Wrocławia" niż dla nazwy, w której te
+    człony padają w innym porządku.
+    """
+    if len(rdzenie_zapytania) < 2:
+        return False
+    i = 0
+    for rdz in rdzenie_nazwy:
+        if i < len(rdzenie_zapytania) and rdz == rdzenie_zapytania[i]:
+            i += 1
+    return i == len(rdzenie_zapytania)
+
+
+def _dobor_nazwa(baza, zapytanie, raport=None):
+    """Dobór po nazwie instytucji. Zwraca (oceny, człony).
+
+    `oceny` to słownik karta → ocena wstępna; `None`, gdy z zapytania nie da
+    się złożyć żadnego członu; `{}`, gdy zapytanie ma człony, ale nic nie pasuje.
+    Słowa, które nie padają w żadnej nazwie, trafiają do `raport["niepasujace"]`
+    — usługa mówi wtedy „brak pozycji w bazie" ze wskazaniem tego słowa (pkt 40).
+    """
+    # Człony bierzemy w dwóch postaciach naraz: zwykłej (`bez_znakow`, do
+    # dopasowania dokładnego i mianownika) oraz z foldem nosówek (do klucza
+    # obocznego). Obie z tego samego oryginału, więc końcówki ą/ę nie giną.
+    tekst = (zapytanie or "")[:MAKS_DLUGOSC_ZAPYTANIA]
+    pary, widziane = [], set()
+    for b, o in zip(slowa(tekst), slowa_oboczne(tekst), strict=False):
+        if len(b) < 2 or b in widziane:
+            continue
+        widziane.add(b)
+        pary.append((b, o))
+        if len(pary) >= MAKS_CZLONOW:
+            break
+    czlony = [b for b, _ in pary]
+    oboczne = {b: o for b, o in pary}
+    if not czlony:
+        return None, []
+    indeks = baza.nazwa_indeks()
+    skroty = baza.skroty()
+    dlugosc = baza.dlugosc_klucza()
+    wszystkie = baza.liczba_kart()
+
+    trafienia = []
+    niepasujace = []
+    for czlon in czlony:
+        warianty = [([czlon], 1.0)]
+        for rozwiniecie in skroty.get(czlon, []):
+            if rozwiniecie and rozwiniecie != [czlon]:
+                warianty.append((rozwiniecie, PREMIA_WARIANTU))
+        laczne = {}
+        for skladniki, premia in warianty:
+            czesciowe = None
+            for slowo in skladniki:
+                slowo_ob = oboczne.get(slowo, bez_znakow_oboczny(slowo))
+                punkty = _dopasuj_nazwa(indeks, slowo, slowo_ob, dlugosc)
+                if czesciowe is None:
+                    czesciowe = dict(punkty)
+                else:
+                    czesciowe = {i: czesciowe[i] + p for i, p in punkty.items() if i in czesciowe}
+                if not czesciowe:
+                    break
+            if czesciowe and premia != 1.0 and len(skladniki) > 1:
+                rdzenie_rozw = [rdzen(s) for s in skladniki]
+                czesciowe = {
+                    i: p for i, p in czesciowe.items()
+                    if _sasiadujace(indeks.nazwy.get(i, ""), rdzenie_rozw)
+                }
+            for ident, p in (czesciowe or {}).items():
+                laczne[ident] = max(laczne.get(ident, 0.0), p * (premia / max(1, len(skladniki))))
+        if not laczne:
+            niepasujace.append(czlon)
+        trafienia.append(laczne)
+
+    if niepasujace:
+        if raport is not None:
+            raport["niepasujace"] = niepasujace
+        return {}, czlony
+
+    zbior = None
+    for laczne in sorted(trafienia, key=len):
+        biezacy = set(laczne)
+        zbior = biezacy if zbior is None else (zbior & biezacy)
+        if not zbior:
+            break
+    if not zbior:
+        return {}, czlony
+
+    if len(zbior) > SUFIT_KANDYDATOW:
+        zbior = set(sorted(
+            zbior, key=lambda i: -sum(t.get(i, 0.0) for t in trafienia))[:SUFIT_KANDYDATOW])
+
+    oceny = dict.fromkeys(zbior, 0.0)
+    for czlon, laczne in zip(czlony, trafienia, strict=True):
+        waga = baza.idf(czlon, len(laczne) or wszystkie)
+        for ident in zbior:
+            oceny[ident] += laczne.get(ident, 0.0) * waga
+
+    rdzenie_zapytania = [rdzen(c) for c in czlony]
+    if len(rdzenie_zapytania) >= 2:
+        indeks_rdzeni = baza.nazwa_indeks().rdzenie
+        for ident in zbior:
+            if _kolejnosc_w_nazwie(indeks_rdzeni.get(ident, ()), rdzenie_zapytania):
+                oceny[ident] += PREMIA_KOLEJNOSCI * len(rdzenie_zapytania)
+    return oceny, czlony
+
+
+def _dobor_pole(baza, pole, wartosc):
+    """Dobór po jawnym filtrze wartości: NIP, REGON, TERYT, telefon, e-mail, nazwisko.
+
+    Wpis jest sprawdzany wzorem wcześniej (`wzory.sprawdz`); tutaj tylko szukamy
+    kart, w których pole ma dokładnie tę wartość. Pole z kilkoma numerami albo
+    adresami daje trafienie, gdy pasuje którykolwiek z nich (pkt 39).
+    """
+    identy = set()
+    if pole == "nip":
+        identy = {w[0] for w in baza.execute(
+            "SELECT id FROM karty WHERE nip = ?", (wartosc,))}
+    elif pole == "regon":
+        identy = {w[0] for w in baza.execute(
+            "SELECT id FROM karty WHERE regon = ?", (wartosc,))}
+    elif pole == "teryt":
+        # Kolumny TERYT bywają różne w bazie starszego pokolenia — pytamy tylko
+        # o te, które istnieją, żeby filtr nie wywracał się na starszym schemacie.
+        obecne = {w[1] for w in baza.execute("PRAGMA table_info(karty)")}
+        kolumny = [k for k in ("teryt_siedziby", "teryt_jednostki", "teryt_miejscowosci")
+                   if k in obecne]
+        if kolumny:
+            warunek = " OR ".join("%s = ?" % k for k in kolumny)
+            identy = {w[0] for w in baza.execute(
+                "SELECT id FROM karty WHERE " + warunek, [wartosc] * len(kolumny))}
+    elif pole == "telefon":
+        for ident, telefon, faks in baza.execute(
+                "SELECT id, telefon, faks FROM karty"
+                " WHERE telefon LIKE ? OR faks LIKE ?",
+                ("%" + wartosc + "%", "%" + wartosc + "%")):
+            numery = _wartosci_pola(telefon) | _wartosci_pola(faks)
+            if wartosc in numery:
+                identy.add(ident)
+    elif pole == "email":
+        # Bez rozróżniania wielkości liter: wpis nie jest przekształcany
+        # (wzory.sprawdz zwraca go bez zmian), a zgodność liczymy po obu
+        # stronach na małych literach — adres poczty jest nieczuły na wielkość.
+        szukany = wartosc.lower()
+        for ident, email in baza.execute(
+                "SELECT id, email FROM karty WHERE lower(email) LIKE ?",
+                ("%" + szukany + "%",)):
+            if szukany in {a.lower() for a in _wartosci_pola(email)}:
+                identy.add(ident)
+    elif pole == "imie_nazwisko":
+        identy = _po_nazwisku(baza, wartosc)
+    return identy
+
+
+def _wartosci_pola(surowe):
+    """Rozbija pole wielokrotne na wartości — rozdzielane `; ` albo przecinkiem."""
+    if not surowe:
+        return set()
+    czesci = set()
+    for kawalek in str(surowe).replace(",", ";").split(";"):
+        kawalek = kawalek.strip()
+        if kawalek:
+            czesci.add(kawalek)
+    return czesci
+
+
+def _po_nazwisku(baza, wartosc):
+    """Karty dobrane po nazwisku: osoby funkcyjne oraz kancelarie z nazwiskiem w nazwie.
+
+    Filtr nazwiska jest jawny i dozwolony (Operator 19.09.2026): komornik,
+    notariusz albo adwokat o danym nazwisku. Nazwisko bywa i osobą funkcyjną
+    jednostki, i członem nazwy kancelarii — bierzemy oba tory.
+
+    Wpis jest wymuszony wzorem i niczego nie przekształcamy (WYMAGANIA 5.3):
+    kolumnę `osoby.nazwisko` porównujemy dokładnie, co korzysta z indeksu
+    `i_osoby_nazwisko` (bez `SCAN osoby`, pkt 37) i trafia nazwiska z polskimi
+    znakami. Gdy podano też imię, a żadna osoba ani kancelaria nie łączy imienia
+    z nazwiskiem, wynik jest pusty — nie schodzimy po cichu do samego nazwiska
+    (pkt 39: „Zenon Kowalski" bez takiej osoby → brak, nie 13 kart „Kowalski").
+    """
+    czlony = [c for c in (wartosc or "").strip().split() if c]
+    if not czlony:
+        return set()
+    nazwisko = czlony[-1]
+    indeks = baza.nazwa_indeks()
+    identy = set()
+    with contextlib.suppress(sqlite3.DatabaseError):
+        identy = {w[0] for w in baza.execute(
+            "SELECT DISTINCT instytucja_id FROM osoby WHERE nazwisko = ?", (nazwisko,))}
+    identy |= indeks.pelne.get(bez_znakow(nazwisko), set())
+    if len(czlony) > 1:
+        imie = czlony[0]
+        dozwolone = set()
+        with contextlib.suppress(sqlite3.DatabaseError):
+            dozwolone = {w[0] for w in baza.execute(
+                "SELECT DISTINCT instytucja_id FROM osoby"
+                " WHERE nazwisko = ? AND imie = ?", (nazwisko, imie))}
+        dozwolone |= (indeks.pelne.get(bez_znakow(nazwisko), set())
+                      & indeks.pelne.get(bez_znakow(imie), set()))
+        identy &= dozwolone
+    return identy
+
+
+def szukaj(baza, zapytanie, pole="nazwa", limit=25, offset=0, szerokosc=None, dlugosc=None,
+           porzadek=None, raport=None, **filtry):
     """Zwraca (liczba_wszystkich, wiersze, fasety) dla zapytania słownego.
 
     Filtry: tree, grupa, podgrupa, rodzaj, wojewodztwo, powiat, miejscowosc.
@@ -883,25 +1034,42 @@ def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
             continue
         czynne[nazwa] = bez_znakow(wartosc) if nazwa in FILTRY_UPROSZCZONE else wartosc
 
-    fraza = _fraza_w_cudzyslowie(zapytanie)
-    if fraza:
-        oceny, czlony = _oceny_frazy(baza, fraza)
+    if pole not in wzory.POLA:
+        raise ValueError("nieznane pole filtru: %s" % pole)
+
+    if pole != "nazwa":
+        # Filtr zaawansowany: wpis wymuszony wzorem, żadnego przekształcania
+        # (pkt 39). Niezgodność wzoru albo cyfry kontrolnej to `BladWzoru`
+        # (podklasa ValueError) — usługa zwraca komunikat o wzorze, nie „brak".
+        wpis = wzory.sprawdz(pole, zapytanie or "")
+        if not wpis:
+            raise wzory.BladWzoru("filtr %s wymaga wartości" % pole)
+        oceny = dict.fromkeys(_dobor_pole(baza, pole, wpis), 1.0)
+        czlony = []
     else:
-        oceny, czlony = _oceny_zapytania(baza, zapytanie)
-    if oceny is None:
-        # Zapytanie niepuste, z którego nie da się złożyć członu (`.`, `a`, `-`)
-        # to nadal zapytanie: oddajemy pustkę. Zejście do przeglądania wydawało
-        # w takim razie cały wykaz i omijało regułę odmowy usługi.
-        if (zapytanie or "").strip():
-            return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
-        ile, wiersze, fasety = _przegladaj(
-            baza, czynne, limit, offset, polozenie if wedle_odleglosci else None)
-        if polozenie:
-            polozenia = baza.polozenia()
-            wiersze = [_z_odlegloscia(w, polozenia, *polozenie) for w in wiersze]
-        return ile, wiersze, fasety
+        fraza = _fraza_w_cudzyslowie(zapytanie)
+        oceny, czlony = _dobor_nazwa(baza, fraza or zapytanie, raport)
+        if fraza and oceny:
+            # Fraza w cudzysłowie — dopasowanie dosłowne: rdzenie muszą paść
+            # w nazwie w tej samej kolejności.
+            rdzenie_frazy = [rdzen(c) for c in czlony]
+            indeks_rdzeni = baza.nazwa_indeks().rdzenie
+            oceny = {i: s for i, s in oceny.items()
+                     if _kolejnosc_w_nazwie(indeks_rdzeni.get(i, ()), rdzenie_frazy)}
+        if oceny is None:
+            # Zapytanie niepuste, z którego nie da się złożyć członu (`.`, `a`, `-`)
+            # to nadal zapytanie: oddajemy pustkę. Zejście do przeglądania wydawało
+            # w takim razie cały wykaz i omijało regułę odmowy usługi.
+            if (zapytanie or "").strip():
+                return 0, [], dict(PUSTE_FASETY)
+            ile, wiersze, fasety = _przegladaj(
+                baza, czynne, limit, offset, polozenie if wedle_odleglosci else None)
+            if polozenie:
+                polozenia = baza.polozenia()
+                wiersze = [_z_odlegloscia(w, polozenia, *polozenie) for w in wiersze]
+            return ile, wiersze, fasety
     if not oceny:
-        return 0, [], {"grupy": [], "rodzaje": [], "miejscowosci": []}
+        return 0, [], dict(PUSTE_FASETY)
 
     wiersze = _wiersze_doboru(baza, oceny)
     galezie = baza.galezie_dodatkowe() if "tree" in czynne else None
@@ -921,6 +1089,21 @@ def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
         koncowe[wiersz["id"]] += _premie_dokladne(wiersz, czlony, oczekiwana_nazwa)
 
     pasujace.sort(key=lambda w: (-koncowe[w["id"]], len(w["nazwa"] or ""), w["nazwa"] or ""))
+    # Nazwa powtórzona w wielu miejscowościach: podpowiadamy filtr obszaru
+    # zamiast kazać przewijać strony (pkt 47). Podpowiedź tylko wtedy, gdy sam
+    # użytkownik nie zawęził jeszcze obszaru.
+    if (raport is not None and pole == "nazwa"
+            and not ({"miejscowosc", "powiat", "wojewodztwo"} & set(czynne))):
+        rozklad = {}
+        for wiersz in pasujace:
+            nazwa_miejsca = wiersz["miejscowosc"]
+            if nazwa_miejsca:
+                rozklad[nazwa_miejsca] = rozklad.get(nazwa_miejsca, 0) + 1
+        if len(pasujace) > limit and len(rozklad) >= PROG_PODPOWIEDZI_OBSZARU:
+            raport["podpowiedz_obszar"] = [
+                {"miejscowosc": m, "liczba": n}
+                for m, n in sorted(rozklad.items(), key=lambda p: (-p[1], p[0]))[:10]
+            ]
     if wedle_odleglosci:
         klucz_odleglosci = _porzadek_odleglosci(baza.polozenia(), *polozenie)
         pasujace.sort(key=lambda w: klucz_odleglosci(w["id"]))
@@ -933,6 +1116,37 @@ def szukaj(baza, zapytanie, limit=25, offset=0, szerokosc=None, dlugosc=None,
         wydawane = [_z_odlegloscia(w, polozenia, *polozenie) for w in wydawane]
     return (len(pasujace), wydawane,
             _fasety_z_wierszy(pasujace, wszystkie_dobrane, czynne))
+
+
+KOLUMNY_WYKAZU = (
+    "id", "nazwa", "nazwa_skrocona", "rodzaj", "grupa", "podgrupa",
+    "ulica", "kod_pocztowy", "miejscowosc", "wojewodztwo", "powiat", "gmina",
+    "telefon", "faks", "email", "www", "epuap", "edoreczenia",
+    "nip", "regon", "teryt_siedziby", "zrodlo_domena",
+)
+
+
+def karty_do_wykazu(baza, identyfikatory):
+    """Pełne wiersze do wykazu CSV — z kolumnami, których nie ma dobór skrócony.
+
+    Wynik wyszukiwania niesie wyłącznie kolumny skrótu, więc eksport miał sześć
+    pustych kolumn (gmina, ePUAP, e-Doręczenia, NIP, REGON, TERYT). Tu bierzemy
+    komplet kolumn użytkowych w kolejności podanych identyfikatorów; kolumny
+    spoza schematu starszej bazy pomijamy, żeby eksport nie wywracał się na niej.
+    """
+    if not identyfikatory:
+        return []
+    obecne = {w[1] for w in baza.execute("PRAGMA table_info(karty)")}
+    kolumny = [k for k in KOLUMNY_WYKAZU if k in obecne]
+    znaki = ",".join("?" * len(identyfikatory))
+    wiersze = {
+        w["id"]: dict(w)
+        for w in baza.execute(
+            "SELECT %s FROM karty WHERE id IN (%s)" % (", ".join(kolumny), znaki),
+            list(identyfikatory),
+        )
+    }
+    return [wiersze[i] for i in identyfikatory if i in wiersze]
 
 
 def _wiersze_pelne(baza, identyfikatory):
@@ -987,6 +1201,7 @@ def podpowiedzi(baza, zapytanie, limit=10):
     # zamiast czterech tysięcy kandydatów ocenianych w Pythonie. Gdy tabeli
     # brak — baza starszego pokolenia — schodzimy do dawnej drogi, tak samo
     # jak `skroty()` wraca do zestawu wbudowanego.
+    poprzednie = czlony[:-1]
     kandydaci = _kandydaci_z_przedrostkow(baza, ostatnie, limit)
     if kandydaci is None:
         kandydaci = [
@@ -997,10 +1212,32 @@ def podpowiedzi(baza, zapytanie, limit=10):
                 (granice[0], granice[1], 4000),
             )
         ]
+    else:
+        # Droga zapasowa (pkt 44): ranking `przedrostki_nazw` ma sufit kart na
+        # przedrostek (SUFIT_NA_PRZEDROSTEK, część 4), więc gdy wcześniejsze
+        # człony zawężają do rzadkiej nazwy („sąd rejonowy w starog"), właściwa
+        # karta bywa poza czołówką przedrostka. Dobieramy ją z indeksu nazwy po
+        # surowym przedrostku ostatniego członu, zawężonym wcześniejszymi
+        # członami — zbiór jest przez to mały, a sufit przedrostka nie wiąże.
+        if poprzednie:
+            indeks = baza.nazwa_indeks()
+            dl = baza.dlugosc_klucza()
+            zapas = indeks.po_przedrostku_surowym(ostatnie)
+            for czlon in poprzednie:
+                if len(czlon) < 2:
+                    # Słowa jednoliterowe („w", „i") nie są w indeksie nazwy —
+                    # nie zawężają, więc ich nie egzekwujemy.
+                    continue
+                dozwolone = indeks.pelne.get(czlon, set()) | indeks.po_kluczu(
+                    klucz_oboczny(bez_znakow_oboczny(czlon), dl), True)
+                zapas = zapas & dozwolone
+                if not zapas:
+                    break
+            if zapas:
+                kandydaci = list(set(kandydaci) | zapas)
     if not kandydaci:
         return []
 
-    poprzednie = czlony[:-1]
     wiersze = _wiersze_doboru(baza, kandydaci)
     oceny = {}
     for ident, wiersz in wiersze.items():
@@ -1071,11 +1308,37 @@ def podstawy_prawne(baza, ident):
         return []
 
 
+def _terminy_wg_trybu(baza):
+    """Słownik tryb → termin zaskarżenia; pusty, gdy baza nie niesie tablicy.
+
+    Termin jest wystawiany przy każdym kroku drogi odwoławczej (pkt 15): bez
+    tego asystent nie odpowie na pytanie o termin, bo fakty bierze wyłącznie
+    z bazy. Dopóki część 5 nie uzupełni brakujących trybów, krok o trybie bez
+    wiersza dostaje `termin: null` — luka jest widoczna, nie zmyślana.
+    """
+    try:
+        return {
+            wiersz["tryb"]: {
+                "nazwa": wiersz["nazwa"],
+                "termin": wiersz["termin"],
+                "liczony_od": wiersz["liczony_od"],
+                "podstawa_prawna": wiersz["podstawa_prawna"],
+                "uwaga": wiersz["uwaga"],
+            }
+            for wiersz in baza.execute(
+                "SELECT tryb, nazwa, termin, liczony_od, podstawa_prawna, uwaga"
+                " FROM terminy_zaskarzenia")
+        }
+    except sqlite3.DatabaseError:
+        return {}
+
+
 def sciezka_odwolawcza(baza, ident):
     """Droga odwołania od rozstrzygnięcia tej jednostki, wariantami i krokami.
 
     Wariant to odrębna droga — inna dla decyzji, inna dla czynności materialno-
     technicznej — więc kroki grupujemy wariantami, a nie sypiemy jednym ciągiem.
+    Każdy krok niesie termin zaskarżenia dobrany po jego trybie (pkt 15).
     Bazę złożoną przed tą warstwą obsługujemy pustym wykazem, żeby starsza
     produkcja dalej wydawała karty.
     """
@@ -1087,10 +1350,14 @@ def sciezka_odwolawcza(baza, ident):
         ).fetchall()
     except sqlite3.DatabaseError:
         return []
+    terminy = _terminy_wg_trybu(baza)
     warianty = {}
     for wiersz in wiersze:
         krok = dict(wiersz)
         numer = krok.pop("wariant")
+        # Termin zaskarżenia dla trybu kroku — wystawiony wprost przy kroku,
+        # żeby asystent nie musiał go składać z osobnego wykazu ani zgadywać.
+        krok["termin_zaskarzenia"] = terminy.get(krok.get("tryb"))
         wariant = warianty.setdefault(
             numer, {"wariant": numer, "warunek": krok.get("warunek"), "kroki": []})
         wariant["kroki"].append(krok)
