@@ -33,12 +33,14 @@ def test_klucz_jednoznaczny_i_kategorie():
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_urwane_zdania_z_rozporzadzeniem():
-    _, w = generuj(BAZA, WYJSCIE)
-    urwane = [x for x in w.wiersze if "377" in x["uwagi"]]
-    assert urwane
-    for x in urwane:
-        assert "2018 poz. 2548" in x["czego_szukano"]
+def test_urwane_zdania_uzupelnione_z_tj_2026():
+    # 377 urwanych zdań uzupełnionych pełnym brzmieniem z t.j. Dz.U. 2026 poz. 492:
+    # pole zakres nie zaczyna się już od „oraz", dowód niesie adres i cytat
+    z, _ = generuj(BAZA, WYJSCIE)
+    zakres = [x for x in z.wiersze if x["pole"] == "zakres"]
+    assert zakres
+    assert not any(x["po"].lower().startswith("oraz") for x in zakres)
+    assert all("2026 poz. 492" in x["dowod"] for x in zakres)
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")

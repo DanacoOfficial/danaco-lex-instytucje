@@ -42,6 +42,26 @@ ROZP = ("rozporządzenie Ministra Sprawiedliwości z 28.12.2018 w sprawie ustale
         "oraz zakresu rozpoznawanych spraw, Dz.U. 2018 poz. 2548 ze zm.")
 
 
+def _pelne_brzmienie(katalog):
+    """Mapa (id, obszar) → pełne brzmienie pola `zakres` z t.j. Dz.U. 2026 poz. 492.
+
+    Plik `wejscie/pkt13-zakres.jsonl` wytworzono z jednolitego tekstu rozporządzenia
+    (ELI DU/2026/492) — treść i dowód (adres, cytat) poza kodem (K2.4). Uzupełnia
+    zgubiony człon główny zdania („Sąd … – obejmujący obszar właściwości …”), przez
+    co pole nie zaczyna się już od „oraz”.
+    """
+    sciezka = os.path.join(katalog, "wejscie", "pkt13-zakres.jsonl")
+    if not os.path.exists(sciezka):
+        return {}
+    mapa = {}
+    with open(sciezka, encoding="utf-8") as f:
+        for w in f:
+            if w.strip():
+                r = json.loads(w)
+                mapa[(str(r["id"]), r["obszar"])] = r
+    return mapa
+
+
 def _klucz(instytucja_id, rodzaj_obszaru, obszar):
     return json.dumps({"instytucja_id": instytucja_id,
                        "rodzaj_obszaru": rodzaj_obszaru, "obszar": obszar},
@@ -53,6 +73,7 @@ def generuj(baza, katalog):
     c.row_factory = sqlite3.Row
     z = Zestaw(13)
     w = Wykaz(13)
+    pelne = _pelne_brzmienie(katalog)
     for r in c.execute("select instytucja_id,obszar,rodzaj_obszaru,zakres "
                        "from wlasciwosc where rodzaj_obszaru='zakres spraw' "
                        "and zakres is not null and zakres!=''"):
@@ -73,16 +94,28 @@ def generuj(baza, katalog):
                 "treść pola zakres (doklejona tablica)",
                 "wydzielenie tablicy kategorii spraw do pola ustrukturyzowanego",
                 uwagi="rodzaj_obszaru='zakres spraw'; kolumnę dokłada część 4")
-        z.dodaj("wlasciwosc", klucz, "zakres", r["zakres"], zdanie,
-                "treść pola zakres", "usunięcie doklejonej tablicy JSON z pola "
-                "tekstowego (treść przeniesiona do zakres_kategorie)",
-                uwagi="rodzaj_obszaru='zakres spraw'")
-        if zdanie.lower().startswith("oraz"):
+        p = pelne.get((str(r["instytucja_id"]), r["obszar"]))
+        if p is not None:
+            # pełne brzmienie z t.j. Dz.U. 2026 poz. 492 — uzupełnia zgubiony człon
+            # główny; tablicę kategorii i tak wydzielamy do zakres_kategorie wyżej.
+            z.dodaj("wlasciwosc", klucz, "zakres", r["zakres"], p["po"],
+                    p["zrodlo"], p["dowod"],
+                    uwagi="rodzaj_obszaru='zakres spraw'; pełne brzmienie z t.j.")
+        elif zdanie.lower().startswith("oraz"):
+            # brak dopasowania w źródle — nie zgadujemy, całość do wykazu
+            z.dodaj("wlasciwosc", klucz, "zakres", r["zakres"], zdanie,
+                    "treść pola zakres", "usunięcie doklejonej tablicy JSON z pola "
+                    "tekstowego (treść przeniesiona do zakres_kategorie)",
+                    uwagi="rodzaj_obszaru='zakres spraw'")
             w.dodaj("wlasciwosc", klucz, "zakres", zdanie,
                     "pełne brzmienie członu głównego zdania ze źródła: " + ROZP
-                    + "; człon terytorialny jest w wierszach terytorialnych tego "
-                    "sądu; zdanie zaczyna się od 'oraz' (zgubiony człon główny)",
-                    uwagi="pkt 13: 377 urwanych zdań — uzupełnić z rozporządzenia")
+                    + "; brak dopasowania sądu w pliku pełnych brzmień — uzupełnić",
+                    uwagi="pkt 13: urwane zdanie — uzupełnić z rozporządzenia")
+        else:
+            z.dodaj("wlasciwosc", klucz, "zakres", r["zakres"], zdanie,
+                    "treść pola zakres", "usunięcie doklejonej tablicy JSON z pola "
+                    "tekstowego (treść przeniesiona do zakres_kategorie)",
+                    uwagi="rodzaj_obszaru='zakres spraw'")
     # 2608 pustych zakresów sądów rejonowych — wiersze terytorialne (nie defekt)
     puste = c.execute(
         "select w.rodzaj_obszaru, count(*) c from wlasciwosc w join karty k "
