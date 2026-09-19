@@ -167,3 +167,135 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
 Pliki `robocza/zrodla/2026-09-16-lex-drzewo/*.json` figurują jako zmienione już od
 założenia katalogu pracy (artefakt LFS przy zakładaniu worktree), poza zakresem
 części 2 — nie tykałem ich i nie włączam do rewizji.
+
+## Weryfikacja — runda 1: do poprawy
+
+Weryfikator części 2, 19.09.2026, rewizja sprawdzana `85c5f1a`. **Werdykt: do poprawy.**
+
+**Sprawdzone i zgodne.** Zakazy K2: `main` = `a4ba596`, `git status` głównego katalogu
+pusty, SHA-256 bazy produkcyjnej `ea15f534…29fd1` bez zmian, obie usługi z niezmienionym
+czasem startu, zmienione wyłącznie pliki części 2 i raport, żadnych danych w gicie,
+żadnych znaczników w repozytorium. Testy z nową kopią bazy wedle K1: pełny zestaw
+**302 passed**, `kod/aktualizacja` **61 passed**, `ruff check kod produkcja` bez zarzutów,
+`shellcheck` na czterech skryptach bez zarzutów. Pozycje zgodne: 1, 6, 7, 32.
+
+Zarzuty potwierdziłem scenariuszami na piaskownicy (przybory `przybory_wydania.py`,
+położenia przestawione zmiennymi `DANACO_INSTYTUCJE_*`, bramka i usługi podstawione),
+a skrypt migracji — na kopii żywego układu wewnątrz `.dane-robocze/czesc-2/`, usuniętej
+po sprawdzeniu.
+
+1. **Pkt 84 — zatwierdzenie zawsze odmawia, gdy produkcja istnieje.**
+   `wejscie_na_produkcje.py:182` zapisuje `przy_produkcji = odniesienie.parent.parent.name`,
+   czyli nazwę wskaźnika („produkcja”), nie numer wydania. `zatwierdzenie.py:140–147`
+   porównuje ją z `wskazywane(PRODUKCJA).name` (np. `2026-09-18-01`). `test_zatwierdzenie.py`
+   wpisuje `przy_produkcji` do manifestu ręcznie, więc błąd jest niewidoczny.
+   *Sprawdzenie:* wydanie zielone `w0` i wskaźnik produkcji na nie; `wejscie_na_produkcje.main`
+   (bramka → zielony) `--bieg B`; `zatwierdzenie.main --bieg B --zatwierdzajacy op --bez-restartu --bez-znacznika`.
+   *Oczekiwane:* kod 0, produkcja na kandydacie. *Dziś:* kod 2, „kandydat wobec produkcja,
+   teraz 2026-09-18-01”. Potrzebny test wejście → zatwierdzenie bez ręcznego manifestu.
+2. **Pkt 84 i 96, WYMAGANIA-STALE 2.1 i 3.7 — jedno polecenie nie zapisuje do źródła prawdy.**
+   `bieg_kwartalny.sh` nie przekazuje `zestaw-zmian.jsonl` do wejścia, `_wpisy_dziennika`
+   nie kopiuje go do dziennika wydania, a `zatwierdzenie.py` bez `--zestaw` przy obecnym
+   module części 4 wydaje bazę kandydata z notatką „brak zestawu zmian — produkcja z bazy
+   kandydata”. List (`powiadom.py:99`) i `UKLAD.md` podają polecenie bez `--zestaw`.
+   *Sprawdzenie:* fałszywy moduł `zrodlo` w `sys.modules`, rejestrujący wywołania;
+   `zatwierdzenie.main --bieg B …` bez `--zestaw`. *Oczekiwane:* `zastosuj_zestaw` z zestawem
+   z dziennika kandydata albo odmowa. *Dziś:* zero wywołań, kod 0, produkcja przestawiona.
+3. **Pkt 84, WYMAGANIA-STALE 3.6 — odrzucone podmiany i tak idą do źródła prawdy.**
+   `--odrzucone` tylko dopisuje listę; `zastosuj_zestaw` dostaje pełny zestaw, a w drodze
+   zastępczej na produkcję wchodzi baza kandydata z odrzuconymi wartościami.
+   *Sprawdzenie:* zestaw `zm-1..zm-3`, `--odrzucone` z `zm-2`. *Oczekiwane:* do źródła
+   prawdy tylko `zm-1`, `zm-3` (albo odmowa drogi zastępczej przy niepustej liście).
+   *Dziś:* `['zm-1','zm-2','zm-3']`.
+4. **K4 — ścieżka wpisana na sztywno do katalogu roboczego orkiestracji.**
+   `zatwierdzenie.py:43`: `ODRZUCONE = ust.KORZEN / ".dane-robocze" / "czesc-2" / …`.
+   Położenie listy odrzuconych ma dać `kod/ustawienia.py` (repozytorium danych) i uzgodnić
+   je z częścią 3, która ją czyta (pkt 97); opisać w „Zmianach wymaganych u innych”.
+5. **Pkt 83 — odmowa podmiany jest pozorna.** `przelaczanie.podmien_produkcje` przyjmuje
+   dowolny niepusty napis i nie sprawdza werdyktu ani zapisu zatwierdzenia; `zatwierdzenie.py`
+   i `cofniecie.py` same podstawiają `getpass.getuser()`. *Sprawdzenie:* wydanie „czerwony”,
+   `podmien_produkcje(w, zatwierdzajacy="bieg_kwartalny", powod="automat", restartuj=False)`.
+   *Oczekiwane:* `PermissionError`, jeżeli wydanie nie ma zielonego werdyktu nadanego
+   zatwierdzeniem (kto, kiedy w manifeście); bez zatwierdzającego domyślnego z nazwy konta.
+   *Dziś:* `udane: True`, czerwone wydanie na produkcji.
+6. **Pkt 30 i 99 — nieudana podmiana zostawia werdykt „zielony”.** Wydanie, które nie
+   przeszło kontroli zdrowia, liczy się jako sprawne, trafia do chronionej trójki i staje
+   się celem następnego cofnięcia. *Sprawdzenie:* `w0` na produkcji; zatwierdzenie kandydata
+   z `U.chore_uslugi → ["api"]` (auto-cofnięcie); potem udane `w2` i `poprzednie_sprawne(w2)`.
+   *Oczekiwane:* `w0`, werdykt nieudanego ≠ zielony, wpis w jego dzienniku.
+   *Dziś:* zwraca nieudane wydanie.
+7. **Pkt 30 — cofnięcie nie wysyła powiadomienia.** `cofnij.sh` i `cofniecie.py` nie wołają
+   `powiadom.py`, choć pkt 30 wymaga tego wprost. Nieudana podmiana i auto-cofnięcie nie są
+   zapisywane w dzienniku żadnego wydania (`dopisz_dziennik_wydania` tylko przy powodzeniu).
+8. **Pkt 104 — usługi zostają zatrzymane po wyjątku; brak osłony przed niezmigrowanym układem.**
+   `podmien_produkcje` nie ma `try/finally` po zatrzymaniu usług. Na dzisiejszym układzie
+   (`produkcja/` jest katalogiem) `os.replace` rzuca `IsADirectoryError`, a `ust.uklad_zmigrowany()`
+   nie jest nigdzie wołane. Po scaleniu, a przed migracją, `wdroz_wytwor.sh --zatwierdzam`
+   zatrzyma produkcję. Bramka przy tym nie porówna kandydata z produkcją, bo
+   `produkcja/baza/instytucje.db` nie istnieje. *Sprawdzenie:* piaskownica z katalogiem
+   `produkcja/biezaca/`, podstawione `U`, `podmien_produkcje(w, zatwierdzajacy="op", powod="t")`.
+   *Dziś:* wywołania usług `['stop']`, potem wyjątek. *Oczekiwane:* odmowa przed zatrzymaniem
+   usług na niezmigrowanym układzie; usługi podnoszone po każdym wyjątku.
+9. **Pkt 33 i 83 — kandydat odrzucony albo zastąpiony traci bazę od razu.**
+   `wejscie_na_produkcje.py:162` i `:184` wołają `sprzataj_ciezkie_bazy()` zaraz po zbudowaniu,
+   a sprzątanie chroni tylko wydania zielone i wskazywane. To narusza pkt 83 („zachowany do
+   wglądu”) i pkt 33 („z zachowaniem trzech ostatnich”). *Sprawdzenie:* wejście z bramką
+   czerwoną. *Dziś:* wydanie czerwone bez `baza/instytucje.db`. Równocześnie
+   `robocze/kandydat-<bieg>/` i `robocze/podmiany-<bieg>/` z `bieg_kwartalny.sh` przybywają
+   bez sprzątania, po ok. 140 MB na bieg.
+10. **Pkt 21 — wydanie z biegu i z zatwierdzenia nie jest „kod + baza + podgląd”.** Migawka
+    `kod/` (domyślnie `KORZEN/kod`) pomija kod usług (`produkcja/usluga/api_instytucje.py`,
+    `api_szukaj.py`), więc usług nie da się uruchomić z kodu wydania. `podglad/` nie powstaje,
+    bo `bieg_kwartalny.sh` nie podaje `--podglad`. Kod usług dokłada tylko migracja. Bramka
+    testuje bazę, nie kod wydania. *Sprawdzenie:* `zbuduj_wydanie(baza, werdykt=…)` bez
+    `kod_zrodlo`. *Dziś:* w `kod/` brak `api_instytucje.py` i `api_szukaj.py`, brak `podglad/`.
+11. **Pkt 31 i 76 — manifest i znacznik rozjeżdżają się z kodem wydania.** `rewizja_kodu`
+    to HEAD w chwili budowy, a migawka pochodzi z drzewa roboczego; zmiany niezatwierdzone
+    nie zostawiają śladu. `znacznik_wydania` zakłada znacznik na bieżącym HEAD, nie na
+    `rewizja_kodu` z manifestu, więc kandydat zatwierdzony po dniach w przedsionku dostanie
+    znacznik na innej rewizji. `rewizja_zrodla_prawdy` kandydata z biegu to zawsze `null`:
+    kod nie czyta rewizji `KATALOG_DANYCH`, a WYMAGANIA-STALE 4.1 wymaga rewizji danych
+    w manifeście. *Oczekiwane:* `git tag -a <nazwa> <rewizja_kodu>`, rewizja danych z
+    `git -C KATALOG_DANYCH rev-parse HEAD` (gdy repozytorium istnieje), oznaczenie brudnego
+    drzewa albo odmowa.
+12. **Pkt 17 i 84 — droga zatwierdzenia przez część 4.** Baza wydana na produkcję nie dostaje
+    `user_version` ani `stan_na` (piaskownica: `user_version` 0, brak `stan_na`); stempel ma
+    tylko kandydat. Nowa baza idzie na produkcję bez ponownej bramki, bo bramka biegła na
+    kandydacie. Zatwierdzony kandydat zostaje w przedsionku z werdyktem „pomaranczowy”,
+    więc następny bieg oznaczy go jako „zastapiony”.
+13. **Pkt 85 — list pomarańczowy pomija zastrzeżenia bramki.** Wejście przenosi do wpisu
+    tylko `zarzuty` (przy pomarańczowym puste), nie `uwagi` bramki. *Sprawdzenie:* bramka
+    zwraca `uwagi: ["X"]`. *Dziś:* w `dzienniki/poczta-<bieg>.txt` nie ma „X”. Zakres biegu
+    w liście (`powiadom.py:37`) i w `bieg_kwartalny.sh` opisany dawną formułą („obsada
+    stanowisk kierowniczych”), niezgodną z WYMAGANIA-STALE 3.3 (NIP i REGON, wydziały,
+    wszystkie osoby funkcyjne).
+14. **Pkt 104 — `dzienniki/` spoza układu.** Dziennik biegu (`bieg-<bieg>.log`) i list
+    (`poczta-<bieg>.txt`) zostają luzem w `dzienniki/`, a nie w `wydania/<nr>/dziennik/`.
+    Tabela pkt 104 wymienia tam „dziennik biegu, wykaz podmian, wynik bramki, list”.
+    To odtwarza stan `produkcja/aktualizacje/`, który pkt 104 porządkuje. `dzienniki/` jest
+    do przyjęcia wyłącznie dla biegów bez wydania — i tak ma być opisany w `UKLAD.md`.
+15. **Skrypt migracji — przetestowany tylko na atrapie.** `test_migracja.py` używa
+    syntetycznego układu. Na kopii żywego układu skrypt przeszedł, ale:
+    (a) pomija katalogi `produkcja/aktualizacje/cofniete/` (8 × `POWOD.json`) i `dodane/`
+    (7 biegów); zostają tylko w `stan-dawny-produkcja/`, nie w dzienniku wydania;
+    (b) po migracji nie istnieją ścieżki czynnych jednostek (`ExecStart=…/produkcja/usluga/api_instytucje.py`,
+    `DANACO_SZUKAJ_DB=…/produkcja/biezaca/instytucje.db`), więc usługi nie wstaną po restarcie.
+    Ani skrypt, ani `UKLAD.md`, ani kroki dla scalającego nie ustalają kolejności: jednostki,
+    potem migracja;
+    (c) skrypt bezwarunkowo odmawia pracy na głównym katalogu, więc po decyzji Operatora
+    nie da się nim zmigrować żywego układu bez zmiany kodu. Brak opisanej procedury
+    przełączenia.
+16. **`UKLAD.md` — obietnice sprzeczne z kodem i luki.** Dokument twierdzi, że jedno polecenie
+    zapisuje w źródle prawdy, że `kod/` wydania to migawka kodu usług i że odmowa zachodzi
+    tylko przy zmianie produkcji. Nie mówi, gdzie w nowym układzie leży kod usług i jednostki
+    systemd (`produkcja/usluga` znika pod wskaźnikiem). Pomija `robocza/` w okresie
+    przejściowym (`KATALOG_POBRAN`) oraz `dane/teryt` i `dane/kpp` (pkt 75). Do poprawy
+    razem z pkt 1–15.
+17. **Raport — nieścisłości.** `api_szukaj.py` należy do części 6 (K3), nie 7, więc zmiana
+    z pkt 98 trafiła do złego właściciela. Nowych prób jest 33 (6+5+5+4+2+4+3+4), nie 26.
+    `test_przelaczanie.py` ma 5 prób, nie 6. Wyjątek nieprzechwycony w wejściu kończy się
+    kodem 1, nie 2. Po poprawkach uzupełnić stany pozycji i dowody.
+
+Stan pozycji po weryfikacji: zgodne — 1, 6, 7, 32; częściowo — 104, 21, 30, 31, 33, 99, 83,
+85, 98 (wpięcie w usługi słusznie poza częścią 2), 17, 76, skrypt migracji, `UKLAD.md`;
+niezgodne — 84. `STAN-PRAC.md` nieodhaczony — odhacza się dopiero przy zatwierdzeniu.
