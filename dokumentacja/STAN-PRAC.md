@@ -171,5 +171,15 @@ Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/
 - [ ] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy
 - [ ] pakiet przełączenia produkcji przygotowany
 
+## D. Domknięcie (agent domykający, po scaleniu)
+- [ ] 105 pakiet przełączenia: przepięcie `biezaca/` i `aktualizacje/` do wydań; kopia bezpieczeństwa, zrzut podglądu i stare README — usunięte w warunkach bezpieczeństwa
+- [ ] 106 martwy kod usunięty; pkt 23 zastąpiony
+- [ ] 107 dwa repozytoria: `dane/` z własnym gitem, tylko serwer, blokada wypchnięcia; cofnięcie i zatwierdzenie w parze z danymi; warta spójności
+- [ ] 108 dokumenty wiążące zgodne z 105–107
+- [ ] 109 weryfikacja przedsionka na dowodach: dowód przy każdej zmianie, sygnały ostrzegawcze, procedura `WERYFIKACJA-PRZEDSIONKA.md`
+- [ ] 29 droga pobierania TERYT wpięta w moduł rejestru
+- [ ] 111 jedno polecenie roota dla Operatora: katalogi środowiska testowego, klucz Map Google do /etc/danaco
+- [ ] 110 mapa Google na karcie: pole `mapa` w usłudze, mapa w podglądzie, „Wyznacz trasę”, ładowanie po kliknięciu
+
 ## Decyzja Operatora
 - [ ] przełączenie produkcji na nowe wydanie — ręcznie, po weryfikacji
