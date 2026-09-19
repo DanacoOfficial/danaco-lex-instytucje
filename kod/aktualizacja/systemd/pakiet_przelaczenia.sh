@@ -2,16 +2,19 @@
 # Pakiet przełączenia produkcji na pierwsze wydanie w układzie wydań (pkt 104, 105).
 #
 # Uruchamia Operator jako root, po ręcznej weryfikacji i zatwierdzeniu wydania:
-#   pakiet_przelaczenia.sh --wydanie <nr> --zatwierdzajacy <kto> [--z-token-8773] [--bez-bramy] [--proba]
+#   pakiet_przelaczenia.sh --wydanie <nr> --zatwierdzajacy <kto> --zatwierdzam [--z-token-8773] [--bez-bramy] [--proba]
 #   pakiet_przelaczenia.sh --cofnij <katalog-kopii> [--proba]
 #
+# Zatwierdzenie (pkt 84, 96): zestaw zmian kandydata zapisany w źródle prawdy
+# (rewizja w dane/ z opisem kto/kiedy/dlaczego), baza zbudowana ze źródła prawdy
+# porównana z bazą kandydata — przy niezgodności dane/ wraca i nic się nie zmienia.
 # Przełączenie (jedno polecenie): kopia stanu → zatrzymanie 8772/8773 → main na
 # gałąź scalenia (fast-forward) → dawny katalog produkcja/ do archiwum
 # stan-dawny-produkcja-<czas> → wskaźnik produkcja → wydania/<nr> → baza API na
 # wskaźnik → nowe jednostki systemd → start → kontrola zdrowia. Gdy kontrola
 # zawiedzie, pakiet sam cofa wszystko do stanu z kopii.
 # Cofnięcie (jedno polecenie): --cofnij <katalog-kopii> przywraca jednostki, plik
-# środowiska, katalog produkcja/ i main sprzed przełączenia.
+# środowiska, bramę, katalog produkcja/, main i dane/ sprzed przełączenia.
 # Brama (domyślnie; --bez-bramy pomija): podgląd na żywo 8774, witryna
 # test.danaco-lex.pl jako proxy z limitem żądań, Caddy z modułem limitu bez
 # --environ, hasło podglądu bez zmian (przeniesione do /etc/danaco), zbłąkany
@@ -51,6 +54,9 @@ WYDANIE=""
 ZATWIERDZAJACY=""
 COFNIJ=""
 Z_TOKENEM=0
+ZATWIERDZAM=0
+POWOD="${POWOD:-ręczne wydanie po weryfikacji przedsionka}"
+ZAPIS_ZRODLA="${ZAPIS_ZRODLA:-}"
 Z_BRAMA="${Z_BRAMA:-1}"
 ETC_CADDY="${ETC_CADDY:-/etc/caddy}"
 CADDY_LIMIT="${CADDY_LIMIT:-/danaco/programy/caddy/caddy-limit}"
@@ -66,6 +72,8 @@ while (($#)); do
     --cofnij) COFNIJ="${2:?}"; shift 2 ;;
     --galaz) GALAZ="${2:?}"; shift 2 ;;
     --z-token-8773) Z_TOKENEM=1; shift ;;
+    --zatwierdzam) ZATWIERDZAM=1; shift ;;
+    --powod) POWOD="${2:?}"; shift 2 ;;
     --bez-bramy) Z_BRAMA=0; shift ;;
     --proba) PROBA=1; shift ;;
     -h | --help) pomoc; exit 0 ;;
@@ -280,6 +288,14 @@ cofnij() {
   jako_wlasciciel git -C "$KORZEN" checkout -q main
   jako_wlasciciel git -C "$KORZEN" reset -q --hard "$MAIN_PRZED"
 
+  krok "Źródło prawdy dane/ → $DANE_PRZED; manifest wydania $WYDANIE"
+  if [[ -n "${DANE_PRZED:-}" && -d "$KORZEN/dane/.git" ]]; then
+    jako_wlasciciel git -C "$KORZEN/dane" reset -q --hard "$DANE_PRZED"
+  fi
+  if [[ -f "$kopia/MANIFEST.json" ]]; then
+    nadpisz_z "$kopia/MANIFEST.json" "$KORZEN/wydania/$WYDANIE/MANIFEST.json"
+  fi
+
   krok "Start usług"
   wykonaj "$SYSTEMCTL" start "${USLUGI[@]}"
   if ((!PROBA)); then kontrola_zdrowia || blad "po cofnięciu usługi nie odpowiadają — sprawdź journalctl"; fi
@@ -297,18 +313,31 @@ fi
 W="$KORZEN/wydania/$WYDANIE"
 
 krok "Warunki wstępne"
+[[ -L "$KORZEN/produkcja" ]] && blad "produkcja jest już wskaźnikiem — kolejne przełączenia: python3 -m kod.aktualizacja.przelaczanie"
 for p in MANIFEST.json baza/instytucje.db kod/usluga/api_instytucje.py kod/usluga/api_szukaj.py; do
   [[ -e "$W/$p" ]] || blad "wydanie $WYDANIE nie ma $p"
 done
-python3 - "$W/MANIFEST.json" <<'EOF' || blad "wydanie niezatwierdzone — najpierw: python3 -m kod.aktualizacja.zatwierdzenie (pkt 84)"
+python3 - "$W/MANIFEST.json" "$ZATWIERDZAM" <<'EOF' || blad "wydanie niezatwierdzone — po weryfikacji przedsionka dodaj --zatwierdzam (pkt 84)"
 import json, sys
 m = json.load(open(sys.argv[1], encoding="utf-8"))
 w = m.get("werdykt")
-ok = w == "zielony" or (w in ("pomaranczowy", "zatwierdzony") and m.get("zatwierdzone") is True)
-print(f"  werdykt: {w}, zatwierdzone: {bool(m.get('zatwierdzone'))}, rewizja kodu: {m.get('rewizja_kodu')}")
+zatwierdzam = sys.argv[2] == "1"
+ok = w == "zielony" or (w in ("pomaranczowy", "zatwierdzony") and (m.get("zatwierdzone") is True or zatwierdzam))
+print(f"  werdykt: {w}, zatwierdzone: {bool(m.get('zatwierdzone'))}, rewizja kodu: {m.get('rewizja_kodu')}, "
+      f"rewizja źródła prawdy: {m.get('rewizja_zrodla_prawdy')}")
 sys.exit(0 if ok else 1)
 EOF
-[[ -L "$KORZEN/produkcja" ]] && blad "produkcja jest już wskaźnikiem — kolejne przełączenia: python3 -m kod.aktualizacja.przelaczanie"
+[[ -f "$W/dziennik/zestaw-zmian.jsonl" ]] || blad "wydanie $WYDANIE nie ma dziennik/zestaw-zmian.jsonl"
+[[ -d "$KORZEN/dane/.git" ]] || blad "brak repozytorium danych $KORZEN/dane"
+[[ -z "$(git -C "$KORZEN/dane" status --porcelain --untracked-files=no)" ]] || blad "repozytorium danych ma niezatwierdzone zmiany"
+DANE_PRZED=$(git -C "$KORZEN/dane" rev-parse HEAD)
+REW_KANDYDATA=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("rewizja_zrodla_prawdy") or "")' "$W/MANIFEST.json")
+# Porównujemy drzewo zrodlo-prawdy/, nie całą rewizję — zmiany poza źródłem prawdy
+# (np. zdjęcie surowych pobrań) nie unieważniają kandydata.
+DRZEWO_TERAZ=$(git -C "$KORZEN/dane" rev-parse "HEAD:zrodlo-prawdy" 2>/dev/null || true)
+DRZEWO_KANDYDATA=$(git -C "$KORZEN/dane" rev-parse "${REW_KANDYDATA:-brak}:zrodlo-prawdy" 2>/dev/null || true)
+[[ -n "$DRZEWO_TERAZ" && "$DRZEWO_TERAZ" == "$DRZEWO_KANDYDATA" ]] ||
+  blad "kandydat zbudowany na rewizji źródła prawdy ${REW_KANDYDATA:-?}, a źródło prawdy w dane/ ($DANE_PRZED) jest inne — zbuduj kandydata ponownie"
 [[ -d "$KORZEN/produkcja" ]] || blad "brak katalogu $KORZEN/produkcja"
 [[ "$(git -C "$KORZEN" rev-parse --abbrev-ref HEAD)" == "main" ]] || blad "w $KORZEN nie jest wybrana gałąź main"
 [[ -z "$(git -C "$KORZEN" status --porcelain --untracked-files=no)" ]] || blad "drzewo robocze main ma niezatwierdzone zmiany"
@@ -322,8 +351,9 @@ wykonaj install -d -m 700 "$KOPIA" "$KOPIA/systemd" "$KOPIA/etc" "$KOPIA/nowe"
 SZUKAJ_ENV_BYL=0
 [[ -e "$ETC_DANACO/instytucje-szukaj.env" ]] && SZUKAJ_ENV_BYL=1
 if ((!PROBA)); then
-  printf 'CZAS_PRZELACZENIA=%q\nMAIN_PRZED=%q\nWYDANIE=%q\nGALAZ=%q\nZATWIERDZAJACY=%q\nSZUKAJ_ENV_BYL=%q\n' \
-    "$CZAS" "$MAIN_PRZED" "$WYDANIE" "$GALAZ" "$ZATWIERDZAJACY" "$SZUKAJ_ENV_BYL" >"$KOPIA/stan.env"
+  printf 'CZAS_PRZELACZENIA=%q\nMAIN_PRZED=%q\nWYDANIE=%q\nGALAZ=%q\nZATWIERDZAJACY=%q\nSZUKAJ_ENV_BYL=%q\nDANE_PRZED=%q\n' \
+    "$CZAS" "$MAIN_PRZED" "$WYDANIE" "$GALAZ" "$ZATWIERDZAJACY" "$SZUKAJ_ENV_BYL" "$DANE_PRZED" >"$KOPIA/stan.env"
+  install -m 600 "$W/MANIFEST.json" "$KOPIA/MANIFEST.json"
 fi
 for wpis in "${JEDNOSTKI_NOWE[@]}" "${POZOSTALOSCI[@]/#/:}"; do
   plik="${wpis#*:}"
@@ -338,6 +368,66 @@ for wpis in "${JEDNOSTKI_NOWE[@]}"; do
     git -C "$KORZEN" show "$GALAZ:${wpis%%:*}" >"$KOPIA/nowe/${wpis#*:}"
   fi
 done
+
+zatwierdz() {
+  krok "Zatwierdzenie: zestaw kandydata → źródło prawdy dane/ (pkt 84, 96)"
+  if ((PROBA)); then
+    printf '  [proba] zastosuj_zestaw(%s) w %s jako %s; zbuduj bazę ze źródła prawdy i porównaj z %s\n' \
+      "$W/dziennik/zestaw-zmian.jsonl" "$KORZEN/dane" "$ZATWIERDZAJACY" "$W/baza/instytucje.db"
+    return 0
+  fi
+  if [[ -n "$ZAPIS_ZRODLA" ]]; then
+    jako_wlasciciel "$ZAPIS_ZRODLA" "$W" "$ZATWIERDZAJACY" "$KOPIA" || return 1
+  else
+    # Kod gałęzi scalenia (moduł kod/zrodlo) — ten sam, którym zbudowano kandydata.
+    # Katalog roboczy właściciela — osobno od kopii /etc (ta zostaje tylko dla roota).
+    local robocze="$KOPIA/zatwierdzenie"
+    install -d -m 700 -o "$WLASCICIEL" "$robocze" "$robocze/kod-galezi"
+    git -C "$KORZEN" archive "$GALAZ" kod | tar -x -C "$robocze/kod-galezi"
+    chown -R "$WLASCICIEL" "$robocze"
+    jako_wlasciciel env -C "$robocze/kod-galezi" DANACO_INSTYTUCJE_DANE="$KORZEN/dane" \
+      python3 - "$KORZEN/dane/zrodlo-prawdy" "$W" "$ZATWIERDZAJACY" "$POWOD" "$robocze/baza-ze-zrodla.db" <<'EOF' || return 1
+import hashlib, sqlite3, sys
+from kod.zrodlo.zestaw import zastosuj_zestaw
+from kod.zrodlo.buduj import zbuduj_baze
+zp, w, kto, powod, cel = sys.argv[1:6]
+rewizja, raport = zastosuj_zestaw(zp, w + "/dziennik/zestaw-zmian.jsonl", kto, powod, w_git=True)
+print(f"  zestaw zapisany: {raport['naniesione']} zmian, odrzucone regułami {len(raport['odrzucone'])}, rewizja {rewizja}")
+zbuduj_baze(zp, cel)
+POMIJANE = {"metryka", "biegi_aktualizacji"}  # czas budowy i dziennik biegów różnią się zawsze
+def odciski(sciezka):
+    c = sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True)
+    wirt = {r[0] for r in c.execute("select name from sqlite_master where type='table' and sql like 'CREATE VIRTUAL TABLE%'")}
+    wynik = {}
+    for (t,) in c.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'"):
+        if t in POMIJANE or t in wirt or any(t.startswith(v + "_") for v in wirt):
+            continue
+        h = hashlib.sha256()
+        for r in sorted(repr(x) for x in c.execute(f'select * from "{t}"')):
+            h.update(r.encode())
+        wynik[t] = h.hexdigest()
+    return wynik
+a, b = odciski(cel), odciski(w + "/baza/instytucje.db")
+rozne = sorted(t for t in set(a) | set(b) if a.get(t) != b.get(t))
+if rozne:
+    sys.exit(f"  baza ze źródła prawdy różni się od kandydata w tabelach: {', '.join(rozne)}")
+print(f"  baza ze źródła prawdy = baza kandydata ({len(a)} tabel treści)")
+EOF
+  fi
+  DANE_PO=$(git -C "$KORZEN/dane" rev-parse HEAD)
+  jako_wlasciciel python3 - "$W/MANIFEST.json" "$ZATWIERDZAJACY" "$POWOD" "$DANE_PO" "$CZAS" <<'EOF'
+import json, os, stat, sys
+p, kto, powod, rew, czas = sys.argv[1:6]
+m = json.load(open(p, encoding="utf-8"))
+m.update({"zatwierdzone": True, "zatwierdzajacy": kto, "powod": powod, "zatwierdzono": czas,
+          "zrodlo_zastosowane": {"rewizja": rew, "o": czas}})
+tryb = os.stat(p).st_mode
+os.chmod(p, tryb | stat.S_IWUSR)
+open(p, "w", encoding="utf-8").write(json.dumps(m, ensure_ascii=False, indent=1) + "\n")
+os.chmod(p, tryb)
+EOF
+  echo "  źródło prawdy: $DANE_PRZED → $DANE_PO; wydanie $WYDANIE zatwierdzone przez $ZATWIERDZAJACY"
+}
 
 przelacz() {
   krok "Zatrzymanie usług 8773 i 8772"
@@ -405,11 +495,19 @@ EOF
 }
 
 if ((PROBA)); then
+  zatwierdz
   przelacz
   if ((Z_BRAMA)); then wdroz_brame || true; fi
   echo
   echo "Próba — nic nie zmieniono. Cofnięcie po przełączeniu: $0 --cofnij $KOPIA"
   exit 0
+fi
+
+if ! zatwierdz; then
+  echo "Zatwierdzenie nie przeszło — dane/ wraca do $DANE_PRZED, produkcja nietknięta" >&2
+  jako_wlasciciel git -C "$KORZEN/dane" reset -q --hard "$DANE_PRZED"
+  nadpisz_z "$KOPIA/MANIFEST.json" "$W/MANIFEST.json"
+  exit 1
 fi
 
 # Błąd w trakcie albo nieudana kontrola zdrowia → cofnięcie z kopii.
@@ -423,6 +521,19 @@ if ! kontrola_zdrowia; then
   exit 1
 fi
 trap - ERR
+jako_wlasciciel python3 - "$W/MANIFEST.json" <<'EOF'
+import json, os, stat, sys
+p = sys.argv[1]
+m = json.load(open(p, encoding="utf-8"))
+m["werdykt"] = "zielony"
+tryb = os.stat(p).st_mode
+os.chmod(p, tryb | stat.S_IWUSR)
+open(p, "w", encoding="utf-8").write(json.dumps(m, ensure_ascii=False, indent=1) + "\n")
+os.chmod(p, tryb)
+EOF
+if [[ -L "$KORZEN/przedsionek" && "$(readlink -f "$KORZEN/przedsionek")" == "$(readlink -f "$W")" ]]; then
+  jako_wlasciciel "$USUN" -f -- "$KORZEN/przedsionek"
+fi
 BRAMA="pominięta (--bez-bramy)"
 if ((Z_BRAMA)); then
   if wdroz_brame; then BRAMA="wdrożona"; else BRAMA="NIEWDROŻONA — poprzednia brama przywrócona"; fi

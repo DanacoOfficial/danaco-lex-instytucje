@@ -57,12 +57,25 @@ def piaskownica(tmp_path):
     nowy = _git(k, "rev-parse", "HEAD")
     _git(k, "checkout", "-q", "main")
 
+    # Repozytorium danych (źródło prawdy) — osobny git, ignorowany przez kod.
+    d = k / "dane"
+    d.mkdir()
+    _git(d, "init", "-q", "-b", "main")
+    _git(d, "config", "user.email", "test@example.invalid")
+    _git(d, "config", "user.name", "test")
+    _zapisz(d / "zrodlo-prawdy/instytucje.jsonl", '{"id": 1}\n')
+    _git(d, "add", "-A")
+    _git(d, "commit", "-q", "-m", "źródło prawdy")
+    dane_przed = _git(d, "rev-parse", "HEAD")
+
     # Stan maszyny: baza w dawnym układzie, pobrany ZIP (ignorowany), wydanie.
     _zapisz(k / "produkcja/biezaca/instytucje.db", "baza-dawna")
     _zapisz(k / "robocza/zrodla/duzy.zip", "zip")
     w = k / "wydania" / WYDANIE
     _zapisz(w / "MANIFEST.json", json.dumps({"werdykt": "pomaranczowy", "zatwierdzone": True,
-                                              "rewizja_kodu": nowy}))
+                                              "rewizja_kodu": nowy,
+                                              "rewizja_zrodla_prawdy": dane_przed}))
+    _zapisz(w / "dziennik/zestaw-zmian.jsonl", '{"id_zmiany": "p1"}\n')
     _zapisz(w / "baza/instytucje.db", "baza-wydania")
     _zapisz(w / "kod/usluga/api_instytucje.py", "x\n")
     _zapisz(w / "kod/usluga/api_szukaj.py", "y\n")
@@ -87,6 +100,11 @@ def piaskownica(tmp_path):
     atrapa = tmp_path / "systemctl"
     _zapisz(atrapa, '#!/bin/sh\necho "$*" >> %s\nexit 0\n' % dziennik)
     atrapa.chmod(0o755)
+    zapis = tmp_path / "zapis-zrodla"
+    _zapisz(zapis, '#!/bin/sh\n[ -n "$ZAPIS_PADA" ] && exit 1\n'
+            'echo "{\\"id\\": 2}" >> %s/zrodlo-prawdy/instytucje.jsonl\n'
+            'git -C %s commit -q -am "zestaw: $2" && exit 0\n' % (d, d))
+    zapis.chmod(0o755)
     zdrowie = tmp_path / "zdrowie"
     _zapisz(zdrowie, "#!/bin/sh\nexit 0\n")
     zdrowie.chmod(0o755)
@@ -95,8 +113,9 @@ def piaskownica(tmp_path):
                       SYSTEMCTL=str(atrapa), JAKO_WLASCICIEL="-", WYMAGAJ_ROOTA="0",
                       CZAS="T1", KONTROLA_ZDROWIA=str(zdrowie), USUN="rm", Z_BRAMA="0",
                       ETC_CADDY=str(etc_c), CADDY_LIMIT=str(caddy), KONTROLA_BRAMY=str(zdrowie),
-                      SPRZATAJ_ZBLAKANY="0")
+                      SPRZATAJ_ZBLAKANY="0", ZAPIS_ZRODLA=str(zapis))
     return {"k": k, "etc_s": etc_s, "etc_d": etc_d, "etc_c": etc_c, "stary": stary, "nowy": nowy,
+            "dane_przed": dane_przed,
             "srodowisko": srodowisko, "zdrowie": zdrowie, "dziennik": dziennik, "caddy": caddy}
 
 
@@ -117,6 +136,7 @@ def _stan_poczatkowy(p):
     assert (p["etc_s"] / "danaco-instytucje-szukaj.service.przed-procesami").exists()
     assert "produkcja/biezaca" in (p["etc_d"] / "instytucje-api.env").read_text()
     assert not (p["etc_d"] / "instytucje-szukaj.env").exists()
+    assert _git(k / "dane", "rev-parse", "HEAD") == p["dane_przed"]
 
 
 def test_przelaczenie_i_cofniecie(piaskownica):
@@ -140,6 +160,10 @@ def test_przelaczenie_i_cofniecie(piaskownica):
     assert "DANACO_SZUKAJ_TOKEN" not in (p["etc_d"] / "instytucje-szukaj.env").read_text()
     kopia = k / ".dane-robocze/przelaczenie/T1"
     assert (kopia / "przelaczenie.jsonl").exists()
+    assert _git(k / "dane", "rev-parse", "HEAD") != p["dane_przed"]
+    manifest = json.loads((k / "wydania" / WYDANIE / "MANIFEST.json").read_text())
+    assert manifest["werdykt"] == "zielony" and manifest["zatwierdzajacy"] == "operator"
+    assert manifest["zrodlo_zastosowane"]["rewizja"] == _git(k / "dane", "rev-parse", "HEAD")
     systemctl = p["dziennik"].read_text()
     assert "stop danaco-instytucje-szukaj danaco-instytucje-api" in systemctl
     assert "daemon-reload" in systemctl and "start danaco-instytucje-szukaj" in systemctl
@@ -231,3 +255,41 @@ def test_nieudana_walidacja_bramy_przywraca_brame_bez_cofania_uslug(piaskownica)
     assert not (p["etc_s"] / "danaco-caddy.service.d/limit.conf").exists()
     assert _git(k, "rev-parse", "main") == p["nowy"]
     assert (k / "produkcja").is_symlink()
+
+
+def test_zatwierdzam_zatwierdza_i_cofniecie_przywraca_manifest(piaskownica):
+    p, k = piaskownica, piaskownica["k"]
+    mpath = k / "wydania" / WYDANIE / "MANIFEST.json"
+    m = json.loads(mpath.read_text())
+    m["zatwierdzone"] = False
+    mpath.write_text(json.dumps(m), encoding="utf-8")
+    przed = mpath.read_text()
+    wynik = _uruchom(p, "--wydanie", WYDANIE, "--zatwierdzajacy", "operator", "--zatwierdzam")
+    assert wynik.returncode == 0, wynik.stdout + wynik.stderr
+    assert json.loads(mpath.read_text())["zatwierdzone"] is True
+    wynik = _uruchom(p, "--cofnij", str(k / ".dane-robocze/przelaczenie/T1"))
+    assert wynik.returncode == 0, wynik.stdout + wynik.stderr
+    _stan_poczatkowy(p)
+    assert mpath.read_text() == przed
+
+
+def test_nieudany_zapis_zrodla_nic_nie_zmienia(piaskownica):
+    p = piaskownica
+    p["srodowisko"]["ZAPIS_PADA"] = "1"
+    wynik = _uruchom(p, "--wydanie", WYDANIE, "--zatwierdzajacy", "operator")
+    assert wynik.returncode == 1
+    assert "produkcja nietknięta" in wynik.stderr
+    _stan_poczatkowy(p)
+    assert "stop" not in (p["dziennik"].read_text() if p["dziennik"].exists() else "")
+
+
+def test_odmowa_gdy_kandydat_z_innej_rewizji_zrodla(piaskownica):
+    p, k = piaskownica, piaskownica["k"]
+    mpath = k / "wydania" / WYDANIE / "MANIFEST.json"
+    m = json.loads(mpath.read_text())
+    m["rewizja_zrodla_prawdy"] = "0" * 40
+    mpath.write_text(json.dumps(m), encoding="utf-8")
+    wynik = _uruchom(p, "--wydanie", WYDANIE, "--zatwierdzajacy", "operator")
+    assert wynik.returncode == 1
+    assert "zbuduj kandydata ponownie" in wynik.stderr
+    _stan_poczatkowy(p)
