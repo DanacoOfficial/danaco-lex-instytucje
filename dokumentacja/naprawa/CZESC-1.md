@@ -231,3 +231,33 @@ kończy się bez uwag. Zmienione pliki nie obejmują skryptów powłoki. Zakazy 
 - suma produkcji wynosi `ea15f534…9fd1`;
 - usługi `szukaj` (PID 2160441) i `api` (PID 2159397) działają bez restartu;
 - `08fa0df..HEAD` nie zawiera danych instytucji ani plików `lex-drzewo`.
+
+## Weryfikacja zakresowa — runda 2
+
+Werdykt: **do poprawy** (pozostaje tylko W1). Sprawdzono rewizje `1edb242..65bfded` własnymi
+poleceniami na świeżej kopii bazy (K1) i na kopiach z naniesionymi zmianami z zarzutów.
+
+| nr | ocena | uzasadnienie |
+|---|---|---|
+| W1 | nieusunięty | Złączenie idzie po surowych kolumnach klucza, pełna bramka `--tryb bieg --bez-testow` kończy się w 276 s z plikiem `--wynik`, a trzy opróżnienia z R1 dają „opróżnił pola: 5”. Zapytanie `NOT EXISTS` w `_zarzuty_kluczy` ma jednak nadal plan `SCAN b` z podzapytaniem `SCAN m` dla `radcowie_prawni` (122,7 s) i `adwokaci` (43,7 s), czyli dla dwóch tabel wskazanych w zarzucie; te dwa zapytania zajmują 60 % czasu bramki. |
+| R5 | usunięty | `UPDATE komornicy_dodatkowe` (`sad_rejonowy_id`, `status_kancelarii`, `numer_kancelarii`) na 10 wierszach daje w pełnej bramce trzy zarzuty „kolumna spoza zakresu”, a baza bez zmian i kopia z opróżnieniami z R1 nie dają zarzutu tej warty. |
+| R7 | usunięty | W „Zmianach wymaganych u innych” jest pozycja „`kod/zrodlo/` · część 4 — R7”. Opisuje `zbuduj_baze`, `zastosuj_zestaw` i działanie warty 91 tylko w wydaniu. |
+| R10a | usunięty | `{(t,k) for t,k,*_ in FORMATY_POL}` zawiera wszystkie cztery pary. Wzór TERC 2/4/7 cyfr działa zgodnie z oczekiwaniem, a `zarzuty_formatow` na kopii produkcji nie zgłasza żadnej z tych par. |
+| W2 | usunięty | Sekcja K4 jest identyczna z `08fa0df`, pozycje planu są przywrócone ze stanami, a w raporcie są wszystkie wymienione zmiany u innych i kroki 1–3 dla scalającego. `wejscie_na_produkcje.py:50` nadal wskazuje `test_bazy.py`, więc pozycja zlecająca zmianę jest potrzebna. |
+
+Do poprawy: W1. W `kod/aktualizacja/bramka_bazy.py`, funkcja `_zarzuty_kluczy`, trzeba
+zastąpić `NOT EXISTS` złączeniem, które pozwala na indeks, np. `biez.t b LEFT JOIN main.t m
+ON <klucz> WHERE m.<k1> IS NULL`, i tak samo w zapytaniu o nowe klucze. Na kopii taki plan to
+`SEARCH m USING AUTOMATIC COVERING INDEX`, a wynik (0) przychodzi w 0,04 s i 0,02 s.
+Sprawdzenie: `EXPLAIN QUERY PLAN` dla `radcowie_prawni` i `adwokaci` nie może mieć `SCAN`
+po obu stronach.
+
+Regresja: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` w katalogu pracy (z kopią
+bazy wedle K1) daje **371 passed** w 88,6 s. `ruff check` na zmienionych plikach `.py`
+i na `kod produkcja` kończy się bez uwag. Zmienione pliki nie obejmują skryptów powłoki.
+Klucze na produkcji nie zawierają `NULL`, więc złączenie po surowych kolumnach nie gubi
+wierszy. Zakazy są dotrzymane:
+- `main` = `a4ba596`, a status głównego katalogu jest czysty;
+- suma produkcji wynosi `ea15f534…9fd1`;
+- usługi `szukaj` (PID 2160441) i `api` (PID 2159397) działają bez restartu;
+- `08fa0df..HEAD` zmienia tylko `bramka_bazy.py`, `test_bramka_runda1.py` i ten raport.
