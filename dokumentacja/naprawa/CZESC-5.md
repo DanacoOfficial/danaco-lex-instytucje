@@ -2,9 +2,9 @@
 name: CZESC-5
 description: Raport wykonawcy części 5 planu naprawczego — poprawki danych jako zestawy zmian z dowodem
 product: Danaco LEX — instytucje
-version: 2.0.0
+version: 3.0.0
 date: 19.09.2026
-mark: raport części — runda poprawek 2, do weryfikacji
+mark: raport części — runda poprawek 3, do weryfikacji
 ---
 
 # Część 5 — Poprawki danych
@@ -27,11 +27,11 @@ Kontrola: `ruff check kod produkcja` — czysto; `pytest -q kod/poprawki` — zi
 pełny `pytest -q` — 325 zielone. Kopia bazy do testów wg K1 w
 `produkcja/biezaca/instytucje.db` (odczyt źródła w trybie ro).
 
-## Zbiorczo (stan po rundzie 2)
+## Zbiorczo (stan po rundzie 3)
 
 | pkt | zmian | wykaz | stan | uwaga |
 |---:|---:|---:|---|---|
-| 9 | 49 | 0 | wykonane | karta + warstwa zastana (urzedy) |
+| 9 | 56 | 0 | wykonane | karta + warstwa zastana (urzedy) |
 | 10 | 56 | 0 | wykonane | przepięcie 22 kart, dowód z TERC |
 | 11 | 6 | 144 | wykonane | obie warstwy: skrzynka, www, e-mail |
 | 12 | 13 | 6 | wykonane (SR nazwane) | 9 obszarów + 2 Śródmieścia + 2 warstwa zastana |
@@ -41,7 +41,7 @@ pełny `pytest -q` — 325 zielone. Kopia bazy do testów wg K1 w
 | 17 | 1 | 1 | częściowo | 8949 poprawione; 14334 (REGON nieustalony) w wykazie |
 | 18 | 417 (+37 dedup) | 46 | wykonane | rozróżnienie, nie scalanie |
 | 100 | 9290 | 2127 | częściowo | oba kierunki z TERC/SIMC |
-| 101 | 5524 | 1267 | częściowo | dopiski bez utraty treści; osoby.telefon |
+| 101 | 6268 | 1293 | częściowo | dopiski bez utraty treści; osoby.telefon |
 
 „Wykaz” to pozycje do ręcznej weryfikacji — czego nie dało się ustalić ze źródła
 publicznego bez zgadywania, z opisem **czego szukano**.
@@ -53,7 +53,7 @@ Lista 27 kart w `wejscie/pkt9-karty.jsonl`. Dla każdej dopasowanie w Katalogu
 Podmiotów Publicznych (dane.gov.pl) po powiecie; karta „Urząd Gminy X” niesie NIP
 i REGON URZĘDU (reguła Operatora). **Warstwa zastana:** gdy karta wskazuje wiersz
 `urzedy` swojego powiatu z cudzym NIP/REGON/kpp_id (rozdanym imienniczce),
-poprawiany jest też wiersz `urzedy` (zarzut 7). 49 zmian: karty i wiersze urzedy.
+poprawiany jest też wiersz `urzedy` (zarzut 7). 56 zmian: karty i wiersze urzedy.
 Każda wartość docelowa przechodzi cyfrę kontrolną. Dowód: KPPID, nazwa, powiat.
 
 ### pkt 10 — wiązanie i przepięcie gmin — WYKONANE
@@ -154,11 +154,11 @@ Wieloznaczne (2127) → wykaz z kandydatami (rozstrzyga kod pocztowy/współrzę
 
 ### pkt 101 — ujednolicenie telefonów — CZĘŚCIOWO
 Objęte pola: karty (telefon, faks), komórki (telefon, faks), **osoby (telefon)**.
-5524 zmiany: separator `; `, postać kanoniczna `+48 …`; **dopiski słowne
+6268 zmian: separator `; `, postać kanoniczna `+48 …`; **dopiski słowne
 przeniesione do `<pole>_dopisek` bez utraty treści** (telefon_dopisek 516,
 faks_dopisek 182) — kontrola liter pilnuje, że nic z pola źródłowego nie ginie
 (zarzut 3, test w `test_telefon.py`). Dodane strefy 26 i 47 (numery Policji nie są
-mylone z komórkowymi); numery już kanoniczne nie są przeliczane. 1267 pól z
+mylone z komórkowymi); numery już kanoniczne nie są przeliczane. 1293 pól z
 numerem niekanonicznym → wykaz (nie kasujemy, nie zgadujemy).
 
 ## Poprawki — runda 2 (odpowiedź na zarzuty weryfikatora)
@@ -488,3 +488,32 @@ w tabeli zbiorczej raportu. Pozostałe zarzuty usunięte, zakazy nienaruszone.
   obejmuje tylko `kod/poprawki/*` i raport: bez danych instytucji i bez pięciu plików
   `robocza/zrodla/2026-09-16-lex-drzewo`, które w katalogu pracy są zmienione, ale
   niezatwierdzone.
+
+## Poprawki zakresowe — runda 3
+
+Runda zakresowa 3 objęła wyłącznie dwa zarzuty weryfikatora rundy 2.
+
+- **Zarzut 2 (pkt 13, zakres właściwości).** `wejscie/pkt13-zakres.jsonl` i wydobycie
+  w `kod/poprawki/gen_zakres.py`. Brzmienie `po` każdej z 377 zmian przycięto do
+  zakresu danego sądu — usunięto doklejone przy wydobyciu z PDF nagłówki kolejnych
+  punktów („; N) w obszarze właściwości Sądu …:”), paragrafy (`§ 2`, `§ 3`, `§ 3a`,
+  `§ 4`), przypisy nowelizacji i tekstu jednolitego oraz ogon obwieszczenia z podpisem
+  ministra (9144, SR w Żarach — było 4582 znaki). Do każdego rekordu dodano pole
+  `url` = `https://api.sejm.gov.pl/eli/acts/DU/2026/492/text.pdf`; dowód każdej zmiany
+  niesie ten adres ELI i cytat równy przyciętemu brzmieniu. Przycinanie jest też
+  zabezpieczone w wydobyciu (`_przytnij` w `gen_zakres.py`) — na oczyszczonym pliku
+  bez działania. Polecenia i wyniki (na `zestaw-p13.jsonl` po `uruchom.py`):
+  `jq -r 'select(.pole=="zakres")|.po' zestaw-p13.jsonl | grep -cE '[;,] ?[0-9]+[a-z]?\) |§ ?[0-9]|Dz\. U\.|:$'` → `0` (było `63`);
+  `grep -c '^oraz'` → `0`; liczba zmian `zakres` = `377`; pole `url` obecne w 377
+  rekordach `pkt13-zakres.jsonl`; adres `text.pdf` w dowodzie 377 zmian `zakres`.
+
+- **Regresja raportu.** Tabela „Zbiorczo” i sekcje pkt 9 oraz pkt 101 zrównane
+  z wynikiem `python3 kod/poprawki/uruchom.py`: pkt 9 `56 | 0` (było `49`),
+  pkt 101 `6268 | 1293` (było `5524 | 1267`). Nagłówek zbiorczy: „stan po rundzie 3”.
+
+**Decyzja Operatora (19.09.2026) — 728 rozjazdów e-mail (pkt 16).** Operator
+postanowił, że 728 adresów e-mail o rozjeździe między warstwami pozostaje w wykazie
+`wykaz-p16` do weryfikacji w przedsionku, a bieg aktualizacji odświeża kontakty ze
+stron instytucji. Nie jest to zarzut otwarty — sprawę zamyka decyzja Operatora, nie
+runda poprawek. `gen_rozjazdy.py` i `wejscie/pkt16-email.jsonl` zostają bez zmian
+w tym zakresie.
