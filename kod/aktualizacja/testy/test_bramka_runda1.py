@@ -110,6 +110,36 @@ def test_r2_zgodny_klucz_cisza(tmp_path):
     assert bramka_bazy.zarzuty_zakazu_usuwania(kand, biez) == []
 
 
+def test_r2_zliczenia_kluczy_zgubione_i_nowe(tmp_path):
+    """W1: LEFT JOIN liczy klucze tak samo jak dawne NOT EXISTS.
+
+    Klucz złożony (radcowie_prawni, spoza struktury) — tylko zgubione; klucz
+    prosty tabeli struktury (karty) — zgubione i nowe. Sprawdzamy dokładne
+    liczby, nie samą obecność komunikatu.
+    """
+    biez = _db(tmp_path / "biez.db",
+               "CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT)",
+               "INSERT INTO karty VALUES (1,'A'),(2,'B'),(3,'C')",
+               "CREATE TABLE radcowie_prawni (numer_wpisu TEXT, izba TEXT, nazwisko TEXT)",
+               "INSERT INTO radcowie_prawni VALUES ('1','WA','X'),('2','WA','Y'),('3','KR','Z')")
+    kand = _db(tmp_path / "kand.db",
+               "CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT)",
+               "INSERT INTO karty VALUES (2,'B'),(3,'C'),(4,'D'),(5,'E')",
+               "CREATE TABLE radcowie_prawni (numer_wpisu TEXT, izba TEXT, nazwisko TEXT)",
+               "INSERT INTO radcowie_prawni VALUES ('3','KR','Z')")
+    pol = bramka_bazy._attach_ro(kand, biez)
+    try:
+        zarzuty = bramka_bazy._zarzuty_kluczy(pol, ["karty", "radcowie_prawni"])
+    finally:
+        pol.close()
+    scalone = " || ".join(zarzuty)
+    assert "zgubił klucze wierszy tabeli karty: 1" in scalone
+    assert "dołożył klucze wierszy do tabeli struktury karty: 2" in scalone
+    assert "zgubił klucze wierszy tabeli radcowie_prawni: 2" in scalone
+    # radcowie_prawni spoza struktury — nowy klucz nie jest raportowany
+    assert "dołożył klucze wierszy do tabeli struktury radcowie_prawni" not in scalone
+
+
 # ── R3: 'aktywna' poza polami dozwolonymi w biegu ───────────────────────────
 
 def test_r3_aktywna_nie_jest_polem_dozwolonym():

@@ -261,3 +261,29 @@ wierszy. Zakazy są dotrzymane:
 - suma produkcji wynosi `ea15f534…9fd1`;
 - usługi `szukaj` (PID 2160441) i `api` (PID 2159397) działają bez restartu;
 - `08fa0df..HEAD` zmienia tylko `bramka_bazy.py`, `test_bramka_runda1.py` i ten raport.
+
+## Poprawki zakresowe — runda 3
+
+- **W1 → usunięty.** W `kod/aktualizacja/bramka_bazy.py`, funkcja `_zarzuty_kluczy`,
+  oba zapytania `NOT EXISTS` (klucze zgubione i nowe) zastąpiono anty-złączeniem
+  `LEFT JOIN … WHERE <k0> IS NULL` po pierwszej kolumnie klucza (niepustej):
+  zgubione — `biez.t b LEFT JOIN main.t m ON <klucz> WHERE m.<k0> IS NULL`; nowe —
+  `main.t m LEFT JOIN biez.t b ON <klucz> WHERE b.<k0> IS NULL`.
+  - Polecenie: `EXPLAIN QUERY PLAN` obu zapytań dla `radcowie_prawni` i `adwokaci`
+    na kopii bazy (K1). Wynik: brak podwójnego `SCAN` — tabela dołączana ma teraz
+    `SEARCH … USING AUTOMATIC COVERING INDEX … LEFT-JOIN`, tabela wiodąca `SCAN`
+    (nieunikniony przy `COUNT(*)`). Czasy: `radcowie_prawni` 0,059 s / 0,062 s,
+    `adwokaci` 0,027 s / 0,022 s — wcześniej 122,7 s i 43,7 s.
+  - Polecenie: `python3 kod/aktualizacja/bramka_bazy.py --kandydat <kopia>
+    --biezaca <kopia> --tryb bieg --bez-testow --wynik w.json` (kandydat = kopia
+    bieżącej z naniesionymi trzema `UPDATE` z R1). Wynik: `w.json` zapisany;
+    werdykt nadal zawiera „bieg opróżnił pola (wartość → pustka): 7350 — zakaz
+    z pkt 86”. Pełny przebieg 7,4 s.
+  - Test: `kod/aktualizacja/testy/test_bramka_runda1.py::test_r2_zliczenia_kluczy_zgubione_i_nowe`
+    sprawdza dokładne liczby (karty: zgubione 1, nowe 2; radcowie_prawni: zgubione 2,
+    bez nowego klucza — tabela spoza struktury), potwierdzając, że `LEFT JOIN`
+    liczy tak samo jak dawne `NOT EXISTS`.
+
+Regresja: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` w katalogu pracy
+(z kopią bazy wedle K1) — **372 passed** w 88,4 s. `ruff check` na zmienionych plikach
+bez uwag. Zmiany nie obejmują skryptów powłoki.

@@ -1138,10 +1138,17 @@ def _zarzuty_kluczy(pol: sqlite3.Connection, wspolne: list[str]) -> list[str]:
         if not klucz or not all(k in kol_wsp for k in klucz):
             continue
         warunek = _warunek_klucza(klucz)
+        # LEFT JOIN + IS NULL zamiast skorelowanego NOT EXISTS: pozwala SQLite
+        # zbudować automatyczny indeks pokrywający na tabeli dołączanej (SEARCH m
+        # USING AUTOMATIC COVERING INDEX) zamiast SCAN po obu stronach — regresja
+        # W1 na radcowie_prawni (122,7 s) i adwokaci (43,7 s). Anty-złączenie po
+        # pierwszej kolumnie klucza: k[0] jest niepuste, więc IS NULL oznacza brak
+        # dopasowania, nie NULL w danych.
+        k0 = klucz[0]
         with contextlib.suppress(sqlite3.DatabaseError):
             znikniete = pol.execute(
-                'SELECT COUNT(*) FROM biez."%s" b WHERE NOT EXISTS'
-                ' (SELECT 1 FROM main."%s" m WHERE %s)' % (t, t, warunek)).fetchone()[0]
+                'SELECT COUNT(*) FROM biez."%s" b LEFT JOIN main."%s" m ON %s'
+                ' WHERE m."%s" IS NULL' % (t, t, warunek, k0)).fetchone()[0]
             if znikniete:
                 zarzuty.append(
                     "bieg zgubił klucze wierszy tabeli %s: %d (usunięcie albo"
@@ -1149,8 +1156,8 @@ def _zarzuty_kluczy(pol: sqlite3.Connection, wspolne: list[str]) -> list[str]:
         if t in STRUKTURA_TABELE:
             with contextlib.suppress(sqlite3.DatabaseError):
                 nowe = pol.execute(
-                    'SELECT COUNT(*) FROM main."%s" m WHERE NOT EXISTS'
-                    ' (SELECT 1 FROM biez."%s" b WHERE %s)' % (t, t, warunek)).fetchone()[0]
+                    'SELECT COUNT(*) FROM main."%s" m LEFT JOIN biez."%s" b ON %s'
+                    ' WHERE b."%s" IS NULL' % (t, t, warunek, k0)).fetchone()[0]
                 if nowe:
                     zarzuty.append(
                         "bieg dołożył klucze wierszy do tabeli struktury %s: %d"
