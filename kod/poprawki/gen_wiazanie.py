@@ -33,6 +33,12 @@ def _pary(katalog):
         return [json.loads(w) for w in f if w.strip()]
 
 
+def _zastane(katalog):
+    sciezka = os.path.join(katalog, "wejscie", "pkt10-zastane.jsonl")
+    with open(sciezka, encoding="utf-8") as f:
+        return [json.loads(w) for w in f if w.strip()]
+
+
 def generuj(baza, katalog):
     c = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
     c.row_factory = sqlite3.Row
@@ -64,16 +70,15 @@ def generuj(baza, katalog):
         if (k["id_zastany"] or "") != r["urzad"]:
             z.dodaj("karty", kid, "id_zastany", k["id_zastany"], r["urzad"],
                     zrodlo, dowod, uwagi="pkt 10: przepięcie na właściwy urząd")
-    # Warstwa zastana: Urząd Gminy Sławno (sławieński, gmina wiejska) ma kod
-    # gminy miejskiej; poprawka na kod gminy wiejskiej z rejestru TERC.
-    u = c.execute("select teryt_siedziby from urzedy where id='103364'").fetchone()
-    if u and u["teryt_siedziby"] != "3213062":
-        z.dodaj("urzedy", "103364", "teryt_siedziby", u["teryt_siedziby"],
-                "3213062", "stat.gov.pl (TERC)",
-                "rejestr TERC (GUS) 32;13;06;2;Sławno;gmina wiejska → 3213062; "
-                "urzedy/103364 to Urząd Gminy Sławno (gmina wiejska), a kod "
-                "3213021 należy do gminy miejskiej Sławno",
-                uwagi="pkt 10: warstwa zastana — kod gminy wiejskiej")
+    # Warstwa zastana: wiersze `urzedy` z błędnym kodem TERC (imienniczka gminy
+    # z innego rodzaju/powiatu). Wartości i dowód poza kodem — wejscie/pkt10-zastane.jsonl.
+    for r in _zastane(katalog):
+        u = c.execute("select teryt_siedziby from urzedy where id=?",
+                      (r["urzad"],)).fetchone()
+        if u and (u["teryt_siedziby"] or "") != r["po"]:
+            z.dodaj("urzedy", r["urzad"], r["pole"], u["teryt_siedziby"],
+                    r["po"], "stat.gov.pl (TERC)", r["dowod"],
+                    uwagi=r.get("uwagi", ""))
     c.close()
     return z, w
 
