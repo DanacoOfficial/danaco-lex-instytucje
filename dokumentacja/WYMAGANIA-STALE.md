@@ -45,19 +45,28 @@ zakresem obecnych prac. Przy sprzeczności obowiązuje ten dokument.
 
 ## 2. Dane, źródło prawdy, repozytoria
 
-1. **Jedno źródło prawdy:** wersjonowane pliki danych w repozytorium danych, z pełną
-   historią. Baza produkcyjna, podgląd i obie usługi są wyłącznie pochodną, budowaną
+1. **Jedno źródło prawdy:** wersjonowane pliki danych w repozytorium danych `dane/`;
+   historia zmian danych żyje wyłącznie tam (repozytorium kodu nie niesie żadnych danych
+   ani ich historii). Baza produkcyjna, podgląd i obie usługi są wyłącznie pochodną, budowaną
    z tych plików. Każda zmiana danych — ręczna poprawka i podmiana z biegu — trafia
    najpierw do źródła prawdy, potem na produkcję. Przebudowa ze źródła daje dzisiejszy
    stan, nigdy cofnięcie w czasie. Bramka przy każdym wydaniu sprawdza: produkcja ==
    zbudowane ze źródła prawdy.
 2. **Dane tej samej instytucji w każdej lokalizacji są identyczne** i pochodzą z tych
    samych wierszy źródła; żadna usługa nie czyta niezależnej kopii.
-3. **Kod i dane osobno, wszystko wewnątrz katalogu projektu.** Repozytorium kodu na
-   GitHubie (prywatne) jest wyłącznie kopią kodu źródłowego — bez żadnych danych.
-   Repozytorium danych (`dane/`, własny `.git`) tylko na serwerze. Dane, kopie i punkty
-   cofnięcia wyłącznie na tym serwerze, docelowo także na drugim. Niczego nie
-   wyprowadzać poza katalog projektu.
+3. **Kod i dane osobno — dwa repozytoria, wszystko wewnątrz katalogu projektu.**
+   - **Repozytorium kodu** — `/danaco/projekty/danaco-lex-instytucje/.git`, zdalne
+     `DanacoGroup/danaco-lex-instytucje` na GitHubie, **prywatne**; wyłącznie kopia kodu
+     źródłowego, bez żadnych danych; `.gitignore` wyklucza `dane/` i produkty.
+   - **Repozytorium danych** — `/danaco/projekty/danaco-lex-instytucje/dane`, własny `.git`,
+     **tylko lokalnie**: bez zdalnego i z blokadą wypchnięcia. Źródło prawdy, pobrania
+     surowe i lista odrzuconych.
+   - Dane, kopie i punkty cofnięcia wyłącznie na tym serwerze, docelowo także na drugim.
+     Niczego nie wyprowadzać poza katalog projektu.
+   - **Para rewizji.** Manifest każdego wydania zapisuje rewizję kodu i rewizję danych;
+     wydanie niesie zbudowaną bazę, nie kopię plików danych. **Cofnięcie jest w parze**:
+     przestawia produkcję na poprzednie wydanie — kod i bazę razem — i odnotowuje parę
+     rewizji tego wydania; przebudowa ze źródła daje dzisiejszy stan, nie cofnięcie.
 4. **Układ danych odwzorowuje drzewo repozytorium do klikania:** źródło prawdy i pobrania surowe
    w katalogach grupa → podgrupa → rodzaj; w źródle prawdy jedna instytucja jeden wiersz.
    Plik obejmujący wiele gałęzi — rozcięty na wyciągi według gałęzi, z oryginałem nietkniętym

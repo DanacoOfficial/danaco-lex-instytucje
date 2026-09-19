@@ -80,6 +80,14 @@ Nazwy: `KORZEN`, `KATALOG_DANYCH` (`dane/`, zmienna `DANACO_INSTYTUCJE_DANE`),
 `PRODUKCJA` (wskaźniki na katalog wydania z `kod/`, `baza/instytucje.db`, `podglad/`,
 `MANIFEST.json`, `dziennik/`).
 
+**Dwa repozytoria (pkt 75, 107).** Kod: `/danaco/projekty/danaco-lex-instytucje/.git`
+→ GitHub `DanacoGroup/danaco-lex-instytucje`, prywatne, bez danych (`.gitignore` wyklucza `dane/`).
+Dane: `/danaco/projekty/danaco-lex-instytucje/dane` (`KATALOG_DANYCH`), własny `.git`, tylko
+lokalnie — bez zdalnego, z blokadą wypchnięcia. Manifest wydania: `rewizja_kodu` i `rewizja_danych`;
+wydanie niesie zbudowaną bazę, nie kopię plików danych. Zatwierdzenie zapisuje rewizję w
+repozytorium danych, potem wydaje parę; cofnięcie przestawia produkcję na poprzednie wydanie
+(kod i baza razem) i odnotowuje jego parę rewizji.
+
 **Źródło prawdy (część 4, `kod/zrodlo/`).** Układ odwzorowuje drzewo repozytorium do klikania:
 `dane/zrodlo-prawdy/<grupa>/[<podgrupa>/]<rodzaj>/instytucje.jsonl` — jedna instytucja jeden
 wiersz (z wydziałami, osobami, właściwością, drogą odwoławczą), porządek po stałym identyfikatorze
