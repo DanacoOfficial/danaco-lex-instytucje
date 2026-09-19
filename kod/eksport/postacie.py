@@ -17,8 +17,21 @@ ZNAK = "© Danaco Holding Group · Danaco LEX · danaco-lex.pl"
 POLA_WYKAZU = (
     "id", "nazwa", "rodzaj", "grupa", "ulica", "kod_pocztowy", "miejscowosc",
     "wojewodztwo", "powiat", "gmina", "telefon", "email", "www", "epuap",
-    "edoreczenia", "nip", "regon", "teryt_siedziby",
+    "edoreczenia", "nip", "regon", "teryt_siedziby", "zrodlo",
 )
+
+# Znaki rozpoczynające formułę arkusza. Komórka zaczynająca się od nich bywa
+# w Excelu i LibreOffice wykonywana — adres „=cmd|..." albo „@SUM(...)" to
+# wektor wstrzyknięcia formułą (CSV injection). Poprzedzamy taką komórkę
+# apostrofem, żeby arkusz przyjął ją jako tekst.
+ZNAKI_FORMULY = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _bez_formuly(wartosc):
+    tekst = "" if wartosc is None else str(wartosc)
+    if tekst[:1] in ZNAKI_FORMULY:
+        return "'" + tekst
+    return tekst
 
 
 def blok_adresowy(karta):
@@ -89,12 +102,12 @@ def wykaz_csv(karty, kolumny=None, stan_na=""):
     bufor = io.StringIO()
     pisarz = csv.writer(bufor, dialect="excel", lineterminator="\r\n",
                         quoting=csv.QUOTE_MINIMAL)
+    # Znak wydawcy w nagłówku, nie w ostatnim wierszu (pkt 50): dołączony do
+    # danych mieszał się z rekordami przy sortowaniu arkusza. Wiersz zaczyna się
+    # od „#", więc nie udaje rekordu.
+    naglowek = ZNAK + ((" · stan na " + stan_na) if stan_na else "")
+    pisarz.writerow(["# " + naglowek] + [""] * (len(kolumny) - 1))
     pisarz.writerow(kolumny)
     for karta in karty:
-        pisarz.writerow([karta.get(k, "") for k in kolumny])
-    # Oznaczenie pochodzenia jako ostatni wiersz w pierwszej kolumnie: nie psuje
-    # wczytywania, bo arkusz przyjmuje go jako zwykły wiersz danych, a odbiorca
-    # widzi, skąd plik pochodzi.
-    pisarz.writerow([ZNAK + ((" · stan na " + stan_na) if stan_na else "")]
-                    + [""] * (len(kolumny) - 1))
+        pisarz.writerow([_bez_formuly(karta.get(k, "")) for k in kolumny])
     return "\ufeff" + bufor.getvalue()

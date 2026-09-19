@@ -29,9 +29,32 @@ def test_csv_znosi_przecinek_cudzyslow_i_koniec_wiersza():
     tekst = wykaz_csv([KARTA_TRUDNA], stan_na="2026-09-17")
     assert tekst.startswith("﻿"), "brak znacznika BOM — arkusz zepsuje polskie znaki"
     wiersze = list(csv.reader(io.StringIO(tekst.lstrip("﻿"))))
-    assert len(wiersze) == 3, "nagłówek, rekord i wiersz oznaczenia"
-    assert wiersze[1][1] == KARTA_TRUDNA["nazwa"], "nazwa z przecinkiem i cudzysłowem ocalała"
-    assert ZNAK in wiersze[2][0]
+    assert len(wiersze) == 3, "wiersz znaku wydawcy, nagłówek kolumn i rekord"
+    # Znak wydawcy w pierwszym wierszu (nagłówek), nie na końcu (pkt 50).
+    assert ZNAK in wiersze[0][0]
+    assert wiersze[0][0].startswith("# ")
+    assert wiersze[1][0] == "id", "drugi wiersz to nazwy kolumn"
+    assert wiersze[2][1] == KARTA_TRUDNA["nazwa"], "nazwa z przecinkiem i cudzysłowem ocalała"
+
+
+def test_csv_zabezpiecza_przed_formula_arkusza():
+    """Komórka zaczynająca się od =,+,-,@ nie może wykonać się w arkuszu (pkt 50)."""
+    zlosliwa = {"id": 1, "nazwa": "=1+2", "telefon": "+48 42 111 11 11",
+                "email": "@SUM(A1:A9)"}
+    wiersze = list(csv.reader(io.StringIO(wykaz_csv([zlosliwa]).lstrip("﻿"))))
+    rekord = dict(zip(wiersze[1], wiersze[2], strict=True))
+    assert rekord["nazwa"].startswith("'="), "formuła w nazwie nie została zneutralizowana"
+    assert rekord["telefon"].startswith("'+"), "numer z + nie został zneutralizowany"
+    assert rekord["email"].startswith("'@"), "formuła w e-mailu nie została zneutralizowana"
+
+
+def test_csv_ma_kolumne_zrodla():
+    """Wykaz niesie kolumnę „źródło" z tą samą ochroną co stopka karty (pkt 50, 102)."""
+    wiersze = list(csv.reader(io.StringIO(
+        wykaz_csv([{"id": 1, "nazwa": "Urząd", "zrodlo": "dane.gov.pl"}]).lstrip("﻿"))))
+    assert "zrodlo" in wiersze[1]
+    rekord = dict(zip(wiersze[1], wiersze[2], strict=True))
+    assert rekord["zrodlo"] == "dane.gov.pl"
 
 
 def test_vcard_ucieka_znaki_skladni():

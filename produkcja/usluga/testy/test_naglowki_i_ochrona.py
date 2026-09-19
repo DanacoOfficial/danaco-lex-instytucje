@@ -32,7 +32,8 @@ def test_naglowki_ochronne_przy_304(usluga):
 
 def test_naglowki_ochronne_przy_wydaniu_pliku(usluga):
     """`/eksport` to jedyna trasa oddająca plik do pobrania."""
-    odpowiedz = usluga("/eksport?postac=blok&id=1")
+    import identyfikatory
+    odpowiedz = usluga("/eksport?postac=blok&id=" + identyfikatory.publiczny(1))
     assert odpowiedz["kod"] == 200
     assert all(n in odpowiedz["naglowki"] for n in OCHRONNE)
     assert "attachment" in odpowiedz["naglowki"]["content-disposition"]

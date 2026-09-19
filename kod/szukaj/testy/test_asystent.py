@@ -70,17 +70,11 @@ def _baza(tmp_path):
     return b
 
 
-def test_slownik_szuka_po_sprawie_i_po_nazwie_potocznej(tmp_path):
-    baza = _baza(tmp_path)
-    assert [r["rodzaj"] for r in asystent.slownik(baza, "dowód")] == ["Urzędy gmin"]
-    assert [r["rodzaj"] for r in asystent.slownik(baza, "skarbówka")] == ["Urzędy skarbowe"]
-    assert len(asystent.slownik(baza)) == 2
-
-
 def test_pusty_wynik_nazywa_nieistniejacy_rodzaj(tmp_path):
     wyjasnienie = asystent.wyjasnij_puste(_baza(tmp_path), {"rodzaj": "Urzędy kosmiczne"})
     assert "nie występuje w katalogu" in wyjasnienie["przyczyna"]
-    assert wyjasnienie["podpowiedzi"][0]["narzedzie"] == "slownik_rodzajow"
+    # Trasa `/slownik` wycofana (pkt 42): asystent dobiera rodzaj z drzewa.
+    assert wyjasnienie["podpowiedzi"][0]["narzedzie"] == "drzewo_katalogowe"
 
 
 def test_pusty_wynik_rozpoznaje_zdanie_zamiast_slow(tmp_path):
@@ -88,7 +82,16 @@ def test_pusty_wynik_rozpoznaje_zdanie_zamiast_slow(tmp_path):
     wyjasnienie = asystent.wyjasnij_puste(
         _baza(tmp_path), {"q": "gdzie wyrobię dowód osobisty w Poznaniu"})
     assert "zdaniem" in wyjasnienie["przyczyna"]
-    assert wyjasnienie["podpowiedzi"][0]["narzedzie"] == "slownik_rodzajow"
+    assert wyjasnienie["podpowiedzi"][0]["narzedzie"] == "drzewo_katalogowe"
+
+
+def test_slownik_wycofany_z_kontraktu():
+    """Trasa `/slownik` i narzędzie `slownik_rodzajow` wyszły z kontraktu (pkt 42)."""
+    assert not hasattr(asystent, "slownik")
+    nazwy = {n["nazwa"] for n in asystent.MANIFEST["narzedzia"]}
+    assert "slownik_rodzajow" not in nazwy
+    trasy = {n["trasa"].split()[-1] for n in asystent.MANIFEST["narzedzia"]}
+    assert "/slownik" not in trasy
 
 
 def test_pusty_wynik_rozroznia_rodzaj_od_miejsca(tmp_path):
@@ -96,11 +99,6 @@ def test_pusty_wynik_rozroznia_rodzaj_od_miejsca(tmp_path):
         _baza(tmp_path), {"rodzaj": "Urzędy gmin", "miejscowosc": "Legnica"})
     assert "osobno, ale nie razem" in wyjasnienie["przyczyna"]
     assert wyjasnienie["podpowiedzi"][0]["narzedzie"] == "najblizsze_instytucje"
-
-
-def test_baza_bez_slownika_nie_wywraca_trasy(tmp_path):
-    """Starsza baza nie ma tablicy opisów — słownik ma być pusty, nie wyjątkowy."""
-    assert asystent.slownik(sqlite3.connect(tmp_path / "puste.db")) == []
 
 
 def test_parametry_manifestu_zgadzaja_sie_z_biala_lista_uslugi():
