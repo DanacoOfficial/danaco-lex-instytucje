@@ -50,21 +50,61 @@ def test_niewykonujacy_adwokat_pomijany():
     assert kancelarie.grupuj_adwokatow(wiersze) == []
 
 
-def test_radca_wykonujacy_daje_karte():
-    karta = kancelarie.karta_radcowska(
+def test_spolka_laczy_adwokatow_z_roznych_izb():
+    """Zarzut Z14: izba nie jest w kluczu — spółka spod jednego adresu łączy
+
+    członków z różnych izb, zamiast rozcinać ją po izbie na osobne karty.
+    """
+    wiersze = [
+        {"imie": "Jan", "nazwisko": "Kowalski", "izba": "Kraków",
+         "status": "Wykonujący zawód", "numer_wpisu": "KR/1",
+         "miejsca_wykonywania": SPOLKA, "email": "j@kw.pl"},
+        {"imie": "Piotr", "nazwisko": "Zieliński", "izba": "Katowice",
+         "status": "Wykonujący zawód", "numer_wpisu": "KT/1",
+         "miejsca_wykonywania": SPOLKA, "email": "p@kw.pl"},
+    ]
+    lista = kancelarie.grupuj_adwokatow(wiersze)
+    assert len(lista) == 1
+    karta = kancelarie.karta_adwokacka(lista[0])
+    assert len(karta["czlonkowie"]) == 2
+    assert set(karta["izby"]) == {"Kraków", "Katowice"}
+
+
+def test_radca_wykonujacy_daje_karte_bez_miasta_izby():
+    """Zarzut Z14: miejscowość radcy nie jest siedzibą izby — pola adresowe puste."""
+    lista = kancelarie.grupuj_radcow([
         {"nazwisko": "ABBATELLI", "imiona": "WIOLETTA", "numer_wpisu": "WR-4293",
-         "izba": "OIRP WROCŁAW", "miejscowosc": "WROCŁAW", "status": "Wykonuje zawód"})
+         "izba": "OIRP WROCŁAW", "miejscowosc": "WROCŁAW", "status": "Wykonuje zawód"}])
+    assert len(lista) == 1
+    karta = kancelarie.karta_radcowska(lista[0])
     assert karta["nazwa"] == "Kancelaria radcy prawnego Wioletta Abbatelli"
-    assert karta["miejscowosc"] == "Wrocław"
-    assert karta["ulica"] == "" and karta["kod_pocztowy"] == ""
+    assert karta["miejscowosc"] == "" and karta["ulica"] == "" and karta["kod_pocztowy"] == ""
 
 
 def test_radca_niewykonujacy_pomijany():
-    assert kancelarie.karta_radcowska(
-        {"nazwisko": "X", "imiona": "Y", "status": "Nie wykonuje zawodu"}) is None
+    assert kancelarie.grupuj_radcow(
+        [{"nazwisko": "X", "imiona": "Y", "status": "Nie wykonuje zawodu"}]) == []
 
 
-def test_zestaw_ma_akcje_dopisania_i_dowod():
+def test_spolka_radcow_grupuje_po_adresie():
+    """Zarzut Z14: gdy adres jest znany, radcowie pod jednym adresem to jedna spółka."""
+    wiersze = [
+        {"nazwisko": "A", "imiona": "Jan", "izba": "OIRP WARSZAWA", "status": "Wykonuje zawód",
+         "numer_wpisu": "WA-1", "forma": "Spółka", "nazwa_kancelarii": "A i B sp.p.",
+         "ulica": "Rynek 1", "kod_miejscowosc": "00-001 Warszawa"},
+        {"nazwisko": "B", "imiona": "Ewa", "izba": "OIRP WARSZAWA", "status": "Wykonuje zawód",
+         "numer_wpisu": "WA-2", "forma": "Spółka", "nazwa_kancelarii": "A i B sp.p.",
+         "ulica": "Rynek 1", "kod_miejscowosc": "00-001 Warszawa"},
+    ]
+    lista = kancelarie.grupuj_radcow(wiersze)
+    assert len(lista) == 1
+    karta = kancelarie.karta_radcowska(lista[0])
+    assert karta["rodzaj"] == "Radcowska spółka lub zespół"
+    assert karta["miejscowosc"] == "Warszawa"
+
+
+def test_zestaw_ma_format_k4():
+    """Zarzut Z14: wiersz dopisania niesie id_zmiany, klucz, ustalono (K4)."""
     wiersze = [{"imie": "Jan", "nazwisko": "Kowalski", "izba": "Kraków",
                 "status": "Wykonujący zawód", "numer_wpisu": "KR/Adw/1",
                 "miejsca_wykonywania": SPOLKA, "email": "j@kw.pl"}]
@@ -72,3 +112,5 @@ def test_zestaw_ma_akcje_dopisania_i_dowod():
     assert zestaw and zestaw[0]["akcja"] == "dopisz_karte"
     assert zestaw[0]["zrodlo_domena"] == "rejestradwokatow.pl"
     assert "KR/Adw/1" in zestaw[0]["dowod"]
+    for pole in ("id_zmiany", "klucz", "ustalono", "tabela", "po"):
+        assert zestaw[0][pole]
