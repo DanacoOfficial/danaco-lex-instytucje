@@ -168,7 +168,25 @@ scala jako pierwszą — niesie ten zapis planu.
   | `produkcja/podglad/` (zrzut statyczny, 93 MB) | **usunąć** dopiero po sprawdzeniu, że podgląd na żywo odpowiada pod test.danaco-lex.pl |
   | `produkcja/przedsionek/README.md`, `produkcja/kopia-bezpieczenstwa/README.md` | **usunąć** razem z katalogami (opisują stary układ i nieistniejące `--cofnij`) |
 
-- [ ] **106.** **Usunięcie martwego kodu** — kodem nośnym jest wyłącznie kod pierwszego finalnego wydania; artefakty porzuconej koncepcji do kosza, historię zachowuje git (Operator 19.09.2026; **zastępuje brzmienie pkt 23** „wpiąć albo opisać”). Po sprawdzeniu, że po scaleniu nic ich nie woła: `kod/pobieranie/{pobierz_drzewo,karta_drzewa,scal_czesci,nauka,word_drogi_kultura,pobierz_wlodarzy}.py`; `kod/zasilanie/*` poza `wspolne.py`, wraz z `przetwarzanie/README.md`; `kod/kontrola/{porownaj_z_katalogiem,sprawdz_katalog,sprawdz_scalenie}.py`; `kod/podglad/zbuduj_podglad.py`; `kod/aktualizacja/podglad_przedsionka.sh`. Pełne testy po usunięciu.
+- [ ] **106.** **Usunięcie martwego kodu — PIERWSZE zadanie agenta domykającego, zaraz po scaleniu.** Kodem nośnym jest wyłącznie kod pierwszego finalnego wydania; artefakty porzuconej koncepcji do kosza, historię zachowuje git (Operator 19.09.2026; **zastępuje brzmienie pkt 23** „wpiąć albo opisać”). Usunięcie nie mogło nastąpić w trakcie orkiestracji: pliki są w gicie gałęzi głównej, której nie wolno było ruszać.
+
+  **Na pewno do usunięcia** — nie woła ich nic już dziś:
+
+  | plik | czym był |
+  |---|---|
+  | `kod/pobieranie/pobierz_drzewo.py`, `kod/pobieranie/karta_drzewa.py` | pobieranie drzewa wi.lex.pl — źródło porzucone (pkt 103); dziś woła je tylko `bieg_kwartalny.sh`, który część 2 przestawia na Katalog Podmiotów Publicznych |
+  | `kod/pobieranie/scal_czesci.py` | nie woła go nic |
+  | `kod/pobieranie/nauka.py`, `kod/pobieranie/word_drogi_kultura.py`, `kod/pobieranie/pobierz_wlodarzy.py` | jednorazowe pobieracze dawnej rozbudowy |
+  | `kod/zasilanie/*` poza `wspolne.py`, wraz z `kod/zasilanie/przetwarzanie/README.md` | jednorazowe ładowacze rozbudowy; dane, które wprowadziły, są w źródle prawdy |
+
+  **Do usunięcia po sprawdzeniu, że scalony potok ich nie woła** — w chwili zapisu część 4 przepisywała `kod/scalanie/zloz_baze.sh`, który je wołał:
+
+  | plik | czym był |
+  |---|---|
+  | `kod/kontrola/porownaj_z_katalogiem.py`, `kod/kontrola/sprawdz_katalog.py`, `kod/kontrola/sprawdz_scalenie.py` | kontrole warstwy katalogowej wi.lex.pl i dawnego scalania |
+  | `kod/podglad/zbuduj_podglad.py` wraz z `kod/podglad/testy/test_zbuduj_podglad.py`, `kod/aktualizacja/podglad_przedsionka.sh` | budowa statycznego zrzutu podglądu — zastępuje go podgląd na żywo (pkt 49) |
+
+  Jeżeli scalony kod któregoś z nich jednak używa — nie usuwać, tylko zapisać w raporcie, co go woła i dlaczego. Po usunięciu: pełne testy, `ruff`, `shellcheck`, sprawdzenie, że żaden plik nie odwołuje się do usuniętych nazw (`rg`), usunięcie odwołań z dokumentacji.
 - [ ] **107.** **Model dwóch repozytoriów** (Operator 19.09.2026). Repozytorium kodu — wyłącznie kod, prywatne na GitHubie. Repozytorium danych `dane/` — własny git, **tylko na serwerze**, z blokadą wypchnięcia (hook `pre-push` odrzucający wszystko) i bez adresu zdalnego. Drzewo robocze `dane/` = wyłącznie stan bieżący (aktualne źródło prawdy, najnowsze pobranie każdego źródła); starsze wersje i pobrania zostają w historii jako dokumentacja. Propozycje biegu i ich pobrania wyłącznie w przedsionku; **akceptacja = jedna rewizja w `dane/` z opisem: co, gdzie, kiedy, dlaczego, kto zatwierdził**. **Cofnięcie jednym poleceniem** przestawia produkcję na wskazane wydanie i przywraca `dane/` do rewizji z manifestu tego wydania (jako rewizja z opisem); zatwierdzenie tak samo w jednym kroku — nigdy dwie osobne czynności. Warta spójności: bramka i usługa przy starcie porównują rewizję `dane/` z manifestem wydania na produkcji; rozjazd zgłaszany natychmiast.
 - [ ] **108.** **Dokumenty wiążące zgodne z pkt 105–107:** `WYMAGANIA-STALE.md` (2.1, 2.3 — model dwóch repozytoriów, cofanie w parze), plan (75, 89, 96, 30, 23), `KONTRAKTY.md` (K4); odhaczenie w `STAN-PRAC.md`.
 
