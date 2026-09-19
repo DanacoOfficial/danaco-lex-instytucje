@@ -539,3 +539,29 @@ do `d37826f` (rundy 4–5, stan zatwierdzony).
   pliku (ruff PLC0415).
 - Dowody: `ruff check` na zmienionych plikach — czysto; `mypy` — „no issues found
   in 139 source files”; pełny pytest na kopii bazy — 910 passed.
+## Tor 2 — martwy kod (pkt 106, brzmienie pkt 23)
+
+**Co zrobiono.** Usunięte (`git rm`) wszystkie pozycje obu tabel pkt 106: pobieranie drzewa
+wi.lex.pl (`pobierz_drzewo`, `karta_drzewa`, `scal_czesci`), jednorazowe pobieracze
+(`nauka`, `pobierz_wlodarzy`, `kod/pobieranie/word_drogi_kultura`), `kod/zasilanie/*`
+poza `wspolne.py` (z `przetwarzanie/` i jego README), kontrole warstwy katalogowej
+(`porownaj_z_katalogiem`, `sprawdz_katalog`, `sprawdz_scalenie`), `zbuduj_podglad.py`
+z testem i `podglad_przedsionka.sh`. Pozycje „do sprawdzenia” — usunięte, bo scalony
+`zloz_baze.sh` ani nic innego ich nie woła. Dodatkowo usunięty `oczysc_zrodla.py`
+z testem (NARZEDZIA-RECZNE: „do oceny w pkt 106”; czyścił materiał wi.lex.pl, nie
+wołał go żaden krok). Zdjęte wyłączenia listy C w `pyproject.toml` (ruff, mypy);
+odwołania poprawione w `README.md`, `kod/dokumentacja/NARZEDZIA-RECZNE.md`,
+`kod/korekty/katalog_i_wlodarze.py` (docstring). Pkt 23 przepisany na rozstrzygnięcie
+wedle pkt 106, pkt 23 i 106 odhaczone. `kod/pobieranie/pobierz_rejestry.py`
+i `kod/zrodla_otwarte/*kancelari*` (tor 1) nietknięte.
+
+**Dowody.**
+
+| polecenie | wynik |
+|---|---|
+| `rg -l <nazwa>` dla każdej usuwanej nazwy (kod, `produkcja/`, `pyproject.toml`, `*.sh`, testy) | trafienia wyłącznie w dokumentach i w samym `pyproject.toml` (wyłączenia listy C); `kod.zasilanie` importowane tylko jako `kod.zasilanie.wspolne` |
+| `grep` nazw w `/danaco/projekty/danaco-lex-instytucje/produkcja` i `/etc/systemd/system/*danaco*` (odczyt) | brak trafień |
+| `rg` usuniętych nazw po zmianie (bez `robocza/`, `dokumentacja/naprawa/`) | tylko `PLAN-NAPRAWCZY.md` i `NARZEDZIA-RECZNE.md` (zapis usunięcia) |
+| `pytest -q` (kopia bazy produkcyjnej) | 888 passed |
+| `ruff check kod` | All checks passed |
+| `shellcheck` | nie dotyczy — żaden skrypt nie zmieniony, jeden usunięty |

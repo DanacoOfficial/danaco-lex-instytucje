@@ -13,8 +13,8 @@ miejscem.
 
 Włodarze. Organ wykonawczy gminy pochodzi z urzędowego zestawienia Państwowej
 Komisji Wyborczej — osób wybranych na wójtów, burmistrzów i prezydentów miast
-w wyborach samorządowych 2024 r. Zestawienie pobiera `kod/pobieranie/pobierz_wlodarzy.py`,
-a wynik leży w `robocza/zrodla/2026-09-17-wlodarze/wlodarze.json`. Osobę wiąże
+w wyborach samorządowych 2024 r. Zestawienie pobrał jednorazowy pobieracz (usunięty w pkt 106,
+zachowany w historii gita); wynik leży w `robocza/zrodla/2026-09-17-wlodarze/wlodarze.json`. Osobę wiąże
 się z gminą po nazwie gminy w obrębie powiatu, a kodu TERYT używa się wyłącznie
 do rozstrzygania sporów — numeracja kart i kody TERYT są w bazie poprawiane
 równolegle, więc korekta nie może się na nich opierać.
