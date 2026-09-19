@@ -79,11 +79,15 @@ def kanoniczny_telefon(wartosc):
 
 
 # Pola o formacie kanonicznym i sprawdzian każdego z nich (pkt 101). Warta bada
-# je we wszystkich tabelach źródła, w których dana kolumna występuje.
+# je we wszystkich tabelach źródła, w których dana kolumna występuje — także w
+# rejestrach zawodów (adwokaci, notariusze_izby, notariusze_kin, komornicy_dodatkowe,
+# zus_placowki). Nazwy w liczbie mnogiej (`telefony`, `emaile`) niesie warstwa rejestrów.
 SPRAWDZIANY_POL = {
     "telefon": czy_kanoniczny_telefon,
+    "telefony": czy_kanoniczny_telefon,
     "faks": czy_kanoniczny_telefon,
     "email": czy_kanoniczny_email,
+    "emaile": czy_kanoniczny_email,
     "nip": czy_kanoniczny_nip,
     "regon": czy_kanoniczny_regon,
 }
@@ -92,12 +96,6 @@ SPRAWDZIANY_TERYT = {
     "teryt_siedziby": czy_kanoniczny_teryt,
     "teryt_jednostki": czy_kanoniczny_teryt,
 }
-
-# Tabele źródła objęte wartą — karty, ich dzieci i warstwa zastana czytana przez 8772.
-TABELE_WARTY = (
-    "karty", "komorki", "osoby",
-    "urzedy", "jednostki", "izby_komornicze", "wydzialy", "osoby_funkcyjne",
-)
 
 
 def _kolumny(baza, tabela):
@@ -109,32 +107,54 @@ def _identyfikator(kolumny):
     return "id" if "id" in kolumny else None
 
 
+def _sprawdzian_kolumny(nazwa):
+    """Dobiera sprawdzian formatu do kolumny po jej nazwie albo zwraca `None`.
+
+    Pola surowego zapisu ze źródła (`*_zrodlowy`) są celowo niekanoniczne — warta
+    ich nie bada. Warianty rejestrów (`telefon_jawny`, `telefon_centrum_obslugi`,
+    `faks_z_komentarza_html`) rozpoznajemy po przedrostku nazwy.
+    """
+    if nazwa.endswith("_zrodlowy"):
+        return None
+    if nazwa in SPRAWDZIANY_POL:
+        return SPRAWDZIANY_POL[nazwa]
+    if nazwa.startswith(("telefon", "faks")):
+        return czy_kanoniczny_telefon
+    if nazwa.startswith("email"):
+        return czy_kanoniczny_email
+    return None
+
+
 def warta_formatow(baza, sufit_przykladow=40):
     """Zgłasza pola niezgodne z formatem kanonicznym we wszystkich tabelach (pkt 101).
 
-    Sprawdza pola telefonu, faksu, e-maila, NIP-u, REGON-u (i TERYT-u w tabeli kart)
-    w każdej tabeli źródła, w której kolumna występuje. Pola puste pomija. Zwraca
-    liczbę niezgodnych na `tabela.pole` i przykłady. Warta zgłasza zarzut, nie kasuje
-    wartości (WYMAGANIA-STALE.md 1.1).
+    Przechodzi każdą tabelę źródła i bada w niej kolumny telefonu, faksu, e-maila,
+    NIP-u, REGON-u (oraz TERYT-u w tabeli kart) — w tym rejestry zawodów, gdzie pola
+    kontaktowe noszą nazwy `telefony`/`emaile` albo warianty z przedrostkiem. Pola
+    puste pomija. Zwraca liczbę niezgodnych na `tabela.pole` i przykłady. Warta
+    zgłasza zarzut, nie kasuje wartości (WYMAGANIA-STALE.md 1.1).
     """
-    istniejace = {
+    istniejace = [
         n for (n,) in baza.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         )
-    }
+    ]
     liczby = {}
     przyklady = []
-    for tabela in TABELE_WARTY:
-        if tabela not in istniejace:
-            continue
+    for tabela in sorted(istniejace):
         kolumny = _kolumny(baza, tabela)
         ident_kol = _identyfikator(kolumny)
-        sprawdziany = dict(SPRAWDZIANY_POL)
+        sprawdziany = {}
+        for kol in kolumny:
+            sprawdzian = _sprawdzian_kolumny(kol)
+            if sprawdzian is not None:
+                sprawdziany[kol] = sprawdzian
         if tabela == "karty":
-            sprawdziany.update(SPRAWDZIANY_TERYT)
-        for pole, sprawdzian in sprawdziany.items():
-            if pole not in kolumny:
-                continue
+            sprawdziany.update(
+                {k: v for k, v in SPRAWDZIANY_TERYT.items() if k in kolumny}
+            )
+        for pole in sorted(sprawdziany):
+            sprawdzian = sprawdziany[pole]
             wybor = "%s, %s" % (ident_kol, pole) if ident_kol else "NULL, %s" % pole
             for ident, wartosc in baza.execute(
                 'SELECT %s FROM "%s" WHERE IFNULL(%s,\'\') <> \'\'' % (wybor, tabela, pole)

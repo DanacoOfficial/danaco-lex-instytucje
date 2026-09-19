@@ -66,3 +66,28 @@ def test_warta_wszystkie_tabele_i_email(tmp_path):
     assert wynik["niezgodne"].get("komorki.telefon") == 1
     assert "osoby.telefon" not in wynik["niezgodne"]   # puste pomijamy
     assert wynik["razem"] == 4
+
+
+def test_warta_warstwa_zastana_i_rejestry(tmp_path):
+    # Warta bada też warstwę zastaną (urzedy) i rejestry zawodów, gdzie pola
+    # kontaktowe noszą nazwy `telefony`/`emaile` (komornicy) albo `telefon`/`email`
+    # (notariusze, adwokaci) — pkt 101.
+    baza = sqlite3.connect(tmp_path / "b.db")
+    # Warstwa zastana czytana przez 8772.
+    baza.execute("CREATE TABLE urzedy (id TEXT, telefon TEXT, faks TEXT, email TEXT)")
+    baza.execute("INSERT INTO urzedy VALUES ('u1','(12) 000-00-00','','urzad@x.pl')")
+    # Rejestr komorników — kolumny w liczbie mnogiej, wartość jak w bazie źródła.
+    baza.execute("CREATE TABLE komornicy_dodatkowe (jednostka_id TEXT, telefony TEXT, emaile TEXT)")
+    baza.execute('INSERT INTO komornicy_dodatkowe VALUES (\'k1\',\'["33 333 09 91", "33 333 09 90"]\',\'\')')
+    # Rejestr adwokatów — pojedynczy e-mail z polską literą.
+    baza.execute("CREATE TABLE adwokaci (id TEXT, email TEXT)")
+    baza.execute("INSERT INTO adwokaci VALUES ('a1','joanna@kapczyńska.pl')")
+    # Pole surowe ze źródła nie jest badane.
+    baza.execute("CREATE TABLE karty (id INTEGER PRIMARY KEY, telefon_zrodlowy TEXT)")
+    baza.execute("INSERT INTO karty VALUES (1,'22 111 22 33')")
+    baza.commit()
+    wynik = warta_formatow(baza)
+    assert wynik["niezgodne"].get("urzedy.telefon") == 1
+    assert wynik["niezgodne"].get("komornicy_dodatkowe.telefony") == 1
+    assert wynik["niezgodne"].get("adwokaci.email") == 1
+    assert "karty.telefon_zrodlowy" not in wynik["niezgodne"]   # pole surowe pomijamy
