@@ -61,6 +61,33 @@ def test_schemat_sql_zgodny_z_zbuduj_baze(tmp_path):
     assert _obiekty(pusta, "view") == _obiekty(zbud, "view")
 
 
+def test_wiezy_spelnione_na_bazie_ze_zrodla(tmp_path):
+    # Docelowe więzy z DDL (FK, NOT NULL, CHECK — pkt 34) są spełnione na bazie
+    # zbudowanej ze źródła: FK bez sierot, właściwość rozdzielona zgodnie z CHECK.
+    zrodlowa = str(tmp_path / "syntetyczna.db")
+    _syntetyczna_baza(zrodlowa)
+    korzen = str(tmp_path / "zrodlo-prawdy")
+    wypisz(zrodlowa, korzen)
+    cel = str(tmp_path / "zbudowana.db")
+    zbuduj_baze(korzen, cel)
+    b = sqlite3.connect(cel)
+    assert b.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert b.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    # CHECK rozdziału właściwości: miejscowa nie trzyma „zakres spraw".
+    assert b.execute(
+        "SELECT count(*) FROM wlasciwosc WHERE IFNULL(rodzaj_obszaru,'')='zakres spraw'"
+    ).fetchone()[0] == 0
+    # CHECK pola ustrukturyzowanego: `zakres_dane` to tablica JSON albo NULL.
+    assert b.execute(
+        "SELECT count(*) FROM wlasciwosc_rzeczowa "
+        "WHERE zakres_dane IS NOT NULL AND substr(zakres_dane,1,1)<>'['"
+    ).fetchone()[0] == 0
+    # NOT NULL na kluczu dziecka egzekwowany przez DDL (wstawienie NULL odrzucone).
+    import pytest  # noqa: PLC0415
+    with pytest.raises(sqlite3.IntegrityError):
+        b.execute("INSERT INTO komorki(instytucja_id, nazwa) VALUES (NULL, 'x')")
+
+
 def test_zbuduj_baze_zapisuje_wersje_schematu(tmp_path):
     zrodlowa = str(tmp_path / "syntetyczna.db")
     _syntetyczna_baza(zrodlowa)

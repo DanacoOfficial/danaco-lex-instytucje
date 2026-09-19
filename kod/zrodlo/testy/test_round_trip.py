@@ -177,6 +177,38 @@ def test_szukaj_odtworzony_zgodnie(tmp_path):
     assert odcisk_tabeli(a, "szukaj") == odcisk_tabeli(b, "szukaj")
 
 
+def test_karta_bez_galezi_glownej_nie_ginie(tmp_path):
+    # Karta bez gałęzi głównej (tree spoza katalogu) idzie do `_bez_galezi/`, a
+    # katalog dostaje wpis zastępczy — odczyt jej nie pomija (pkt 89, uwaga drobna).
+    zrodlowa = str(tmp_path / "syntetyczna.db")
+    _syntetyczna_baza(zrodlowa)
+    baza = sqlite3.connect(zrodlowa)
+    baza.execute(
+        "INSERT INTO karty(id,tree,nazwa,nazwa_glowna,nazwa_norm,miejscowosc,miejscowosc_norm)"
+        " VALUES (4,'sierota','Instytucja Sierota','Instytucja Sierota',"
+        "'instytucja sierota','Testowo','testowo')"
+    )
+    baza.execute("INSERT INTO karty_katalog VALUES (4,'sierota',0)")  # bez gałęzi głównej
+    baza.commit()
+    baza.close()
+    korzen = str(tmp_path / "zrodlo-prawdy")
+    wypisz(zrodlowa, korzen)
+    odbudowana = str(tmp_path / "odbudowana.db")
+    zbuduj_baze(korzen, odbudowana)
+    b = sqlite3.connect(odbudowana)
+    assert b.execute("SELECT count(*) FROM karty WHERE id=4").fetchone()[0] == 1
+    # Zestaw na kartę bez gałęzi głównej nanosi się, nie wywraca (pkt 96).
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from zestaw import zastosuj_zestaw  # noqa: PLC0415
+    import json  # noqa: PLC0415
+    zestaw = str(tmp_path / "z.jsonl")
+    with open(zestaw, "w", encoding="utf-8") as plik:
+        plik.write(json.dumps({"id_zmiany": "s1", "tabela": "karty", "klucz": 4,
+                               "pole": "nip", "przed": "", "po": "5213199092"}) + "\n")
+    _, raport = zastosuj_zestaw(korzen, zestaw, "operator", "korekta sieroty")
+    assert raport["naniesione"] == 1
+
+
 def test_karta_w_wielu_galeziach_zapisana_raz(tmp_path):
     zrodlowa = str(tmp_path / "syntetyczna.db")
     _syntetyczna_baza(zrodlowa)

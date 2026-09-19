@@ -84,6 +84,25 @@ def test_zmiana_warstwy_zastanej_po_kluczu(tmp_path):
     assert b.execute("SELECT kod_pocztowy FROM urzedy WHERE id='100001'").fetchone()[0] == "00-999"
 
 
+def test_zmiana_telefonu_karty_widoczna_w_urzedy(tmp_path):
+    # 8772 i 8773 podają te same dane: zmiana telefonu karty przez zestaw musi
+    # być widoczna w warstwie zastanej (`urzedy`) po zbuduj_baze (pkt 90).
+    korzen = _zrodlo(tmp_path)
+    from test_round_trip import TELEFON_KARTY  # noqa: PLC0415
+    zestaw = str(tmp_path / "z.jsonl")
+    _zapisz_zestaw(zestaw, [
+        {"id_zmiany": "t1", "tabela": "karty", "klucz": 1, "pole": "telefon",
+         "przed": TELEFON_KARTY, "po": "+48 22 999 88 77", "autor": "test"},
+    ])
+    _, raport = zastosuj_zestaw(korzen, zestaw, "operator", "korekta telefonu")
+    assert raport["naniesione"] == 1
+    cel = str(tmp_path / "b.db")
+    zbuduj_baze(korzen, cel)
+    b = sqlite3.connect(cel)
+    assert b.execute("SELECT telefon FROM karty WHERE id=1").fetchone()[0] == "+48 22 999 88 77"
+    assert b.execute("SELECT telefon FROM urzedy WHERE id='100001'").fetchone()[0] == "+48 22 999 88 77"
+
+
 def test_pole_spoza_kolumn_odrzucone(tmp_path):
     korzen = _zrodlo(tmp_path)
     zestaw = str(tmp_path / "z.jsonl")
