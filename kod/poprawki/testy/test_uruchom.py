@@ -1,7 +1,6 @@
 """Test walidatora zestawów zmian (runner części 5)."""
 
 import json
-import os
 
 from uruchom import _waliduj
 
