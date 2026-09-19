@@ -178,7 +178,7 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
 
 ## Kroki dla agenta scalającego
 
-1. Wprowadzić zmiany z sekcji „Zmiany wymagane u innych” (pliki części 1, 3, 4, 7, 8).
+1. Wprowadzić zmiany z sekcji „Zmiany wymagane u innych” (pliki części 1, 3, 4, 6, 7, 8).
 2. Po scaleniu części 3 i 4 domknąć `bieg_kwartalny.sh` (dziś przerywa się przy
    braku `przygotuj_podmiany.py`/`kod/zrodlo` — zgodnie z planem „bieg 27.09 przerwie
    się na kroku 1”).
@@ -195,6 +195,14 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
    kodu, czy usługi biegną wyłącznie z `wydania/<nr>/kod`. Migracja archiwizuje
    oryginał i wkłada migawkę usług do wydania, ale rozstrzygnięcie należy do
    Operatora i części 7.
+3. **Okres przejściowy zatwierdzenia bez części 4**: dopóki `kod/zrodlo`
+   (`zastosuj_zestaw`, `zbuduj_baze`) nie jest scalone, `zatwierdzenie.py` idzie
+   drogą zastępczą — wydaje bazę kandydata bez zapisu do źródła prawdy, ale
+   **odmawia**, gdy lista odrzuconych jest niepusta (baza kandydata nadal niosłaby
+   odrzucone wartości). Po scaleniu części 4 zatwierdzenie zapisuje zestaw w źródle
+   prawdy dokładnie raz i buduje bazę z nowego stanu. Do tego czasu wydania
+   z odrzuconymi podmianami wymagają części 4 — to świadoma decyzja Operatora, kiedy
+   dopuścić drogę zastępczą.
 
 ## Uwaga porządkowa
 
@@ -613,3 +621,61 @@ Ujawnienie weryfikatora: przed wykryciem zarzutu 6 dwa przebiegi testów (pełny
 `kod/aktualizacja`) wykonały to samo wywołanie `sudo -n msmtp` (bez skutku — brak pliku
 konfiguracji); ponadto jedno polecenie `sudo -n test -r` na tym pliku, tylko do odczytu,
 bez zmiany stanu. Dalsze przebiegi — z atrapą `sudo` w `PATH`.
+
+## Poprawki zakresowe — runda 1
+
+Wykonawca poprawek, 19.09.2026. Zakres: 11 zarzutów weryfikatora części 2
+(`ZARZUTY-OTWARTE.md`, „## Część 2”). Praca na gałęzi `naprawa/2-wydania`,
+piaskownica jak w rundzie 2 (`przybory_wydania.py`, położenia z `DANACO_INSTYTUCJE_*`).
+Część zarzutów usunął już przerwany wykonawca (rewizja WIP `e8b10fe`); tu dokończono
+resztę i dodano brakujące testy. Kontrola całości: `pytest -q kod/aktualizacja`
+**86 passed**; z atrapami `sudo`/`msmtp`/`systemctl` w `PATH` — **zero** ich wywołań.
+`ruff check` na zmienionych plikach i `shellcheck` na `bieg_kwartalny.sh` bez zarzutów.
+
+1. **Drugie cofnięcie idzie wstecz.** Usunięte (kod z WIP: `oznacz_cofniete` zdejmuje
+   „zielony” z wydania, z którego cofnięto; `poprzednie_sprawne` je pomija). Dodany test.
+   `pytest …::test_drugie_cofniecie_idzie_wstecz` → passed (w0→w1→w2, cofnij→w1, cofnij→w0).
+2. **Zielony dopiero po udanej podmianie, bez podwójnego zapisu.** Usunięte (kod z WIP:
+   werdykt „zielony” nadawany po `stan["udane"]`; droga zastępcza i drogа części 4 nadają
+   go dopiero po podmianie; ślad `zrodlo_zastosowane` blokuje powtórny `zastosuj_zestaw`).
+   Dodane testy `test_zielony_dopiero_po_udanej_podmianie`, `test_bez_podwojnego_zapisu_zrodla_przy_ponowieniu`
+   → passed (przy nieudanej podmianie kandydat zostaje „pomaranczowy”; `zastosuj_zestaw`
+   wołany dokładnie raz mimo ponowienia).
+3. **Migracja przez `git mv` — bez usuniętych plików śledzonych; odmowa budowy bez usług.**
+   Usunięte (kod z WIP: `_przenies` przez `git mv`, kod usług do `kod/usluga`; `zbuduj_wydanie`
+   odmawia bez `api_*`). Dodany test na repozytorium gita
+   `test_migracja_git_bez_usunietych_plikow_sledzonych` → passed (`git status --porcelain`
+   bez wpisów „D”; nowe wydanie ma `kod/usluga/api_instytucje.py` i `api_szukaj.py`).
+4. **Wydanie produkcyjne z migawki kandydata.** Usunięte (kod z WIP: `kod_zrodlo=kandydat`,
+   `rewizja_kodu_jawna=manifest["rewizja_kodu"]`). Dodany test
+   `test_wydanie_produkcyjne_z_migawki_kandydata` → passed (znacznik w `kod/` kandydata trafia
+   do wydania; rewizja kodu = rewizja z manifestu kandydata, nie bieżący HEAD).
+5. **Polecenie z `--zatwierdzajacy`; zgoda składu w manifeście.** Usunięte: skrypty
+   `zatwierdz_bieg.sh`, `wdroz_wytwor.sh`, listy (`powiadom.py`), wydruk (`wejscie_na_produkcje.py`)
+   i `UKLAD.md` w. 124 podają `--zatwierdzajacy <ty>`; `zatwierdzenie.py` czyta zgodę składu
+   z manifestu kandydata i podaje ją bramce. Dodane testy
+   `test_zatwierdzenie_bez_zatwierdzajacego_konczy_kodem_2` (kod 2 bez zatwierdzającego),
+   `test_zgoda_skladu_z_manifestu_idzie_do_bramki` → passed.
+6. **Poczta w testach na sucho — zero `sudo`.** Usunięte (kod z WIP: autouse-fikstura
+   `_poczta_na_sucho` w `conftest.py` ustawia `DANACO_INSTYTUCJE_POCZTA_NA_SUCHO`; `powiadom.wyslij`
+   przy tej zmiennej nie sięga po `lex_poczta`). Sprawdzenie atrapą: pełny przebieg
+   `pytest -q kod/aktualizacja` z `sudo`/`msmtp`/`systemctl` w `PATH` — log wywołań pusty.
+7. **`rewizja_danych` odmawia podkatalogu cudzego repo.** Usunięte (kod z WIP: sprawdzenie
+   `rev-parse --show-toplevel` == katalog). Dodany test `test_rewizja_danych_odmawia_podkatalogu_repo`
+   → passed (`dane/` jako podkatalog repo kodu → `None`; korzeń własnego repo → rewizja).
+8. **Stary układ: bramka porównuje z `produkcja/biezaca`.** Usunięte (kod z WIP:
+   `baza_produkcyjna` sięga po `produkcja/biezaca/instytucje.db`, gdy `produkcja` to katalog).
+   Dodany test `test_stary_uklad_porownuje_z_biezaca` → passed (odniesienie ≠ kandydat).
+9. **Drobne.** (a) `podmien_produkcje` łapie `BaseException` w `try/finally` — usunięte (WIP);
+   test `test_przerwanie_podmiany_podnosi_uslugi` → passed. (b) docstring `drzewo_brudne`
+   mówi, że znacznik i tak powstaje — zgodny. (c) `test_wykonaj_odmawia_na_glownym_katalogu`
+   podstawia `GLOWNY_KATALOG` na katalog tymczasowy — poprawione, → passed. (d) `UKLAD.md`
+   w. 57: `podglad/` opisany jako kopia `produkcja/podglad`, nie „złożony z tej bazy” —
+   poprawione. (e) heredoc przeniesiony do `slad_biegu.py` (WIP); dodatkowo wyjście
+   `slad_biegu.py` nie jest już kierowane do przenoszonego `$DZIENNIK` (SC2094).
+10. **Raport.** „Kroki dla agenta scalającego” pkt 1 obejmuje część 6; „Kroki wymagające
+    decyzji Operatora” zyskały punkt o okresie przejściowym zatwierdzenia bez części 4;
+    stany pozycji skorygowane niniejszą sekcją.
+11. **Naruszenie zakazu `sudo` w teście cofnięcia.** Usunięte (jak pkt 6: autouse-fikstura
+    `_poczta_na_sucho` obejmuje `test_cofniecie_wysyla_powiadomienie`). Sprawdzenie atrapą
+    `sudo` w `PATH`: pełny przebieg testów części 2 — zero wywołań `sudo`/`msmtp`/`systemctl`.

@@ -54,7 +54,7 @@ po zbudowaniu** (baza dostaje atrybut tylko-do-odczytu):
 |---|---|
 | `kod/` | migawka drzewa `kod/` **oraz kodu usług** w `kod/usluga/` (z `produkcja/usluga`: `api_instytucje.py`, `api_szukaj.py`, `instytucje_db.py`, `most_instytucje.py`, schemat) — usługa wydania biegnie z tej migawki, nie z bieżącego `kod/` ani `produkcja/usluga` |
 | `baza/instytucje.db` | baza zdjęta przez `VACUUM INTO` — zwarta, bez plików pobocznych |
-| `podglad/` | podgląd do klikania złożony z tej bazy (z `produkcja/podglad`, część 7) |
+| `podglad/` | podgląd do klikania — **kopia `produkcja/podglad`** (część 7); nie jest budowany z bazy tego wydania, tylko przeniesiony jako migawka |
 | `MANIFEST.json` | numer, rewizja kodu, `rewizja_brudna`, rewizja źródła prawdy (HEAD `dane/`), SHA-256, liczby tabel, `integrity_check`, wersja schematu, werdykt, zatwierdzający |
 | `dziennik/` | wynik bramki, wykaz podmian, `zestaw-zmian.jsonl`, ślad przełączeń i cofnięć; dla biegu, który zbudował to wydanie — także jego log i list |
 
@@ -121,7 +121,7 @@ i awarii.
 ### Ręczne wydanie na produkcję
 
 ```
-kod/aktualizacja/zatwierdz_bieg.sh <numer biegu>
+kod/aktualizacja/zatwierdz_bieg.sh <numer biegu> --zatwierdzajacy <ty>
 ```
 
 Ponowny bieg bramki, zapis zatwierdzonych podmian w źródle prawdy (przez interfejs
