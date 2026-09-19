@@ -122,6 +122,19 @@ def _sprawdzian_kolumny(nazwa):
     return None
 
 
+def sprawdziany_tabeli(baza, tabela):
+    """Kolumny tabeli o formacie kanonicznym i sprawdzian każdej z nich (pkt 101)."""
+    kolumny = _kolumny(baza, tabela)
+    sprawdziany = {}
+    for kol in kolumny:
+        sprawdzian = _sprawdzian_kolumny(kol)
+        if sprawdzian is not None:
+            sprawdziany[kol] = sprawdzian
+    if tabela == "karty":
+        sprawdziany.update({k: v for k, v in SPRAWDZIANY_TERYT.items() if k in kolumny})
+    return sprawdziany
+
+
 def warta_formatow(baza, sufit_przykladow=40):
     """Zgłasza pola niezgodne z formatem kanonicznym we wszystkich tabelach (pkt 101).
 
@@ -139,17 +152,8 @@ def warta_formatow(baza, sufit_przykladow=40):
     liczby: dict = {}
     przyklady: list = []
     for tabela in sorted(istniejace):
-        kolumny = _kolumny(baza, tabela)
-        ident_kol = _identyfikator(kolumny)
-        sprawdziany = {}
-        for kol in kolumny:
-            sprawdzian = _sprawdzian_kolumny(kol)
-            if sprawdzian is not None:
-                sprawdziany[kol] = sprawdzian
-        if tabela == "karty":
-            sprawdziany.update(
-                {k: v for k, v in SPRAWDZIANY_TERYT.items() if k in kolumny}
-            )
+        ident_kol = _identyfikator(_kolumny(baza, tabela))
+        sprawdziany = sprawdziany_tabeli(baza, tabela)
         for pole in sorted(sprawdziany):
             sprawdzian = sprawdziany[pole]
             wybor = "%s, %s" % (ident_kol, pole) if ident_kol else "NULL, %s" % pole

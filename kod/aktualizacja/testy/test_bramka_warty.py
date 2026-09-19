@@ -223,9 +223,18 @@ def test_zrodlo_prawdy_uwaga_gdy_brak_katalogu(tmp_path, monkeypatch):
     assert zarzuty == [] and uwaga and "nie wpięte" in uwaga
 
 
-def test_zrodlo_prawdy_robocze_w_projekcie():
-    """Z4d: katalog roboczy leży wewnątrz projektu, nie w /tmp."""
-    assert str(bramka_bazy.ROBOCZE).startswith(str(bramka_bazy.KORZEN))
+def test_zrodlo_prawdy_robocze_w_projekcie(monkeypatch):
+    """Z4d: domyślny katalog roboczy leży wewnątrz projektu, nie w /tmp.
+
+    Położenie domyślne liczone bez otoczenia: pod bramką zmienna
+    `DANACO_INSTYTUCJE_ROBOCZE` wskazuje piaskownicę testów, a w katalogu pracy
+    gałęzi — warstwę roboczą projektu, która nie leży pod korzeniem gałęzi.
+    """
+    monkeypatch.setattr(bramka_bazy, "_UST", None)
+    monkeypatch.delenv("DANACO_INSTYTUCJE_ROBOCZE", raising=False)
+    domyslny = bramka_bazy._polozenie("ROBOCZE", "DANACO_INSTYTUCJE_ROBOCZE",
+                                      bramka_bazy.KORZEN / "robocze")
+    assert str(domyslny).startswith(str(bramka_bazy.KORZEN))
     assert not str(bramka_bazy.ROBOCZE).startswith("/tmp")
 
 

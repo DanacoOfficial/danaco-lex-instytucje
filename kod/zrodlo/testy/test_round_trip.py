@@ -11,7 +11,7 @@ karty przechowany (pkt 90).
 
 import sqlite3
 from kod.scalanie import scal_bazy
-from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, _zbuduj_szukaj, zbuduj_baze
+from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, _ujednolic, _zbuduj_szukaj, zbuduj_baze
 from kod.zrodlo.odcisk import odcisk_tabeli
 from kod.zrodlo.wypis_zrodla import wypisz
 
@@ -148,6 +148,15 @@ def test_zastana_z_wierszy_i_ujednolicenie(tmp_path):
     assert b.execute("SELECT telefon FROM urzedy WHERE id='100001'").fetchone()[0] == TELEFON_KARTY
     assert b.execute("SELECT count(*) FROM wydzialy WHERE jednostka_id='1'").fetchone()[0] == 1
     assert b.execute("SELECT count(*) FROM osoby_funkcyjne").fetchone()[0] == 2
+
+
+def test_ujednolicenie_nie_oproznia_pola_zastanego():
+    # Pusta wartość karty nie zastępuje wartości wiersza zastanego (1.1, pkt 86).
+    wiersz = {"id": "1", "telefon": TELEFON_ZASTANY, "epuap": "/sr/skrytka", "email": "a@sr.pl"}
+    karta = {"telefon": TELEFON_KARTY, "epuap": "", "email": None}
+    wynik = _ujednolic(dict(wiersz), karta, {"id", "telefon", "epuap", "email"})
+    assert wynik["telefon"] == TELEFON_KARTY
+    assert wynik["epuap"] == "/sr/skrytka" and wynik["email"] == "a@sr.pl"
 
 
 def test_urzad_bez_karty_zachowany(tmp_path):

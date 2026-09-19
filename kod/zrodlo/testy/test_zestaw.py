@@ -145,3 +145,49 @@ def test_zatwierdzenie_w_git(tmp_path):
         capture_output=True, text=True, check=True,
     ).stdout
     assert "operator" in opis and "korekta NIP" in opis
+
+
+def _przepiecie(tmp_path, zmiany):
+    korzen = _zrodlo(tmp_path)
+    zestaw = str(tmp_path / "z.jsonl")
+    _zapisz_zestaw(zestaw, zmiany)
+    _, raport = zastosuj_zestaw(korzen, zestaw, "operator", "przepięcie (pkt 10)", w_git=False)
+    cel = str(tmp_path / "b.db")
+    zbuduj_baze(korzen, cel)
+    return korzen, raport, sqlite3.connect(cel)
+
+
+def test_przepiecie_przenosi_blok_zastany(tmp_path):
+    """Karta 1 przepięta z urzędu 100001 na urząd bez karty 999, karta 3 przejmuje 100001
+    (pkt 10): blok idzie za kartą, więc budowa ujednolica właściwy wiersz, a dzieci
+    i osoby wiersza 100001 zostają przy nim (pkt 90, 1.1)."""
+    korzen, raport, b = _przepiecie(tmp_path, [
+        {"id_zmiany": "p1", "tabela": "karty", "klucz": 1, "pole": "id_zastany",
+         "przed": "100001", "po": "999", "autor": "test"},
+        {"id_zmiany": "p2", "tabela": "karty", "klucz": 3, "pole": "tabela_zastana",
+         "przed": "", "po": "urzedy", "autor": "test"},
+        {"id_zmiany": "p3", "tabela": "karty", "klucz": 3, "pole": "id_zastany",
+         "przed": "", "po": "100001", "autor": "test"},
+        {"id_zmiany": "p4", "tabela": "karty", "klucz": 3, "pole": "telefon",
+         "przed": "+48 22 111 22 33", "po": "+48 22 333 44 55", "autor": "test"},
+    ])
+    assert raport["naniesione"] == 4 and raport["odrzucone"] == []
+    assert b.execute("SELECT telefon FROM urzedy WHERE id='100001'").fetchone()[0] == "+48 22 333 44 55"
+    assert b.execute("SELECT telefon FROM urzedy WHERE id='999'").fetchone()[0] == "+48 22 111 22 33"
+    assert b.execute("SELECT count(*) FROM urzedy").fetchone()[0] == 2
+    assert b.execute("SELECT count(*) FROM osoby_funkcyjne WHERE jednostka_id='100001'"
+                     " AND tabela='urzedy'").fetchone()[0] >= 1
+    with open(os.path.join(korzen, "_tabele", "zastana_bez_karty.jsonl"), encoding="utf-8") as plik:
+        assert '"999"' not in plik.read()
+
+
+def test_przepiecie_niewykonalne_odrzuca_calosc(tmp_path):
+    """Wskazanie wiersza nieistniejącego odrzuca wszystkie pozycje przepięcia; źródło bez zmian."""
+    korzen, raport, b = _przepiecie(tmp_path, [
+        {"id_zmiany": "p1", "tabela": "karty", "klucz": 1, "pole": "id_zastany",
+         "przed": "100001", "po": "424242", "autor": "test"},
+    ])
+    assert raport["naniesione"] == 0
+    assert "niewykonalne" in raport["odrzucone"][0]["powod"]
+    assert b.execute("SELECT id_zastany FROM karty WHERE id=1").fetchone()[0] == "100001"
+    assert b.execute("SELECT telefon FROM urzedy WHERE id='100001'").fetchone()[0] == "+48 22 111 22 33"

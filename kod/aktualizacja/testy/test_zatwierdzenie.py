@@ -388,3 +388,25 @@ def test_odrzucone_trafiaja_na_liste_biegu_w_formacie_czesci_3(srodowisko, tmp_p
     assert lista_odrzucen.polozenie_domyslne() == srodowisko.ODRZUCONE_PODMIANY
     klucze = lista_odrzucen.wczytaj(lista_odrzucen.polozenie_domyslne())
     assert lista_odrzucen.czy_odrzucona(klucze, "karty", "7", "telefon", "+48 22 111 11 11")
+
+
+def test_bramka_kandydata_dostaje_zestaw_i_wykaz_swiadomych(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Ponowna bramka zatwierdzenia widzi zestaw z dziennika (warta 91: źródło + zestaw)
+    i wykaz świadomych zmian, z którym kandydat stanął w przedsionku (pkt 83, 84, 91)."""
+    _bez_modulu_zrodla(monkeypatch)
+    _, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    dziennik = wc / "dziennik"
+    (dziennik / "zestaw-zmian.jsonl").write_text("{}\n", encoding="utf-8")
+    (dziennik / "swiadome-zmiany.json").write_text("{}", encoding="utf-8")
+    wywolania = []
+
+    def uruchom(kandydat, odniesienie, **k):
+        wywolania.append(k)
+        return "czerwony", {"zarzuty": ["próba"]}
+
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom", uruchom)
+    monkeypatch.setattr("sys.argv", ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy",
+                                     "operator", "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 2
+    assert wywolania[0]["zestaw"] == dziennik / "zestaw-zmian.jsonl"
+    assert wywolania[0]["swiadome_zmiany"] == dziennik / "swiadome-zmiany.json"

@@ -269,10 +269,24 @@ def main() -> int:
     odniesienie = ust.baza_przez_wskaznik(ust.PRODUKCJA) if biezaca_prod else ust.baza_wydania(kandydat)
     if not Path(odniesienie).exists():
         odniesienie = ust.baza_wydania(kandydat)
+    # Zestaw zmian: z argumentu albo z dziennika kandydata (tam kopiuje go wejście,
+    # pkt 96); bez sięgania do warstwy roboczej biegu, która bywa już posprzątana.
+    # Bramka kandydata dostaje go do warty 91: kandydat = źródło prawdy + zestaw.
+    zestaw = Path(a.zestaw) if a.zestaw else None
+    if zestaw is None:
+        z_dziennika = kandydat / ust.PODKAT_DZIENNIK / "zestaw-zmian.jsonl"
+        if z_dziennika.exists():
+            zestaw = z_dziennika
+    # Wykaz świadomych zmian, z którym kandydat stanął w przedsionku (wejście, pkt 83).
+    swiadome = kandydat / ust.PODKAT_DZIENNIK / "swiadome-zmiany.json"
+    swiadome = swiadome if swiadome.exists() else None
+
     wynik_json = kandydat / ust.PODKAT_DZIENNIK / "bramka-zatwierdzenie.json"
     werdykt, wynik = bramka.uruchom(
         ust.baza_wydania(kandydat), odniesienie, tryb="wydanie", wynik=wynik_json,
-        zmiana_skladu=zmiana_skladu, powod_skladu=powod_skladu)
+        zmiana_skladu=zmiana_skladu, powod_skladu=powod_skladu,
+        zestaw=zestaw if zestaw is not None and zestaw.exists() else None,
+        swiadome_zmiany=swiadome)
     if werdykt == "czerwony":
         print(f"bramka przy zatwierdzeniu: czerwony — {'; '.join(wynik.get('zarzuty', []))}",
               file=sys.stderr)
@@ -287,13 +301,6 @@ def main() -> int:
         odrzucone = [w.strip() for w in Path(a.odrzucone).read_text(encoding="utf-8").splitlines()
                      if w.strip()]
 
-    # Zestaw zmian: z argumentu albo z dziennika kandydata (tam kopiuje go wejście,
-    # pkt 96); bez sięgania do warstwy roboczej biegu, która bywa już posprzątana.
-    zestaw = Path(a.zestaw) if a.zestaw else None
-    if zestaw is None:
-        z_dziennika = kandydat / ust.PODKAT_DZIENNIK / "zestaw-zmian.jsonl"
-        if z_dziennika.exists():
-            zestaw = z_dziennika
     zapisano_odrzucone = zapisz_odrzucone(odrzucone, zatwierdzajacy, a.bieg, zestaw)
 
     # Zapis do źródła prawdy i baza z nowego stanu (część 4). Odrzucone podmiany
@@ -317,7 +324,8 @@ def main() -> int:
         wynik_json_zp = kandydat / ust.PODKAT_DZIENNIK / "bramka-zrodlo-prawdy.json"
         werdykt_zp, wynik_zp = bramka.uruchom(
             baza_nowa, odniesienie, tryb="wydanie", wynik=wynik_json_zp,
-            zmiana_skladu=zmiana_skladu, powod_skladu=powod_skladu)
+            zmiana_skladu=zmiana_skladu, powod_skladu=powod_skladu,
+            swiadome_zmiany=swiadome)
         if werdykt_zp == "czerwony":
             print(f"bramka bazy ze źródła prawdy: czerwony — {'; '.join(wynik_zp.get('zarzuty', []))}",
                   file=sys.stderr)

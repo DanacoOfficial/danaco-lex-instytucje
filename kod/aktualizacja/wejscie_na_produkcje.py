@@ -34,6 +34,9 @@ from kod.aktualizacja import wydania
 
 from kod import ustawienia as ust
 
+# Wykaz świadomych zmian w dzienniku wydania — czyta go ponowna bramka zatwierdzenia.
+NAZWA_SWIADOMYCH = "swiadome-zmiany.json"
+
 
 def teraz() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -145,11 +148,16 @@ def main() -> int:
     ap.add_argument("--tryb", default="bieg", choices=("bieg", "wydanie"),
                     help="tryb bramki wedle K4")
     ap.add_argument("--kod-zrodlo", default=None, help="katalog kodu do migawki wydania")
-    ap.add_argument("--podglad", default=None, help="katalog podglądu do migawki wydania")
+    ap.add_argument("--podglad", default=None,
+                    help="katalog podglądu do migawki wydania; bez niego — położenie domyślne"
+                         " zbuduj_wydanie (produkcja/podglad), nigdy wydanie bez podglądu (pkt 104)")
     ap.add_argument("--zestaw", default=None,
                     help="zestaw-zmian.jsonl biegu — trafia do dziennika wydania (do zatwierdzenia)")
     ap.add_argument("--podsumowanie", default=None,
                     help="podsumowanie biegu części 3 — liczba pominiętych kart (pkt 8)")
+    ap.add_argument("--swiadome-zmiany", default=None,
+                    help="wykaz świadomych zmian wydania (JSON, tylko --tryb wydanie) — "
+                         "przekazywany bramce i zapisywany w dzienniku wydania")
     a = ap.parse_args()
 
     if a.zmiana_skladu and not a.powod_skladu.strip():
@@ -176,7 +184,9 @@ def main() -> int:
     wynik_json.parent.mkdir(parents=True, exist_ok=True)
     werdykt, wynik = bramka.uruchom(
         kandydat, odniesienie or kandydat, tryb=a.tryb, wynik=wynik_json,
-        zmiana_skladu=a.zmiana_skladu, powod_skladu=a.powod_skladu)
+        zmiana_skladu=a.zmiana_skladu, powod_skladu=a.powod_skladu,
+        zestaw=Path(a.zestaw) if a.zestaw else None,
+        swiadome_zmiany=Path(a.swiadome_zmiany) if a.swiadome_zmiany else None)
 
     wpis = {"bieg": bieg, "kandydat": str(kandydat), "werdykt": werdykt,
             "zarzuty": wynik.get("zarzuty", []), "uwagi": wynik.get("uwagi", []),
@@ -215,7 +225,7 @@ def main() -> int:
     kandydat_wydanie = wydania.zbuduj_wydanie(
         kandydat, werdykt="pomaranczowy", bieg=bieg,
         kod_zrodlo=Path(a.kod_zrodlo) if a.kod_zrodlo else None,
-        podglad_zrodlo=Path(a.podglad) if a.podglad else None,
+        **({"podglad_zrodlo": Path(a.podglad)} if a.podglad else {}),
         wpisy_dziennika=_wpisy_dziennika(a, wynik_json),
         # Zgoda na zmianę składu zapisana w manifeście kandydata (zarzut 5c): ponowna
         # bramka przy zatwierdzeniu musi dostać tę samą zgodę, inaczej zgłosiłaby
@@ -224,7 +234,10 @@ def main() -> int:
         dodatki_manifestu={"stan_na": stempel["stan_na"], "zmian_pol": stempel["zmian_pol"],
                            "przy_produkcji": _nazwa_produkcji(),
                            "zmiana_skladu": {"zgoda": bool(a.zmiana_skladu),
-                                             "powod": a.powod_skladu}})
+                                             "powod": a.powod_skladu},
+                           "swiadome_zmiany": (NAZWA_SWIADOMYCH if a.swiadome_zmiany
+                                               else None),
+                           "swiadome": wynik.get("swiadome", [])})
     stan_przedsionka = przelaczanie.postaw_przedsionek(kandydat_wydanie)
     wydania.sprzataj_ciezkie_bazy()
     wydania.sprzataj_robocze()
@@ -252,6 +265,8 @@ def _wpisy_dziennika(a, wynik_json: Path) -> dict[str, Path]:
         wpisy["zmiany-pol.jsonl"] = Path(a.zmiany_pol)
     if a.zestaw and Path(a.zestaw).exists():
         wpisy["zestaw-zmian.jsonl"] = Path(a.zestaw)
+    if getattr(a, "swiadome_zmiany", None) and Path(a.swiadome_zmiany).exists():
+        wpisy[NAZWA_SWIADOMYCH] = Path(a.swiadome_zmiany)
     return wpisy
 
 

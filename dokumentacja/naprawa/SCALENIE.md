@@ -1015,3 +1015,110 @@ Zrobiono:
 
 Nie zrobiono (brak czasu): werdyktu pomarańczowego, pakietu przełączenia (pkt 105) ani próby
 przełączenia i cofnięcia na piaskownicy.
+
+## Tor 7 — kandydat
+
+Gałąź `naprawa/tor-7` (od `naprawa/scalenie`, `c24c466`), 19.09.2026. Zakres: rzetelny werdykt
+bramki dla pierwszego wydania w nowym układzie (pkt 83–85, 104). Odniesienie bramki: kopia bazy
+produkcyjnej (sqlite backup `mode=ro`) w `.galezie/tor-7/produkcja/biezaca/instytucje.db`.
+
+**Werdykt: pomarańczowy.** Kandydat `wydania/2026-09-19-03` (bieg `20260919-wydanie-2`, rewizja
+kodu `4ca5bfc`, niebrudna; rewizja danych `c947cec`; baza sha256 `41ff5959…4d964a`) stoi
+w przedsionku (`przedsionek → wydania/2026-09-19-03`). Bramka `--tryb wydanie --zestaw …
+--swiadome-zmiany …`: zarzutów 0, testy 952 passed. Wydanie `2026-09-19-02` (pierwsza budowa,
+`73bfcd7`) ma status „zastąpiony” — patrz niżej; `2026-09-19-01` (tor 5, czerwony) zostaje w archiwum.
+Wykaz do weryfikacji: `wydania/2026-09-19-03/dziennik/WYKAZ-DO-WERYFIKACJI.md` i
+`wykaz-do-weryfikacji.jsonl`.
+
+### Przyczyny czerwieni toru 5 — rozdział
+
+| przyczyna (tor 5, tryb bieg) | klasa | rozstrzygnięcie |
+|---|---|---|
+| schemat bazy | świadoma | deklaracja z odciskami `933277f2…` → `fb4f5f24…`: `wlasciwosc_rzeczowa`, UNIQUE `ux_*_tresc`, FK/NOT NULL/CHECK, `*_dopisek`, `zrodlo_domena`, indeksy `i_inst_*`, zdjęty zbędny `i_sciezki_inst`; żadna kolumna produkcji nie zdjęta |
+| `wlasciwosc` 32 179 → 31 802 | świadoma | 377 wierszy „zakres spraw” w `wlasciwosc_rzeczowa`; miejscowa równa produkcji, rzeczowa składa się na produkcję (odciski) |
+| `powiazania` −31, `rachunki` −2 | świadoma | dokładne duble przed UNIQUE; DISTINCT równy produkcji |
+| `przedrostki_nazw` +5, klucze `slowa`/`przedrostki` | świadoma | indeksy odtwarzane regułą potoku; równe budowie ze źródła (+ zestaw) |
+| 1 268 pól opróżnionych | 1 262 świadome, 6 wada | 1 262 to ubytek wierszy w tabelach bez klucza (duble, rozdział właściwości); 6 × `jednostki.epuap` — **wada budowy naprawiona** |
+| `urzedy.klucz` 417, `karty.id_zastany` 22, `tabela_zastana` 11, `urzedy.kpp_id` 10 | świadoma (zestawy p18, p10, p9) | tryb wydanie; przepięcie p10 — **wada stosowania naprawiona** |
+| TERC: gmina 1 756, powiat 1 290, województwo 686 | stan zastany | 0 nowych; brak nazwy przy kodzie nadanym przez p100: 3 415; niezgodność zastana 15; sygnał do weryfikacji 302 |
+| telefony, faksy, e-maile poza formatem | stan zastany | 0 nowych; zastane 6 395 wierszy, z karty ujednoliceniem 129; fałszywe zarzuty stref 26 i 47 usunięte |
+| 2 czerwone testy | wada | test skażający dane i testy zależne od stanu serwera — naprawione |
+| rozjazd README | wada | liczby z bazy wydania |
+| rozjazd jednostek systemd | kod gałęzi wobec działających usług | oczekiwany przed przełączeniem; deklaracja z odciskami obu stron; pozostałość `…przed-procesami` — stan zastany serwera (usuwa pakiet) |
+
+Zmiany pól kandydata wobec produkcji: 26 402, każde przypisane przyczynie — zestawy części 5
+16 324 (naniesione; 831 odrzuconych przy budowie, 7 przed budową) i ujednolicenie warstwy 8772
+z kartą (pkt 90) 10 078 pól na 6 976 wierszach. Pól bez przyczyny: 0. Warta 91: kandydat równy
+budowie „źródło prawdy `c947cec` + zestaw”.
+
+### Wady naprawione (rewizje)
+
+- `9184dbf` — **test skażał repozytorium danych.** `test_przygotuj_podmiany` brał
+  `DANACO_INSTYTUCJE_DANE` z otoczenia; pod bramką nadpisywał `dane/zrodlo-prawdy/katalog.json`
+  i zakładał `proba/` (o 11:02 w biegu toru 5, o 11:28 w pierwszym pełnym pytest toru 7 — przerwanym
+  natychmiast po wykryciu). `dane/` przywrócone do HEAD `c947cec` (`git checkout` pliku,
+  `proba/` do kosza przez `/danaco/programy/bin/rm`); stan skażony zapisany w
+  `.dane-robocze/tor-7/skazenie-dane/`. Dowód naprawy: wabik z otoczeniem — stary test go
+  nadpisuje, nowy nie.
+- `565f0cc` — budowa: pusta wartość karty nie zastępuje wartości 8772 (1.1, pkt 86);
+  `kod/zrodlo/przepiecie.py` przenosi blok wiersza zastanego razem z `tabela_zastana`/`id_zastany`
+  (bez tego urząd 101904 dostawał NIP urzędu 100981); testy.
+- `046d70a` — bramka: stan zastany w wartach formatów i TERYT (tylko regresja jest zarzutem),
+  strefy 26 i 47, `--zestaw` dla warty 91 (i stempel biegu w dzienniku biegów), `--swiadome-zmiany`
+  (`kod/aktualizacja/swiadome_zmiany.py`, tylko tryb wydanie, rozliczenie przy zgodnych liczbach
+  i odciskach), testy w piaskownicy położeń; wejście i zatwierdzenie przekazują zestaw i wykaz;
+  25 testów w `test_bramka_wydanie.py`.
+- `6a23bd1` (rewizja orkiestratora `d995c82`) i `20b8523` — próba skryptu roota niezależna od tego,
+  czy git-filter-repo jest już zainstalowany.
+- `73bfcd7` — README z liczbami bazy wydania.
+- `4ca5bfc` — wejście bez `--podglad` nie gubi podglądu.
+
+### Wydanie 2026-09-19-02 — zastąpione
+
+Pierwsza budowa (`73bfcd7`) postawiła `2026-09-19-02` w przedsionku bez podglądu (wejście bez
+`--podglad`). Podgląd dołożono z rewizji wydania (wpis w `dziennik/dziennik.jsonl`). Potem analiza
+przyczyn wykazała 7 pozycji p16 sprzecznych z p9/p10 tego samego wydania (telefon z KPP dopasowany po
+NIP innej gminy o tej samej nazwie; karty 6207, 6737, 7177, 7540, 7661, 7744, 8070). Reguła
+`.dane-robocze/tor-7/narzedzia/odrzuc_sprzeczne.py` odrzuca je przed budową (zestawy części 5
+nietknięte); kandydat bez nich to `2026-09-19-03`, a `2026-09-19-02` dostało status „zastąpiony”
+(pkt 84) z wpisem w dzienniku.
+
+### Otwarte
+
+1. **Decyzja Operatora o ujednoliceniu pkt 90** (etap 3a, pkt 10.2): 4 863 zmiany rzeczywiste
+   wartości w 8772, 7 345 bez źródła zewnętrznego, 125 numerów kanonicznych zastąpionych
+   niekanonicznymi, 351 z kierunkowym spoza województwa. Szczegóły: sekcja 4 wykazu.
+2. **`przy_produkcji` = „produkcja”** — po migracji zatwierdzenie odmówi; kandydata trzeba zbudować
+   ponownie tymi samymi poleceniami (pakiet przełączenia).
+3. Dane do poprawy ze źródła (część 5): NIP karty 7744 i kontakty kart przepiętych p10, 3 415 nazw
+   TERYT, zestawy p12/p13/p15 do przepisania na nowy układ, wykazy `wykaz-p*.jsonl`.
+4. Kancelarie `kancelarie-r5b` — niestosowane, osobne wydanie.
+
+### Kontrola (19.09.2026, po pracy)
+
+| sprawdzenie | wynik |
+|---|---|
+| `git rev-parse main` | `a4ba596011c505c80ddb22c6ecff8b63c9e11270` |
+| `git status --short` (główny katalog) | pusto |
+| `sha256sum produkcja/biezaca/instytucje.db` | `ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1` |
+| `dane/` | HEAD `c947cec`, `git status` pusto (po przywróceniu skażenia opisanego wyżej) |
+| usługi | szukaj Fri 2026-09-18 14:48:16 UTC (PID 2160441), api 14:47:35 UTC (PID 2159397) — bez zmian |
+| pełny pytest `naprawa/tor-7` (piaskownica położeń, kopia bazy) | 952 passed; `ruff` i `shellcheck` na zmienionych plikach czysto |
+| `robocze/` | `kandydat-1` toru 5 usunęło samo wejście (`wydania.sprzataj_robocze` — trzy najnowsze zostają); jego baza leży w `wydania/2026-09-19-01/baza`, zestaw w dzienniku tego wydania, a raport odrzuceń jest odtwarzalny (te same 831 pozycji) |
+
+### Polecenia
+
+```
+# kandydat: zestaw = zestawy części 5 bez pozycji sprzecznych
+python3 .dane-robocze/tor-7/narzedzia/odrzuc_sprzeczne.py .dane-robocze/czesc-5 \
+  robocze/kandydat-4/zestaw-zmian.jsonl robocze/kandydat-4/odrzucone-sprzeczne.jsonl
+python3 -m kod.zrodlo.zbuduj_kandydata --zestaw …/zestaw-zmian.jsonl --cel …/instytucje.db
+# wejście (otoczenie DANACO_INSTYTUCJE_* na katalogi projektu, PRODUKCJA = piaskownica toru 7)
+python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat …/instytucje.db --bieg 20260919-wydanie-2 \
+  --tryb wydanie --zestaw …/zestaw-zmian.jsonl --swiadome-zmiany …/swiadome-zmiany.json
+# wykaz
+python3 .dane-robocze/tor-7/narzedzia/wykaz_weryfikacji.py --wydanie wydania/2026-09-19-03 …
+python3 .dane-robocze/tor-7/narzedzia/wykaz_md.py wydania/2026-09-19-03 .dane-robocze/tor-7/wykaz-dodatki.json
+```
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>

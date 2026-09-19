@@ -47,9 +47,9 @@ ze wskaźnikami `przedsionek`/`produkcja` wzorem Vercela — jest w przebudowie:
 <!--liczba:osoby-->10 001<!--/liczba--> osób funkcyjnych
 (<!--liczba:z-kierownictwem-->8 535<!--/liczba--> jednostek ze wskazanym kierownictwem),
 <!--liczba:z-nadrzedna-->18 981<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
-<!--liczba:wlasciwosc-->32 179<!--/liczba--> obszarów właściwości,
-<!--liczba:powiazania-->136 394<!--/liczba--> powiązań, 0 zerwanych.
-Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
+<!--liczba:wlasciwosc-->31 802<!--/liczba--> obszarów właściwości,
+<!--liczba:powiazania-->136 363<!--/liczba--> powiązań, 0 zerwanych.
+Indeks słowny: <!--liczba:slowa-->483 108<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
 Podgląd jest **oknem Operatora na pracę w toku** — pokazuje stan roboczy bazy na
 żywo, kartę po karcie, wyłącznie Operatorowi; nie wydaje zrzutu całości (Operator

@@ -114,3 +114,53 @@ def test_stary_uklad_porownuje_z_biezaca(srodowisko, tmp_path, monkeypatch):  # 
     # Odniesienie to stara baza produkcyjna, nie kandydat.
     assert wp.Path(widziane["odniesienie"]).resolve() == stara.resolve()
     assert wp.Path(widziane["odniesienie"]).resolve() != wp.Path(widziane["kandydat"]).resolve()
+
+
+def test_wykaz_swiadomych_zmian_do_bramki_i_dziennika(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Wydanie z wykazem świadomych zmian: bramka go dostaje razem z zestawem, a wykaz
+    trafia do dziennika wydania i manifestu (pkt 83, 85)."""
+    widziane = {}
+
+    def przechwyc(kandydat, odniesienie, **k):
+        widziane.update(k)
+        return ("zielony", {"zarzuty": [], "liczby": {"karty": 5},
+                            "swiadome": [{"rodzaj": "tabela", "tabela": "karty"}]})
+
+    monkeypatch.setattr(wp.bramka, "uruchom", przechwyc)
+    kandydat = mala_baza(tmp_path / "kandydat.db", user_version=1, kart=5)
+    zestaw = tmp_path / "zestaw.jsonl"
+    zestaw.write_text("{}\n", encoding="utf-8")
+    swiadome = tmp_path / "swiadome.json"
+    swiadome.write_text('{"tabele": []}', encoding="utf-8")
+    monkeypatch.setattr("sys.argv", [
+        "wejscie", "--kandydat", str(kandydat), "--bieg", "20260919-02", "--tryb", "wydanie",
+        "--kod-zrodlo", str(_kod(tmp_path)), "--zestaw", str(zestaw),
+        "--swiadome-zmiany", str(swiadome)])
+    assert wp.main() == 0
+    assert widziane["zestaw"] == zestaw and widziane["swiadome_zmiany"] == swiadome
+    wc = wydania.wskazywane(srodowisko.PRZEDSIONEK)
+    assert (wc / "dziennik" / "swiadome-zmiany.json").exists()
+    manifest = wydania.czytaj_manifest(wc)
+    assert manifest["swiadome_zmiany"] == "swiadome-zmiany.json"
+    assert manifest["swiadome"][0]["tabela"] == "karty"
+
+
+def test_wydanie_bez_flagi_podgladu_ma_podglad(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Bez --podglad wejście bierze podgląd z położenia domyślnego — wydanie to kod, baza
+    i podgląd razem (pkt 21, 104); dawniej przekazywało None i podgląd przepadał."""
+    podglad = tmp_path / "podglad"
+    podglad.mkdir()
+    (podglad / "index.html").write_text("<html></html>\n", encoding="utf-8")
+    zapisane = {}
+    oryginal = wp.wydania.zbuduj_wydanie
+
+    def zbuduj(*a, **k):
+        zapisane.update(k)
+        k.setdefault("podglad_zrodlo", podglad)
+        return oryginal(*a, **k)
+
+    monkeypatch.setattr(wp.wydania, "zbuduj_wydanie", zbuduj)
+    assert _uruchom(monkeypatch, tmp_path, "zielony") == 0
+    assert "podglad_zrodlo" not in zapisane
+    wc = wydania.wskazywane(srodowisko.PRZEDSIONEK)
+    assert (wc / "podglad" / "index.html").exists()
