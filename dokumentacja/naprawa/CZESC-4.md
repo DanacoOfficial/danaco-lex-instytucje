@@ -321,3 +321,100 @@ i na bazie zbudowanej ze źródła (`.dane-robocze/czesc-4/zbudowana.db`). Skró
 
 Kontrola rundy: `pytest -q` części 4 zielone; `ruff check` na zmienionych plikach
 czysto; `shellcheck kod/scalanie/zloz_baze.sh` czysto.
+
+## Weryfikacja zakresowa — runda 1
+
+Weryfikator poprawek części 4, 19.09.2026, rewizje `5449aaa..b895529`.
+**Werdykt: do poprawy** (zarzuty 6 i 9 oraz jedna regresja).
+
+Sprawdzenia własne: świeży wypis kopii produkcji (K1) do katalogu roboczego
+weryfikatora, `zbuduj_baze` z tego wypisu, a na nim zestaw zmian w repozytorium git.
+
+### Ocena zarzutów
+
+1. **Usunięty.** Wiersz `instytucje.jsonl` ma `sciezki_odwolawcze` (66 393 kroki, tyle co
+   produkcja), w `_tabele/` nie ma `sciezki_odwolawcze` ani `szukaj_*`, `tabele_pomocnicze`
+   11/11 bez powtórzeń, a `szukaj` odtworzony regułą nie różni się od produkcji ani jednym wierszem.
+2. **Usunięty.** Zestaw karty 2213 `+48 71 365 24 00` → `+48 22 111 11 11` na pełnym wypisie
+   daje po `zbuduj_baze` nowy numer w `urzedy` `id='100001'`; 19 urzędów bez karty leży
+   w `zastana_bez_karty`; `zloz_baze.sh` nie czyta `produkcja/`; dawna pozycja 1 decyzji zdjęta.
+3. **Usunięty.** Na pełnym wypisie naniesiono zmiany `komorki` 1, `osoby` 1, `wydzialy` 245,
+   `urzedy` 101033 (bez karty) i `osoby_funkcyjne` 3667 — wszystkie widoczne po `zbuduj_baze`;
+   `telefonn` odrzucone z powodem „pole spoza kolumn tabeli”; powstało zatwierdzenie git
+   (kto, kiedy, powód), zwrócony jego skrót; plików `.tmp` brak.
+4. **Usunięty.** W bazie z `zbuduj_baze` dubli `powiazania`, `rachunki`, `komorki`
+   i `wlasciwosc` jest 0, a cztery indeksy `ux_*_tresc` z `IFNULL` są w `schemat.sql` i w bazie.
+5. **Poza zasięgiem w części nierozstrzygniętej.** Tor wydania buduje z jedynego `schemat.sql`,
+   test porównania i `schemat_wersja` = `2026.09.19` są; własny `SCHEMAT` zostaje tylko
+   w `scal_bazy.main`, którego nie woła żaden skrypt wydania, który ze `schemat.sql` jest
+   niezgodny budową (próba: `table jednostki already exists`, `scal_bazy.py:312`) i który
+   utrzymują zatwierdzone pozycje 19 i 22 — jego wycofanie czeka na decyzję Operatora.
+6. **Nieusunięty.** Warta obejmuje wskazane pola i e-mail, ale nie wszystkie tabele źródła:
+   poza nią zostają `komornicy_dodatkowe.telefony`/`emaile` (warstwa zastana; 628 i 72
+   niekanoniczne), `notariusze_izby` i `notariusze_kin` (`telefon`, `faks`, `email`; telefonów
+   1 933 i 505 niekanonicznych), `adwokaci.email` (9) i `zus_placowki.telefon_*`. Test nie ma
+   żadnej tabeli warstwy zastanej, choć jego komentarz to zapowiada, a komentarz w
+   `formaty.py` („we wszystkich tabelach źródła”) nie odpowiada stanowi kodu.
+7. **Usunięty.** Oba heredoki (`bieg_wydajnosci.sh:18`, `podglad_przedsionka.sh:28`) stoją
+   w „Zmianach wymaganych u innych” z właścicielem i dokładną zmianą.
+8. **Usunięty.** `zakres_dane` bez utraty treści (377 wierszy, złożenie odtwarza produkcję
+   bez różnic), rozdział 31 802 + 377 = 32 179, nazwane wstawienia w `scal_bazy.py:1001,1013`,
+   FK, NOT NULL i CHECK w DDL; na bazie z pełnego wypisu `foreign_key_check` 0,
+   `integrity_check` ok; decyzja nr 2 zdjęta.
+9. **Nieusunięty.** Liczby prób (37 + 13 = 50) i nazwy testów się zgadzają, odwołanie
+   w `buduj.py` poprawione, ale tabela „Pozycje planu” mija się ze stanem: 101 — „wykonane”
+   przy luce z zarzutu 6 i nieaktualnej liczbie 3 202 (warta dziś: 7 133 na kopii produkcji,
+   8 104 na bazie z `zbuduj_baze`); 25 — „`zloz_baze.sh` woła plik zamiast heredoców”
+   jest nieprawdą (`zloz_baze.sh` nie woła `po_korektach.py`, nic go nie woła); 36 —
+   „`IF NOT EXISTS`, idempotentny” jest nieprawdą (0 wystąpień, drugi `executescript` daje
+   `table katalog already exists`), a „wykonane” przeczy „Niedomknięte” w poz. 5 poprawek;
+   nagłówek podaje 294 zamiast 312 prób.
+10. **Usunięty.** Karta bez gałęzi głównej przetrwa budowę i przyjmuje zestaw
+    (`test_karta_bez_galezi_glownej_nie_ginie`); `_przepisz_galezie` i `_utworz_pojedynczo`
+    nie istnieją, a schemat zakłada jeden `executescript`, który zgłasza błąd.
+
+### Regresja
+
+`produkcja/usluga/schemat.sql` w nowej postaci wywraca `instytucje_db.BazaInstytucji`
+(część 7). Na nowej, pustej bazie pada `ON CONFLICT clause does not match any PRIMARY KEY
+or UNIQUE constraint` (`slownik_wlasciwosci_rzeczowej` bez klucza na `kod`), a na
+istniejącej — `table katalog already exists`. Na `main` i na `5449aaa` pusta baza otwierała
+się bez błędu. Wiersz `instytucje_db.py` w „Zmianach wymaganych u innych” tego nie opisuje.
+Działające usługi tego nie dotyka — `api_instytucje.py` bierze z modułu tylko `norm`.
+
+### Do poprawy — wyłącznie to
+
+1. *Zarzut 6.* `kod/zrodlo/formaty.py`: warta bada kolumny telefonu, faksu i e-maila we
+   wszystkich tabelach źródła, w tym `komornicy_dodatkowe.telefony`/`emaile`,
+   `notariusze_izby`, `notariusze_kin`, `adwokaci`, `zus_placowki`. *Sprawdzenie:*
+   `warta_formatow` na bazie z `zbuduj_baze` zwraca klucze `komornicy_dodatkowe.telefony`,
+   `notariusze_izby.telefon`, `notariusze_kin.telefon`, `adwokaci.email`; `test_formaty.py`
+   ma co najmniej jedną tabelę warstwy zastanej i jeden rejestr.
+2. *Zarzut 9.* `dokumentacja/naprawa/CZESC-4.md`, „Pozycje planu”: 101 — stan i liczby
+   z warty po poprawce 1; 25 — zdanie o `zloz_baze.sh`/`po_korektach.py` zgodne z plikiem;
+   36 — bez „`IF NOT EXISTS`, idempotentny”, stan zgodny z poz. 5 poprawek; nagłówek —
+   bieżąca liczba prób.
+3. *Regresja.* W „Zmianach wymaganych u innych” wiersz dla `produkcja/usluga/instytucje_db.py`
+   (część 7) z dokładną zmianą: `utworz_schemat` nie wykonuje `schemat.sql` na istniejącej
+   bazie, a upsert `ON CONFLICT(kod)` do `slownik_wlasciwosci_rzeczowej` dostaje UNIQUE na
+   `kod` albo inną postać — albo zgodność przywrócona w `schemat.sql`. *Sprawdzenie:*
+   wiersz w wykazie albo `BazaInstytucji(<nowa pusta baza>)` bez wyjątku.
+
+### Zakazy i testy
+
+`main` = `a4ba596`, `git status --short` głównego katalogu pusty, SHA-256 produkcji
+`ea15f534…29fd1`, usługi bez restartu (szukaj 14:48:16 UTC / PID 2160441, api 14:47:35 UTC /
+PID 2159397); `git diff --name-only 5449aaa..HEAD` bez danych instytucji i bez plików
+z `robocza/zrodla/2026-09-16-lex-drzewo`. `pytest -q` na świeżej kopii bazy wedle K1:
+**312 passed**, bez pominięć; `ruff check` na zmienionych plikach i na `kod produkcja` czysto;
+`shellcheck kod/scalanie/zloz_baze.sh` czysto.
+
+### Uwagi dla agenta domykającego (nie warunek zatwierdzenia)
+
+- Zakres C: `kod/zrodlo/schemat_bazy.py` opisuje budowę ze `schemat.json`, a budowa czyta
+  `schemat.sql`; wypis nadal zapisuje `ZP/schemat.json`, którego nic nie czyta
+  (`wczytaj_schemat`, `utworz_tabele`, `utworz_indeksy_i_widoki` bez wywołań).
+  Tak samo `kod/scalanie/po_korektach.py` — nic go już nie woła.
+- Zakres D: `zestaw._zatwierdz_w_git` przy repozytorium bez tożsamości autora kończy się
+  błędem `git commit` już po zapisie plików gałęzi i `rewizje.jsonl` — zmiany zostają
+  niezatwierdzone. Repozytorium `dane/` potrzebuje ustawionej tożsamości.
