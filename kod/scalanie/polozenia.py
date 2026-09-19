@@ -7,20 +7,16 @@ moduł zamiast trzymać ścieżkę u siebie (por. pkt 104: `wytwor/` znika na rz
 """
 
 import argparse
+import importlib
 import os
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def _z_ustawien(nazwa):
-    import sys
-    sciezka = os.path.join(KORZEN, "kod")
-    try:
-        from kod import ustawienia  # noqa: PLC0415
-        wartosc = getattr(ustawienia, nazwa, None)
-        return str(wartosc) if wartosc else None
-    except Exception:
-        return None
+    """Położenie z `kod.ustawienia` (część 2, K4), czytane przy każdym wywołaniu."""
+    wartosc = getattr(importlib.import_module("kod.ustawienia"), nazwa, None)
+    return str(wartosc) if wartosc else None
 
 
 def robocze():

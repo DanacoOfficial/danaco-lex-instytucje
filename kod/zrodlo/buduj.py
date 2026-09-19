@@ -13,19 +13,18 @@ import argparse
 import json
 import os
 import sqlite3
-import sys
 from pathlib import Path
-
-KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
-
 from kod.scalanie import scal_bazy
-from kod.zrodlo.uklad import (  # noqa: E402
+from kod.zrodlo.uklad import (
     DZIECI_KARTY, KATALOG, KATALOG_KARTY, POLA_UJEDNOLICONE, WLASCIWOSC_RZECZOWA,
     ZASTANA_DZIECI, ZASTANA_KORZENIE, ZASTANA_OSOBY, postac_indeksu,
 )
-from kod.zrodlo.wczytaj import (  # noqa: E402
+from kod.zrodlo.wczytaj import (
     czytaj_karty, czytaj_zastane_bez_karty, wczytaj, wczytaj_katalog_json,
 )
+
+KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
+
 
 # Jedyny plik DDL (pkt 36): produkcja/usluga/schemat.sql.
 SCIEZKA_SCHEMATU = os.path.join(
@@ -87,10 +86,10 @@ def _ujednolic(wiersz_zastany, karta, kolumny_tabeli):
 def _zbierz(korzen):
     """Jeden przebieg po kartach: dane merytoryczne i warstwa zastana instytucji."""
     karty = []
-    dzieci = {t: [] for t, _ in DZIECI_KARTY}
+    dzieci: dict[str, list] = {t: [] for t, _ in DZIECI_KARTY}
     rzeczowa = []
     przynaleznosc = []
-    zastana = {}  # płaska tabela -> [(wiersz, karta_lub_None)]
+    zastana: dict = {}  # płaska tabela -> [(wiersz, karta_lub_None)]
     for obiekt in czytaj_karty(korzen):
         karta = obiekt["karta"]
         karty.append(karta)
@@ -149,8 +148,9 @@ def _odtworz_indeksy(baza):
     baza.execute("DELETE FROM szukaj")  # `szukaj` przechowuje treść — czyścimy zwykłym DELETE
     scal_bazy.zindeksuj(baza)
     _zbuduj_szukaj(baza)
-    scal_bazy.zbuduj_przedrostki(baza)
+    przedrostkow = scal_bazy.zbuduj_przedrostki(baza)
     baza.execute("ANALYZE")
+    return przedrostkow
 
 
 def zbuduj_baze(korzen, cel, rewizja=None):
@@ -184,9 +184,10 @@ def zbuduj_baze(korzen, cel, rewizja=None):
     for tabela, pary in zastana.items():
         kolumny = set(_kolumny(baza, tabela))
         wiersze = []
-        for wiersz, karta in pary:
+        for wiersz_surowy, karta in pary:
+            wiersz = wiersz_surowy
             if tabela in ZASTANA_KORZENIE:
-                wiersz = _ujednolic(dict(wiersz), karta, kolumny)
+                wiersz = _ujednolic(dict(wiersz_surowy), karta, kolumny)
             wiersze.append(wiersz)
         if tabela in DEDUP:
             wiersze, ilu = _odduble(wiersze, DEDUP[tabela])
@@ -199,10 +200,20 @@ def zbuduj_baze(korzen, cel, rewizja=None):
     for tabela in dane.get("tabele_pomocnicze", []):
         _wstaw(baza, tabela, wczytaj(korzen, tabela))
 
-    _odtworz_indeksy(baza)
+    przedrostkow = _odtworz_indeksy(baza)
     baza.execute(
         "INSERT OR REPLACE INTO metryka VALUES ('schemat_wersja', ?)",
         (scal_bazy.WERSJA_SCHEMATU,),
+    )
+    # Liczby budowy do manifestu wydania (część 2): zdjęte dokładne dublety tabela po
+    # tabeli (pkt 18) i liczba przedrostków podpowiedzi (pkt 22).
+    baza.execute(
+        "INSERT OR REPLACE INTO metryka VALUES ('dublety_scalone', ?)",
+        (json.dumps(dublety, ensure_ascii=False, sort_keys=True),),
+    )
+    baza.execute(
+        "INSERT OR REPLACE INTO metryka VALUES ('przedrostki_podpowiedzi', ?)",
+        (str(przedrostkow),),
     )
     if rewizja:
         baza.execute(

@@ -29,16 +29,15 @@ import hmac
 import json
 import logging
 import os
-import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
+from kod.szukaj import silnik, wydawane, wzory
+from kod.podglad import roznice
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 KORZEN = os.path.abspath(os.path.join(KATALOG, ".."))          # katalog kod/
 KORZEN_PROJEKTU = os.path.dirname(KORZEN)
-from kod.szukaj import silnik
-from kod.podglad import roznice
 
 
 def _domyslne_sciezki() -> tuple[str, str]:
@@ -140,9 +139,25 @@ def zmiany() -> dict:
     if wpis and teraz - wpis[0] < OKRES_ROZNIC_S:
         return wpis[1]
     r = roznice.policz(SCIEZKA_BAZY, SCIEZKA_PRODUKCJI or None)
-    tresc = roznice.na_slownik(r)
+    tresc = _publiczne_karty(roznice.na_slownik(r))
     _roznice_pamiec["pelne"] = (teraz, tresc)
     return tresc
+
+
+def _publiczny(ident):
+    """Identyfikator publiczny karty (pkt 58); wpis nie będący numerem — bez zmian."""
+    try:
+        return wydawane.publiczny_id(int(ident))
+    except (TypeError, ValueError):
+        return str(ident)
+
+
+def _publiczne_karty(tresc: dict) -> dict:
+    """Karty w wykazie zmian pod identyfikatorem publicznym — jak w karcie i w wyszukiwaniu."""
+    wynik = dict(tresc)
+    for klucz in ("dodane", "zniknione", "zmienione"):
+        wynik[klucz] = [{**w, "id": _publiczny(w.get("id"))} for w in tresc.get(klucz) or []]
+    return wynik
 
 
 class Obsluga(BaseHTTPRequestHandler):
@@ -184,7 +199,7 @@ class Obsluga(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             return False
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         adres = urlsplit(self.path)
         sciezka = adres.path.rstrip("/") or "/"
         if sciezka == "/api/zdrowie":
@@ -224,6 +239,13 @@ class Obsluga(BaseHTTPRequestHandler):
 
     def _szukaj(self, parametry):
         fraza = (parametry.get("q", [""])[0] or "")[: silnik.MAKS_DLUGOSC_ZAPYTANIA]
+        # Filtry zaawansowane (pkt 39): jawny wybór pola, wpis wymuszony wzorem zapisu
+        # w bazie — ten sam silnik i te same komunikaty o wzorze, co w usłudze 8773.
+        pole = (parametry.get("pole", ["nazwa"])[0] or "nazwa").strip().lower()
+        if pole not in wzory.POLA:
+            raise ValueError("nieznane pole: %s (dozwolone: %s)" % (pole, ", ".join(wzory.POLA)))
+        if pole != "nazwa" and not fraza.strip():
+            raise ValueError("filtr %s wymaga wartości" % pole)
         filtry = {n: parametry.get(n, [None])[0] for n in
                   ("tree", "grupa", "podgrupa", "rodzaj", "wojewodztwo", "powiat", "miejscowosc")}
         filtry = {n: w for n, w in filtry.items() if w}
@@ -234,30 +256,34 @@ class Obsluga(BaseHTTPRequestHandler):
         offset = min(int(parametry.get("offset", ["0"])[0] or 0), MAKS_OFFSET_PODGLAD)
         baza = silnik.polacz(SCIEZKA_BAZY)
         try:
-            ile, wiersze, fasety = silnik.szukaj(baza, fraza, limit=limit, offset=offset, **filtry)
+            ile, wiersze, fasety = silnik.szukaj(baza, fraza, pole=pole, limit=limit,
+                                                 offset=offset, **filtry)
         finally:
             baza.close()
         # Wykaz bez kontaktów — klient podglądu używa z listy tylko id, nazwy
         # i miejscowości; karta z kompletem idzie osobnym żądaniem /api/instytucja.
         # Bez tego przejście gałęzi oddawało telefon, e-mail, www i adres całej bazy.
-        skrocone = [{"id": w.get("id"), "nazwa": w.get("nazwa"),
+        skrocone = [{"id": _publiczny(w.get("id")), "nazwa": w.get("nazwa"),
                      "miejscowosc": w.get("miejscowosc")} for w in wiersze]
-        return {"liczba": ile, "limit": limit, "offset": offset, "wyniki": skrocone,
-                "fasety": fasety}
+        return {"liczba": ile, "limit": limit, "offset": offset, "pole": pole,
+                "wyniki": skrocone, "fasety": fasety}
 
     def _instytucja(self, parametry):
         ident = parametry.get("id", [None])[0]
         if ident is None:
             raise ValueError("brak parametru id")
+        # Karta jak zobaczy ją użytkownik: identyfikator publiczny i biała lista pól
+        # usługi (pkt 54, 58) — bez pól pochodzenia, wewnętrznych i liczbowych id.
+        wewnetrzny = wydawane.wewnetrzny_id(ident)
         baza = silnik.polacz(SCIEZKA_BAZY)
         try:
-            rekord = silnik.karta(baza, int(ident))
+            rekord = silnik.karta(baza, wewnetrzny)
         finally:
             baza.close()
         if rekord is None:
             self._json(404, {"blad": "nie znaleziono karty"})
         else:
-            self._json(200, rekord)
+            self._json(200, wydawane.karta(rekord))
 
 
 def main():

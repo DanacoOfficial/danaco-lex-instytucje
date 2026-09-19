@@ -15,6 +15,8 @@ konfiguracja /etc/danaco/ekancelaria-most-instytucje.env (MOST_TOKEN). Wdrozenie
 poprawionej wersji: kod/aktualizacja/systemd/PAKIET-PRZELACZENIA.md, krok 8.
 """
 
+import contextlib
+import http.client
 import json
 import os
 import socket
@@ -135,12 +137,12 @@ class Obsluga(BaseHTTPRequestHandler):
             # API odpowiedziało kodem błędu — przenosimy jego znaczenie.
             przyczyna = None
             retry_after_s = None
-            try:
+            # Ciało odpowiedzi błędu bywa puste albo nie-JSON — wtedy zostają None.
+            with contextlib.suppress(ValueError, AttributeError, OSError,
+                                     http.client.HTTPException):
                 cialo = json.loads(blad.read().decode("utf-8"))
                 przyczyna = cialo.get("przyczyna")
                 retry_after_s = cialo.get("retry_after_s")
-            except Exception:
-                pass
             # Czas ponowienia niesie nagłówek Retry-After (429, 503); gdy ciało go
             # nie miało, bierzemy go z nagłówka. Bez tego klient nie wie, ile czekać.
             if retry_after_s is None:
@@ -176,7 +178,7 @@ class Obsluga(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             # Klient (serwer aplikacji) zerwał połączenie — nie ma do kogo pisać.
             pass
-        except Exception:
+        except Exception:  # noqa: BLE001 — każda inna awaria to 500 bez śladu stosu
             self._odp(500, {"ok": False, "kod": "blad_mostu"})
         finally:
             _bramka.release()

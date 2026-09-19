@@ -95,8 +95,8 @@ def regon_poprawny(regon):
     """
     cyfry = _cyfry(regon)
     if len(cyfry) == 9:
-        wagi = (8, 9, 2, 3, 4, 5, 6, 7)
-        kontrolna = sum(w * c for w, c in zip(wagi, cyfry[:8], strict=False)) % 11 % 10
+        wagi_9 = (8, 9, 2, 3, 4, 5, 6, 7)
+        kontrolna = sum(w * c for w, c in zip(wagi_9, cyfry[:8], strict=False)) % 11 % 10
         return kontrolna == cyfry[8]
     wagi = (2, 4, 8, 5, 0, 9, 7, 3, 6, 1, 2, 4, 8)
     kontrolna = sum(w * c for w, c in zip(wagi, cyfry[:13], strict=False)) % 11 % 10

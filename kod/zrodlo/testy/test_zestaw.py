@@ -3,16 +3,13 @@
 import json
 import os
 import subprocess
-import sys
-
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 import sqlite3
-
 from kod.zrodlo.buduj import zbuduj_baze
 from kod.zrodlo.testy.test_round_trip import _syntetyczna_baza
 from kod.zrodlo.wypis_zrodla import wypisz
 from kod.zrodlo.zestaw import zastosuj_zestaw
+
+KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _zrodlo(tmp_path):

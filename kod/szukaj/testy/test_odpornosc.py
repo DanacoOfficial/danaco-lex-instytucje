@@ -6,12 +6,9 @@ jej ani oddać liczby trafień bez trafień. Te próby są tanie i biegną przy
 każdej zmianie doboru — dotąd sprawdzało się je ręcznie albo wcale.
 """
 
-import os
-import sys
 import time
 
-
-import pytest  # noqa: E402
+import pytest
 
 from kod.szukaj import silnik
 

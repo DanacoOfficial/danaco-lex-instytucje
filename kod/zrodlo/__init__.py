@@ -10,15 +10,11 @@ budowaną z tych plików (WYMAGANIA-STALE.md 2.1). Ten pakiet daje interfejs K4:
     odcisk(tabela)                         -> str
 
 Wszystkie działają na katalogu źródła prawdy. Katalog bierze się z ustawień
-(kod/ustawienia.ZRODLO_PRAWDY, część 2), a gdy ich jeszcze nie ma — ze zmiennej
-środowiskowej DANACO_ZRODLO_PRAWDY albo z `dane/zrodlo-prawdy` w katalogu
-projektu. Ścieżek nie wpisujemy na sztywno (K4).
+(`kod.ustawienia.ZRODLO_PRAWDY`, część 2: `dane/zrodlo-prawdy` w katalogu danych,
+zmienna `DANACO_INSTYTUCJE_DANE`). Ścieżek nie wpisujemy na sztywno (K4).
 """
 
-import os
-import sys
-
-_KATALOG = os.path.dirname(os.path.abspath(__file__))
+import importlib
 
 from kod.zrodlo.buduj import zbuduj_baze as _zbuduj_baze
 from kod.zrodlo.odcisk import odcisk as _odcisk
@@ -34,17 +30,12 @@ __all__ = [
 
 
 def korzen():
-    """Katalog źródła prawdy wedle ustawień, zmiennej środowiskowej lub domyślny."""
-    try:
-        from kod.ustawienia import ZRODLO_PRAWDY  # noqa: PLC0415
-        return str(ZRODLO_PRAWDY)
-    except Exception:
-        pass
-    ze_srodowiska = os.environ.get("DANACO_ZRODLO_PRAWDY")
-    if ze_srodowiska:
-        return ze_srodowiska
-    projekt = os.path.dirname(os.path.dirname(_KATALOG))
-    return os.path.join(projekt, "dane", "zrodlo-prawdy")
+    """Katalog źródła prawdy z ustawień (K4).
+
+    Ustawienia czytane przy każdym wywołaniu — próby i drugi serwer przestawiają je
+    zmienną środowiska i przeładowaniem modułu ustawień.
+    """
+    return str(importlib.import_module("kod.ustawienia").ZRODLO_PRAWDY)
 
 
 def wczytaj(tabela):

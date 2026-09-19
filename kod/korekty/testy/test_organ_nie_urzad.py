@@ -1,7 +1,5 @@
 """Piastun zamiast urzędu — przepisujemy tylko kształty przesądzone ustawą."""
 
-import sys
-from pathlib import Path
 
 
 from kod.korekty import organ_nie_urzad as k

@@ -20,7 +20,6 @@ Wpis dwuznaczny — kilka podmiotów wykazu na jeden klucz — zostaje pominięt
 import csv
 import io
 import os
-import sys
 
 from kod.szukaj.normalizacja import bez_znakow
 from kod.rodzaje.rejestr import TYP_KPP as RODZAJ_NA_TYP

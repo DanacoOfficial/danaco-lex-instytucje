@@ -1,14 +1,12 @@
 """Dedup i UNIQUE tabel scalonych (pkt 18) oraz wersja schematu (pkt 36)."""
 
 import sqlite3
-import sys
 from pathlib import Path
 
 import pytest
+from kod.scalanie import scal_bazy
 
 KORZEN = Path(__file__).resolve().parents[3]
-
-from kod.scalanie import scal_bazy
 
 
 def _baza(tmp_path):

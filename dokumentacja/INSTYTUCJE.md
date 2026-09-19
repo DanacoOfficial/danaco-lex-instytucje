@@ -107,10 +107,14 @@ Wyłącznie dla Operatora. `serwer_podglad.py`, jednostka `danaco-instytucje-pod
 zbudowania i rewizja; widok **różnic względem produkcji** (`/api/zmiany`: dodane,
 zniknione, zmienione z polami przed/po — **także dla komórek/wydziałów i osób**,
 które zmienia bieg). Pasek stanu (`/api/stan`) pokazuje **te same liczby**, co
-`/api/zmiany` (nie zera). Karta pokazana tak, jak zobaczy ją użytkownik.
-Wyszukiwarka na silniku usługi, a jej **wykaz wydaje tylko id, nazwę i miejscowość**
-(kontakty osobnym żądaniem karty), z płytkim stronicowaniem — na wypadek wycieku
-hasła Operatora podgląd nie oddaje całości listami.
+`/api/zmiany` (nie zera). Karta pokazana tak, jak zobaczy ją użytkownik — przez
+białą listę pól usługi 8773 (`kod/szukaj/wydawane.py`, pkt 54) i pod identyfikatorem
+publicznym (pkt 58); dopiski numerów i zakres spraw widać osobno.
+Wyszukiwarka na silniku usługi, z panelem **„Filtry zaawansowane”** (pkt 39: jawne
+pole — nazwa, NIP, REGON, TERYT, telefon, e-mail, imię i nazwisko; wpis wymuszony
+wzorem zapisu w bazie, wpis spoza wzoru daje komunikat o wzorze), a jej **wykaz
+wydaje tylko id, nazwę i miejscowość** (kontakty osobnym żądaniem karty), z płytkim
+stronicowaniem — na wypadek wycieku hasła Operatora podgląd nie oddaje całości listami.
 
 Brama `test-danaco-lex.caddy` (Caddy z modułem `rate_limit`,
 `/danaco/programy/caddy/caddy-limit`, obok działającego, bez podmiany): **limit

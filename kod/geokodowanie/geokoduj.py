@@ -37,16 +37,15 @@ import os
 import queue
 import re
 import sqlite3
-import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from kod.szukaj.normalizacja import bez_znakow
 from kod.szukaj.silnik import odleglosc_km
+
+KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 USLUGA = os.environ.get("DANACO_GEOKODER", "https://services.gugik.gov.pl/uug/")
 ZRODLO = "PRG — punkty adresowe (GUGiK, usługa uniwersalnej geokodacji)"
@@ -319,8 +318,8 @@ class Pamiec:
         self._rygiel = threading.Lock()
         if sciezka and os.path.exists(sciezka):
             with open(sciezka, encoding="utf-8") as plik:
-                for wiersz in plik:
-                    wiersz = wiersz.strip()
+                for wiersz_surowy in plik:
+                    wiersz = wiersz_surowy.strip()
                     if not wiersz:
                         continue
                     try:
@@ -409,7 +408,7 @@ def karty_do_umiejscowienia(baza, ponow=False):
 
 def przebiegnij(baza, geokoder, karty, watki=4, na_bieżąco=None):
     """Umiejscawia karty równolegle i zapisuje wynik; zwraca licznik poziomów."""
-    zadania = queue.Queue()
+    zadania: queue.Queue = queue.Queue()
     for karta in karty:
         zadania.put(karta)
     wyniki = []

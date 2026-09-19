@@ -12,9 +12,7 @@ dzisiejszy stan danych, a nie cofnięcie zasobu w czasie (WYMAGANIA-STALE.md 2.1
 """
 
 import json
-import os
 import re
-import sys
 import unicodedata
 
 from kod.szukaj.normalizacja import bez_znakow

@@ -50,7 +50,7 @@ def _klucze_zestawu(sciezka):
 
 def _waliduj(katalog):
     bledy = []
-    widziane = {}  # (tabela,klucz,pole) -> (plik, po)
+    widziane: dict = {}  # (tabela,klucz,pole) -> (plik, po)
     for nazwa in sorted(os.listdir(katalog)):
         if not nazwa.startswith("zestaw-") or not nazwa.endswith(".jsonl"):
             continue

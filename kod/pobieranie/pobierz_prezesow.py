@@ -20,18 +20,17 @@ import shutil
 import sqlite3
 import ssl
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from kod.szukaj.normalizacja import bez_znakow
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
 
-from kod.szukaj.normalizacja import bez_znakow
-from kod.korekty.pola_tekstowe import kanoniczny_telefon
-from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 NAGLOWKI = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) danaco-lex-instytucje/1.0",
@@ -141,9 +140,9 @@ def _rozkoduj(dane, typ):
     dopasowanie = re.search(r"(?i)charset=[\"']?([\w\-]+)", typ or "")
     if dopasowanie:
         kodowania.append(dopasowanie.group(1))
-    dopasowanie = re.search(rb"(?i)charset=[\"']?([\w\-]+)", dane[:4096])
-    if dopasowanie:
-        kodowania.append(dopasowanie.group(1).decode("ascii", "ignore"))
+    w_tresci = re.search(rb"(?i)charset=[\"']?([\w\-]+)", dane[:4096])
+    if w_tresci:
+        kodowania.append(w_tresci.group(1).decode("ascii", "ignore"))
     kodowania += ["utf-8", "cp1250", "iso-8859-2"]
     for kodowanie in kodowania:
         try:
@@ -313,16 +312,19 @@ def wyczytaj_osoby(wiersze, adres):
     Nazwisko musi stać przy nazwie funkcji: w tym samym wierszu albo w kilku wierszach
     poniżej, zanim padnie inna funkcja albo wiersz z danymi kontaktowymi.
     """
-    role = [(i, ROLA.match(w)) for i, w in enumerate(wiersze)]
-    role = [(i, m.group(1).lower()) for i, m in role if m]
+    dopasowania = [(i, ROLA.match(w)) for i, w in enumerate(wiersze)]
+    role = [(i, m.group(1).lower()) for i, m in dopasowania if m]
     numery_rol = {i for i, _ in role}
 
-    znalezione = {}
+    znalezione: dict = {}
     for numer, rola in role:
         if rola in znalezione:
             continue
         wiersz = wiersze[numer]
-        reszta = obetnij_dopowiedzenie(wiersz[ROLA.match(wiersz).end():])
+        dopasowanie_roli = ROLA.match(wiersz)
+        if dopasowanie_roli is None:
+            continue
+        reszta = obetnij_dopowiedzenie(wiersz[dopasowanie_roli.end():])
         osoba = osoba_w_wierszu(reszta) if reszta else None
         if osoba is None and not reszta:
             # Wiersz jest samą nazwą funkcji — nazwisko może stać poniżej.
@@ -493,6 +495,8 @@ def czytaj_wydzialy(wiersze):
         koniec = granice[poz + 1] if poz + 1 < len(granice) else len(wiersze)
         koniec = min(koniec, stopka)
         naglowek = WYDZIAL_NAGLOWEK.match(wiersze[poczatek])
+        if naglowek is None:
+            continue
         blok = wiersze[poczatek:koniec]
         rekord = {
             "numer": naglowek.group(1).upper(),
@@ -539,7 +543,7 @@ def linki_wydzialow(strona, adres):
     których etykieta zaczyna się od „<numer> Wydział…" i prowadzą w obrębie sądu
     (zarzut R4). Pierwsze wystąpienie numeru wygrywa.
     """
-    wynik = {}
+    wynik: dict = {}
     baza_netloc = urllib.parse.urlparse(adres).netloc
     for dop in re.finditer(
         r"<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>(.{0,160}?)</a>", strona, re.S | re.I
@@ -612,7 +616,9 @@ def _komorki_sadu(baza, instytucja_id):
     ratuje dopasowanie po nazwie (zarzut R4). Stan pełny służy dopisaniu do wykazu
     komórek z bazy nieobecnych na stronie (Z12).
     """
-    po_numerze, po_nazwie, wszystkie = {}, {}, {}
+    po_numerze: dict = {}
+    po_nazwie: dict = {}
+    wszystkie: dict = {}
     for kid, numer, nazwa in baza.execute(
         "SELECT id, numer, nazwa FROM komorki WHERE instytucja_id = ?", (instytucja_id,)
     ):
@@ -634,7 +640,7 @@ def _komorki_sadu(baza, instytucja_id):
 
 def _osoby_sadu(baza, instytucja_id):
     """funkcja (małą literą) → id osoby dla danego sądu."""
-    mapa = {}
+    mapa: dict = {}
     for oid, funkcja in baza.execute(
         "SELECT id, funkcja FROM osoby WHERE instytucja_id = ?", (instytucja_id,)
     ):
@@ -657,7 +663,7 @@ def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowo
     """
     rek_kom, rek_os, wykaz = [], [], []
     dopasowane = set()
-    rek_po_kid = {}
+    rek_po_kid: dict = {}
     # Numery i nazwy wydziałów wymienionych na stronie — komórka z bazy o tym numerze
     # albo tej nazwie jest na stronie obecna, choćby dopasowanie po numerze przypadło
     # jej duplikatowi (komórka z pustym numerem i jej odpowiednik z numerem). Bez tego

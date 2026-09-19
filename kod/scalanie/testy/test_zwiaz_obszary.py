@@ -9,14 +9,13 @@ właściwości baza nic nie wie.
 
 import os
 import sqlite3
-import sys
 
 import pytest
+from kod.scalanie import scal_bazy
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
 
-from kod.scalanie import scal_bazy
 
 KARTY = (
     (1, "Urząd Gminy Bolesławiec", "Urzędy gmin", "0201022"),

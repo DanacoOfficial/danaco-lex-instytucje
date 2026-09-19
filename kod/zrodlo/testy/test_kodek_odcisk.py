@@ -1,7 +1,5 @@
 """Testy kodeka JSON i odcisku treści."""
 
-import os
-import sys
 
 
 from kod.zrodlo import kodek

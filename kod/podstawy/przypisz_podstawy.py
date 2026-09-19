@@ -14,11 +14,10 @@ odsyłająca do uchylonego rozporządzenia myli mocniej niż karta bez odesłani
 import argparse
 import datetime
 import json
-import os
 import re
 import sqlite3
-import sys
 import unicodedata
+from typing import Any
 
 from kod.podstawy import eli
 from kod.podstawy import wypis
@@ -115,7 +114,7 @@ def metadane_aktu(eli_id, katalog_pamieci, api=None, odswiez=False):
 
 def karty_wedle_rodzaju(baza, rodzaje):
     """Karty wskazanych rodzajów w postaci: klucz nazwy → wykaz identyfikatorów."""
-    wykaz = {}
+    wykaz: dict = {}
     pytajniki = ",".join("?" * len(rodzaje))
     for ident, nazwa in baza.execute(
         "SELECT id, nazwa FROM karty WHERE rodzaj IN (%s)" % pytajniki, tuple(rodzaje)
@@ -129,11 +128,11 @@ def przypisz(baza, katalog_pamieci, api=None, tika=None, odswiez=False, pobrano=
     pobrano = pobrano or datetime.date.today().isoformat()
     baza.executescript(SCHEMAT)
     baza.execute("DELETE FROM podstawy_prawne")
-    sprawozdanie = {"akty": [], "luki": {}}
+    sprawozdanie: dict[str, Any] = {"akty": [], "luki": {}}
 
     for opis in AKTY:
         metryka = metadane_aktu(opis["eli"], katalog_pamieci, api=api, odswiez=odswiez)
-        zapis = {
+        zapis: dict[str, Any] = {
             "eli": opis["eli"],
             "tytul": metryka["tytul"],
             "status": metryka["status"],
@@ -151,7 +150,7 @@ def przypisz(baza, katalog_pamieci, api=None, tika=None, odswiez=False, pobrano=
             metryka["data_wejscia_w_zycie"] = wypis.wejscie_w_zycie(tekst)
             metryka["zrodlo_daty"] = "treść aktu" if metryka["data_wejscia_w_zycie"] else None
 
-        wymienione = getattr(wypis, opis["wypis"])(tekst)
+        wymienione = getattr(wypis, str(opis["wypis"]))(tekst)
         zapis["wymieniono"] = len(wymienione)
         karty = karty_wedle_rodzaju(baza, opis["rodzaje"])
         trafione = set()

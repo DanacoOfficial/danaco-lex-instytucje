@@ -37,7 +37,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 # norm() i teraz() mieszkają teraz w module wspólnym; tutaj je przywozimy i
 # ponownie udostępniamy, żeby dawni odbiorcy `from instytucje_db import norm`
 # działali bez zmiany (pkt 73 planu).
-from .normy import norm, teraz  # noqa: F401
+from .normy import norm, teraz
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 SCIEZKA_BAZY = os.path.join(KATALOG, "instytucje.db")
@@ -246,7 +246,7 @@ class BazaInstytucji:
             "INSERT INTO biegi_aktualizacji (rodzaj, start, uwagi) VALUES (?,?,?)",
             (rodzaj, teraz(), uwagi),
         )
-        bieg_id = self._nadaj_id("biegi_aktualizacji", int(cur.lastrowid))
+        bieg_id = self._nadaj_id("biegi_aktualizacji", int(cur.lastrowid or 0))
         self.polaczenie.commit()
         self._licznik = getattr(self, "_licznik", {})
         self._licznik[bieg_id] = {"nowe": 0, "zmienione": 0, "usuniete": 0}
@@ -285,12 +285,12 @@ class BazaInstytucji:
                    f"VALUES ({', '.join('?' for _ in pola)})")
             cur = self.polaczenie.execute(sql, [wartosci[p] for p in pola])
             self._licz(bieg_id, "nowe")
-            return self._nadaj_id(tabela, int(cur.lastrowid))
+            return self._nadaj_id(tabela, int(cur.lastrowid or 0))
 
         zmiany = {k: v for k, v in wartosci.items()
                   if k not in POMIJANE_W_POROWNANIU and wiersz[k] != v}
         # zrodlo/pobrano odswiezamy zawsze, aktywna przywracamy
-        zawsze = {k: wartosci[k] for k in ("zrodlo_url", "pobrano") if k in wartosci}
+        zawsze: dict[str, Any] = {k: wartosci[k] for k in ("zrodlo_url", "pobrano") if k in wartosci}
         zawsze["aktywna"] = 1
         do_zapisu = {**zmiany, **zawsze}
         if zmiany or wiersz["aktywna"] != 1:

@@ -154,3 +154,13 @@ def test_zapewnij_rejestr_pobiera_gdy_brak_i_nie_pobiera_gdy_jest(tmp_path):
     # Drugie wywołanie nie sięga już do sieci — pliki są.
     teryt.zapewnij_rejestr(tmp_path, "2026-01-01", otwieracz=otw)
     assert len(otw.zadania) == liczba_po_pierwszym
+
+
+def test_zapewnij_z_wiersza_polecen_bez_pobierania_gdy_rejestr_jest(tmp_path, capsys):
+    """`python3 -m kod.zrodla_otwarte.teryt --zapewnij` nie sięga do sieci, gdy rejestr jest."""
+    cel = tmp_path / "teryt" / "2026-01-01"
+    cel.mkdir(parents=True)
+    (cel / "TERC.csv").write_text("WOJ;POW;GMI;RODZ;NAZWA\n", encoding="utf-8")
+    (cel / "SIMC.csv").write_text("SYM;NAZWA\n", encoding="utf-8")
+    assert teryt.main(["--zapewnij", "--katalog", str(tmp_path), "--data", "2026-01-01"]) == 0
+    assert str(cel / "TERC.csv") in capsys.readouterr().out

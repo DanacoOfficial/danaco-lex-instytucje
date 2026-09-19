@@ -27,14 +27,13 @@ gdy tylko pojawi się adres (dziś, przy pustych adresach, każdy radca to osobn
 import json
 import os
 import re
-import sys
 import time
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
 
-from kod.korekty.pola_tekstowe import kanoniczny_telefon
-from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 # Formy zbiorowe: kilku prawników pod jednym adresem to jedna kancelaria.
 FORMY_ZBIOROWE = {"Spółka", "Oddział spółki", "Zespół adwokacki"}
@@ -63,8 +62,8 @@ def _telefony_k4(numery):
         kanoniczny = kanoniczny_telefon(surowy or "")
         if not kanoniczny:
             continue
-        for czlon in kanoniczny.split(","):
-            czlon = czlon.strip()
+        for czlon_surowy in kanoniczny.split(";"):
+            czlon = czlon_surowy.strip()
             if _TELEFON_K4.match(czlon) and czlon not in wynik:
                 wynik.append(czlon)
     return wynik
@@ -111,7 +110,7 @@ def _grupuj(wiersze, status_wykonujacy, miejsca_wiersza):
     `miejsca_wiersza(wiersz)` zwraca listę miejsc wykonywania (słowniki z forma,
     nazwa, ulica, kod_miejscowosc, telefony). Grupowanie pomija izbę w kluczu.
     """
-    kancelarie = {}
+    kancelarie: dict = {}
     for wiersz in wiersze:
         if (wiersz.get("status") or "").strip() != status_wykonujacy:
             continue

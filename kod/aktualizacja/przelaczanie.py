@@ -22,9 +22,9 @@ Przy podmianie:
 """
 from __future__ import annotations
 
-import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from kod.aktualizacja import kopia_bezpieczenstwa
 from kod.aktualizacja import uslugi as U
@@ -113,7 +113,7 @@ def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
             raise RuntimeError(
                 f"podmiana odmówiona przed zatrzymaniem usług — wydanie produkcyjne "
                 f"{poprzednie.name} (kopia i droga cofnięcia) niezgodne z manifestem: {szczegoly}")
-    wynik = {
+    wynik: dict[str, Any] = {
         "zdarzenie": "produkcja",
         "wydanie": wydanie.name,
         "poprzednie": poprzednie.name if poprzednie else None,
@@ -149,7 +149,7 @@ def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
         if chore or not zywa:
             _nieudana_podmiana(wydanie, poprzednie, wynik, chore, zywa)
             return wynik
-    except BaseException as blad:  # noqa: BLE001 — także KeyboardInterrupt: usługi muszą wstać
+    except BaseException as blad:  # także KeyboardInterrupt: usługi muszą wstać, potem raise
         # Łapiemy BaseException, nie Exception: przerwanie z klawiatury (Ctrl-C) albo
         # SystemExit w połowie podmiany nie może zostawić usług w dół (zarzut 9a).
         try:

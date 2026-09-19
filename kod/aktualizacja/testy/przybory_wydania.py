@@ -10,10 +10,10 @@ from __future__ import annotations
 import importlib
 import os
 import sqlite3
-import sys
 from pathlib import Path
 
 import pytest
+from kod import ustawienia
 
 KOD = Path(__file__).resolve().parents[2]
 
@@ -49,7 +49,6 @@ def przeladuj_srodowisko(tmp_path: Path):
     os.environ["DANACO_INSTYTUCJE_ROBOCZE"] = str(tmp_path / "robocze")
     os.environ["DANACO_INSTYTUCJE_DANE"] = str(tmp_path / "dane")
     os.environ["DANACO_INSTYTUCJE_DZIENNIKI"] = str(tmp_path / "dzienniki")
-    from kod import ustawienia
     importlib.reload(ustawienia)
     return ustawienia
 

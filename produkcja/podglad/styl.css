@@ -43,3 +43,7 @@ details { margin-top:10px; font-size:14px; } summary { cursor:pointer; color:var
 .dodane-etk { color:var(--dodane); } .zniknione-etk { color:var(--zniknione); }
 footer { padding:12px 24px; border-top:1px solid var(--ramka); font-size:12px; opacity:.6; }
 @media (max-width:800px) { main { flex-direction:column; } #drzewo { flex:1 1 auto; } td.etykieta { width:130px; } }
+
+/* Filtry zaawansowane (pkt 39) — wybór pola przed polem wpisu. */
+.filtr-zaawansowany { font-size: 0.85em; margin-right: 6px; }
+.filtr-zaawansowany select { margin-left: 4px; }

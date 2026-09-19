@@ -13,13 +13,11 @@ import json
 import os
 import re
 import sqlite3
-import sys
 from pathlib import Path
-
-_TU = os.path.dirname(os.path.abspath(__file__))
-
 from kod.zrodla_otwarte import kancelarie
 from kod.zrodla_otwarte import polozenia
+
+_TU = os.path.dirname(os.path.abspath(__file__))
 
 
 def _wiersze(baza, tabela):
@@ -47,8 +45,8 @@ def _wczytaj_odswiezone(sciezka):
         return []
     wynik = []
     with open(sciezka, encoding="utf-8") as plik:
-        for wiersz in plik:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in plik:
+            wiersz = wiersz_surowy.strip()
             if wiersz:
                 wynik.append(json.loads(wiersz))
     return wynik
@@ -72,7 +70,7 @@ def _indeks_adwokatow(odswiezone):
 
 def _indeks_radcow(odswiezone):
     """klucz osoby → rekord odświeżenia z adresem (ulica albo kod)."""
-    indeks = {}
+    indeks: dict = {}
     for rek in odswiezone:
         if not (rek.get("ulica") or rek.get("kod_pocztowy")):
             continue

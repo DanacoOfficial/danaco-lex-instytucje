@@ -4,6 +4,12 @@
 --  * tabela wlasciwosc_rzeczowa i pole zakres_dane (pkt 13, 14);
 --  * indeksy UNIQUE ux_*_tresc z IFNULL przeciw dubletom (pkt 18).
 -- Oba tory (pusta baza z tego pliku i zbuduj_baze ze źródła) budują z niego.
+-- Zmiany scalenia (zmiany wymagane między częściami, wersja 2026.09.19.1):
+--  * `telefon_dopisek`, `faks_dopisek` w kartach, komórkach i osobach — dopisek
+--    numeru (wewnętrzny, objaśnienie) obok numeru kanonicznego (część 5, pkt 101);
+--  * `zrodlo_domena` karty — domena źródła instytucjonalnego do stopki (część 6, pkt 102);
+--  * indeksy filtrów obszaru i TERYT kart; zbędny `i_sciezki_inst` zdjęty — pokrywa go
+--    `i_sciezki_jednoznacznie` (część 6, pkt 37).
 
 CREATE TABLE katalog (
     tree TEXT PRIMARY KEY, grupa TEXT, podgrupa TEXT, rodzaj TEXT,
@@ -19,19 +25,20 @@ CREATE TABLE karty (
     edoreczenia TEXT, nip TEXT, regon TEXT, rachunki TEXT, uwagi TEXT,
     jednostka_nadrzedna_id INTEGER, tabela_zastana TEXT, id_zastany TEXT,
     zrodlo_id INTEGER, kind TEXT, zrodlo_url TEXT, zrodla TEXT, tekst TEXT
-, telefon_zrodlowy TEXT, faks_zrodlowy TEXT, teryt_jednostki TEXT, teryt_miejscowosci TEXT, szerokosc REAL, dlugosc REAL, dokladnosc_polozenia TEXT, zrodlo_polozenia TEXT, potwierdzono TEXT NOT NULL DEFAULT '');
+, telefon_zrodlowy TEXT, faks_zrodlowy TEXT, teryt_jednostki TEXT, teryt_miejscowosci TEXT, szerokosc REAL, dlugosc REAL, dokladnosc_polozenia TEXT, zrodlo_polozenia TEXT, potwierdzono TEXT NOT NULL DEFAULT '', telefon_dopisek TEXT, faks_dopisek TEXT, zrodlo_domena TEXT);
 CREATE TABLE komorki (
     id INTEGER PRIMARY KEY,
     instytucja_id INTEGER NOT NULL REFERENCES karty(id), numer TEXT, nazwa TEXT, nazwa_norm TEXT,
     rodzaj_spraw TEXT, rodzaj_spraw_nazwa TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT,
     telefon TEXT, faks TEXT, email TEXT, www TEXT, przewodniczacy TEXT,
-    uwagi TEXT, jednostka_odwolawcza_id INTEGER, komorka_odwolawcza_id INTEGER, zrodla TEXT
+    uwagi TEXT, jednostka_odwolawcza_id INTEGER, komorka_odwolawcza_id INTEGER, zrodla TEXT,
+    telefon_dopisek TEXT, faks_dopisek TEXT
 );
 CREATE TABLE osoby (
     id INTEGER PRIMARY KEY,
     instytucja_id INTEGER NOT NULL REFERENCES karty(id), funkcja TEXT, funkcja_norm TEXT,
     kieruje INTEGER, tytul TEXT, imie TEXT, nazwisko TEXT, od_kiedy TEXT,
-    telefon TEXT, email TEXT, zrodlo_url TEXT
+    telefon TEXT, email TEXT, zrodlo_url TEXT, telefon_dopisek TEXT
 );
 CREATE TABLE wlasciwosc (
     instytucja_id INTEGER NOT NULL REFERENCES karty(id),
@@ -176,7 +183,13 @@ CREATE INDEX karty_katalog_tree ON karty_katalog(tree);
 CREATE INDEX i_inst_nazwa_norm ON karty(nazwa_norm);
 CREATE INDEX i_inst_regon ON karty(regon);
 CREATE INDEX i_inst_nip ON karty(nip);
-CREATE INDEX i_sciezki_inst ON sciezki_odwolawcze(instytucja_id, wariant, krok);
+CREATE INDEX i_inst_wojewodztwo ON karty(wojewodztwo);
+CREATE INDEX i_inst_powiat ON karty(powiat);
+CREATE INDEX i_inst_grupa ON karty(grupa);
+CREATE INDEX i_inst_podgrupa ON karty(podgrupa);
+CREATE INDEX i_inst_teryt_siedziby ON karty(teryt_siedziby);
+CREATE INDEX i_inst_teryt_jednostki ON karty(teryt_jednostki);
+CREATE INDEX i_inst_teryt_miejscowosci ON karty(teryt_miejscowosci);
 CREATE INDEX i_podst_inst ON podstawy_prawne(instytucja_id);
 CREATE INDEX i_inst_polozenie ON karty(szerokosc, dlugosc);
 CREATE UNIQUE INDEX i_sciezki_jednoznacznie ON sciezki_odwolawcze(instytucja_id, wariant, krok, tryb);

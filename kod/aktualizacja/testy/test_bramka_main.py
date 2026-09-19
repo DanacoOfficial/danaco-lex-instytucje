@@ -8,11 +8,11 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from kod.aktualizacja import bramka_bazy
+from kod.aktualizacja.testy import przybory_bazy as pb
 
 KORZEN = Path(__file__).resolve().parents[3]
 
-from kod.aktualizacja import bramka_bazy
-from kod.aktualizacja.testy import przybory_bazy as pb
 
 SKRYPT = [sys.executable, "-m", "kod.aktualizacja.bramka_bazy"]
 KLUCZE_K4 = {"kandydat", "biezaca", "tryb", "werdykt", "zarzuty",
@@ -29,6 +29,8 @@ def _wycisz_warty(monkeypatch):
     monkeypatch.setattr(bramka_bazy, "zarzuty_zrodla_prawdy", lambda *a, **k: ([], None))
     monkeypatch.setattr(bramka_bazy, "zarzuty_teryt", lambda *a, **k: ([], None))
     monkeypatch.setattr(bramka_bazy, "zarzuty_jednostek_systemd", lambda *a, **k: ([], None))
+    monkeypatch.setattr(bramka_bazy, "zarzuty_pozostalosci_jednostek", lambda *a, **k: ([], []))
+    monkeypatch.setattr(bramka_bazy, "zarzuty_sum_i_skrzynek", lambda *a, **k: ([], []))
     monkeypatch.setattr(bramka_bazy, "porownanie", lambda *a: ([], [], {"tabela": 1}, True))
 
 

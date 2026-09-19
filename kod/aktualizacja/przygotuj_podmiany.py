@@ -28,6 +28,13 @@ import sqlite3
 import sys
 import time
 from pathlib import Path
+from kod.zrodla_otwarte import dopasowanie
+from kod.zrodla_otwarte import kpp
+from kod.zrodla_otwarte import odrzucone as modul_odrzucone
+from kod.zrodla_otwarte import polozenia
+from kod.zrodla_otwarte.pola_wielokrotne import scal, scal_ciagi, tozsamosc
+from kod.szukaj.normalizacja import bez_znakow
+import hashlib
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
@@ -35,11 +42,6 @@ _KORZEN = os.path.dirname(_KOD)
 # `_KOD` na ścieżce, żeby dostępny był pakiet źródła prawdy `kod/zrodlo` (część 4).
 # Bez tego import zawodził, a bieg po cichu przełączał się na bazę (zarzut Z7).
 
-from kod.zrodla_otwarte import dopasowanie
-from kod.zrodla_otwarte import kpp
-from kod.zrodla_otwarte import odrzucone as modul_odrzucone
-from kod.zrodla_otwarte import polozenia
-from kod.zrodla_otwarte.pola_wielokrotne import scal, scal_ciagi, tozsamosc
 
 # Pola karty w zakresie biegu (WYMAGANIA-STALE 3.3; NIP i REGON — 3.3, decyzja 19.09).
 # Wartość ze źródła (KPP) → pole karty. Rozdział na pojedyncze i wielokrotne
@@ -527,7 +529,6 @@ def policz_komorki_osoby(baza, zrodlo_komorek, zrodlo_osob, bieg, odrzucone):
 
 def _slug(*czesci):
     """Nazwa katalogu bez polskich znaków i spacji (układ drzewa, K4/pkt 89)."""
-    from kod.szukaj.normalizacja import bez_znakow
     tekst = " ".join(c for c in czesci if c)
     tekst = bez_znakow(tekst.strip().lower())
     tekst = re.sub(r"[^a-z0-9]+", "-", tekst).strip("-")
@@ -535,7 +536,6 @@ def _slug(*czesci):
 
 
 def _suma_pliku(sciezka):
-    import hashlib
     skrot = hashlib.sha256()
     with open(sciezka, "rb") as plik:
         for kawalek in iter(lambda: plik.read(1 << 20), b""):
@@ -554,7 +554,7 @@ def zapisz_wyciagi(katalog_pobran, data, plik_kpp, po_id, dopasowania):
     if not data or not plik_kpp or not Path(plik_kpp).exists():
         return 0
     suma = _suma_pliku(plik_kpp)
-    wedle_galezi = {}
+    wedle_galezi: dict = {}
     for karta_id, trafienie in dopasowania.items():
         karta = po_id[karta_id]
         galaz = (_slug(karta.get("grupa")), _slug(karta.get("podgrupa")), _slug(karta.get("rodzaj")))
@@ -636,7 +636,7 @@ def main(argv=None):
         try:
             data_kpp, url = kpp.najnowszy_zasob()
             plik_kpp = kpp.pobierz(pobrania, data=data_kpp, url=url)
-        except Exception as blad:  # automatyka zależna: brak pobrania = awaria biegu
+        except Exception as blad:  # noqa: BLE001 — automatyka zależna: brak pobrania = awaria biegu
             print("pobranie KPP nie powiodło się: %s" % blad, file=sys.stderr)
             return 1
     if not data_kpp:

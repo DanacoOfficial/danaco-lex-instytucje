@@ -19,8 +19,6 @@ Przypisanie rodzaj → grupa mieszka w rejestrze rodzajów (`kod/rodzaje`), żeb
 zmiana szła w jednym miejscu. Tu zostaje sam bieg korekty.
 """
 
-import os
-import sys
 
 from kod.rodzaje.rejestr import GRUPA as PRZYPISANIE
 from kod.rodzaje.rejestr import WOREK

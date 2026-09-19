@@ -11,12 +11,16 @@ import importlib
 import json
 import os
 import sqlite3
-import sys
 import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from kod.scalanie import scal_bazy
+from kod.szukaj import wydawane
+from kod.szukaj.normalizacja import bez_znakow
+from kod.zasilanie.wspolne import zaindeksuj
+from urllib.parse import quote
 
 KORZEN = Path(__file__).resolve().parents[3]
 
@@ -31,9 +35,6 @@ KARTY = (
 
 
 def _zbuduj_baze(sciezka, telefon_karty1="+48 75 111 11 11", pomin_karte=None):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
-    from kod.zasilanie.wspolne import zaindeksuj
 
     polaczenie = sqlite3.connect(sciezka)
     polaczenie.executescript(scal_bazy.SCHEMAT)
@@ -129,13 +130,33 @@ def test_widok_zmian_wobec_produkcji(podglad):
 
 
 def test_karta_jak_zobaczy_uzytkownik(podglad):
-    k = podglad("/api/instytucja?id=1")["tresc"]
+    k = podglad("/api/instytucja?id=" + wydawane.publiczny_id(1))["tresc"]
     assert k["nazwa"] == "Sąd Rejonowy w Bolesławcu"
     assert k["telefon"] == "+48 75 999 99 99"
+    # Biała lista usługi (pkt 54, 58): identyfikator publiczny, bez pól pochodzenia.
+    assert k["id"] == wydawane.publiczny_id(1)
+    assert not any(klucz.startswith("zrodl") and klucz != "zrodlo_domena" for klucz in k)
+
+
+def test_wykaz_i_karta_na_identyfikatorze_publicznym(podglad):
+    odp = podglad("/api/szukaj?q=" + quote("Bolesławiec"))["tresc"]
+    ident = odp["wyniki"][0]["id"]
+    assert isinstance(ident, str)
+    assert wydawane.wewnetrzny_id(ident) in (1, 2, 3)
+    assert podglad("/api/instytucja?id=" + ident)["kod"] == 200
+    zmiany = podglad("/api/zmiany")["tresc"]
+    assert all(isinstance(w["id"], str) for w in zmiany["dodane"] + zmiany["zmienione"])
+
+
+def test_filtr_zaawansowany_z_wzorem(podglad):
+    """Pkt 39: jawne pole w podglądzie; wpis spoza wzoru — komunikat, nie pustka."""
+    zly = podglad("/api/szukaj?pole=nip&q=123")
+    assert zly["kod"] == 400 and "NIP" in zly["tresc"]["blad"]
+    nieznane = podglad("/api/szukaj?pole=adres&q=x")
+    assert nieznane["kod"] == 400
 
 
 def test_szukanie_na_silniku_uslugi(podglad):
-    from urllib.parse import quote
     odp = podglad("/api/szukaj?q=" + quote("Bolesławiec"))["tresc"]
     assert odp["liczba"] >= 1
 
@@ -164,7 +185,6 @@ def test_pasek_stanu_rowny_widokowi_zmian(podglad):
 
 def test_szukanie_wykaz_bez_kontaktow(podglad):
     """Zarzut 10: wykaz podglądu daje tylko id, nazwę i miejscowość."""
-    from urllib.parse import quote
     odp = podglad("/api/szukaj?q=" + quote("Bolesławiec"))["tresc"]
     assert odp["wyniki"], "pusty wykaz"
     for w in odp["wyniki"]:
@@ -173,6 +193,5 @@ def test_szukanie_wykaz_bez_kontaktow(podglad):
 
 
 def test_plytkie_stronicowanie_podgladu(podglad):
-    from urllib.parse import quote
     odp = podglad("/api/szukaj?q=" + quote("Sąd") + "&offset=100000")["tresc"]
     assert odp["offset"] <= 200

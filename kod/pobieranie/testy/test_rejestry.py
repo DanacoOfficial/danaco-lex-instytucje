@@ -5,12 +5,11 @@ odnośników profili z wykazu (adwokaci) i ze strony miasta (radcowie). Dowód s
 **zapisanych prawdziwych stronach** obu rejestrów (rejestradwokatow.pl, szukajradcy.pl).
 """
 
-import sys
 from pathlib import Path
+from kod.pobieranie import pobierz_rejestry as pr
 
 KORZEN = Path(__file__).resolve().parents[3]
 
-from kod.pobieranie import pobierz_rejestry as pr
 
 STRONY = Path(__file__).parent / "strony" / "rejestry"
 ADW_PROFIL = (STRONY / "adwokat-profil.html").read_text(encoding="utf-8")

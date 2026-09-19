@@ -54,6 +54,10 @@ if python3 -m kod.aktualizacja.kopia_bezpieczenstwa >"$WYJSCIE_PODMIAN/kopia-$BI
 else
   zapisz "UWAGA: sprawdzenie kopii niezgodne albo niewykonalne — $WYJSCIE_PODMIAN/kopia-$BIEG.json"
 fi
+# Rejestr TERYT dla warty bramki (pkt 29): wersja bieżąca, pobierana, gdy jej brak.
+# Awaria pobrania przerywa bieg — bez rejestru warta TERYT nie działa.
+python3 -m kod.zrodla_otwarte.teryt --zapewnij >>"$DZIENNIK" 2>&1 \
+  || { zapisz "rejestr TERYT niedostępny (kod $?) — bieg przerwany"; exit 1; }
 
 # 1. Pobranie źródeł i policzenie podmian wobec źródła prawdy (część 3).
 #    Bieg woła wyłącznie to — pojedyncze pobieracze są wewnątrz przygotuj_podmiany.

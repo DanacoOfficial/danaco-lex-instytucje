@@ -19,10 +19,9 @@ kartą.
 import argparse
 import os
 import sqlite3
-import sys
+from kod.zasilanie.wspolne import identyfikator
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from kod.zasilanie.wspolne import identyfikator
 
 POLA_ROZNICE = ("telefon", "email", "www", "nip", "regon", "ulica", "rodzaj")
 
@@ -120,7 +119,8 @@ def main():
     tresc = raport(znaleziska)
     if argumenty.raport:
         os.makedirs(os.path.dirname(argumenty.raport) or ".", exist_ok=True)
-        open(argumenty.raport, "w", encoding="utf-8").write(tresc)
+        with open(argumenty.raport, "w", encoding="utf-8") as plik:
+            plik.write(tresc)
     pewne = sum(1 for z in znaleziska if z["pewnosc"].startswith("wysoka"))
     print("par wskazanych: %d, w tym o wysokiej pewności: %d" % (len(znaleziska), pewne))
     return 0

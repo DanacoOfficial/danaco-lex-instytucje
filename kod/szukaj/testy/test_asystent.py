@@ -7,12 +7,10 @@ pierwszy test porównuje jedno z drugim.
 
 import re
 import sqlite3
-import sys
 from pathlib import Path
+from kod.szukaj import asystent
 
 KORZEN = Path(__file__).resolve().parents[3]
-
-from kod.szukaj import asystent
 
 
 def test_manifest_zgadza_sie_z_trasami_uslugi():
@@ -107,7 +105,6 @@ def test_parametry_manifestu_zgadzaja_sie_z_biala_lista_uslugi():
     a klucze zbiorcze („szer, dl") podawał jako nazwy parametrów. Asystent
     wołałby trasę parametrem, na który dostanie 400.
     """
-    import re
     tresc = (KORZEN / "produkcja" / "usluga" / "api_szukaj.py").read_text(encoding="utf-8")
     biala = {}
     for trasa, wykaz in re.findall(r'"(/[a-z]+)":\s*(\{[^}]*\})', tresc):

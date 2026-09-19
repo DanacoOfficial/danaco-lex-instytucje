@@ -2,16 +2,14 @@
 """Wydzielenie norm() i zabezpieczenie schematu na bazie serwowanej (pkt 73)."""
 
 import os
-import sys
 import tempfile
 from pathlib import Path
 
 import pytest
-
-KORZEN = Path(__file__).resolve().parents[3]
-
 from produkcja.usluga import instytucje_db as m
 from produkcja.usluga import normy
+
+KORZEN = Path(__file__).resolve().parents[3]
 
 
 def test_norm_wydzielony_i_zgodny():

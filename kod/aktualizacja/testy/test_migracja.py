@@ -6,6 +6,7 @@ from kod.aktualizacja.testy.przybory_wydania import mala_baza
 
 from kod.aktualizacja import migracja_ukladu as m
 from kod.aktualizacja import wydania
+import subprocess
 
 
 def _stary_uklad(tmp_path):
@@ -103,7 +104,6 @@ def test_zywy_uklad_otwiera_droge_po_decyzji(tmp_path, monkeypatch):
 def _stary_uklad_git(tmp_path):
     """Kopia żywego układu w repozytorium gita: kod, usługi (api_*), baza — wszystko
     śledzone i zatwierdzone, żeby sprawdzić, że migracja nie usuwa plików śledzonych."""
-    import subprocess
     proj = _stary_uklad(tmp_path)
     for polecenie in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
         subprocess.run(["git", "-C", str(proj), *polecenie], check=True)
@@ -115,7 +115,6 @@ def _stary_uklad_git(tmp_path):
 def test_migracja_git_bez_usunietych_plikow_sledzonych(tmp_path):
     """Migracja kopii z gita: git status nie pokazuje usuniętych plików śledzonych
     (git mv = RENAME, nie DELETE), a kod usług trafia do kod/usluga (zarzut 3)."""
-    import subprocess
     proj = _stary_uklad_git(tmp_path)
     m.wykonaj(proj, "2026-09-18")
     porcelain = subprocess.run(["git", "-C", str(proj), "status", "--porcelain"],

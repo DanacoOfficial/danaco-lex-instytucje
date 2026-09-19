@@ -15,9 +15,10 @@ import hashlib
 import json
 import os
 import re
-import sys
 import urllib.request
 from pathlib import Path
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 # Ścisły format telefonu K4 (pkt 101): stacjonarny „+48 22 270 70 69" albo
 # komórkowy/infolinia „+48 660 558 097". Numer ze źródła musi się w nim zmieścić
@@ -27,8 +28,6 @@ _TELEFON_K4 = re.compile(r"^\+48 (?:\d{2} \d{3} \d{2} \d{2}|\d{3} \d{3} \d{3})$"
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
 
-from kod.korekty.pola_tekstowe import kanoniczny_telefon
-from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 ZBIOR = 3520
 API_ZASOBY = "https://api.dane.gov.pl/1.4/datasets/%d/resources?per_page=50" % ZBIOR
@@ -59,7 +58,7 @@ KOLUMNY = {
 
 
 def _pobierz_json(url):
-    with urllib.request.urlopen(url, timeout=60) as odpowiedz:  # noqa: S310 (adres własny, https)
+    with urllib.request.urlopen(url, timeout=60) as odpowiedz:  # adres własny, https
         return json.load(odpowiedz)
 
 
@@ -104,7 +103,7 @@ def pobierz(katalog_calosc, data=None, url=None):
     if plik.exists() and odcisk.exists():
         return plik
     tymczasowy = plik.with_suffix(".csv.pobieranie")
-    with urllib.request.urlopen(url, timeout=300) as odpowiedz:  # noqa: S310 (https, adres własny)
+    with urllib.request.urlopen(url, timeout=300) as odpowiedz:  # https, adres własny
         with open(tymczasowy, "wb") as wyjscie:
             while True:
                 kawalek = odpowiedz.read(1 << 20)
@@ -169,7 +168,7 @@ def _telefon_do_k4(rekord, pole, odrzucone):
         return ""
     kanoniczny = kanoniczny_telefon(surowa)
     if kanoniczny and all(_TELEFON_K4.match(czlon.strip())
-                          for czlon in kanoniczny.split(",")):
+                          for czlon in kanoniczny.split(";")):
         return kanoniczny
     odrzucone.append({"pole": pole, "wartosc": surowa})
     return ""
@@ -177,7 +176,7 @@ def _telefon_do_k4(rekord, pole, odrzucone):
 
 def _wyczysc(rekord):
     """Porządkuje jeden wiersz CSV do pól karty w zapisie bazy."""
-    pola_odrzucone = []
+    pola_odrzucone: list = []
     telefon = _telefon_do_k4(rekord, "telefon", pola_odrzucone)
     faks = _telefon_do_k4(rekord, "faks", pola_odrzucone)
     ulica = _adres(rekord, pola_odrzucone)
@@ -230,14 +229,14 @@ def indeksuj(rekordy):
     dane jednego podmiotu pod kartę drugiego (zarzuty Z3, Z4) — dlatego trafia do
     konfliktów, nie do podmian.
     """
-    po_nip = {}
-    po_regon = {}
-    nip_id = {}
-    regon_id = {}
+    po_nip: dict = {}
+    po_regon: dict = {}
+    nip_id: dict = {}
+    regon_id: dict = {}
     # Pełne listy rekordów pod identyfikatorem — do wykazu konfliktów z KPPID
     # i numerem wiersza oryginału każdego z nich (zarzuty Z4, R8).
-    nip_wszystkie = {}
-    regon_wszystkie = {}
+    nip_wszystkie: dict = {}
+    regon_wszystkie: dict = {}
     for rekord in rekordy:
         kppid = rekord.get("kpp_id") or ""
         if rekord["nip"]:

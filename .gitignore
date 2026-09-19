@@ -7,12 +7,22 @@ wytwor/
 dane/
 robocze/
 wydania/
+# Dzienniki biegów i wskaźnik przedsionka w katalogu projektu (część 2) — stan
+# maszyny. Wskaźnik `produkcja` powstaje dopiero przy migracji układu, która
+# przenosi śledzone pliki `produkcja/` — reguła dla niego należy do migracji.
+dzienniki/
+/przedsionek
 
 # Stan maszyny, nie materiał do wersjonowania.
 produkcja/biezaca/
 produkcja/przedsionek/*
 !produkcja/przedsionek/README.md
-produkcja/podglad/
+# Podgląd na żywo (pkt 49): śledzone są wyłącznie pliki klienta usługi 8774;
+# dawny zrzut statyczny w tym katalogu jest stanem maszyny (część 7).
+produkcja/podglad/*
+!produkcja/podglad/index.html
+!produkcja/podglad/podglad.js
+!produkcja/podglad/styl.css
 produkcja/kopia-bezpieczenstwa/*
 !produkcja/kopia-bezpieczenstwa/README.md
 produkcja/aktualizacje/

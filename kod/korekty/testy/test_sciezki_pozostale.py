@@ -6,8 +6,6 @@ baza nie ma, a zgadywanie po województwie dałoby wskazanie nieprawdziwe.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import sciezki_pozostale_organy as k

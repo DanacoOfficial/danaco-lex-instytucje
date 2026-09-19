@@ -1,7 +1,5 @@
 """Biała lista pól i stopka źródła (pkt 54, 102) oraz publiczne id (pkt 58)."""
 
-import os
-import sys
 
 
 from kod.szukaj import identyfikatory

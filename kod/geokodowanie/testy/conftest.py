@@ -6,7 +6,6 @@ w dniu, w którym tamten serwer ma przerwę.
 """
 
 import os
-import sys
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

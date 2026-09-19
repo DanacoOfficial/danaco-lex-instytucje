@@ -11,6 +11,8 @@ import sqlite3
 import pytest
 
 from kod.szukaj import silnik
+from kod.scalanie import scal_bazy
+from kod.szukaj.normalizacja import bez_znakow
 
 # id, nazwa, rodzaj, miejscowość, szerokość, długość, dokładność
 KARTY_POLOZONE = (
@@ -37,8 +39,6 @@ RYNEK_WROCLAWSKI = (51.1100, 17.0320)
 
 @pytest.fixture
 def baza_polozona(tmp_path):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "polozona.db"
     polaczenie = sqlite3.connect(sciezka)

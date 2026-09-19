@@ -54,17 +54,19 @@ Uruchamiane świadomie z ręki, przy pozyskaniu nowego materiału albo do kontro
 | `kod/geokodowanie/geokoduj.py` | współrzędne kart po adresie (PRG GUGiK) | `python3 -m kod.geokodowanie.geokoduj --baza <db>` |
 | `kod/kontrola/dublety.py` | wskazanie par kart o tym samym podmiocie | `python3 -m kod.kontrola.dublety --baza <db>` |
 
-## Czekają na wpięcie w potok — przepis dla agenta scalającego
+## Wpięcie w potok — rozstrzygnięcie scalenia (pkt 23 → pkt 106)
 
-Moduły spoza listy C z jasnym miejscem w łańcuchu składania albo biegu. Wpięcie
-należy do właściciela pliku potoku (K3), nie do części 8.
+Pkt 23 zastąpił pkt 106 (usunięcie martwego kodu zamiast opisywania). Po scaleniu
+potok wydania buduje bazę **wyłącznie ze źródła prawdy** (pkt 90), więc żaden krok
+nie pisze już do bazy obok źródła — tak rozstrzygnięto trzy moduły z przepisu części 8:
 
-| Moduł | Miejsce w potoku | Właściciel (K3) |
-|---|---|---|
-| `kod/pobieranie/oczysc_zrodla.py` | krok czyszczenia po pobraniu, przed scaleniem | część 3 (`kod/pobieranie/*`) |
-| `kod/podstawy/przypisz_podstawy.py` (z `eli.py`, `wypis.py`) | warstwa ELI: powiązanie kart z aktami właściwości | część 4 (`kod/zrodlo/*`, potok) |
-| `kod/aktualizacja/sprawdz_swiezosc.py` | kontrola świeżości źródeł w biegu (pkt 24) | część 1 (bramka/bieg) |
+| Moduł | Rozstrzygnięcie |
+|---|---|
+| `kod/aktualizacja/sprawdz_swiezosc.py` | **wpięty** w bieg kwartalny, krok 0 (pkt 24) — wynik w katalogu biegu, bez wpływu na kod wyjścia |
+| `kod/podstawy/przypisz_podstawy.py` (z `eli.py`, `wypis.py`) | **narzędzie ręczne**: warstwa ELI leży w źródle prawdy (`podstawy_prawne` w wierszu instytucji); nowy przebieg ELI ma wejść zestawem zmian, nie zapisem do bazy — `python3 -m kod.podstawy.przypisz_podstawy` |
+| `kod/pobieranie/oczysc_zrodla.py` | **niewpięty**: czyści materiał z drzewa wi.lex.pl (źródło porzucone, pkt 103), którego bieg na Katalogu Podmiotów Publicznych nie pobiera — do oceny w pkt 106 |
 
-Uwaga: `kod/aktualizacja/kopia_bezpieczenstwa.py` **odpada** w układzie wzorem
-Vercela (pkt 104, 32) — kopią jest poprzednie wydanie. Nie wpinać; usuwa go
-część 2 przy przebudowie układu.
+`kod/aktualizacja/kopia_bezpieczenstwa.py` **zostaje** w nowej postaci (część 2):
+sprawdza wydanie wobec jego `MANIFEST.json`; woła go bieg kwartalny (sprawdzenie
+kopii, pkt 24), a podmiana produkcji sprawdza tak wydanie produkcyjne przed
+przełączeniem (R12 części 1).

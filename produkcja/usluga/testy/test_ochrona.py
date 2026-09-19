@@ -6,14 +6,13 @@ od czasu rzeczywistego i mierzą samą logikę okien, budżetu i wzorca.
 """
 
 import os
-import sys
 import tempfile
 from pathlib import Path
+from produkcja.usluga import ochrona as o
+import importlib
 
 
 KORZEN = Path(__file__).resolve().parents[3]
-
-from produkcja.usluga import ochrona as o
 
 
 def zbuduj(**nadpisz):
@@ -229,7 +228,6 @@ def test_powiadamiacz_domyslny_zapas_do_pliku():
     stara = os.environ.get("DANACO_POCZTA_LEX")
     os.environ["DANACO_POCZTA_LEX"] = os.path.join(katalog, "brak-poczty")
     try:
-        import importlib
         importlib.reload(o)
         oc = o.Ochrona(sciezka_stanu=sciezka,
                        nastawy=o.Nastawy(wzorzec_galaz_karty=2, budzet_doba=100000,
@@ -245,5 +243,4 @@ def test_powiadamiacz_domyslny_zapas_do_pliku():
             os.environ.pop("DANACO_POCZTA_LEX", None)
         else:
             os.environ["DANACO_POCZTA_LEX"] = stara
-        import importlib
         importlib.reload(o)

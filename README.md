@@ -18,7 +18,7 @@ jest wysyłane.
 | Katalog | Zawartość | W repozytorium |
 |---|---|---|
 | `kod/pobieranie/` | pobranie drzewa katalogowego i kart jednostek | tak |
-| `kod/podglad/` | budowa podglądu do klikania | tak |
+| `kod/podglad/` | podgląd Operatora na żywo (usługa 8774) i różnice względem produkcji (pkt 49) | tak |
 | `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
 | `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
@@ -30,7 +30,9 @@ jest wysyłane.
 | `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
 | `robocze/` | warstwa robocza — tu powstaje nowe wydanie; to pokazuje podgląd (pkt 104) | nie — stan |
 | `wydania/<data>-<nr>/` | nienaruszalne wydanie: kod, baza, podgląd, `MANIFEST.json`, dziennik (pkt 104) | nie — stan |
-| `produkcja/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat, jednostki | tak |
+| `produkcja/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat — pakiet `produkcja.usluga` (pkt 66) | tak |
+| `produkcja/podglad/` | warstwa kliencka podglądu na żywo (`index.html`, `podglad.js`, `styl.css`), nie zrzut statyczny | tak — tylko pliki klienta |
+| `kod/aktualizacja/systemd/` | wzorce jednostek systemd i warta zgodności z `/etc` (pkt 61) | tak |
 | `przedsionek`, `produkcja` | wskaźniki na wydania (pkt 104) | nie — stan |
 
 Katalog `wytwor/` został usunięty w całości jako nieaktualny; jego rolę przejmuje
@@ -174,19 +176,14 @@ zmian. Werdykt zielony i wydanie na produkcję nadaje **wyłącznie człowiek**,
 ręcznie, po weryfikacji pozycja po pozycji (`zatwierdz_bieg.sh <nr>`). Automat
 nie przestawia produkcji nigdy.
 
-*Stan dotychczasowy — narusza 3.6 i 4.2, do zmiany w części 2 (pkt 83–84):*
-`kod/aktualizacja/wejscie_na_produkcje.py` przy werdykcie **zielonym** sam
-podmienia produkcję:
-
-1. kandydat do `produkcja/przedsionek/`, produkcja jeszcze nietknięta;
-2. `test_bazy.py` — werdykt **zielony**, **pusty** albo **czerwony**;
-3. kopia bezpieczeństwa — tylko przy zielonym, tuż przed podmianą;
-4. podmiana bazy pod zatrzymaną usługą;
-5. potwierdzenie na bazie już serwowanej; niepowodzenie cofa z kopii;
-6. źródło do `aktualizacje/dodane/<bieg>` albo `cofniete/<bieg>` i wiersz
-   w `aktualizacje/dziennik.jsonl`.
-
-Bieg, który nic nie wniósł, nie robi kopii i nie rusza produkcji.
+Po scaleniu części 1 i 2 (pkt 72, 83–84) wejście do przedsionka woła bramkę
+`python3 -m kod.aktualizacja.bramka_bazy --kandydat <baza> --biezaca <baza>
+--tryb bieg|wydanie --wynik <json>` (`--tryb` obowiązkowy, K4). Bramka daje werdykt
+**zielony**, **bez zmian** albo **czerwony**; przy zielonym automat stawia
+kandydata w przedsionku z werdyktem **pomarańczowym**, przy czerwonym zapisuje
+wydanie odrzucone (manifest i dziennik na zawsze), a przy „bez zmian” niczego nie
+buduje. Produkcję przestawia wyłącznie `zatwierdz_bieg.sh`; kopią jest poprzednie
+wydanie, sprawdzane wobec manifestu przed podmianą. Układ wydań: `dokumentacja/UKLAD.md`.
 
 ### Co sprawdza test
 

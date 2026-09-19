@@ -8,7 +8,6 @@ sam podłączy się pod jej ustawienia bez zmiany kodu (kontrakt K4).
 
 import importlib
 import os
-import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[2]

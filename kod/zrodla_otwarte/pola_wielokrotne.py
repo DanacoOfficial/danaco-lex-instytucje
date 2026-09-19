@@ -205,7 +205,7 @@ def _wybierz_do_zastapienia(wynik, wartosc, rodzaj):
             continue
         ocena = _podobienstwo(rodzaj, istniejaca, wartosc)
         klucz = (-ocena, data or "", indeks)
-        if najlepszy is None or klucz < najlepszy_klucz:
+        if najlepszy is None or najlepszy_klucz is None or klucz < najlepszy_klucz:
             najlepszy = indeks
             najlepszy_klucz = klucz
     return najlepszy

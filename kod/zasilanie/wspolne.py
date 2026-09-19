@@ -7,13 +7,14 @@ rozjechałyby się reguły tożsamości — a to właśnie na nich stoi brak dub
 """
 
 import json
+from kod.scalanie import scal_bazy
 
 
 def wczytaj_jsonl(sciezka):
     """Czyta zbiór wiersz po wierszu, pomijając wiersze puste."""
     with open(sciezka, encoding="utf-8") as plik:
-        for wiersz in plik:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in plik:
+            wiersz = wiersz_surowy.strip()
             if wiersz:
                 yield json.loads(wiersz)
 
@@ -173,7 +174,7 @@ def dopisz_karte(baza, rekord, tree, bez_znakow, dodatkowe_galezie=()):
 
 # Połączenie SQLite nie przyjmuje własnych pól, więc wykaz kolumn trzymamy
 # obok, w słowniku kluczowanym samym połączeniem.
-_KOLUMNY_KART = {}
+_KOLUMNY_KART: dict = {}
 
 
 def _kolumny_kart(baza):
@@ -204,10 +205,7 @@ def zaindeksuj(baza):
     sekundy, więc przeliczenie całości jest tańsze i pewniejsze niż dopisywanie
     wpisów po jednej karcie.
     """
-    import os
-    import sys
 
-    from kod.scalanie import scal_bazy
 
     baza.execute("DELETE FROM slowa")
     baza.execute("DELETE FROM slowa_pelne")

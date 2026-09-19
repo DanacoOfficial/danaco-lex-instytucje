@@ -6,8 +6,6 @@ pilnują, żeby luka nie wróciła.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.aktualizacja import bramka_bazy

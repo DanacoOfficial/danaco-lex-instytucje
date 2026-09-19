@@ -5,8 +5,6 @@ wyłącznie licznik na stronie głównej. Ten test pilnuje, żeby karta je nios�
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.szukaj import silnik

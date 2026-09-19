@@ -5,11 +5,10 @@ taki błąd wraca przy pierwszej zmianie doboru — trzy audyty z rzędu zgłasz
 że silnik nie ma żadnej kontroli poza „czy zapytanie coś zwraca".
 """
 
-import os
-import sys
 
 
 from kod.szukaj import silnik
+import sqlite3
 
 
 def polacz(baza):
@@ -97,7 +96,6 @@ def test_nieznany_filtr_konczy_sie_bledem(baza):
 def test_zgodnosc_indeksu_wykrywa_inne_reguly(baza):
     """Indeks zbudowany innymi regułami ma zatrzymać usługę, a nie po cichu
     pogarszać wyniki."""
-    import sqlite3
 
     polaczenie = polacz(baza)
     assert silnik.sprawdz_zgodnosc_indeksu(polaczenie) == ""

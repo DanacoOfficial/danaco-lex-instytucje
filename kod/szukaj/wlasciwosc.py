@@ -21,8 +21,6 @@ o właściwości — zwracamy pustkę wraz z przyczyną. Zgadnięcie po najbliż
 siedzibie kosztowałoby użytkownika termin.
 """
 
-import os
-import sys
 
 from kod.szukaj.normalizacja import bez_znakow
 
@@ -225,7 +223,7 @@ def gminy_wedle_nazwy(baza, nazwa):
     szukana = bez_znakow(nazwa or "").strip()
     if not szukana:
         raise BladWlasciwosci("pusta nazwa gminy")
-    znalezione = {}
+    znalezione: dict = {}
     for wiersz in baza.execute(
         "SELECT DISTINCT obszar, teryt FROM wlasciwosc"
         " WHERE rodzaj_obszaru IN ('gmina', 'miejscowość') AND obszar <> '' AND teryt <> ''"
@@ -327,7 +325,7 @@ def _z_wlasciwosci(baza, teryt, zebrane):
     # Duże miasto bywa podzielone między kilka sądów rejonowych albo urzędów
     # skarbowych wedle dzielnic i ulic. Baza zna wtedy sam wykaz organów, nie
     # zna granicy między nimi, więc wskazanie jednego byłoby zgadnięciem.
-    gminne = {}
+    gminne: dict = {}
     for wiersz in wiersze:
         if wiersz["rodzaj_obszaru"] in OBSZARY_GMINNE:
             gminne[wiersz["rodzaj"]] = gminne.get(wiersz["rodzaj"], set()) | {wiersz["id"]}
@@ -401,7 +399,7 @@ def wlasciwe(baza, teryt):
     ma podstawy przypisania. Pustka jest tu odpowiedzią, nie przemilczeniem.
     """
     kod = sprowadz_do_gminy(baza, normalizuj_teryt(teryt))
-    zebrane = {}
+    zebrane: dict = {}
     _z_wlasciwosci(baza, kod, zebrane)
     _z_powiazan(baza, zebrane)
     _komornicy(baza, zebrane)
@@ -421,7 +419,7 @@ def wlasciwe(baza, teryt):
                 if UWAGA_WOJEWODZTWO not in wpis["uwagi"]:
                     wpis["uwagi"].append(UWAGA_WOJEWODZTWO)
 
-    organy = {}
+    organy: dict = {}
     for wpis in zebrane.values():
         organy.setdefault(wpis["rodzaj"], []).append(wpis)
     for wykaz in organy.values():

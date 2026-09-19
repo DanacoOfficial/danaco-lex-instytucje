@@ -12,7 +12,6 @@ gdy wydanie powstało, ślad wędruje do ``wydania/<nr>/dziennik/`` (pkt 104).
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from kod.aktualizacja import wydania
 

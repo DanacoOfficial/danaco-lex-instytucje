@@ -63,12 +63,12 @@ def _kolumny_tabel():
 
 def _czytaj_plik_galezi(sciezka):
     """Wczytuje wiersze pliku gałęzi jako listę obiektów (obiekty i odesłania)."""
-    wiersze = []
+    wiersze: list = []
     if not os.path.exists(sciezka):
         return wiersze
     with open(sciezka, encoding="utf-8") as strumien:
-        for linia in strumien:
-            linia = linia.strip()
+        for linia_surowy in strumien:
+            linia = linia_surowy.strip()
             if linia:
                 wiersze.append(kodek.wczytaj_wiersz(linia))
     return wiersze
@@ -125,8 +125,8 @@ def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod):
     """Nanosi zestaw zmian na źródło prawdy. Zwraca (rewizja, raport)."""
     zmiany = []
     with open(sciezka_zestawu, encoding="utf-8") as plik:
-        for wiersz in plik:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in plik:
+            wiersz = wiersz_surowy.strip()
             if wiersz:
                 zmiany.append(json.loads(wiersz))
 

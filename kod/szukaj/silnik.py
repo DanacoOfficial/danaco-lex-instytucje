@@ -24,17 +24,18 @@ Połączenie z bazą jest osobne dla każdego wątku; żadna tabela tymczasowa n
 jest współdzielona, więc równoległe żądania nie mieszają sobie wyników.
 """
 
+import bisect
 import contextlib
 import hashlib
+import json
 import math
 import os
 import sqlite3
-import sys
 import queue
 import threading
 
 from kod.szukaj import wzory
-from kod.szukaj.normalizacja import (  # noqa: E402
+from kod.szukaj.normalizacja import (
     DLUGOSC_KLUCZA,
     KONCOWKI,
     NIETYKALNE,
@@ -132,7 +133,7 @@ FILTRY = {
 }
 FILTRY_UPROSZCZONE = {"miejscowosc"}
 
-PUSTE_FASETY = {"grupy": [], "rodzaje": [], "miejscowosci": []}
+PUSTE_FASETY: dict[str, list] = {"grupy": [], "rodzaje": [], "miejscowosci": []}
 
 # Od tylu różnych miejscowości w wyniku okna bez filtru obszaru podpowiadamy
 # filtr obszaru: nazwa powtarza się w wielu miastach i użytkownik zawęzi wynik
@@ -203,7 +204,6 @@ class Wynik(list):
         return list(self)
 
 
-import bisect
 
 
 def _wspolny_przedrostek(a, b):
@@ -238,8 +238,8 @@ class NazwaIndeks:
 
     def __init__(self, wiersze, dlugosc_klucza):
         self.pelne = {}
-        self.klucze = {}
-        self.surowe = {}
+        self.klucze: dict = {}
+        self.surowe: dict = {}
         self.nazwy = {}
         self.rdzenie = {}
         self.dlugosc = dlugosc_klucza
@@ -333,7 +333,7 @@ class Polaczenie:
 
     def __init__(self, sciezka):
         self.sciezka = sciezka
-        self._wolne = queue.LifoQueue()
+        self._wolne: queue.LifoQueue = queue.LifoQueue()
         self._rygiel = threading.Lock()
         self._otwartych = 0
         self._skroty = None
@@ -504,7 +504,7 @@ class Polaczenie:
         """
         if self._galezie is None:
             with _zamek:
-                slownik = {}
+                slownik: dict = {}
                 with contextlib.suppress(sqlite3.Error):
                     for karta_id, tree in self.execute(
                         "SELECT karta_id, tree FROM karty_katalog WHERE glowna = 0"
@@ -532,7 +532,7 @@ class Polaczenie:
                             "SELECT skrot, rozwiniecie FROM skroty WHERE rozwiniecie <> ''"
                         )
                     ] or pary
-                slownik = {}
+                slownik: dict = {}
                 for skrot, rozwiniecie in pary:
                     klucz_skrotu = bez_znakow(skrot)
                     if klucz_skrotu in SKROTY_POTOCZNE:
@@ -698,7 +698,7 @@ def _fasety_z_wierszy(wiersze, przed_filtrem=None, czynne=None):
                 if all(pole != inne and (w[FILTRY[inne]] or "") == wartosc
                        for inne, wartosc in czynne.items() if inne != pole)
             ]
-        licznik = {}
+        licznik: dict = {}
         for wiersz in zrodlo[:SUFIT_FASETY]:
             wartosc = wiersz[pole]
             if wartosc:
@@ -844,7 +844,7 @@ def _dobor_nazwa(baza, zapytanie, raport=None):
         for rozwiniecie in skroty.get(czlon, []):
             if rozwiniecie and rozwiniecie != [czlon]:
                 warianty.append((rozwiniecie, PREMIA_WARIANTU))
-        laczne = {}
+        laczne: dict = {}
         for skladniki, premia in warianty:
             czesciowe = None
             for slowo in skladniki:
@@ -953,8 +953,8 @@ def _wartosci_pola(surowe):
     if not surowe:
         return set()
     czesci = set()
-    for kawalek in str(surowe).replace(",", ";").split(";"):
-        kawalek = kawalek.strip()
+    for kawalek_surowy in str(surowe).replace(",", ";").split(";"):
+        kawalek = kawalek_surowy.strip()
         if kawalek:
             czesci.add(kawalek)
     return czesci
@@ -1093,7 +1093,7 @@ def szukaj(baza, zapytanie, pole="nazwa", limit=25, offset=0, szerokosc=None, dl
     # użytkownik nie zawęził jeszcze obszaru.
     if (raport is not None and pole == "nazwa"
             and not ({"miejscowosc", "powiat", "wojewodztwo"} & set(czynne))):
-        rozklad = {}
+        rozklad: dict = {}
         for wiersz in pasujace:
             nazwa_miejsca = wiersz["miejscowosc"]
             if nazwa_miejsca:
@@ -1103,7 +1103,7 @@ def szukaj(baza, zapytanie, pole="nazwa", limit=25, offset=0, szerokosc=None, dl
                 {"miejscowosc": m, "liczba": n}
                 for m, n in sorted(rozklad.items(), key=lambda p: (-p[1], p[0]))[:10]
             ]
-    if wedle_odleglosci:
+    if wedle_odleglosci and polozenie is not None:
         klucz_odleglosci = _porzadek_odleglosci(baza.polozenia(), *polozenie)
         pasujace.sort(key=lambda w: klucz_odleglosci(w["id"]))
     widoczne = pasujace[offset : offset + limit]
@@ -1350,7 +1350,7 @@ def sciezka_odwolawcza(baza, ident):
     except sqlite3.DatabaseError:
         return []
     terminy = _terminy_wg_trybu(baza)
-    warianty = {}
+    warianty: dict = {}
     for wiersz in wiersze:
         krok = dict(wiersz)
         numer = krok.pop("wariant")
@@ -1361,6 +1361,30 @@ def sciezka_odwolawcza(baza, ident):
             numer, {"wariant": numer, "warunek": krok.get("warunek"), "kroki": []})
         wariant["kroki"].append(krok)
     return [warianty[n] for n in sorted(warianty)]
+
+
+def _wlasciwosc_rzeczowa(baza, ident):
+    """Zakres spraw (właściwość rzeczowa) z osobnej tabeli bazy ze źródła prawdy (pkt 13, 14).
+
+    Na karcie stoi, jak dotąd, w wykazie właściwości jako „zakres spraw” — z opisem
+    i ustrukturyzowaną listą rodzajów spraw (`zakres_dane`) zamiast tablicy doklejonej
+    do opisu. Baza sprzed rozdziału trzyma zakres spraw w `wlasciwosc` i tej tabeli nie ma.
+    """
+    try:
+        wiersze = baza.execute(
+            "SELECT obszar, teryt, zakres, zakres_dane FROM wlasciwosc_rzeczowa"
+            " WHERE instytucja_id = ? ORDER BY obszar", (int(ident),)).fetchall()
+    except sqlite3.DatabaseError:
+        return []
+    wynik = []
+    for obszar, teryt, opis, dane in wiersze:
+        lista = None
+        if dane:
+            with contextlib.suppress(ValueError):
+                lista = json.loads(dane)
+        wynik.append({"obszar": obszar, "rodzaj_obszaru": "zakres spraw", "teryt": teryt,
+                      "zakres": opis, "zakres_dane": lista})
+    return wynik
 
 
 def karta(baza, ident):
@@ -1424,6 +1448,7 @@ def karta(baza, ident):
             (ident,),
         )
     ]
+    rekord["wlasciwosc"] += _wlasciwosc_rzeczowa(baza, ident)
     rekord["podstawy_prawne"] = podstawy_prawne(baza, ident)
     rekord["sciezka_odwolawcza"] = sciezka_odwolawcza(baza, ident)
     znak = znak_wydawcy(baza)
@@ -1533,7 +1558,7 @@ def najblizsze(baza, szerokosc, dlugosc, rodzaj=None, ile=10):
     # Odsiew prostokątem po indeksie, zanim policzymy ortodromę. Rachunek dla
     # wszystkich 24 tysięcy kart przy każdym żądaniu byłby stratą; prostokąt
     # celowo jest szerszy od promienia, więc nie odcina nikogo przedwcześnie.
-    zebrane = []
+    zebrane: list = []
     for promien in PROMIENIE_SZUKANIA_KM:
         margines_szerokosci = promien / 111.0
         stopien_dlugosci = 111.0 * max(0.2, math.cos(math.radians(szerokosc)))

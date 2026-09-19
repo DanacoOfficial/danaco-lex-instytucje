@@ -7,8 +7,6 @@ Komisariat obejmuje część powiatu i obszaru nie dostaje wcale.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import wlasciwosc_wlasnego_obszaru as ww

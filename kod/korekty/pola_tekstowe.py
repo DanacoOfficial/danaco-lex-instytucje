@@ -35,9 +35,7 @@ do kolumn `telefon_zrodlowy` i `faks_zrodlowy`. Postać wydawcy bywa jedyną wsk
 chodzi o zakres („do 20”) albo o numer wewnętrzny, więc nie wolno jej nadpisać.
 """
 
-import os
 import re
-import sys
 
 from kod.szukaj.normalizacja import bez_znakow
 
@@ -157,10 +155,11 @@ def _sformatuj_numer(cyfry):
 def kanoniczny_telefon(wartosc):
     """Sprowadza pole telefonu do jednej postaci; zwraca pusty ciąg, gdy się nie da.
 
-    Pole bywa listą numerów po przecinku, a dalsze numery listy często nie powtarzają
-    kierunkowego — wtedy dziedziczą go po numerze poprzednim. Zakres („do 20”) i numer
-    wewnętrzny nie są osobnym numerem; zakres zostaje wyłącznie w postaci źródłowej,
-    wewnętrzny dopisujemy za numerem kanonicznym.
+    Pole bywa listą numerów po przecinku albo średniku, a dalsze numery listy często
+    nie powtarzają kierunkowego — wtedy dziedziczą go po numerze poprzednim. Zakres
+    („do 20”) i numer wewnętrzny nie są osobnym numerem; zakres zostaje wyłącznie
+    w postaci źródłowej, wewnętrzny dopisujemy za numerem kanonicznym. Numery wynikowe
+    rozdziela „; ” — jeden format pola wielowartościowego (K4, pkt 101).
     """
     tekst = (wartosc or "").strip()
     if not tekst:
@@ -171,7 +170,7 @@ def kanoniczny_telefon(wartosc):
 
     wyniki = []
     kierunkowy = ""
-    for czlon in tekst.split(","):
+    for czlon in tekst.replace(";", ",").split(","):
         cyfry = _cyfry(czlon)
         if not cyfry:
             continue
@@ -189,7 +188,7 @@ def kanoniczny_telefon(wartosc):
         return ""
     if wewnetrzny:
         wyniki[0] = f"{wyniki[0]} wew. {wewnetrzny.group(1)}"
-    return ", ".join(wyniki)
+    return "; ".join(wyniki)
 
 
 def _dodaj_kolumne(baza, kolumna):

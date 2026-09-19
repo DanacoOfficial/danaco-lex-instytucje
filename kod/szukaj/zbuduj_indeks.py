@@ -11,7 +11,6 @@ import json
 import os
 import re
 import sqlite3
-import sys
 
 from kod.szukaj.normalizacja import bez_znakow, klucz, slowa
 
@@ -102,11 +101,11 @@ def zasil(baza, katalog_zrodel):
 
     instytucja_id = 0
     komorka_id = 0
-    for plik in sorted(glob.glob(os.path.join(katalog_zrodel, "*.jsonl"))):
-        tree = os.path.basename(plik)[: -len(".jsonl")]
+    for sciezka_liscia in sorted(glob.glob(os.path.join(katalog_zrodel, "*.jsonl"))):
+        tree = os.path.basename(sciezka_liscia)[: -len(".jsonl")]
         if tree not in liscie:
             continue
-        with open(plik, encoding="utf-8") as strumien:
+        with open(sciezka_liscia, encoding="utf-8") as strumien:
             wiersze = strumien.readlines()
         for wiersz in wiersze:
             rekord = json.loads(wiersz)
@@ -181,7 +180,7 @@ def zasil(baza, katalog_zrodel):
 
 
 def zindeksuj(baza):
-    wagi_slow = {}
+    wagi_slow: dict = {}
     pelne = set()
     zapytanie = """
         SELECT id, nazwa, rodzaj, grupa, podgrupa, miejscowosc, ulica, kod_pocztowy,

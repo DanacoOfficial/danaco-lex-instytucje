@@ -23,9 +23,9 @@ import json
 import os
 import sys
 import time
+from kod.szukaj import silnik
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
-from kod.szukaj import silnik
 
 GLEBOKOSC = 20
 CZOLOWKA = 5
@@ -34,8 +34,8 @@ CZOLOWKA = 5
 def wczytaj(sciezka):
     zapytania = []
     with open(sciezka, encoding="utf-8") as plik:
-        for wiersz in plik:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in plik:
+            wiersz = wiersz_surowy.strip()
             if wiersz:
                 zapytania.append(json.loads(wiersz))
     return zapytania
@@ -121,7 +121,7 @@ def wypisz(podsumowanie, wyniki, szczegoly):
     print("czas mediana/max:   %.1f / %.1f ms"
           % (podsumowanie["czas_mediana_ms"] or 0, podsumowanie["czas_max_ms"] or 0))
 
-    rodziny = {}
+    rodziny: dict = {}
     for wynik in wyniki:
         rodziny.setdefault(wynik["rodzina"], []).append(wynik)
     print("\nwedle rodziny zapytań:")

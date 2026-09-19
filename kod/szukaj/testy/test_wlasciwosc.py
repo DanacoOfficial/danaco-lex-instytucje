@@ -6,8 +6,6 @@ który dla tego adresu właściwy nie jest. Dlatego sprawdzamy nie tylko to, co
 funkcja zwraca, ale i to, czym opatruje wynik — podstawą i pewnością.
 """
 
-import os
-import sys
 
 import pytest
 

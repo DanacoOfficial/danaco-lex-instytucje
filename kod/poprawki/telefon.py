@@ -86,8 +86,8 @@ def rozbierz(pole):
     if pole is None:
         return [], [], []
     numery, dopiski, bledne = [], [], []
-    for czesc in re.split(r"[;,/]| oraz | i ", pole):
-        czesc = czesc.strip()
+    for czesc_surowy in re.split(r"[;,/]| oraz | i ", pole):
+        czesc = czesc_surowy.strip()
         if not czesc:
             continue
         wew = ""

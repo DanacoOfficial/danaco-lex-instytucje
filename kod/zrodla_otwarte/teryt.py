@@ -12,25 +12,27 @@ wymaga wskazania adresu — `pobierz` używa domyślnie publicznej strony eTeryt
 zmienna `DANACO_TERYT_ETERYT_URL` nadpisuje adres.
 
 Bieg podmian (`kod/aktualizacja/przygotuj_podmiany.py`) tego rejestru NIE woła:
-TERYT jest źródłem kontroli w bramce, nie źródłem podmian (zarzut R10).
+TERYT jest źródłem kontroli w bramce, nie źródłem podmian (zarzut R10). Rejestr
+zapewnia bieg kwartalny przed bramką (`python3 -m kod.zrodla_otwarte.teryt
+--zapewnij`) — pobiera wersję bieżącą, gdy jej brak (pkt 29, automatyka zależna);
+sama bramka do sieci nie sięga.
 """
 
+import argparse
 import csv
 import hashlib
 import http.cookiejar
 import io
 import os
 import re
-import sys
+import time
 import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
-
-_TU = os.path.dirname(os.path.abspath(__file__))
-_KOD = os.path.dirname(_TU)
-
 from kod.szukaj.normalizacja import bez_znakow
+from kod.zrodla_otwarte import polozenia
+
 
 # Pełne pliki TERYT wydaje formularz ASP.NET eTeryt (bez logowania). Pobranie to
 # odtworzenie postbacku: GET po pola ukryte, POST z przyciskiem pobrania → zip
@@ -184,14 +186,14 @@ def pobierz(katalog_calosc, data, url_aspx=None, otwieracz=None):
     for nazwa, przycisk in (("TERC.csv", PRZYCISKI["TERC"]),
                             ("SIMC.csv", PRZYCISKI["SIMC"])):
         with otwieracz.open(urllib.request.Request(url_aspx, headers=NAGLOWKI),
-                            timeout=300) as odp:  # noqa: S310 (adres publiczny GUS, https)
+                            timeout=300) as odp:  # adres publiczny GUS, https
             strona = odp.read().decode("utf-8", "replace")
         pola = _pola_ukryte(strona)
         pola["__EVENTTARGET"] = przycisk
         pola["__EVENTARGUMENT"] = ""
         dane = urllib.parse.urlencode(pola).encode("ascii")
         zadanie = urllib.request.Request(url_aspx, data=dane, headers=NAGLOWKI)
-        with otwieracz.open(zadanie, timeout=300) as odp:  # noqa: S310
+        with otwieracz.open(zadanie, timeout=300) as odp:
             archiwum = odp.read()
         _, csv_bajty = _csv_z_zip(archiwum)
         plik = cel / nazwa
@@ -214,3 +216,23 @@ def zapewnij_rejestr(katalog_calosc, data, otwieracz=None):
     if terc.exists() and simc.exists():
         return terc, simc
     return pobierz(katalog_calosc, data, otwieracz=otwieracz)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Rejestr TERYT (TERC, SIMC) w pobraniach _calosc")
+    parser.add_argument("--zapewnij", action="store_true",
+                        help="pobierz rejestr w wersji bieżącej, gdy go brak")
+    parser.add_argument("--data", default=None, help="stan rejestru (katalog); domyślnie dziś")
+    parser.add_argument("--katalog", default=None,
+                        help="katalog `_calosc`; domyślnie z położeń (KATALOG_POBRAN)")
+    argumenty = parser.parse_args(argv)
+    if not argumenty.zapewnij:
+        parser.error("podaj --zapewnij")
+    katalog = Path(argumenty.katalog) if argumenty.katalog else polozenia.katalog_pobran() / "_calosc"
+    terc, simc = zapewnij_rejestr(katalog, argumenty.data or time.strftime("%Y-%m-%d"))
+    print("TERC: %s\nSIMC: %s" % (terc, simc))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

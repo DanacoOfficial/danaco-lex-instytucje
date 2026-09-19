@@ -757,10 +757,8 @@ def _przygotuj_tablice(baza):
         "CREATE UNIQUE INDEX IF NOT EXISTS i_sciezki_jednoznacznie"
         " ON sciezki_odwolawcze(instytucja_id, wariant, krok, tryb)"
     )
-    baza.execute(
-        "CREATE INDEX IF NOT EXISTS i_sciezki_inst"
-        " ON sciezki_odwolawcze(instytucja_id, wariant, krok)"
-    )
+    # Osobny indeks (instytucja_id, wariant, krok) byłby zbędny — pokrywa go
+    # przedrostek indeksu jednoznaczności (pkt 37).
 
 
 def zastosuj(baza):

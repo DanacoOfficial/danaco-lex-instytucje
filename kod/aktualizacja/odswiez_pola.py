@@ -16,7 +16,6 @@ import glob
 import json
 import os
 import sqlite3
-import sys
 import time
 
 from kod.szukaj.normalizacja import bez_znakow
@@ -169,7 +168,7 @@ def odswiez_kierownictwo(baza, katalog_zrodel, dziennik):
     """Nanosi obsadę stanowisk kierowniczych; nie rusza pozostałych osób."""
     if not katalog_zrodel or not os.path.isdir(katalog_zrodel):
         return 0, 0
-    wedle_klucza = {}
+    wedle_klucza: dict = {}
     for wiersz in baza.execute(
         "SELECT id, nazwa FROM karty WHERE rodzaj_zastany = 'sad' OR tree IN ('wsr_1','wso_2','wsa_3','sn_4','nsa_6','sadyadmin_5')"
     ):
@@ -196,7 +195,9 @@ def odswiez_kierownictwo(baza, katalog_zrodel, dziennik):
                     numer += 1
                     dolozonych += 1
                     baza.execute(
-                        "INSERT INTO osoby VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT INTO osoby (id, instytucja_id, funkcja, funkcja_norm, kieruje,"
+                        " tytul, imie, nazwisko, od_kiedy, telefon, email, zrodlo_url)"
+                        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                         (
                             numer,
                             cel,
@@ -244,8 +245,8 @@ def _oznacz_potwierdzenie(baza, dziennik):
     with contextlib.suppress(sqlite3.DatabaseError):
         baza.execute("ALTER TABLE karty ADD COLUMN potwierdzono TEXT NOT NULL DEFAULT ''")
     dzien = time.strftime("%Y-%m-%d")
-    dotkniete = {wpis["karta_id"] for wpis in dziennik if wpis.get("karta_id")}
-    for poczatek in range(0, len(dotkniete := sorted(dotkniete)), 500):
+    dotkniete = sorted({wpis["karta_id"] for wpis in dziennik if wpis.get("karta_id")})
+    for poczatek in range(0, len(dotkniete), 500):
         partia = dotkniete[poczatek:poczatek + 500]
         baza.execute(
             "UPDATE karty SET potwierdzono = ? WHERE id IN (%s)"
@@ -284,7 +285,7 @@ def main():
     # treść pól, a nigdy składu kart. Liczymy stan przed i po, żeby złamanie tej
     # zasady zatrzymało bieg tutaj, a nie dopiero na bramce wejścia.
     sklad_przed = _sklad(baza)
-    dziennik = []
+    dziennik: list = []
     kart, pominietych = odswiez_karty(baza, argumenty.zrodla, dziennik)
     obsady, nowych_osob = odswiez_kierownictwo(baza, argumenty.kierownictwo, dziennik)
 

@@ -20,7 +20,6 @@ import shutil
 import sqlite3
 import stat
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -114,6 +113,29 @@ def wersja_schematu(baza: Path) -> str | None:
         return None
     finally:
         pol.close()
+
+
+# Liczby budowy ze źródła prawdy zapisane przez część 4 w `metryka` (pkt 18, 22, 36, 96).
+KLUCZE_BUDOWY = ("schemat_wersja", "rewizja_zrodla", "dublety_scalone", "przedrostki_podpowiedzi")
+
+
+def liczby_budowy(baza: Path) -> dict:
+    """Liczby budowy bazy do manifestu wydania; bazy bez nich (starszy tor) dają pusty słownik."""
+    pol = _polaczenie_ro(baza)
+    try:
+        wiersze = dict(pol.execute(
+            "SELECT klucz, wartosc FROM metryka WHERE klucz IN (%s)"
+            % ",".join("?" * len(KLUCZE_BUDOWY)), KLUCZE_BUDOWY).fetchall())
+    except sqlite3.Error:
+        return {}
+    finally:
+        pol.close()
+    if "dublety_scalone" in wiersze:
+        try:
+            wiersze["dublety_scalone"] = json.loads(wiersze["dublety_scalone"])
+        except ValueError:
+            pass
+    return wiersze
 
 
 def rewizja_kodu(korzen: Path | None = None) -> str | None:
@@ -258,7 +280,7 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
     # ``None`` wyłącza (piaskownica testu albo kod usług już wewnątrz ``kod_zrodlo``).
     if uslugi_zrodlo is _BRAK:
         uslugi_zrodlo = ust.KOD_USLUGA
-    if uslugi_zrodlo and Path(uslugi_zrodlo).is_dir():
+    if isinstance(uslugi_zrodlo, (str, Path)) and Path(uslugi_zrodlo).is_dir():
         shutil.copytree(uslugi_zrodlo, wydanie / ust.PODKAT_KOD / "usluga",
                         ignore=POMIJANE_W_KODZIE, dirs_exist_ok=True)
 
@@ -280,7 +302,7 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
     # Podgląd — domyślnie `produkcja/podglad`; ``None`` wyłącza.
     if podglad_zrodlo is _BRAK:
         podglad_zrodlo = ust.KORZEN / "produkcja" / "podglad"
-    if podglad_zrodlo and Path(podglad_zrodlo).is_dir():
+    if isinstance(podglad_zrodlo, (str, Path)) and Path(podglad_zrodlo).is_dir():
         shutil.copytree(podglad_zrodlo, wydanie / ust.PODKAT_PODGLAD, dirs_exist_ok=True)
 
     for nazwa, plik in (wpisy_dziennika or {}).items():
@@ -301,6 +323,7 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
         else rewizja_danych(),
         "wersja_schematu": wersja_schematu(baza_cel),
         "user_version": wersja_danych(baza_cel),
+        "budowa": liczby_budowy(baza_cel),
         "baza": {
             "plik": f"{ust.PODKAT_BAZY}/{ust.NAZWA_BAZY}",
             "bajtow": baza_cel.stat().st_size,
@@ -445,7 +468,7 @@ def sprzataj_robocze(zachowanych: int = ZACHOWANYCH_BAZ,
     do wglądu (pkt 7 „zero śmieci w katalogach”).
     """
     robocze = robocze or ust.ROBOCZE
-    usuniete = []
+    usuniete: list = []
     if not robocze.is_dir():
         return usuniete
     for prefiks in ("kandydat-", "podmiany-"):

@@ -14,6 +14,7 @@ regułami (uklad.ODTWARZANE).
 """
 
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -53,7 +54,7 @@ def _zbierz_dzieci(baza):
     """Dzieci kart pogrupowane po karcie: {tabela: {karta_id: [wiersze]}}."""
     zbior = {}
     for tabela, klucz in DZIECI_KARTY + (KATALOG_KARTY,):
-        wedle = {}
+        wedle: dict = {}
         if _istnieje(baza, tabela):
             for rekord in _wiersze(baza, tabela):
                 wedle.setdefault(rekord[klucz], []).append(rekord)
@@ -69,7 +70,7 @@ def _zbierz_zastana(baza):
     * dzieci[tabela] = {id_korzenia: [wiersze]}
     * osoby[(tabela, id_korzenia)] = [wiersze]
     """
-    korzenie = {}
+    korzenie: dict = {}
     for tabela in ZASTANA_KORZENIE:
         korzenie[tabela] = {}
         if _istnieje(baza, tabela):
@@ -80,11 +81,11 @@ def _zbierz_zastana(baza):
         for tabela, fk in wykaz:
             if tabela in dzieci or not _istnieje(baza, tabela):
                 continue
-            wedle = {}
+            wedle: dict = {}
             for rekord in _wiersze(baza, tabela):
                 wedle.setdefault(rekord.get(fk), []).append(rekord)
             dzieci[tabela] = wedle
-    osoby = {}
+    osoby: dict = {}
     if _istnieje(baza, ZASTANA_OSOBY):
         for rekord in _wiersze(baza, ZASTANA_OSOBY):
             osoby.setdefault(
@@ -138,7 +139,7 @@ def wypisz(sciezka_bazy, korzen):
     zapisz_schemat(baza, os.path.join(korzen, "schemat.json"))
 
     galezie = {}
-    zajete = {}
+    zajete: dict = {}
     for rekord in _wiersze(baza, KATALOG):
         rekord["sciezka"] = sciezka_galezi(
             rekord["tree"], rekord.get("grupa"), rekord.get("podgrupa"),
@@ -166,42 +167,44 @@ def wypisz(sciezka_bazy, korzen):
                 syntetyczne[tree] = sciezka
             katalog = os.path.join(korzen, sciezka)
             os.makedirs(katalog, exist_ok=True)
-            uchwyty[tree] = open(os.path.join(katalog, "instytucje.jsonl"), "w", encoding="utf-8")
+            # Uchwyt zamyka ExitStack otwarty niżej, wokół pętli kart (ruff nie widzi
+            # go przez domknięcie).
+            uchwyty[tree] = stos.enter_context(
+                open(os.path.join(katalog, "instytucje.jsonl"), "w", encoding="utf-8"))  # noqa: SIM115
         return uchwyty[tree]
 
     # Korzenie warstwy zastanej związane z kartą — reszta pójdzie do „bez karty".
-    zuzyte_korzenie = {t: set() for t in ZASTANA_KORZENIE}
+    zuzyte_korzenie: dict[str, set] = {t: set() for t in ZASTANA_KORZENIE}
 
     liczba_kart = 0
-    for karta in _wiersze(baza, "karty", kolumny_kart):
-        karta_id = karta["id"]
-        przynaleznosc = dzieci[KATALOG_KARTY[0]].get(karta_id, [])
-        glowna = next((p["tree"] for p in przynaleznosc if p.get("glowna")), karta.get("tree"))
-        obiekt = {"karta": karta}
-        for tabela, _ in DZIECI_KARTY:
-            obiekt[tabela] = dzieci[tabela].get(karta_id, [])
-        obiekt["wlasciwosc"], obiekt[WLASCIWOSC_RZECZOWA] = _rozdziel_wlasciwosc(
-            obiekt.get("wlasciwosc", [])
-        )
-        obiekt["galezie"] = przynaleznosc
-        # Warstwa zastana tej instytucji (pkt 90).
-        tabela_z = karta.get("tabela_zastana")
-        id_z = karta.get("id_zastany")
-        if tabela_z in korzenie and id_z is not None and id_z in korzenie[tabela_z] \
-                and id_z not in zuzyte_korzenie[tabela_z]:
-            obiekt["zastana"] = _blok_zastany(
-                tabela_z, korzenie[tabela_z][id_z], zastana_dzieci, zastana_osoby
+    with contextlib.ExitStack() as stos:
+        for karta in _wiersze(baza, "karty", kolumny_kart):
+            karta_id = karta["id"]
+            przynaleznosc = dzieci[KATALOG_KARTY[0]].get(karta_id, [])
+            glowna = next((p["tree"] for p in przynaleznosc if p.get("glowna")), karta.get("tree"))
+            obiekt = {"karta": karta}
+            for tabela, _ in DZIECI_KARTY:
+                obiekt[tabela] = dzieci[tabela].get(karta_id, [])
+            obiekt["wlasciwosc"], obiekt[WLASCIWOSC_RZECZOWA] = _rozdziel_wlasciwosc(
+                obiekt.get("wlasciwosc", [])
             )
-            zuzyte_korzenie[tabela_z].add(id_z)
-        uchwyt(glowna).write(kodek.zapisz(obiekt) + "\n")
-        for wpis in przynaleznosc:
-            if wpis["tree"] != glowna:
-                uchwyt(wpis["tree"]).write(
-                    kodek.zapisz({"odeslanie": karta_id, "z_galezi": glowna}) + "\n"
+            obiekt["galezie"] = przynaleznosc
+            # Warstwa zastana tej instytucji (pkt 90).
+            tabela_z = karta.get("tabela_zastana")
+            id_z = karta.get("id_zastany")
+            if tabela_z in korzenie and id_z is not None and id_z in korzenie[tabela_z] \
+                    and id_z not in zuzyte_korzenie[tabela_z]:
+                obiekt["zastana"] = _blok_zastany(
+                    tabela_z, korzenie[tabela_z][id_z], zastana_dzieci, zastana_osoby
                 )
-        liczba_kart += 1
-    for plik in uchwyty.values():
-        plik.close()
+                zuzyte_korzenie[tabela_z].add(id_z)
+            uchwyt(glowna).write(kodek.zapisz(obiekt) + "\n")
+            for wpis in przynaleznosc:
+                if wpis["tree"] != glowna:
+                    uchwyt(wpis["tree"]).write(
+                        kodek.zapisz({"odeslanie": karta_id, "z_galezi": glowna}) + "\n"
+                    )
+            liczba_kart += 1
 
     liczba_bez_karty = _wypisz_zastane_bez_karty(
         korzen, korzenie, zastana_dzieci, zastana_osoby, zuzyte_korzenie

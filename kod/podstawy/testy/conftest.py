@@ -8,7 +8,6 @@ rzeczy psuły wypis nazw przy pracy na prawdziwych plikach.
 
 import os
 import sqlite3
-import sys
 
 import pytest
 

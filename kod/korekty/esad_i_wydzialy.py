@@ -12,9 +12,7 @@ adres zamiejscowy należy do komórki. Gdy komórki wskazanej w nawiasie nie ma 
 już własny adres, adres zamiejscowy trafia do `uwagi` karty — nie wolno go zgubić.
 """
 
-import os
 import re
-import sys
 
 from kod.szukaj.normalizacja import bez_znakow
 

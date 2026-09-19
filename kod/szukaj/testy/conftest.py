@@ -8,9 +8,10 @@ zostawiać je w komentarzach, jak dotąd.
 
 import os
 import sqlite3
-import sys
 
 import pytest
+from kod.scalanie import scal_bazy
+from kod.szukaj.normalizacja import bez_znakow
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
@@ -36,8 +37,6 @@ KARTY = (
 
 @pytest.fixture
 def baza(tmp_path):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "proba.db"
     polaczenie = sqlite3.connect(sciezka)
@@ -139,8 +138,6 @@ def baza_wlasciwa(tmp_path):
     TERYT. Trzymanie obu przypadków w jednej bazie zaciemniałoby, która kolumna
     czemu służy.
     """
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "wlasciwa.db"
     polaczenie = sqlite3.connect(sciezka)

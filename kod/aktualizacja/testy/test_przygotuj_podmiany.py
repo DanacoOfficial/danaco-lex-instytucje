@@ -10,13 +10,14 @@ import sqlite3
 import subprocess
 import sys
 from pathlib import Path
+from kod import zrodlo as kod_zrodlo
+from kod.aktualizacja import przygotuj_podmiany as pp
+from kod.zrodla_otwarte.pola_wielokrotne import scal_ciagi
+import shutil
 
 KORZEN = Path(__file__).resolve().parents[3]
 PROGRAM = [sys.executable, "-m", "kod.aktualizacja.przygotuj_podmiany"]
 
-
-from kod import zrodlo as kod_zrodlo
-from kod.aktualizacja import przygotuj_podmiany as pp
 
 NAGLOWEK = ("KPPID;Nazwa podmiotu;Status;Kategoria podmiotu;Typ podmiotu;"
             "Podtyp podmiotu;REGON;NIP;KRS;Kod PKD;Dodatkowe kody PKD;Forma prawna;"
@@ -414,7 +415,6 @@ def test_potwierdzone_z_datami_wybiera_najdawniej(tmp_path):
     assert www and www[0]["po"] == "https://a.pl; https://nowa-strona.gov.pl"
 
     # To samo wprost przez scal_ciagi, z datami w odwrotnej kolejności niż pozycje.
-    from kod.zrodla_otwarte.pola_wielokrotne import scal_ciagi
     nowy, zmiany = scal_ciagi(
         "https://a.pl; https://b.pl", ["https://nowa-strona.gov.pl"], rodzaj="url",
         potwierdzone={"a.pl": "2025-01-01", "b.pl": "2019-01-01"})
@@ -534,7 +534,6 @@ def test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg(tmp_path):
     zawodzi (kod ≠ 0), zamiast po cichu czytać bazę (zarzut R7). Moduł leży
     w skopiowanym drzewie `kod/`, uruchamianym jako pakiet z katalogu kopii.
     """
-    import shutil
     kod_kopia = tmp_path / "kod"
     shutil.copytree(KORZEN / "kod", kod_kopia,
                     ignore=shutil.ignore_patterns("__pycache__"))

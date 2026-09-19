@@ -11,13 +11,13 @@ import http.client
 import importlib
 import json
 import os
-import sys
 import threading
 from urllib.parse import quote
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from produkcja.usluga import ochrona
 
 KORZEN = Path(__file__).resolve().parents[3]
 
@@ -34,7 +34,6 @@ pytestmark = pytest.mark.skipif(
 
 def _reset_ochrony(katalog_stanu, **nastawy):
     """Świeża instancja ochrony z podanymi sufitami, wspólna dla usługi w próbie."""
-    from produkcja.usluga import ochrona
     for klucz in list(os.environ):
         if klucz.startswith("DANACO_OCHRONA_"):
             del os.environ[klucz]

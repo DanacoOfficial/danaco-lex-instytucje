@@ -7,8 +7,6 @@ TERYT — trafia do kolegium przez kod odczytany z miejscowości.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import sciezki_ubezpieczenia_i_orzekanie as k

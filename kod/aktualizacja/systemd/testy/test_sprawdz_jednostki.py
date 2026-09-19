@@ -2,12 +2,10 @@
 """Warta porównania jednostek systemd repo ↔ /etc (pkt 61)."""
 
 import os
-import sys
 from pathlib import Path
+from kod.aktualizacja.systemd import sprawdz_jednostki as s
 
 KATALOG_MODULU = Path(__file__).resolve().parents[1]
-
-from kod.aktualizacja.systemd import sprawdz_jednostki as s
 
 
 def _zapisz(sciezka: Path, tresc: str):

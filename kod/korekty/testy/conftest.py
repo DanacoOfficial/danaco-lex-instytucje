@@ -9,7 +9,6 @@ kolegium krakowskiego, żeby dało się sprawdzić także przypadek bez przypisa
 
 import os
 import sqlite3
-import sys
 
 import pytest
 

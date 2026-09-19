@@ -42,7 +42,8 @@ KPP = ("/danaco/projekty/danaco-lex-instytucje/robocza/zrodla/2026-09-17-kpp/"
 
 
 def _indeks_kpp():
-    nip, regon = {}, {}
+    nip: dict = {}
+    regon: dict = {}
     with open(KPP, encoding="utf-8", errors="replace", newline="") as f:
         for r in csv.DictReader(f, delimiter=";"):
             row = (r.get("Telefon") or "").strip(), (r.get("Strona www") or "").strip()
@@ -71,7 +72,7 @@ def _email_ustalone(katalog):
     nieustalonych plik nie zawiera — rozjazd bez wpisu trafia do wykazu.
     """
     sciezka = os.path.join(katalog, "wejscie", "pkt16-email.jsonl")
-    mapa = {}
+    mapa: dict = {}
     if not os.path.exists(sciezka):
         return mapa
     with open(sciezka, encoding="utf-8") as f:
@@ -85,7 +86,7 @@ def _email_ustalone(katalog):
 def _osoby_zweryfikowane(katalog, c, z):
     """Nanosi zweryfikowane poprawki osób z pliku wejściowego. Zwraca zbiór kluczy."""
     sciezka = os.path.join(katalog, "wejscie", "pkt16-osoby.jsonl")
-    objete = set()
+    objete: set = set()
     if not os.path.exists(sciezka):
         return objete
     with open(sciezka, encoding="utf-8") as f:

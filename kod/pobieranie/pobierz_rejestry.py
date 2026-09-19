@@ -255,8 +255,8 @@ def _wczytaj_postep(sciezka):
     zrobione = set()
     if sciezka.exists():
         with sciezka.open(encoding="utf-8") as plik:
-            for wiersz in plik:
-                wiersz = wiersz.strip()
+            for wiersz_surowy in plik:
+                wiersz = wiersz_surowy.strip()
                 if wiersz:
                     zrobione.add(wiersz)
     return zrobione
@@ -362,7 +362,7 @@ def _log(dziennik, tekst):
 def _zapisz_postep_json(kat):
     """Migawka postępu (liczby) do pliku, by dało się śledzić bieg z zewnątrz."""
     kat = Path(kat)
-    stan = {"czas": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    stan: dict[str, object] = {"czas": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     for rejestr in ("adwokaci", "radcowie"):
         pp = kat / ("%s-postep.txt" % rejestr)
         pw = kat / ("%s.jsonl" % rejestr)

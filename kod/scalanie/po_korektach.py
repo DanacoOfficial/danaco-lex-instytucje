@@ -8,12 +8,10 @@ przy okazji odświeżamy przedrostki podpowiedzi (pkt 22) i statystyki planisty.
 import argparse
 import os
 import sqlite3
-import sys
-
-KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
-
 from kod.scalanie import scal_bazy
 from kod.zasilanie.wspolne import zaindeksuj
+
+KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 
 
 def wykonaj(sciezka_bazy):

@@ -12,8 +12,6 @@ zawiera się w drugiej albo są równe. Zapis ulicy potwierdza, nie rozstrzyga.
 
 import re
 import sqlite3
-import sys
-from pathlib import Path
 
 from kod.korekty.teryt_i_dublety import _kolumny, _scal_karty
 

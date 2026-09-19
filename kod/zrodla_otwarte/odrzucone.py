@@ -6,28 +6,22 @@ Klucz odrzucenia: tabela, klucz wiersza, pole i proponowana wartość „po".
 Nie kasujemy wpisów odrzucenia — lista tylko rośnie (pamięć decyzji człowieka).
 """
 
+import importlib
 import json
-import os
-import sys
 from pathlib import Path
 
 
 def polozenie_domyslne():
-    """Domyślne położenie listy odrzuconych podmian.
+    """Domyślne położenie listy odrzuconych podmian — `kod.ustawienia.ODRZUCONE_PODMIANY`.
 
     Bieg czyta ją i bez jawnego `--odrzucone`, żeby raz odrzucona wartość nie
     wracała co kwartał (pkt 97, zarzut Z9). Lista jest pamięcią decyzji człowieka
-    i **ma przetrwać wydania**, więc leży w repozytorium danych
-    (`polozenia.katalog_danych()`), nie w warstwie roboczej, z której powstaje
-    pojedyncze wydanie (zarzut R9). Zmienna `DANACO_INSTYTUCJE_ODRZUCONE`
-    wskazuje listę wprost — do izolacji w testach.
+    i **ma przetrwać wydania**, więc leży w repozytorium danych, nie w warstwie
+    roboczej. Położenie jest jedno dla biegu i zatwierdzenia (część 2 dopisuje tu
+    odrzucenia z weryfikacji); zmienna `DANACO_INSTYTUCJE_ODRZUCONE` wskazuje listę
+    wprost — do izolacji w testach. Ustawienia czytane przy każdym wywołaniu.
     """
-    z_srodowiska = os.environ.get("DANACO_INSTYTUCJE_ODRZUCONE")
-    if z_srodowiska:
-        return Path(z_srodowiska)
-    _tu = os.path.dirname(os.path.abspath(__file__))
-    from kod.zrodla_otwarte import polozenia
-    return polozenia.katalog_danych() / "aktualizacja" / "odrzucone-podmian.jsonl"
+    return Path(importlib.import_module("kod.ustawienia").ODRZUCONE_PODMIANY)
 
 
 def _klucz(tabela, klucz, pole, po):
@@ -41,8 +35,8 @@ def wczytaj(sciezka):
         return set()
     odrzucone = set()
     with plik.open(encoding="utf-8") as strumien:
-        for wiersz in strumien:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in strumien:
+            wiersz = wiersz_surowy.strip()
             if not wiersz:
                 continue
             wpis = json.loads(wiersz)

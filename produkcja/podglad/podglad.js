@@ -111,6 +111,7 @@ async function szukajFiltrem(filtry, tytul) {
   const odp = await pobierz('/api/szukaj?' + p.toString());
   const tresc = document.getElementById('tresc');
   tresc.innerHTML = '';
+  if (odp.blad) { tresc.textContent = odp.blad; return; }
   const h = document.createElement('h2');
   h.textContent = (tytul || 'Wyniki') + ' — ' + odp.liczba;
   tresc.append(h);
@@ -129,7 +130,7 @@ async function szukajFiltrem(filtry, tytul) {
 }
 
 async function pokazKarte(id) {
-  const k = await pobierz('/api/instytucja?id=' + Number(id));
+  const k = await pobierz('/api/instytucja?id=' + encodeURIComponent(String(id)));
   if (k.blad) { document.getElementById('tresc').textContent = k.blad; return; }
   const adres = [k.ulica, [k.kod_pocztowy, k.miejscowosc].filter(Boolean).join(' ')]
     .filter(Boolean).map(bezp).join('<br />');
@@ -137,8 +138,8 @@ async function pokazKarte(id) {
   let html = '<div class="karta"><h2>' + bezp(k.nazwa) + '</h2>';
   html += '<div class="rodzaj">' + polozenie + '</div><table>';
   html += wiersz('adres', adres);
-  html += wiersz('tel.', bezp(k.telefon));
-  html += wiersz('faks', bezp(k.faks));
+  html += wiersz('tel.', bezp([k.telefon, k.telefon_dopisek].filter(Boolean).join(' — ')));
+  html += wiersz('faks', bezp([k.faks, k.faks_dopisek].filter(Boolean).join(' — ')));
   html += wiersz('e-mail', poczta(k.email));
   html += wiersz('www', strona(k.www));
   html += wiersz('ePUAP', bezp(k.epuap));
@@ -169,11 +170,18 @@ async function pokazKarte(id) {
     });
     html += '</details>';
   }
-  if ((k.wlasciwosc || []).length) {
-    html += '<details><summary>Właściwość miejscowa (' + k.wlasciwosc.length + ')</summary><p>'
-      + k.wlasciwosc.map(o => bezp(o.obszar)
+  const miejscowa = (k.wlasciwosc || []).filter(o => o.rodzaj_obszaru !== 'zakres spraw');
+  const rzeczowa = (k.wlasciwosc || []).filter(o => o.rodzaj_obszaru === 'zakres spraw');
+  if (miejscowa.length) {
+    html += '<details><summary>Właściwość miejscowa (' + miejscowa.length + ')</summary><p>'
+      + miejscowa.map(o => bezp(o.obszar)
         + (o.rodzaj_obszaru ? ' <span class="liczba">(' + bezp(o.rodzaj_obszaru) + ')</span>' : ''))
         .join(', ') + '</p></details>';
+  }
+  if (rzeczowa.length) {
+    html += '<details><summary>Zakres spraw</summary>' + rzeczowa.map(o => '<p>' + bezp(o.zakres)
+      + ((o.zakres_dane || []).length ? ' <span class="liczba">(' + o.zakres_dane.map(bezp).join(', ')
+        + ')</span>' : '') + '</p>').join('') + '</details>';
   }
   if ((k.jednostki_podlegle || []).length) {
     html += '<details><summary>Jednostki podległe (' + k.jednostki_podlegle.length
@@ -185,12 +193,14 @@ async function pokazKarte(id) {
   const tresc = document.getElementById('tresc');
   tresc.innerHTML = html;
   tresc.querySelectorAll('a[data-karta]').forEach(a =>
-    a.onclick = z => { z.preventDefault(); pokazKarte(Number(a.dataset.karta)); });
+    a.onclick = z => { z.preventDefault(); pokazKarte(a.dataset.karta); });
   if (window.location.hash !== '#karta-' + id) history.replaceState(null, '', '#karta-' + id);
   window.scrollTo(0, 0);
 }
+// Identyfikator karty jest publiczny i niekolejny (pkt 58) — nieprzezroczysty napis.
 function odnosnik(id, tekst) {
-  return '<a href="#karta-' + Number(id) + '" data-karta="' + Number(id) + '">' + bezp(tekst) + '</a>';
+  const kod = bezp(String(id));
+  return '<a href="#karta-' + kod + '" data-karta="' + kod + '">' + bezp(tekst) + '</a>';
 }
 
 async function pokazZmiany() {
@@ -250,25 +260,43 @@ async function pokazZmiany() {
     bufor.innerHTML += '<div class="grupa-zmian"><h3 class="zniknione-etk">Zniknione '
       + '(są w produkcji, nie ma w roboczej)</h3><ul class="wykaz">'
       + z.zniknione.map(d => '<li>' + bezp(d.nazwa) + ' <span class="liczba">#'
-        + Number(d.id) + '</span></li>').join('') + '</ul></div>';
+        + bezp(String(d.id)) + '</span></li>').join('') + '</ul></div>';
   }
   bufor.innerHTML += grupaPodrzednych('Zmienione komórki (wydziały)', z.komorki);
   bufor.innerHTML += grupaPodrzednych('Zmienione osoby funkcyjne', z.osoby);
   tresc.append(bufor);
   bufor.querySelectorAll('a[data-karta]').forEach(a =>
-    a.onclick = z2 => { z2.preventDefault(); pokazKarte(Number(a.dataset.karta)); });
+    a.onclick = z2 => { z2.preventDefault(); pokazKarte(a.dataset.karta); });
 }
 
+// Wzór wpisu każdego filtru zaawansowanego = format zapisu w bazie (pkt 39).
+// Usługa niczego nie przekształca: wpis spoza wzoru daje komunikat o wzorze.
+const WZORY_POL = {
+  nazwa: 'nazwa instytucji — np. Sąd Rejonowy Wrocław, komornik Kowalski',
+  nip: 'NIP: 10 cyfr bez odstępów, np. 5213199092',
+  regon: 'REGON: 9 albo 14 cyfr z zerami na początku',
+  teryt: 'TERYT: 7 cyfr z zerem na początku, np. 1465011',
+  telefon: 'telefon: +48 22 270 70 69 albo +48 660 558 097',
+  email: 'e-mail: adres z @ i domeną',
+  imie_nazwisko: 'imię i nazwisko, np. Jan Kowalski',
+};
+const wyborPola = document.getElementById('pole-wyszukiwania');
+wyborPola.addEventListener('change', () => {
+  document.getElementById('zapytanie').placeholder = WZORY_POL[wyborPola.value] || '';
+});
 document.getElementById('pole').addEventListener('submit', z => {
   z.preventDefault();
   const fraza = document.getElementById('zapytanie').value.trim();
-  if (fraza) szukajFiltrem({ q: fraza }, 'Wyniki wyszukiwania');
+  const pole = wyborPola.value || 'nazwa';
+  if (!fraza) return;
+  const filtry = pole === 'nazwa' ? { q: fraza } : { q: fraza, pole: pole };
+  szukajFiltrem(filtry, pole === 'nazwa' ? 'Wyniki wyszukiwania' : 'Wyniki filtru ' + pole);
 });
 document.getElementById('btn-zmiany').addEventListener('click', pokazZmiany);
 
 function zKotwicy() {
-  const m = /^#karta-(\d+)$/.exec(window.location.hash || '');
-  if (m) pokazKarte(Number(m[1]));
+  const m = /^#karta-([0-9A-Za-z]+)$/.exec(window.location.hash || '');
+  if (m) pokazKarte(m[1]);
 }
 window.addEventListener('hashchange', zKotwicy);
 

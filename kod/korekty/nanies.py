@@ -12,8 +12,6 @@ import contextlib
 import importlib
 import json
 import sqlite3
-import sys
-from pathlib import Path
 
 KOLEJNOSC = (
     ("esad_i_wydzialy", "komórki nieistniejące i sklejone adresy"),

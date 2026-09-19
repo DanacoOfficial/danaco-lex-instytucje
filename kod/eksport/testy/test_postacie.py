@@ -2,8 +2,6 @@
 
 import csv
 import io
-import os
-import sys
 
 
 from kod.eksport.postacie import ZNAK, blok_adresowy, wizytowka, wykaz_csv

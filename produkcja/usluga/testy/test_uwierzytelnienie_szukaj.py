@@ -16,6 +16,9 @@ import time
 from pathlib import Path
 
 import pytest
+from kod.scalanie import scal_bazy
+from kod.szukaj.normalizacja import bez_znakow
+from kod.zasilanie.wspolne import zaindeksuj
 
 KORZEN = Path(__file__).resolve().parents[3]
 
@@ -32,9 +35,6 @@ def _wolny_port():
 
 
 def _zbuduj_baze(sciezka):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
-    from kod.zasilanie.wspolne import zaindeksuj
     c = sqlite3.connect(sciezka)
     c.executescript(scal_bazy.SCHEMAT)
     c.execute(

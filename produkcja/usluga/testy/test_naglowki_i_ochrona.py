@@ -5,6 +5,9 @@ oddających JSON, a pomijały odpowiedź 304 i wydanie pliku. Te próby pilnują
 każdej ścieżki, którą odpowiedź wychodzi z usługi.
 """
 
+from kod.szukaj import identyfikatory
+from produkcja.usluga import api_szukaj as api
+
 OCHRONNE = ("x-content-type-options", "x-frame-options", "referrer-policy")
 
 
@@ -32,7 +35,6 @@ def test_naglowki_ochronne_przy_304(usluga):
 
 def test_naglowki_ochronne_przy_wydaniu_pliku(usluga):
     """`/eksport` to jedyna trasa oddająca plik do pobrania."""
-    from kod.szukaj import identyfikatory
     odpowiedz = usluga("/eksport?postac=blok&id=" + identyfikatory.publiczny(1))
     assert odpowiedz["kod"] == 200
     assert all(n in odpowiedz["naglowki"] for n in OCHRONNE)
@@ -80,7 +82,6 @@ def test_uzytkownik_przyjmuje_naglowek_tozsamosci_tylko_z_tokenem(monkeypatch):
     Bez tokenu platformy dowolny klient mógłby podmieniać tożsamość i zerować
     budżet kart, więc wtedy tożsamością jest adres klienta.
     """
-    from produkcja.usluga import api_szukaj as api
 
     class Fake:
         headers = {"X-Danaco-Uzytkownik": "kancelaria-7"}
@@ -103,8 +104,6 @@ def test_budzet_liczy_kanoniczny_id_a_nie_surowy_parametr(usluga, monkeypatch):
     parametr `id`. Inaczej ten sam zasób da się pobrać wielokrotnie w wariantach
     zapisu bez dotknięcia limitu (pkt 58).
     """
-    from produkcja.usluga import api_szukaj as api
-    from kod.szukaj import identyfikatory
 
     zapisane = []
 
@@ -133,7 +132,6 @@ def test_budzet_liczy_kanoniczny_id_a_nie_surowy_parametr(usluga, monkeypatch):
 
 def test_odpowiedz_ochrony_przekazuje_naglowki_przy_tresci_dict():
     """Zarzut 6: nagłówki ochrony (Retry-After) idą też przy treści dict/list."""
-    from produkcja.usluga import api_szukaj as api
 
     zapamietane = {}
 

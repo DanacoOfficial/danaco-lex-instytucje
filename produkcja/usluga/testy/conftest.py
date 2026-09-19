@@ -12,11 +12,14 @@ import importlib
 import json
 import os
 import sqlite3
-import sys
 import threading
 from pathlib import Path
 
 import pytest
+from kod.scalanie import scal_bazy
+from kod.szukaj.normalizacja import bez_znakow
+from kod.zasilanie.wspolne import zaindeksuj
+from http.server import ThreadingHTTPServer
 
 KORZEN = Path(__file__).resolve().parents[3]
 
@@ -31,9 +34,6 @@ KARTY = (
 
 
 def _zbuduj_baze(sciezka):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
-    from kod.zasilanie.wspolne import zaindeksuj
 
     polaczenie = sqlite3.connect(sciezka)
     polaczenie.executescript(scal_bazy.SCHEMAT)
@@ -73,7 +73,6 @@ def usluga(tmp_path_factory):
     api = importlib.import_module("produkcja.usluga.api_szukaj")
     importlib.reload(api)
 
-    from http.server import ThreadingHTTPServer
 
     serwer = ThreadingHTTPServer(("127.0.0.1", 0), api.Obsluga)
     watek = threading.Thread(target=serwer.serve_forever, daemon=True)

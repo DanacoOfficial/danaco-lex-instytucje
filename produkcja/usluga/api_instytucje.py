@@ -53,6 +53,8 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from types import ModuleType
+from typing import overload
 from zoneinfo import ZoneInfo
 
 from kod.aktualizacja import zgodnosc
@@ -64,6 +66,7 @@ from .normy import norm
 # Ochrona przed pobieraniem maszynowym (pkt 58). Import warunkowy: brak modułu
 # nie może wyłączyć prywatnego API — usługa działa dalej bez warstwy ochrony,
 # a fakt jej braku odnotowuje w dzienniku przy starcie.
+_ochrona: ModuleType | None
 try:
     from . import ochrona as _ochrona
 except Exception:  # noqa: BLE001
@@ -196,6 +199,10 @@ def zamknij_db() -> None:
             _lokalne.db = None
 
 
+@overload
+def wiersz(r: sqlite3.Row, kolumny: tuple[str, ...] | None = None) -> dict: ...
+@overload
+def wiersz(r: None, kolumny: tuple[str, ...] | None = None) -> None: ...
 def wiersz(r: sqlite3.Row | None, kolumny: tuple[str, ...] | None = None) -> dict | None:
     if r is None:
         return None
@@ -441,7 +448,7 @@ def jednostka(dane: dict) -> dict:
     d["etykieta"] = _etykieta(r["rodzaj"], r["szczebel"], r["nazwa"])
     d["adres"] = adres_jednej_linii(r)
     nad = None
-    lancuch = []
+    lancuch: list = []
     biezaca = r
     while biezaca is not None and biezaca["jednostka_nadrzedna_id"] and len(lancuch) < 6:
         biezaca = c.execute("SELECT * FROM jednostki WHERE id=?", (biezaca["jednostka_nadrzedna_id"],)).fetchone()
@@ -612,7 +619,8 @@ def wlasciwosc(dane: dict) -> dict:
 
 def komornicy(dane: dict) -> dict:
     limit = _liczba(dane, "limit", 50, 1, 300)
-    warunki, arg = ["j.aktywna=1"], []
+    warunki: list[str] = ["j.aktywna=1"]
+    arg: list = []
     sad_id = dane.get("sad_id")
     rewir = _tekst(dane, "rewir", maks=200)
     miejscowosc = _tekst(dane, "miejscowosc", maks=100)
@@ -851,7 +859,8 @@ def urzad(dane: dict) -> dict:
     d["tabela"] = "urzedy"
     d["etykieta"] = (r["rodzaj"] or "").replace("_", " ")
     d["adres"] = adres_jednej_linii(r)
-    lancuch, nastepny = [], r["jednostka_nadrzedna_id"]
+    lancuch: list = []
+    nastepny = r["jednostka_nadrzedna_id"]
     while nastepny and len(lancuch) < 6:
         nad = _skrot_dowolny(c, nastepny)
         if nad is None:
@@ -1015,7 +1024,7 @@ class Obsluga(BaseHTTPRequestHandler):
     def _ochrona_przepuszcza(self, sciezka: str) -> bool:
         """Sprawdza limity; przy odmowie sama wysyła odpowiedź i zwraca False."""
         zadanie = self._zadanie_ochrony(sciezka)
-        if zadanie is None:
+        if zadanie is None or _ochrona is None:
             self._zadanie_biezace = None
             return True
         self._zadanie_biezace = zadanie
@@ -1087,7 +1096,7 @@ class Obsluga(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             self._odpowiedz(500, zamaskuj_blad(sciezka))
 
-    def do_GET(self):  # noqa: N802
+    def do_GET(self):
         self._z_licznikiem(self._do_get)
 
     def _do_get(self) -> None:
@@ -1095,7 +1104,7 @@ class Obsluga(BaseHTTPRequestHandler):
         dane = {k: v[0] for k, v in parse_qs(czesci.query, keep_blank_values=False).items()}
         self._wykonaj(czesci.path.rstrip("/") or "/", dane)
 
-    def do_POST(self):  # noqa: N802
+    def do_POST(self):
         self._z_licznikiem(self._do_post)
 
     def _do_post(self) -> None:

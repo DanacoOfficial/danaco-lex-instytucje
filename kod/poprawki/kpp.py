@@ -63,8 +63,8 @@ def wczytaj_urzedy_gmin(sciezka=SCIEZKA_DOMYSLNA):
     zapasowych, gdy nazwa miejscowości siedziby różni się od miejscowości karty
     (np. „Wierzbica" a „Wierzbica-Osiedle").
     """
-    idx = {}
-    wg_powiatu = {}
+    idx: dict = {}
+    wg_powiatu: dict = {}
     for r in _wiersze(sciezka):
         nazwa = r.get("Nazwa podmiotu", "") or ""
         n = norm(nazwa)

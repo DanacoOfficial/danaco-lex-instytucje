@@ -9,16 +9,16 @@ materiału (`pytest -rs` pokaże pominięcie).
 
 import json
 import os
-import sys
+from pathlib import Path
 
 import pytest
+from kod.szukaj import silnik
+from kod.szukaj import wydawane
+from kod.szukaj.normalizacja import bez_znakow
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
 
-from kod.szukaj import silnik
-from kod.szukaj import wydawane
-from kod.szukaj.normalizacja import bez_znakow
 
 BAZA = os.path.join(KORZEN, "produkcja", "biezaca", "instytucje.db")
 ZAPYTANIA = os.path.join(KORZEN, "kod", "szukaj", "zapytania_kontrolne.jsonl")
@@ -65,8 +65,8 @@ def test_sopot_zwraca_wszystkie_karty_z_sopotem_w_nazwie(baza):
 
 
 def _okna_miejscowosci():
-    for wiersz in open(ZAPYTANIA, encoding="utf-8"):
-        wiersz = wiersz.strip()
+    for wiersz_surowy in Path(ZAPYTANIA).read_text(encoding="utf-8").splitlines():
+        wiersz = wiersz_surowy.strip()
         if not wiersz:
             continue
         wpis = json.loads(wiersz)

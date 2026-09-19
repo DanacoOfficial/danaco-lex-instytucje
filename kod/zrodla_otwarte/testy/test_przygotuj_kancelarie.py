@@ -7,12 +7,10 @@ oznaczeniem w dowodzie.
 
 import json
 import sqlite3
-import sys
 from pathlib import Path
+from kod.zrodla_otwarte import przygotuj_kancelarie as pk
 
 KORZEN = Path(__file__).resolve().parents[3]
-
-from kod.zrodla_otwarte import przygotuj_kancelarie as pk
 
 
 def _baza(tmp_path):

@@ -58,9 +58,9 @@ def _dedup_identyczne(c):
     wynik = []
     for tabela, kol in EXACT.items():
         kc = ",".join(kol)
-        for r in c.execute(f"select {kc}, count(*) n from {tabela} "
+        for r_surowy in c.execute(f"select {kc}, count(*) n from {tabela} "
                            f"group by {kc} having n>1").fetchall():
-            r = dict(r)
+            r = dict(r_surowy)
             n = r.pop("n")
             wynik.append({"tabela": tabela, "klucz_naturalny": r,
                           "liczba_wierszy": n, "akcja": "scal — treść identyczna"})
@@ -70,7 +70,7 @@ def _dedup_identyczne(c):
 def _warianty_komorek(c):
     """Warianty zapisu tej samej komórki (instytucja_id, numer)."""
     wynik = []
-    grupy = {}
+    grupy: dict = {}
     for r in c.execute("select id,instytucja_id,numer,nazwa from komorki "
                        "where numer is not null and numer!=''"):
         grupy.setdefault((r["instytucja_id"], r["numer"], _norm_nazwa(r["nazwa"])),
@@ -93,7 +93,7 @@ def _warianty_komorek(c):
 def _warianty_wlasciwosci(c):
     """Warianty jednej właściwości (instytucja_id, teryt): 'X' / 'X obejmującej…'."""
     wynik = []
-    grupy = {}
+    grupy: dict = {}
     for r in c.execute("select rowid,instytucja_id,teryt,obszar,rodzaj_obszaru "
                        "from wlasciwosc where obszar is not null and obszar!=''"):
         klucz = (r["instytucja_id"], r["teryt"], norm(_baza_obszaru(r["obszar"])))

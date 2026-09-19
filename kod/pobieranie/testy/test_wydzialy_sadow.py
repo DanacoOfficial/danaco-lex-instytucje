@@ -12,12 +12,12 @@ sięgnąć po spis z odnośnika strony i dobrać dane z podstron.
 """
 
 import sqlite3
-import sys
 from pathlib import Path
+from kod.pobieranie import pobierz_prezesow as pp
+from collections import Counter
 
 KORZEN = Path(__file__).resolve().parents[3]
 
-from kod.pobieranie import pobierz_prezesow as pp
 
 STRONY = Path(__file__).parent / "strony"
 STRONA = (STRONY / "sad-wydzialy.html").read_text(encoding="utf-8")
@@ -160,7 +160,6 @@ def test_warszawa_pusty_numer_dopasowany_po_nazwie_nie_do_wykazu(tmp_path, monke
 def test_katowice_wydzial_dwa_razy_bez_dubla_id(tmp_path):
     """Spis SO Katowice wymienia I Wydział dwa razy — komórka z bazy o numerze „I"
     daje **jeden** rekord, nie dwa o tym samym `id` (dublet id_zmiany, zarzut R4)."""
-    from collections import Counter
     wydzialy = pp.czytaj_wydzialy(pp.na_tekst(KAT_SPIS))
     assert Counter(w["numer"] for w in wydzialy)["I"] == 2  # dowód: spis ma „I" dwa razy
     baza = sqlite3.connect(tmp_path / "b.db")

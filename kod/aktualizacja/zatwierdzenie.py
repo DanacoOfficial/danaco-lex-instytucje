@@ -32,6 +32,7 @@ import time
 from pathlib import Path
 
 from kod.aktualizacja import bramka
+from kod.zrodla_otwarte import odrzucone as modul_odrzucone
 from kod.aktualizacja import przelaczanie
 from kod.aktualizacja import wydania
 
@@ -72,17 +73,30 @@ def znajdz_kandydata(bieg: str | None, wydanie: str | None) -> Path | None:
     return None
 
 
-def zapisz_odrzucone(odrzucone: list[str], zatwierdzajacy: str, bieg: str | None) -> int:
+def zapisz_odrzucone(odrzucone: list[str], zatwierdzajacy: str, bieg: str | None,
+                     zestaw: Path | None = None) -> int:
+    """Dopisuje odrzucone podmiany do listy biegu (pkt 97, część 3).
+
+    Wpis niesie klucz odrzucenia części 3 (tabela, klucz, pole, po) wzięty z wiersza
+    zestawu o tym `id_zmiany` — po nim bieg pomija tę samą wartość w następnym
+    kwartale — oraz ślad decyzji (id zmiany, bieg, kto, kiedy).
+    """
     if not odrzucone:
         return 0
-    plik = _plik_odrzuconych()
-    plik.parent.mkdir(parents=True, exist_ok=True)
-    with plik.open("a", encoding="utf-8") as f:
-        for id_zmiany in odrzucone:
-            f.write(json.dumps({"id_zmiany": id_zmiany, "bieg": bieg,
-                                "odrzucil": zatwierdzajacy, "czas": teraz()},
-                               ensure_ascii=False) + "\n")
-    return len(odrzucone)
+    wiersze = {}
+    if zestaw is not None and zestaw.exists():
+        for linia in zestaw.read_text(encoding="utf-8").splitlines():
+            if linia.strip():
+                wiersz = json.loads(linia)
+                wiersze[str(wiersz.get("id_zmiany"))] = wiersz
+    wpisy = []
+    for id_zmiany in odrzucone:
+        w = wiersze.get(id_zmiany, {})
+        wpisy.append({"tabela": w.get("tabela", ""), "klucz": w.get("klucz", ""),
+                      "pole": w.get("pole", ""), "przed": w.get("przed", ""),
+                      "po": w.get("po", ""), "id_zmiany": id_zmiany, "bieg": bieg,
+                      "odrzucil": zatwierdzajacy, "czas": teraz()})
+    return modul_odrzucone.dopisz(_plik_odrzuconych(), wpisy)
 
 
 def wczytaj_zrodlo():
@@ -272,7 +286,6 @@ def main() -> int:
     if a.odrzucone and Path(a.odrzucone).exists():
         odrzucone = [w.strip() for w in Path(a.odrzucone).read_text(encoding="utf-8").splitlines()
                      if w.strip()]
-    zapisano_odrzucone = zapisz_odrzucone(odrzucone, zatwierdzajacy, a.bieg)
 
     # Zestaw zmian: z argumentu albo z dziennika kandydata (tam kopiuje go wejście,
     # pkt 96); bez sięgania do warstwy roboczej biegu, która bywa już posprzątana.
@@ -281,6 +294,7 @@ def main() -> int:
         z_dziennika = kandydat / ust.PODKAT_DZIENNIK / "zestaw-zmian.jsonl"
         if z_dziennika.exists():
             zestaw = z_dziennika
+    zapisano_odrzucone = zapisz_odrzucone(odrzucone, zatwierdzajacy, a.bieg, zestaw)
 
     # Zapis do źródła prawdy i baza z nowego stanu (część 4). Odrzucone podmiany
     # wyłączone z zestawu (pkt 3.6); bez zestawu przy dostępnym module — odmowa.

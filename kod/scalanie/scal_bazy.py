@@ -18,10 +18,10 @@ import hashlib
 import os
 import re
 import sqlite3
-import sys
 
 from kod.szukaj.normalizacja import bez_znakow
 from kod.zrodlo.uklad import rozdziel_zakres
+from kod.szukaj.normalizacja import DLUGOSC_KLUCZA, KONCOWKI, NIETYKALNE, WERSJA_REGUL
 
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo)\b")
@@ -185,8 +185,8 @@ def rozbierz_rachunki(tekst):
     """Rozkłada opis rachunków na pary: przeznaczenie rachunku i jego numer."""
     wynik = []
     opis = ""
-    for wiersz in re.split(r"\n+", tekst or ""):
-        wiersz = wiersz.strip()
+    for wiersz_surowy in re.split(r"\n+", tekst or ""):
+        wiersz = wiersz_surowy.strip()
         if not wiersz:
             continue
         numery = NUMER_RACHUNKU.findall(wiersz)
@@ -207,7 +207,7 @@ def rozbierz_rachunki(tekst):
 
 def rozbierz_skrzynki(*wartosci):
     """Rozdziela skrytki ePUAP i adresy do e-Doręczeń, odrzucając etykiety źródła."""
-    skrytki = []
+    skrytki: list = []
     doreczenia = []
     for wartosc in wartosci:
         tekst = (wartosc or "").replace("<br />", " ").replace("&nbsp;", " ")
@@ -216,13 +216,13 @@ def rozbierz_skrzynki(*wartosci):
             if adres.upper() not in doreczenia:
                 doreczenia.append(adres.upper())
         tekst = ADRES_DORECZEN.sub(" ", tekst)
-        for skrytka in SKRYTKA.findall(tekst):
-            skrytka = skrytka if skrytka.startswith("/") else "/" + skrytka
+        for skrytka_surowy in SKRYTKA.findall(tekst):
+            skrytka = skrytka_surowy if skrytka_surowy.startswith("/") else "/" + skrytka_surowy
             if skrytka.lower() not in {x.lower() for x in skrytki}:
                 skrytki.append(skrytka)
         bez_skrytek = SKRYTKA.sub(" ", tekst)
-        for czlon in re.split(r"[;\n]+", bez_skrytek):
-            czlon = re.sub(r"(?i)^\s*\d\)\s*", "", czlon)
+        for czlon_surowy in re.split(r"[;\n]+", bez_skrytek):
+            czlon = re.sub(r"(?i)^\s*\d\)\s*", "", czlon_surowy)
             czlon = re.sub(r"(?i).*?(skrytk[ai]?|adres(y)?)?\s*(na\s+)?e-?puap\s*:?", "", czlon).strip(" .,:")
             if czlon and re.fullmatch(r"[A-Za-z0-9_.\-]{4,}", czlon) and czlon not in skrytki:
                 skrytki.append("/" + czlon if not czlon.startswith("/") else czlon)
@@ -300,7 +300,7 @@ def przenies_zastane(baza, sciezka_zastanej):
         w for w in wpisy if w[0] not in WARSTWA_SCALONA and not w[0].startswith("karty_szukaj_")
     ]
     wirtualne = [w for w in wpisy if (w[1] or "").upper().startswith("CREATE VIRTUAL TABLE")]
-    cienie = set()
+    cienie: set = set()
     for nazwa, _ in wirtualne:
         cienie.update(w[0] for w in wpisy if w[0].startswith(nazwa + "_"))
     zwykle = [w for w in wpisy if w[0] not in cienie and w not in wirtualne]
@@ -341,7 +341,7 @@ def wczytaj_katalogowe(baza, sciezka_katalogowej):
           FROM katalogowa.instytucje ORDER BY id
         """
     ).fetchall()
-    komorki = {}
+    komorki: dict = {}
     for wiersz in baza.execute(
         """
         SELECT instytucja_id, nazwa, ulica, kod_pocztowy, miejscowosc, telefon, faks,
@@ -349,7 +349,7 @@ def wczytaj_katalogowe(baza, sciezka_katalogowej):
         """
     ):
         komorki.setdefault(wiersz[0], []).append(wiersz)
-    powiazania = {}
+    powiazania: dict = {}
     for wiersz in baza.execute(
         "SELECT instytucja_id, cel_zrodlo_id, cel_kind, cel_nazwa FROM katalogowa.powiazania"
     ):
@@ -434,7 +434,7 @@ def pierwsze(*wartosci):
 def zloz_karty(baza, mapa, karty, komorki_katalogu, powiazania_katalogu):
     """Składa karty scalone: katalogowe wzbogacone o zastane, potem zastane bez pary."""
     zastane = [slownik_zastanego(w) for w in wykaz_zastanych(baza)]
-    wedle_klucza = {}
+    wedle_klucza: dict = {}
     for rekord in zastane:
         wedle_klucza.setdefault(klucz_nazwy(rekord["nazwa"], rekord["miejscowosc"]), []).append(rekord)
 
@@ -738,7 +738,7 @@ ODWOLAWCZE = {
 
 def zloz_komorki(baza, karty_scalone, klucze_zastanych):
     """Scalá wydziały: komórki z katalogu i wydziały z bazy zastanej, po nazwie."""
-    wydzialy = {}
+    wydzialy: dict = {}
     for wiersz in baza.execute(
         """
         SELECT jednostka_id, numer, nazwa, rodzaj_spraw, ulica, COALESCE(nr_domu,''),
@@ -931,7 +931,7 @@ def dolacz_kierownictwo(baza, katalog_zrodel):
     """Dokłada prezesów, wiceprezesów i dyrektorów sądów odczytanych ze stron sądów."""
     if not katalog_zrodel or not os.path.isdir(katalog_zrodel):
         return 0
-    wedle_klucza = {}
+    wedle_klucza: dict = {}
     for wiersz in baza.execute("SELECT id, nazwa, miejscowosc FROM karty WHERE rodzaj_zastany = 'sad' OR tree LIKE 'ws%' OR tree IN ('sn_4','nsa_6','sadyadmin_5')"):
         wedle_klucza.setdefault(klucz_nazwy(wiersz[1]), wiersz[0])
     numer = baza.execute("SELECT COALESCE(MAX(id),0) FROM osoby").fetchone()[0]
@@ -1072,7 +1072,7 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
     odesłanie. Dzięki temu karta sądu rejonowego prowadzi do prokuratury
     rejonowej tego obszaru, a karta gminy do urzędów dla niej właściwych.
     """
-    obszary = {}
+    obszary: dict = {}
     for instytucja_id, teryt, obszar in baza.execute(
         """
         SELECT instytucja_id, teryt, obszar FROM wlasciwosc
@@ -1082,7 +1082,7 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
         klucz = (teryt or "")[:7] or bez_znakow(obszar)
         obszary.setdefault(instytucja_id, set()).add(klucz)
 
-    wedle_terytu = {}
+    wedle_terytu: dict = {}
     for instytucja_id, klucze in obszary.items():
         for klucz in klucze:
             wedle_terytu.setdefault(klucz, []).append(instytucja_id)
@@ -1092,7 +1092,7 @@ def zwiaz_obszary(baza, prog=0.6, sufit=16):
     waga = rodzaje_wlasciwe(baza)
     zwiazanych = 0
     for instytucja_id, klucze in obszary.items():
-        wspolne = {}
+        wspolne: dict = {}
         for klucz in klucze:
             for sasiad in wedle_terytu.get(klucz, ()):
                 if sasiad != instytucja_id:
@@ -1199,17 +1199,17 @@ def zindeksuj(baza):
     """Indeks słowny i pełnotekstowy nad scalonymi kartami."""
     from kod.szukaj.normalizacja import klucz, slowa  # noqa: PLC0415
 
-    wagi_slow = {}
+    wagi_slow: dict = {}
     pelne = set()
-    komorki = {}
+    komorki: dict = {}
     for wiersz in baza.execute("SELECT instytucja_id, nazwa, rodzaj_spraw FROM komorki"):
         komorki.setdefault(wiersz[0], []).append("%s %s" % (wiersz[1] or "", wiersz[2] or ""))
-    osoby = {}
+    osoby: dict = {}
     for wiersz in baza.execute("SELECT instytucja_id, funkcja, imie, nazwisko FROM osoby"):
         osoby.setdefault(wiersz[0], []).append(
             "%s %s %s" % (wiersz[1] or "", wiersz[2] or "", wiersz[3] or "")
         )
-    obszary = {}
+    obszary: dict = {}
     for wiersz in baza.execute("SELECT instytucja_id, obszar FROM wlasciwosc WHERE obszar <> ''"):
         obszary.setdefault(wiersz[0], []).append(wiersz[1])
 
@@ -1263,7 +1263,6 @@ def zindeksuj(baza):
 
 
 def wersja_regul():
-    from kod.szukaj.normalizacja import DLUGOSC_KLUCZA, KONCOWKI, NIETYKALNE, WERSJA_REGUL
 
     odcisk = hashlib.sha256(
         ("%s|%d|%s|%s" % (WERSJA_REGUL, DLUGOSC_KLUCZA,
@@ -1284,7 +1283,7 @@ WYDAWCA = (
 # Wersja schematu scalonej bazy (pkt 36). Rośnie przy każdej zmianie kształtu
 # tabel scalonych; usługa przy starcie porównuje ją z bazą (pkt 98). Zapisywana
 # w metryce, a pełny DDL w jednym pliku: produkcja/usluga/schemat.sql.
-WERSJA_SCHEMATU = "2026.09.19"
+WERSJA_SCHEMATU = "2026.09.19.1"
 
 
 # Tabele scalone bez klucza naturalnego, w których zdarzają się dokładne dublety
@@ -1393,7 +1392,7 @@ def zbuduj_przedrostki(baza):
 
     baza.executescript(SCHEMAT_PODPOWIEDZI)
     baza.execute("DELETE FROM przedrostki_nazw")
-    najlepsze = {}
+    najlepsze: dict = {}
     for ident, nazwa, miejscowosc in baza.execute(
         "SELECT id, IFNULL(nazwa_norm, ''), IFNULL(miejscowosc_norm, '') FROM karty"
     ):
@@ -1420,7 +1419,7 @@ def zbuduj_przedrostki(baza):
 
     # Przycinamy ogon: na jeden przedrostek zostaje tylu kandydatów, ilu
     # podpowiedź może pokazać z zapasem na odsiew wcześniejszymi członami.
-    wedle_przedrostka = {}
+    wedle_przedrostka: dict = {}
     for (przedrostek, ident), ranga in najlepsze.items():
         wedle_przedrostka.setdefault(przedrostek, []).append((ranga, ident))
     wiersze = []

@@ -30,7 +30,7 @@ PEWNOSC_DOPUSZCZALNA = frozenset(
 PODWOJNY_SCHEMAT = re.compile(r"^www\.(https?://)", re.I)
 
 # Relacje, w których wiersz wskazuje kartę. Ten sam wykaz co w bramce
-# (`kod/aktualizacja/test_bazy.py`): korekta sprząta to, co bramka liczy.
+# (`kod/aktualizacja/bramka_bazy.py`): korekta sprząta to, co bramka liczy.
 # Kolumny `jednostka_nadrzedna_id` tu nie ma — karty nie kasujemy za wskazanie,
 # tylko zerujemy je w module scalającym.
 ODSYLACZE_DO_KART = (

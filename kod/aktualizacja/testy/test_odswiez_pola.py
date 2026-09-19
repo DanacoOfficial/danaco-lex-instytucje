@@ -180,7 +180,6 @@ def test_bieg_nie_ma_prawa_zmienic_skladu(baza, zrodla, tmp_path):
     Sprawdzamy to od strony skutku, nie deklaracji: po biegu liczba kart,
     komórek i przynależności katalogowych musi być co do jednego ta sama.
     """
-    import sqlite3
 
     przed = _sklad_bazy(baza)
     odswiez(baza, zrodla, indeks=False)
@@ -193,7 +192,6 @@ def test_bieg_nie_ma_prawa_zmienic_skladu(baza, zrodla, tmp_path):
 
 
 def _sklad_bazy(baza):
-    import sqlite3
 
     polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
     try:
@@ -214,7 +212,6 @@ def test_bieg_nie_cofa_zapisu_kanonicznego(baza, zrodla):
     korektę przy każdym uruchomieniu — pierwsza próba na kopii produkcji dała
     16 593 takich zmian, prawie wyłącznie pogarszających.
     """
-    import sqlite3
 
     polaczenie = sqlite3.connect(str(baza))
     przed = {
@@ -238,7 +235,6 @@ def test_bieg_nie_cofa_zapisu_kanonicznego(baza, zrodla):
 
 def test_ulica_zostaje_bez_przedrostka(baza, zrodla):
     """Baza trzyma ulicę bez „ul." — bieg nie ma prawa go przywracać."""
-    import sqlite3
 
     odswiez(baza, zrodla, indeks=False)
     polaczenie = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)

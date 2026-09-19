@@ -30,6 +30,6 @@ if ! git ls-remote origin >/dev/null 2>&1; then
   exit 2
 fi
 
-git lfs push --all origin
+# Po podziale kod/dane (pkt 75) repozytorium kodu nie niesie danych ani obiektów
+# LFS — wypychamy wyłącznie gałąź kodu. Dane zostają na serwerze (dane/, bez zdalnego).
 git push -u origin main
-git lfs ls-files | wc -l | xargs echo "plików przez LFS:"

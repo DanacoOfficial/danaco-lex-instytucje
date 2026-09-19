@@ -22,8 +22,8 @@ def _kategoria(nazwa, sql):
 
 def zbierz_schemat(baza):
     """Zbiera DDL bazy w kolejności bezpiecznej do odtworzenia."""
-    schemat = {"tabele": [], "wirtualne": [], "indeksy": [], "widoki": []}
-    cienie = set()
+    schemat: dict[str, list] = {"tabele": [], "wirtualne": [], "indeksy": [], "widoki": []}
+    cienie: set = set()
     wpisy = baza.execute(
         "SELECT name, type, sql FROM sqlite_master WHERE sql IS NOT NULL "
         "AND name NOT LIKE 'sqlite_%' ORDER BY rowid"

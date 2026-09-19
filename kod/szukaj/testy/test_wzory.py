@@ -1,7 +1,5 @@
 """Wzory pól filtrów zaawansowanych: kształt i cyfra kontrolna (pkt 39)."""
 
-import os
-import sys
 
 import pytest
 

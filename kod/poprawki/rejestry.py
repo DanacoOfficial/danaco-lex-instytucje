@@ -54,7 +54,7 @@ def wczytaj_terc(sciezka=None):
 
 def indeks_powiatow(woj, powiat):
     """(woj_norm, powiat_norm) -> kod WWPP — do kierunku nazwa→kod."""
-    idx = {}
+    idx: dict = {}
     for kod4, nazwa in powiat.items():
         wn = norm(woj.get(kod4[:2], ""))
         idx.setdefault((wn, norm(nazwa)), set()).add(kod4)
@@ -64,7 +64,7 @@ def indeks_powiatow(woj, powiat):
 def wczytaj_simc(sciezka=None):
     """nazwa_norm miejscowości -> lista kodów gminy (WWPPGGR) z rejestru SIMC."""
     sciezka = sciezka or _plik("SIMC_Urzedowy_*.csv")
-    idx = {}
+    idx: dict = {}
     with open(sciezka, encoding="utf-8-sig", newline="") as f:
         for r in csv.DictReader(f, delimiter=";"):
             kod = r["WOJ"] + r["POW"] + r["GMI"] + r["RODZ_GMI"]

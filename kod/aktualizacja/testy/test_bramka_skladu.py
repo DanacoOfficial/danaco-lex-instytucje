@@ -10,12 +10,10 @@ więc próg nie obowiązywał na żadnym wdrożeniu. Ostatni test w tym pliku pi
 """
 
 import sqlite3
-import sys
 from pathlib import Path
+from kod.aktualizacja import bramka_bazy
 
 KORZEN = Path(__file__).resolve().parents[3]
-
-from kod.aktualizacja import bramka_bazy
 
 
 def _baza(sciezka, kart):

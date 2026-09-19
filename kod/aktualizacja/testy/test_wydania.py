@@ -7,6 +7,8 @@ import stat
 from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
 from kod.aktualizacja import wydania
+import subprocess
+import sqlite3
 
 
 def _kod(tmp_path):
@@ -82,7 +84,6 @@ def test_poprzednie_sprawne_pomija_biezace(srodowisko, tmp_path):  # noqa: F811
 
 
 def test_znacznik_wydania_w_repozytorium(srodowisko, tmp_path):  # noqa: F811
-    import subprocess
     repo = tmp_path / "repo"
     repo.mkdir()
     for polecenie in (["init", "-q"], ["config", "user.email", "t@t"],
@@ -99,7 +100,6 @@ def test_znacznik_wydania_w_repozytorium(srodowisko, tmp_path):  # noqa: F811
 
 
 def _repo_z_dwoma_rewizjami(tmp_path):
-    import subprocess
     repo = tmp_path / "repo-danych"
     repo.mkdir()
     for polecenie in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
@@ -126,7 +126,6 @@ def test_migawka_ma_kod_uslug(srodowisko, tmp_path):  # noqa: F811
 
 def test_znacznik_na_rewizji_z_manifestu(srodowisko, tmp_path):  # noqa: F811
     """Znacznik siada na podanej rewizji (z manifestu), nie na bieżącym HEAD (Z11, Z76, pkt 76)."""
-    import subprocess
     repo, pierwsza = _repo_z_dwoma_rewizjami(tmp_path)
     nazwa = wydania.znacznik_wydania("2026-09-27-01", rewizja=pierwsza, korzen=repo)
     wskazywana = subprocess.run(
@@ -186,7 +185,6 @@ def test_przenies_slad_do_dziennika_wydania(srodowisko, tmp_path):  # noqa: F811
 def test_rewizja_danych_odmawia_podkatalogu_repo(srodowisko, tmp_path):  # noqa: F811
     """Gdy dane/ jest zwykłym PODKATALOGIEM repozytorium kodu (a nie korzeniem
     własnego repo), rewizja_danych zwraca None — nie HEAD kodu (zarzut 7, WYM 4.1)."""
-    import subprocess
     repo = tmp_path / "repo-kodu"
     repo.mkdir()
     for polecenie in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
@@ -204,7 +202,6 @@ def test_rewizja_danych_odmawia_podkatalogu_repo(srodowisko, tmp_path):  # noqa:
 
 def test_wersja_schematu_z_klucza_czesci_4(tmp_path):
     """Część 4 wpisuje wersję schematu pod `schemat_wersja` (pkt 36); ma pierwszeństwo."""
-    import sqlite3
     baza = mala_baza(tmp_path / "b.db", schemat="stary-odcisk")
     pol = sqlite3.connect(baza)
     pol.execute("INSERT INTO metryka VALUES ('schemat_wersja', '2026.09.19')")

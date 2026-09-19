@@ -252,7 +252,7 @@ def otwarcia():
 def _fraza_trafia(baza, fraza):
     """Czy sama fraza, bez filtrów, cokolwiek znajduje."""
     try:
-        from kod.szukaj import silnik
+        from kod.szukaj import silnik  # noqa: PLC0415 — awaria silnika daje odpowiedź „nie trafia”
         ile, _, _ = silnik.szukaj(baza, fraza, limit=1)
         return ile > 0
     except Exception:  # noqa: BLE001

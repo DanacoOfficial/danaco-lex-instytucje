@@ -39,7 +39,7 @@ POLA_WYNIKU = frozenset({
 # właściwość, podstawy prawne, ścieżka odwoławcza, powiązania, rachunki) oraz
 # znak wydawcy przechodzą osobno, poniżej.
 POLA_KARTY = POLA_WYNIKU | frozenset({
-    "rachunki", "uwagi", "potwierdzono",
+    "rachunki", "uwagi", "potwierdzono", "telefon_dopisek", "faks_dopisek",
 })
 
 # Znak wydawcy — wymaganie stałe, zostaje na karcie mimo zakazu pochodzenia.
@@ -55,11 +55,13 @@ POLA_KOMORKI = frozenset({
     "numer", "nazwa", "rodzaj_spraw", "rodzaj_spraw_nazwa", "ulica",
     "kod_pocztowy", "miejscowosc", "telefon", "faks", "email", "www",
     "przewodniczacy", "uwagi", "jednostka_odwolawcza", "komorka_odwolawcza",
+    "telefon_dopisek", "faks_dopisek",
 })
 POLA_OSOBY = frozenset({
     "funkcja", "kieruje", "tytul", "imie", "nazwisko", "od_kiedy", "telefon", "email",
+    "telefon_dopisek",
 })
-POLA_WLASCIWOSC = frozenset({"obszar", "rodzaj_obszaru", "teryt", "zakres"})
+POLA_WLASCIWOSC = frozenset({"obszar", "rodzaj_obszaru", "teryt", "zakres", "zakres_dane"})
 POLA_PODSTAWY = frozenset({
     "eli", "jednostka_redakcyjna", "tytul", "adres_publikacyjny", "rocznik",
     "pozycja", "data_ogloszenia", "data_wejscia_w_zycie", "status", "w_mocy",

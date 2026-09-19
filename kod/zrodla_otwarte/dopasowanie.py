@@ -19,12 +19,10 @@ Konflikty rozstrzyga człowiek w przedsionku (pkt 97); bieg ich nie zgaduje.
 """
 
 import os
-import sys
+from kod.szukaj.normalizacja import bez_znakow
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
-
-from kod.szukaj.normalizacja import bez_znakow
 
 
 def _norm(tekst):
@@ -42,7 +40,7 @@ def _norm_powiat(tekst):
 
 def indeks_po_nazwie(rekordy_kpp):
     """nazwa_norm → lista rekordów KPP (rozstrzyganie po gminie w dopasowaniu)."""
-    indeks = {}
+    indeks: dict = {}
     for rekord in rekordy_kpp:
         indeks.setdefault(_norm(rekord["nazwa"]), []).append(rekord)
     return indeks
@@ -182,8 +180,8 @@ def dopasuj(karty, indeks, indeks_nazw=None):
     dopasowania = {}
     niedopasowane = []
     konflikty = []
-    licznik = {}
-    rekord_do_kart = {}
+    licznik: dict = {}
+    rekord_do_kart: dict = {}
     for karta in karty:
         rekord, metoda = dopasuj_karte(karta, indeks, indeks_nazw)
         licznik[metoda] = licznik.get(metoda, 0) + 1

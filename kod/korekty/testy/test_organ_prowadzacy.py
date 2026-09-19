@@ -6,8 +6,6 @@ zwierzchnika mimo kompletu danych w bazie.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import organ_prowadzacy as k

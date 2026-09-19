@@ -5,11 +5,15 @@ import json
 import sqlite3
 import sys
 import types
+from pathlib import Path
 
 from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
 from kod.aktualizacja import wydania
 from kod.aktualizacja import zatwierdzenie
+from kod.zrodla_otwarte import odrzucone as lista_odrzucen
+from kod.aktualizacja import wejscie_na_produkcje as wp
+import os as _os
 
 
 def _przygotuj(srodowisko, tmp_path, przy_produkcji, *, stan_na="2026-09-27"):  # noqa: F811
@@ -80,7 +84,6 @@ def test_zatwierdzenie_promuje_kandydata(srodowisko, tmp_path, monkeypatch):  # 
 def test_wejscie_potem_zatwierdzenie_bez_recznego_manifestu(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     """Wejście → zatwierdzenie bez ręcznego ustawiania przy_produkcji (zarzut Z1)."""
     _bez_modulu_zrodla(monkeypatch)
-    from kod.aktualizacja import wejscie_na_produkcje as wp
     # Produkcja: sprawne wydanie w0.
     w0 = wydania.zbuduj_wydanie(mala_baza(tmp_path / "prod.db"), werdykt="zielony",
                                 data="2026-09-01", zatwierdzajacy="operator")
@@ -145,7 +148,8 @@ def test_zrodlo_prawdy_pomija_odrzucone(srodowisko, tmp_path, monkeypatch):  # n
                         ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
                          "--bez-restartu", "--bez-znacznika", "--odrzucone", str(lista)])
     assert zatwierdzenie.main() == 0
-    przekazane = [json.loads(w) for w in open(dziennik["zestaw"], encoding="utf-8") if w.strip()]
+    przekazane = [json.loads(w) for w in
+                  Path(dziennik["zestaw"]).read_text(encoding="utf-8").splitlines() if w.strip()]
     idy = [r["id_zmiany"] for r in przekazane]
     assert idy == ["zm-1", "zm-3"]  # zm-2 wyłączone ze źródła prawdy
     # Odrzucone zapisane, żeby automat ich nie proponował (pkt 97).
@@ -235,7 +239,6 @@ def test_bez_podwojnego_zapisu_zrodla_przy_ponowieniu(srodowisko, tmp_path, monk
         return "rew-zp-1"
 
     def zbuduj_baze(cel, rewizja=None):
-        import os as _os
         if _os.path.exists(cel):
             _os.unlink(cel)  # odbudowa nadpisuje poprzedni plik roboczy
         mala_baza(cel, user_version=0)
@@ -364,3 +367,24 @@ def test_zgoda_skladu_z_manifestu_idzie_do_bramki(srodowisko, tmp_path, monkeypa
     assert zatwierdzenie.main() == 0
     assert widziane.get("zmiana_skladu") is True
     assert widziane.get("powod_skladu") == "scalenie dubletów"
+
+
+def test_odrzucone_trafiaja_na_liste_biegu_w_formacie_czesci_3(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Odrzucenie przy zatwierdzeniu = wpis, po którym bieg pomija tę wartość (pkt 97, cz. 3)."""
+    w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    zestaw = wydania.ust.dziennik_wydania(wc) / "zestaw-zmian.jsonl"
+    zestaw.write_text(json.dumps({"id_zmiany": "zm-9", "tabela": "karty", "klucz": "7",
+                                  "pole": "telefon", "przed": "", "po": "+48 22 111 11 11"})
+                      + "\n", encoding="utf-8")
+    lista = tmp_path / "odrzucone.txt"
+    lista.write_text("zm-9\n", encoding="utf-8")
+    _falszywy_zrodlo(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
+                        lambda *a, **k: ("zielony", {"zarzuty": []}))
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
+                         "--bez-restartu", "--bez-znacznika", "--odrzucone", str(lista)])
+    assert zatwierdzenie.main() == 0
+    assert lista_odrzucen.polozenie_domyslne() == srodowisko.ODRZUCONE_PODMIANY
+    klucze = lista_odrzucen.wczytaj(lista_odrzucen.polozenie_domyslne())
+    assert lista_odrzucen.czy_odrzucona(klucze, "karty", "7", "telefon", "+48 22 111 11 11")

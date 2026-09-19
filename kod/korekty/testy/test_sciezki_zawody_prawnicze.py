@@ -7,8 +7,6 @@ właściwości, oraz to, że moduł nie dotyka kart spoza swojego zakresu.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import sciezki_zawody_prawnicze as k

@@ -6,14 +6,17 @@ nazwie, filtrów zaawansowanych i wystawiania terminów — nie indeksu słowneg
 
 import os
 import sqlite3
-import sys
 
 import pytest
+from kod.szukaj import silnik
+from kod.scalanie import scal_bazy
+from kod.szukaj.normalizacja import bez_znakow
+from kod.szukaj import wzory
+from kod.szukaj import wlasciwosc
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
 
-from kod.szukaj import silnik
 
 # id, nazwa, rodzaj, miejscowosc, nip, regon, teryt_siedziby, telefon, wojewodztwo
 KARTY = (
@@ -37,8 +40,6 @@ KARTY = (
 
 
 def _baza(tmp_path, ze_sciezka=False):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "c6.db"
     b = sqlite3.connect(sciezka)
@@ -139,11 +140,8 @@ def test_filtr_email_nie_przeksztalca_wpisu_a_szuka_bez_wielkosci(tmp_path):
     `wzory.sprawdz` zwraca adres tak, jak go podano; silnik zestawia go z bazą po
     małych literach, więc wpis wielkimi literami trafia w adres zapisany małymi.
     """
-    from kod.szukaj import wzory
     assert wzory.sprawdz("email", "SEKRETARIAT@Wroclaw.SR.GOV.PL") \
         == "SEKRETARIAT@Wroclaw.SR.GOV.PL"
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
     sciezka = tmp_path / "mail.db"
     b = sqlite3.connect(sciezka)
     b.executescript(scal_bazy.SCHEMAT)
@@ -183,8 +181,6 @@ def test_podpowiedz_obszaru_przy_nazwie_w_wielu_miastach(tmp_path):
 
 
 def _baza_wlasciwa_woj(tmp_path):
-    from kod.scalanie import scal_bazy
-    from kod.szukaj.normalizacja import bez_znakow
     sciezka = tmp_path / "w.db"
     b = sqlite3.connect(sciezka)
     b.executescript(scal_bazy.SCHEMAT)
@@ -210,7 +206,6 @@ def _baza_wlasciwa_woj(tmp_path):
 
 
 def test_pewnosc_schodzi_przy_niezgodnym_wojewodztwie(tmp_path):
-    from kod.szukaj import wlasciwosc
     baza = _baza_wlasciwa_woj(tmp_path)
     wynik = wlasciwosc.wlasciwe(baza, "0201022")
     us = wynik["organy"]["Urzędy skarbowe"][0]

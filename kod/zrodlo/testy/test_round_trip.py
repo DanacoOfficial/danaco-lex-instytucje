@@ -11,14 +11,13 @@ karty przechowany (pkt 90).
 
 import os
 import sqlite3
-import sys
-
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 from kod.scalanie import scal_bazy
 from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, _zbuduj_szukaj, zbuduj_baze
 from kod.zrodlo.odcisk import odcisk_tabeli
 from kod.zrodlo.wypis_zrodla import wypisz
+
+KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 # Telefon karty i telefon wiersza zastanego celowo różne — budowa ma ujednolicić
 # je do wartości karty (pkt 90, WYMAGANIA 2.2).
@@ -59,11 +58,16 @@ def _syntetyczna_baza(sciezka):
         )
         baza.execute("INSERT INTO karty_katalog VALUES (?,?,1)", (ident, tree))
     baza.execute(
-        "INSERT INTO komorki VALUES (1,1,'I','I Wydział Cywilny','i wydzial cywilny',"
+        "INSERT INTO komorki (id, instytucja_id, numer, nazwa, nazwa_norm, rodzaj_spraw,"
+        " rodzaj_spraw_nazwa, ulica, kod_pocztowy, miejscowosc, telefon, faks, email, www,"
+        " przewodniczacy, uwagi, jednostka_odwolawcza_id, komorka_odwolawcza_id, zrodla)"
+        " VALUES (1,1,'I','I Wydział Cywilny','i wydzial cywilny',"
         "'cywilny','cywilne','','','Testowo','','','','','',NULL,NULL,NULL,'drzewo katalogowe')"
     )
     baza.execute(
-        "INSERT INTO osoby VALUES (1,1,'Prezes','prezes',1,'','Jan','Kowalski','','','','')"
+        "INSERT INTO osoby (id, instytucja_id, funkcja, funkcja_norm, kieruje, tytul, imie,"
+        " nazwisko, od_kiedy, telefon, email, zrodlo_url)"
+        " VALUES (1,1,'Prezes','prezes',1,'','Jan','Kowalski','','','','')"
     )
     baza.execute("INSERT INTO wlasciwosc VALUES (1,'Testowo','gmina','1401011','')")
     # Właściwość rzeczowa (zakres spraw) z doklejoną tablicą JSON (pkt 13).

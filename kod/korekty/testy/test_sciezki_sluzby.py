@@ -7,8 +7,6 @@ nadrzędnej i nie pokrywa się z województwem.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import sciezki_sluzby_i_inspekcje as k

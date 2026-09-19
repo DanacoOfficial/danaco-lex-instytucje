@@ -37,6 +37,11 @@ import tempfile
 import time
 from pathlib import Path
 
+from kod.aktualizacja.systemd import sprawdz_jednostki
+from kod.poprawki.kontrola_skrzynki import niezgodnosci as niezgodnosci_skrzynek
+from kod.poprawki.walidatory import nip_ok, regon_ok
+from kod.zrodlo.formaty import warta_formatow
+
 KORZEN = Path(__file__).resolve().parents[2]
 
 
@@ -47,7 +52,7 @@ def _ustawienia():
     sztywno. Import z zapasem: do czasu scalenia części 2 moduł nie istnieje.
     """
     with contextlib.suppress(Exception):
-        from kod import ustawienia  # type: ignore
+        from kod import ustawienia  # type: ignore  # noqa: PLC0415 — awaria importu nie może zatrzymać bramki
         return ustawienia
     return None
 
@@ -292,9 +297,10 @@ def wyswietlanie(pol: sqlite3.Connection) -> tuple[list[str], dict]:
 
 def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
     """Kontrola przez `silnik.szukaj()` — tą samą drogą, którą idzie usługa 8773."""
-    zarzuty, czasy = [], {}
+    zarzuty: list[str] = []
+    czasy: dict = {}
     try:
-        from kod.szukaj import silnik
+        from kod.szukaj import silnik  # noqa: PLC0415 — awaria importu to zarzut, nie wyjątek
     except ImportError as blad:
         return [f"silnik wyszukiwarki nie daje się wczytać: {blad}"], czasy
     try:
@@ -595,7 +601,8 @@ def zarzuty_dokumentacji(kandydat: Path) -> list[str]:
     """
     if not ODSWIEZ_LICZBY.exists():
         return ["brak narzędzia kontroli dokumentacji: %s" % ODSWIEZ_LICZBY]
-    pliki = [KORZEN / "README.md", KORZEN / "dokumentacja" / "WYSZUKIWARKA.md"]
+    pliki = [KORZEN / "README.md", KORZEN / "dokumentacja" / "WYSZUKIWARKA.md",
+             KORZEN / "kod" / "korekty" / "README.md"]
     proces = subprocess.run(
         [sys.executable, "-m", "kod.dokumentacja.odswiez_liczby", "--baza", str(kandydat),
          "--na-sucho", *[str(p) for p in pliki if p.exists()]],
@@ -1320,15 +1327,15 @@ def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str 
         if not KATALOG_ZRODLA.exists():
             return [], "źródło prawdy jeszcze nie wpięte (brak %s) — warta pominięta" % KATALOG_ZRODLA
         try:
-            from kod.zrodlo import zbuduj_baze as buduj  # type: ignore
-        except Exception as blad:
+            from kod.zrodlo import zbuduj_baze as buduj  # type: ignore  # noqa: PLC0415 — awaria importu to zarzut
+        except Exception as blad:  # noqa: BLE001 — każda awaria modułu części 4 to zarzut warty 91
             return ["moduł źródła prawdy (kod/zrodlo) nie daje się wczytać: %s" % blad], None
     ROBOCZE.mkdir(parents=True, exist_ok=True)
     katalog = Path(tempfile.mkdtemp(prefix="zrodlo-prawdy-", dir=str(ROBOCZE)))
     cel = katalog / "ze-zrodla.db"
     try:
         buduj(cel)
-    except Exception as blad:
+    except Exception as blad:  # noqa: BLE001 — każda awaria budowy to zarzut warty 91
         shutil.rmtree(katalog, ignore_errors=True)
         return ["budowa bazy ze źródła prawdy nie powiodła się: %s" % blad], None
     zarzuty = []
@@ -1365,8 +1372,8 @@ def zarzuty_kolejnosci_korekt() -> list[str]:
     infrastruktura = {"__init__", "nanies"}
     pliki = {p.stem for p in korekty.glob("*.py")} - infrastruktura
     try:
-        from kod.korekty import nanies
-    except Exception as blad:
+        from kod.korekty import nanies  # noqa: PLC0415 — awaria importu to zarzut warty 69
+    except Exception as blad:  # noqa: BLE001 — każda awaria wczytania wykazu to zarzut
         return ["nie udało się wczytać wykazu korekt (nanies.py): %s" % blad]
     w_kolejnosci = [nazwa for nazwa, _ in nanies.KOLEJNOSC]
     zbior_kolejnosci = set(w_kolejnosci)
@@ -1429,7 +1436,7 @@ def _wczytaj_csv(sciezka: Path) -> tuple[list[str], list[dict]]:
         rozdzielnik = ";" if proba.count(";") >= proba.count(",") else ","
         czytnik = csv.DictReader(plik, delimiter=rozdzielnik)
         wiersze = list(czytnik)
-        return (czytnik.fieldnames or []), wiersze
+        return list(czytnik.fieldnames or []), wiersze
 
 
 def _kolumna(naglowki: list[str], *kandydaci: str) -> str | None:
@@ -1793,7 +1800,89 @@ def zarzuty_formatow(kandydat: sqlite3.Connection) -> list[str]:
         if niezgodne:
             zarzuty.append("%s.%s poza formatem (%s): %d (np. „%s”)"
                            % (tabela, kolumna, opis, niezgodne, przyklad))
+    # Warta formatów źródła prawdy (część 4, `kod.zrodlo.formaty`) bada każdą tabelę
+    # po nazwie kolumny. Dokładamy wyłącznie kolumny spoza FORMATY_POL — jedna
+    # niezgodność nie może dać dwóch zarzutów.
+    objete = {(t, k) for t, k, *_ in FORMATY_POL}
+    wynik = warta_formatow(kandydat)
+    for klucz, ile in sorted(wynik["niezgodne"].items()):
+        tabela, pole = klucz.split(".", 1)
+        if (tabela, pole) in objete:
+            continue
+        przyklad = next((str(p["wartosc"])[:40] for p in wynik["przyklady"]
+                         if p["tabela"] == tabela and p["pole"] == pole), "")
+        zarzuty.append("%s.%s poza formatem kanonicznym (warta źródła prawdy): %d (np. „%s”)"
+                       % (tabela, pole, ile, przyklad))
     return zarzuty
+
+
+def _bledne_sumy(pol: sqlite3.Connection) -> set[tuple[str, str, str]]:
+    """Wartości NIP i REGON o poprawnym kształcie, lecz błędnej cyfrze kontrolnej."""
+    wynik = set()
+    for tabela, kolumna, _, opis in FORMATY_POL:
+        sprawdz = nip_ok if opis.startswith("NIP") else regon_ok if opis.startswith("REGON") else None
+        if sprawdz is None or kolumna not in kolumny(pol, tabela):
+            continue
+        for (wartosc,) in pol.execute(
+                'SELECT DISTINCT "%s" FROM "%s" WHERE COALESCE("%s",\'\') <> \'\''
+                % (kolumna, tabela, kolumna)):
+            tekst = str(wartosc)
+            wzor = RE_NIP if opis.startswith("NIP") else RE_REGON
+            if wzor.match(tekst) and not sprawdz(tekst):
+                wynik.add((tabela, kolumna, tekst))
+    return wynik
+
+
+def zarzuty_sum_i_skrzynek(kandydat: sqlite3.Connection,
+                           biezaca: sqlite3.Connection | None) -> tuple[list[str], list[str]]:
+    """Warty z narzędzi części 5: cyfra kontrolna NIP i REGON (pkt 9, 17) oraz skrzynka
+    e-Doręczeń oddziału zgodna z inspektoratem macierzystym (pkt 11).
+
+    Błąd, którego nie ma w bazie bieżącej (nowy albo zmieniony), jest zarzutem —
+    kandydat nie może go wnieść. Błąd zastany, identyczny w bazie bieżącej, idzie do
+    uwag: naprawia go zestaw ze źródła (część 5), a pozycje nieustalone czekają na
+    weryfikację w przedsionku — warta nie blokuje wydania, które ich nie pogarsza.
+    """
+    zarzuty: list[str] = []
+    uwagi: list[str] = []
+    sumy_k = _bledne_sumy(kandydat)
+    sumy_b = _bledne_sumy(biezaca) if biezaca is not None else set()
+    for tabela, kolumna, wartosc in sorted(sumy_k - sumy_b):
+        zarzuty.append("%s.%s z błędną cyfrą kontrolną: %s" % (tabela, kolumna, wartosc))
+    if sumy_k & sumy_b:
+        uwagi.append("błędna cyfra kontrolna NIP/REGON zastana w bazie bieżącej: %d (np. %s)"
+                     % (len(sumy_k & sumy_b), ", ".join(sorted(w for *_, w in sumy_k & sumy_b)[:3])))
+    if not {"nazwa", "edoreczenia"} <= set(kolumny(kandydat, "karty")):
+        uwagi.append("karty bez kolumny edoreczenia — kontrola skrzynek oddziałów pominięta")
+        return zarzuty, uwagi
+    try:
+        skrzynki_k = set(niezgodnosci_skrzynek(kandydat))
+        skrzynki_b = set(niezgodnosci_skrzynek(biezaca)) if biezaca is not None else set()
+    except sqlite3.DatabaseError as blad:
+        return zarzuty + ["kontrola skrzynek e-Doręczeń oddziałów nie przeszła: %s" % blad], uwagi
+    for kid, ade, id_m, ade_m in sorted(skrzynki_k - skrzynki_b, key=str):
+        zarzuty.append("skrzynka e-Doręczeń oddziału (karta %s: %s) inna niż inspektoratu "
+                       "(karta %s: %s)" % (kid, ade, id_m, ade_m))
+    if skrzynki_k & skrzynki_b:
+        uwagi.append("skrzynki e-Doręczeń oddziałów niezgodne z inspektoratem, zastane: %d"
+                     % len(skrzynki_k & skrzynki_b))
+    return zarzuty, uwagi
+
+
+def zarzuty_pozostalosci_jednostek(roznice=None) -> tuple[list[str], list[str]]:
+    """Pozostałości jednostek w /etc (np. `*.przed-procesami`) — warta części 7 (pkt 61).
+
+    Treść jednostek porównuje `zarzuty_jednostek_systemd`; stąd bierzemy wyłącznie
+    to, czego tamta nie widzi: pliki-pozostałości (zarzut) i jednostki repozytorium
+    niewdrożone do /etc (uwaga). Tylko odczyt.
+    """
+    rozjazdy = sprawdz_jednostki.roznice() if roznice is None else roznice
+    zarzuty = ["pozostałość jednostki w /etc do usunięcia (pkt 61): %s" % r.plik_etc
+               for r in rozjazdy if r.rodzaj == "pozostalosc"]
+    brak = [r.plik_etc for r in rozjazdy if r.rodzaj == "brak_w_etc"]
+    uwagi = (["jednostki repozytorium niewdrożone do /etc: %s" % ", ".join(brak)]
+             if brak else [])
+    return zarzuty, uwagi
 
 
 def rozdziel_spadki(spadki: list[str], kandydat: sqlite3.Connection,
@@ -1821,7 +1910,8 @@ def rozdziel_spadki(spadki: list[str], kandydat: sqlite3.Connection,
 def porownanie(kandydat: sqlite3.Connection,
                biezaca: sqlite3.Connection | None) -> tuple[list[str], list[str], dict, bool]:
     """Liczby kandydata wobec bazy bieżącej. Zwraca też, czy bieg jest pusty."""
-    zarzuty, liczby = [], {}
+    zarzuty: list[str] = []
+    liczby: dict = {}
     # Warstwa prawna (pkt 2) obok tabel `WYMAGANE`: cztery tabele spoza wykazu,
     # dotąd bez żadnego progu spadku.
     tabele = [t for t in WYMAGANE if not t.startswith("v_")] + list(TABELE_WARSTWY_PRAWNEJ)
@@ -1996,6 +2086,9 @@ def main() -> int:
     zarzuty += zarzuty_kolejnosci_korekt()
     czasy.update(czasy_s)
     uwagi = uwagi_korekt(pol_k)
+    zarzuty_5, uwagi_5 = zarzuty_sum_i_skrzynek(pol_k, pol_b)
+    zarzuty += zarzuty_5
+    uwagi += uwagi_5
 
     testy = {"srodowisko": "pominiete", "przebieglo": 0}
     if not a.bez_testow:
@@ -2024,6 +2117,10 @@ def main() -> int:
     zarzuty += zarzuty_j
     if uwaga_j:
         uwagi.append(uwaga_j)
+    if a.tryb == "wydanie":
+        zarzuty_pj, uwagi_pj = zarzuty_pozostalosci_jednostek()
+        zarzuty += zarzuty_pj
+        uwagi += uwagi_pj
 
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p

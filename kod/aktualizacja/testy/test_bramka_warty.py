@@ -5,13 +5,11 @@ Każda warta ma przypadek zgodny (cisza) i przypadek naruszenia (zarzut); doło�
 przypadki z zarzutów weryfikatora Z1–Z9.
 """
 import sqlite3
-import sys
 from pathlib import Path
-
-KORZEN = Path(__file__).resolve().parents[3]
-
 from kod.aktualizacja import bramka_bazy
 from kod.aktualizacja.testy import przybory_bazy as pb
+
+KORZEN = Path(__file__).resolve().parents[3]
 
 
 def _polacz(sciezka: Path) -> sqlite3.Connection:

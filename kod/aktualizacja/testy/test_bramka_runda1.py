@@ -8,10 +8,11 @@ przypadek naruszenia (zarzut).
 import sqlite3
 import sys
 from pathlib import Path
+from kod.aktualizacja import bramka_bazy
+import shutil
+import json
 
 KORZEN = Path(__file__).resolve().parents[3]
-
-from kod.aktualizacja import bramka_bazy
 
 
 def _db(sciezka: Path, *polecenia: str) -> Path:
@@ -28,7 +29,6 @@ def _conn(sciezka: Path) -> sqlite3.Connection:
 
 
 def _kopiuj_i_zmien(biez: Path, cel: Path, *polecenia: str) -> Path:
-    import shutil
     shutil.copy(biez, cel)
     if polecenia:
         _db(cel, *polecenia)
@@ -279,7 +279,6 @@ def test_r6_adwokaci_zmiana_w_raporcie(tmp_path):
 
 def _uruchom_main(tmp_path, tryb, monkeypatch, kalendarz):
     """Uruchamia main() z odchudzonymi wartami; zwraca (wynik_json, wywolania_zp)."""
-    import json
     kand = _db(tmp_path / "kand.db", "CREATE TABLE karty (id INTEGER PRIMARY KEY)")
     biez = _db(tmp_path / "biez.db", "CREATE TABLE karty (id INTEGER PRIMARY KEY)")
     wywolania = []
@@ -301,6 +300,8 @@ def _uruchom_main(tmp_path, tryb, monkeypatch, kalendarz):
     monkeypatch.setattr(bramka_bazy, "wyszukiwarka", lambda *a, **k: ([], {}))
     monkeypatch.setattr(bramka_bazy, "zarzuty_teryt", lambda *a, **k: ([], None))
     monkeypatch.setattr(bramka_bazy, "zarzuty_jednostek_systemd", lambda *a, **k: ([], None))
+    monkeypatch.setattr(bramka_bazy, "zarzuty_pozostalosci_jednostek", lambda *a, **k: ([], []))
+    monkeypatch.setattr(bramka_bazy, "zarzuty_sum_i_skrzynek", lambda *a, **k: ([], []))
     monkeypatch.setattr(bramka_bazy, "porownanie", lambda *a, **k: ([], [], {}, False))
     monkeypatch.setattr(bramka_bazy, "zarzuty_zrodla_prawdy", zp)
     wynik_plik = tmp_path / "wynik.json"

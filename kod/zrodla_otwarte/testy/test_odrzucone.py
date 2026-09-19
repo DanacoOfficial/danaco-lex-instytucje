@@ -1,8 +1,10 @@
 """Lista odrzuconych podmian (pkt 97): raz odrzucona wartość nie wraca co kwartał."""
 
+from kod.zrodla_otwarte import odrzucone as _odrzucone
+
+
 def _import():
-    from kod.zrodla_otwarte import odrzucone
-    return odrzucone
+    return _odrzucone
 
 
 def test_wczytanie_pustej_listy(tmp_path):

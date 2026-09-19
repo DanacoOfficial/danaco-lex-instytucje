@@ -52,11 +52,11 @@ import logging
 import os
 import signal
 import socket
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import ModuleType
 from urllib.parse import parse_qs, urlsplit
 
 from kod.aktualizacja import zgodnosc
@@ -67,6 +67,7 @@ from kod.szukaj import asystent, silnik, wlasciwosc, wydawane, wzory
 # Import warunkowy wedle kontraktu K4: dopóki modułu nie ma, usługa działa bez
 # ochrony (nasłuch na pętli zwrotnej), a gdy jest — każde żądanie przechodzi
 # przez `sprawdz`, a wydanie karty przez `odnotuj_karte`.
+ochrona: ModuleType | None
 try:
     from . import ochrona
 except ImportError:
@@ -115,7 +116,7 @@ KLUCZE_WYDAWCY =frozenset({"wydawca", "prawa", "witryna", "produkt", "stan_na"})
 _WYDAWCA = None
 _zamek = threading.Lock()
 _przepustka = threading.BoundedSemaphore(max(1, RUCH_JEDNOCZESNY))
-_pamiec = {}
+_pamiec: dict = {}
 
 FILTRY_SZUKANIA = ("tree", "grupa", "podgrupa", "rodzaj", "wojewodztwo", "powiat", "miejscowosc")
 PARAMETRY = {
@@ -366,7 +367,7 @@ class Obsluga(BaseHTTPRequestHandler):
             raise ValueError("głębiej sięgniesz wyłącznie zawężając filtrem obszaru"
                              " albo rodzaju — stronicowanie jest płytkie")
         szerokosc, dlugosc = polozenie_z_parametrow(parametry)
-        raport = {}
+        raport: dict = {}
         ile, wiersze, fasety = silnik.szukaj(
             baza(), fraza, pole=pole, limit=zadany or 25, offset=offset,
             szerokosc=szerokosc, dlugosc=dlugosc,
@@ -541,7 +542,8 @@ class Obsluga(BaseHTTPRequestHandler):
         Zapytanie zapisujemy przycięte i tylko po to, żeby dało się je
         policzyć; nie jest kluczem w niczym trwałym.
         """
-        try:
+        # Statystyka nie może wywrócić odpowiedzi — błąd zapisu wpisu pomijamy.
+        with contextlib.suppress(TypeError, ValueError):
             _dziennik.info("%s", json.dumps({
                 "trasa": sciezka,
                 "q": (pierwszy(parametry, "q", "") or "")[:120],
@@ -549,8 +551,6 @@ class Obsluga(BaseHTTPRequestHandler):
                 "ms": round(czas_ms, 1),
                 "puste": liczba_trafien == 0,
             }, ensure_ascii=False))
-        except Exception:  # noqa: BLE001
-            pass
 
     def do_GET(self):
         # Znacznik czasu na uchwycie, nie w zmiennej lokalnej: rozdział tras

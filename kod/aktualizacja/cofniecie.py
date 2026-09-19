@@ -15,7 +15,6 @@ import json
 import os
 import sys
 import time
-from pathlib import Path
 
 from kod.aktualizacja import powiadom
 from kod.aktualizacja import przelaczanie

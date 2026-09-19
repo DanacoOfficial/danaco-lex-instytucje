@@ -11,21 +11,23 @@ sprawdzana osobno:
 * `powiazania`, `rachunki` — zdjęte dokładne dublety (pkt 18);
 * `wlasciwosc` / `wlasciwosc_rzeczowa` — rozdział miejscowa/rzeczowa (pkt 13, 14);
 * `urzedy`, `jednostki`, `izby_komornicze` — pola kontaktowe wzięte z karty (pkt 90);
-* tabele cienia FTS `szukaj_*` — wewnętrzny układ indeksu; porównujemy treść `szukaj`.
+* tabele cienia FTS `szukaj_*` — wewnętrzny układ indeksu; porównujemy treść `szukaj`;
+* kolumny dołożone przy scaleniu (`telefon_dopisek`, `faks_dopisek`, `zrodlo_domena`
+  — części 5 i 6): treść porównujemy po kolumnach produkcji, a nowe kolumny w bazie
+  zbudowanej z wypisu produkcji muszą być puste.
 """
 
 import os
 import sqlite3
-import sys
 
 import pytest
-
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 from kod.zrodlo.buduj import zbuduj_baze
 from kod.zrodlo.odcisk import odcisk_tabeli, odcisk_wierszy
 from kod.zrodlo.uklad import POLA_UJEDNOLICONE, ZASTANA_KORZENIE
 from kod.zrodlo.wypis_zrodla import wypisz
+
+KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 KORZEN_PROJEKTU = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -51,6 +53,28 @@ def bazy(tmp_path_factory):
     cel = str(katalog / "zbudowana.db")
     zbuduj_baze(korzen, cel, rewizja="r-test")
     return sqlite3.connect(KOPIA_PRODUKCJI), sqlite3.connect(cel)
+
+
+def _kolumny(baza, tabela):
+    return [w[1] for w in baza.execute('PRAGMA table_info("%s")' % tabela)]
+
+
+def _odcisk_kolumn(baza, tabela, kolumny):
+    wybor = ", ".join('"%s"' % k for k in kolumny)
+    return _odcisk_zapytania(baza, 'SELECT %s FROM "%s"' % (wybor, tabela))
+
+
+def _rowne_po_kolumnach_produkcji(p, z, tabela):
+    """Treść równa po kolumnach produkcji; kolumny dołożone w bazie ze źródła — puste."""
+    kol_p = _kolumny(p, tabela)
+    nowe = [k for k in _kolumny(z, tabela) if k not in kol_p]
+    for k in nowe:
+        niepuste = z.execute(
+            'SELECT count(*) FROM "%s" WHERE IFNULL("%s", \'\') <> \'\'' % (tabela, k)
+        ).fetchone()[0]
+        if niepuste:
+            return False
+    return _odcisk_kolumn(p, tabela, kol_p) == _odcisk_kolumn(z, tabela, kol_p)
 
 
 def _tabele(baza):
@@ -80,7 +104,7 @@ def test_tresc_byte_w_byte_poza_swiadomymi(bazy):
     for t in _tabele(p):
         if t in SWIADOME or t in CIENIE_SZUKAJ:
             continue
-        if odcisk_tabeli(p, t) != odcisk_tabeli(z, t):
+        if not _rowne_po_kolumnach_produkcji(p, z, t):
             rozne.append(t)
     assert rozne == [], "nieoczekiwane różnice: %s" % rozne
 
@@ -90,7 +114,7 @@ def test_karty_i_dzieci_w_tym_droga_odwolawcza(bazy):
     # Droga odwoławcza (`sciezki_odwolawcze`) mieści się w wierszu instytucji (pkt 89).
     for t in ("karty", "komorki", "osoby", "podstawy_prawne",
               "sciezki_odwolawcze", "karty_katalog", "katalog"):
-        assert odcisk_tabeli(p, t) == odcisk_tabeli(z, t), t
+        assert _rowne_po_kolumnach_produkcji(p, z, t), t
 
 
 def test_indeks_szukaj_odtworzony_zgodnie(bazy):
@@ -159,7 +183,9 @@ def test_metryka_z_wersja_schematu(bazy):
     assert zbud.get("schemat_wersja")           # pkt 36
     assert zbud.get("rewizja_zrodla") == "r-test"  # pkt 96
     prod_bez = dict(prod)
-    zbud_bez = {k: v for k, v in zbud.items() if k not in ("schemat_wersja", "rewizja_zrodla")}
+    budowa = ("schemat_wersja", "rewizja_zrodla", "dublety_scalone", "przedrostki_podpowiedzi")
+    assert zbud.get("przedrostki_podpowiedzi", "").isdigit()  # liczby budowy do manifestu
+    zbud_bez = {k: v for k, v in zbud.items() if k not in budowa}
     prod_bez.pop("schemat_wersja", None)
     assert zbud_bez == prod_bez
 

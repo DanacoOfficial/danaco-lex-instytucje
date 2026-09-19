@@ -10,20 +10,20 @@ import http.client
 import importlib
 import json
 import socket
-import sys
 import threading
 import urllib.error
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from produkcja.usluga import most_instytucje as m
+import io
 
 KORZEN = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture()
 def most(monkeypatch):
-    from produkcja.usluga import most_instytucje as m
     importlib.reload(m)
     monkeypatch.setattr(m, "TOKEN", "próbny")
     serwer = ThreadingHTTPServer(("127.0.0.1", 0), m.Obsluga)
@@ -98,7 +98,6 @@ def test_http_404_przenosi_nie_znaleziono(most, monkeypatch):
     m, pytaj = most
 
     def rzuc(*a, **k):
-        import io
         raise urllib.error.HTTPError("u", 404, "brak", {},
                                      io.BytesIO(b'{"przyczyna":"nie ma rekordu"}'))
 
@@ -112,7 +111,6 @@ def test_http_429_przenosi_limit(most, monkeypatch):
     m, pytaj = most
 
     def rzuc(*a, **k):
-        import io
         raise urllib.error.HTTPError("u", 429, "limit", {}, io.BytesIO(b"{}"))
 
     monkeypatch.setattr(m.urllib.request, "urlopen", rzuc)
@@ -194,7 +192,6 @@ def test_most_przenosi_retry_after_przy_429(most, monkeypatch):
     m, _ = most
 
     def rzuc(*a, **k):
-        import io
         raise urllib.error.HTTPError("u", 429, "limit", {"Retry-After": "42"},
                                      io.BytesIO(b'{"przyczyna":"za wiele","retry_after_s":42}'))
 
@@ -209,7 +206,6 @@ def test_most_retry_after_z_samego_naglowka(most, monkeypatch):
     m, _ = most
 
     def rzuc(*a, **k):
-        import io
         raise urllib.error.HTTPError("u", 429, "limit", {"Retry-After": "17"},
                                      io.BytesIO(b"{}"))
 

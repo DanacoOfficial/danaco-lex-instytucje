@@ -1,7 +1,5 @@
 """Niekolejne identyfikatory publiczne: odwracalność i brak kolejności (pkt 58)."""
 
-import os
-import sys
 
 import pytest
 

@@ -118,6 +118,12 @@ robocze/  →  bramka  →  przedsionek (pomarańczowy)  →  ręczna weryfikacj
    →  zatwierdzenie: zapis w źródle prawdy (do tyłu) + produkcja (do przodu)
 ```
 
+Bramka (część 1, K4) biegnie jako moduł pakietu z katalogu drzewa kodu:
+`python3 -m kod.aktualizacja.bramka_bazy --kandydat <baza> --biezaca <baza>
+--tryb bieg|wydanie --wynik <json>`. `--tryb` jest obowiązkowy; werdykty bramki to
+`zielony`, `bez zmian` i `czerwony`, a pomarańczowy nadaje wejście do przedsionka.
+Wejście i zatwierdzenie wołają ją przez `kod/aktualizacja/bramka.py`.
+
 ### Bieg kwartalny (automat, do przedsionka)
 
 ```

@@ -15,7 +15,7 @@ def test_kanoniczny_telefon_stacjonarny_i_komorkowy():
 def test_kanoniczny_telefon_lista_dziedziczy_kierunkowy():
     # Drugi numer bez kierunkowego dziedziczy go po pierwszym.
     assert k.kanoniczny_telefon("22 270 70 69, 270 70 70") == (
-        "+48 22 270 70 69, +48 22 270 70 70")
+        "+48 22 270 70 69; +48 22 270 70 70")
 
 
 def test_kanoniczny_telefon_wewnetrzny_i_niepoznany():

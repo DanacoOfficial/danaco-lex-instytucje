@@ -36,8 +36,8 @@ def czytaj_karty(korzen):
         if not os.path.exists(plik):
             continue
         with open(plik, encoding="utf-8") as strumien:
-            for wiersz in strumien:
-                wiersz = wiersz.strip()
+            for wiersz_surowy in strumien:
+                wiersz = wiersz_surowy.strip()
                 if not wiersz:
                     continue
                 obiekt = kodek.wczytaj_wiersz(wiersz)
@@ -47,13 +47,13 @@ def czytaj_karty(korzen):
 
 def czytaj_zastane_bez_karty(korzen):
     """Wiersze warstwy zastanej bez karty: {tabela: [wiersze]}."""
-    wynik = {}
+    wynik: dict = {}
     plik = os.path.join(korzen, "_tabele", ZASTANA_BEZ_KARTY + ".jsonl")
     if not os.path.exists(plik):
         return wynik
     with open(plik, encoding="utf-8") as strumien:
-        for wiersz in strumien:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in strumien:
+            wiersz = wiersz_surowy.strip()
             if not wiersz:
                 continue
             linia = kodek.wczytaj_wiersz(wiersz)
@@ -67,8 +67,8 @@ def _z_pliku(korzen, tabela):
         return []
     wynik = []
     with open(plik, encoding="utf-8") as strumien:
-        for wiersz in strumien:
-            wiersz = wiersz.strip()
+        for wiersz_surowy in strumien:
+            wiersz = wiersz_surowy.strip()
             if wiersz:
                 wynik.append(kodek.wczytaj_wiersz(wiersz))
     return wynik

@@ -4,6 +4,7 @@ from __future__ import annotations
 from kod.aktualizacja.testy.przybory_wydania import mala_baza
 
 from kod.aktualizacja import zgodnosc
+import pytest
 
 
 def test_zgodne_gdy_wersje_rowne(tmp_path):
@@ -24,7 +25,6 @@ def test_brak_oczekiwanej_nie_blokuje(tmp_path):
 
 
 def test_wymus_wychodzi_przy_niezgodnosci(tmp_path):
-    import pytest
     baza = mala_baza(tmp_path / "b.db", schemat="abc")
     with pytest.raises(SystemExit) as wyj:
         zgodnosc.wymus_zgodnosc_albo_wyjdz(baza, oczekiwana="inny")

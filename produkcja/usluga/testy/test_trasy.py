@@ -5,6 +5,8 @@ czy trasa odpowiada, czy nieznany parametr jest błędem, czy sufit limitu trzym
 czy karta wychodzi kompletna i czy odpowiedź nie niesie pól technicznych.
 """
 
+from kod.szukaj import identyfikatory
+
 
 def test_zdrowie_i_stan_odpowiadaja(usluga):
     zdrowie = usluga("/zdrowie")
@@ -46,7 +48,6 @@ def test_limit_ponad_sufit_odmawia(usluga):
 
 
 def test_karta_pelna_i_nieistniejaca(usluga):
-    from kod.szukaj import identyfikatory
     karta = usluga("/instytucja?id=" + identyfikatory.publiczny(1))
     assert karta["kod"] == 200
     assert karta["tresc"]["nazwa"] == "Sąd Rejonowy w Bolesławcu"
@@ -62,7 +63,6 @@ def test_karta_pelna_i_nieistniejaca(usluga):
 
 def test_karta_wydaje_identyfikator_publiczny(usluga):
     """Karta i wyniki wychodzą z niekolejnym identyfikatorem, nie z numerem wewnętrznym (pkt 58)."""
-    from kod.szukaj import identyfikatory
     wynik = usluga("/szukaj?q=boleslawiec")["tresc"]["wyniki"][0]
     assert wynik["id"] != 1 and wynik["id"] != 2
     assert identyfikatory.wewnetrzny(wynik["id"]) in (1, 2)

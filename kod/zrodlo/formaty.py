@@ -11,9 +11,7 @@ Warta w bramce (część 1) woła `warta_formatow(baza)` i zgłasza pola niezgod
 z wzorem — bez ich kasowania (naprawia część 5 ze źródeł, pkt 101).
 """
 
-import os
 import re
-import sys
 
 ROZDZIELNIK = "; "
 
@@ -109,11 +107,11 @@ def _identyfikator(kolumny):
 def _sprawdzian_kolumny(nazwa):
     """Dobiera sprawdzian formatu do kolumny po jej nazwie albo zwraca `None`.
 
-    Pola surowego zapisu ze źródła (`*_zrodlowy`) są celowo niekanoniczne — warta
-    ich nie bada. Warianty rejestrów (`telefon_jawny`, `telefon_centrum_obslugi`,
+    Pola surowego zapisu ze źródła (`*_zrodlowy`) i dopiski numeru (`*_dopisek`, pkt 101)
+    nie są numerami — warta ich nie bada. Warianty rejestrów (`telefon_jawny`, `telefon_centrum_obslugi`,
     `faks_z_komentarza_html`) rozpoznajemy po przedrostku nazwy.
     """
-    if nazwa.endswith("_zrodlowy"):
+    if nazwa.endswith(("_zrodlowy", "_dopisek")):
         return None
     if nazwa in SPRAWDZIANY_POL:
         return SPRAWDZIANY_POL[nazwa]
@@ -138,8 +136,8 @@ def warta_formatow(baza, sufit_przykladow=40):
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         )
     ]
-    liczby = {}
-    przyklady = []
+    liczby: dict = {}
+    przyklady: list = []
     for tabela in sorted(istniejace):
         kolumny = _kolumny(baza, tabela)
         ident_kol = _identyfikator(kolumny)

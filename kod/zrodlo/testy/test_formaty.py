@@ -1,8 +1,6 @@
 """Testy formatów kanonicznych i warty (pkt 101)."""
 
-import os
 import sqlite3
-import sys
 
 
 from kod.zrodlo.formaty import (

@@ -6,8 +6,6 @@ umie wykryć, zamyka się na własnym przekonaniu.
 """
 
 import sqlite3
-import sys
-from pathlib import Path
 
 
 from kod.korekty import jednostki_lokalne as jl

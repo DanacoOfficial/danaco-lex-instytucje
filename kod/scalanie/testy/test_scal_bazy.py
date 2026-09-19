@@ -7,12 +7,12 @@ którym bramka rozpoznaje indeks zbudowany inną regułą.
 """
 
 import sqlite3
-import sys
 from pathlib import Path
+from kod.scalanie import scal_bazy
+import json
 
 KORZEN = Path(__file__).resolve().parents[3]
 
-from kod.scalanie import scal_bazy
 
 # Kolumny, po których pyta warstwa późniejsza: silnik, trasa właściwości,
 # korekty i eksport. Brak którejkolwiek znaczy wywrót na „no such column”
@@ -68,7 +68,6 @@ def test_wersja_regul_zmienia_sie_ze_zmiana_regul():
 
 
 def test_mapa_rodzajow_wskazuje_istniejace_grupy():
-    import json
     mapa = json.loads((KORZEN / "kod" / "scalanie" / "mapa_rodzajow.json")
                       .read_text(encoding="utf-8"))
     assert mapa
