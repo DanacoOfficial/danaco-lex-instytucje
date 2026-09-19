@@ -93,3 +93,62 @@ Skryptów powłoki runda nie zmieniła (shellcheck bez zakresu).
   3. wpisu tych ścieżek do `/context/rejestr`.
   Zmiany katalogów systemowych i uprawnień wykonuje Operator (polityka sudo serwera:
   `rm/cp/mv/chown/chmod/install` zablokowane).
+
+## Weryfikacja zakresowa — runda 1
+
+Werdykt: **do poprawy**. Sprawdzono rewizje `08fa0df..2227c5e` własnymi poleceniami, na
+świeżej kopii bazy produkcyjnej (zdjętej przez `sqlite backup`, tylko do odczytu) i na
+podbazach z prawdziwymi wierszami tabel, których dotyczy zarzut.
+
+| nr | ocena | uzasadnienie |
+|---|---|---|
+| R1 | nieusunięty | Logika działa na prawdziwych danych: po opróżnieniu 5 wartości w `komornicy_dodatkowe.telefony`, `rachunki.numer` i `jednostki_identyfikatory.teryt_siedziby` pojawia się zarzut „opróżnił pola: 5”, a zmiana numeru nie daje zarzutu. Sprawdzenie wskazane w zarzucie (`bramka --tryb bieg` na kopii bazy) nie kończy się jednak nawet na kopii bez zmian — patrz regresja W1. |
+| R2 | nieusunięty | Na kopii bazy przenumerowanie karty 27217 na 29198 daje zarzuty „zgubił klucze karty: 1” i „dołożył klucze karty: 1”, ale ta sama warta (`_zarzuty_kluczy`) złącza tabele kwadratowo i blokuje bieg (W1). |
+| R3 | usunięty | `UPDATE wydzialy SET aktywna=0` na 200 wierszach daje zarzut `wydzialy.aktywna (200 wierszy)` w 0,5 s, a zmiana telefonu nie daje zarzutu. |
+| R4 | usunięty | `DROP COLUMN edoreczenia` na kopii bazy daje zarzut `karty.edoreczenia`; przy zgodnym schemacie zarzutu nie ma. |
+| R5 | nieusunięty | Tabele zamknięte działają: zarzut dają zmiana `sciezki_odwolawcze.organ_id`, zmiana `wlasciwosc.teryt` i dopisany wiersz, a baza bez zmian przechodzi bez zarzutu. Brakuje jednak wykazu kolumn dozwolonych dla tabel kontaktowych spoza rdzeniowych siedmiu: zmiana `komornicy_dodatkowe.sad_rejonowy_id`, `status_kancelarii` i `numer_kancelarii` (10 wierszy) nie daje zarzutu w żadnej z pięciu wart biegu. |
+| R6 | usunięty | Po `UPDATE adwokaci SET nazwisko='X'` porównanie daje `bez_zmian=False`, a w `zmiany_tabel` jest `adwokaci` z `tresc_zmieniona: true`; dla identycznych baz wynik to `bez_zmian=True`. |
+| R7 | nieusunięty | W trybie bieg warta 91 nie jest uruchamiana, co potwierdza test `main()`. Zarzut wymaga jednak opisu zależności dla części 2 i 4, a raport opisuje tylko część 2. Pozycja dla części 4 (`zbuduj_baze`) zniknęła razem z dawną sekcją — patrz W2. |
+| R8 | usunięty | `zarzuty_teryt` na plikach `.dane-robocze/czesc-3/pobrania/_calosc/teryt/2026-01-01/*.csv` (z BOM) daje zarzuty merytoryczne (gmina, województwo, powiat), a nie „bez rozpoznanych kolumn” jak w `08fa0df`. `_znajdz_plik_teryt` znajduje oba pliki. |
+| R9 | usunięty | Z domyślnym `_dropiny_repo` wynik jest zgodny z oczekiwaniem: jednostka z `pamiec.conf` zgodna z `systemctl cat` nie daje zarzutu, a różny albo brakujący drop-in daje zarzut „rozjechana”. |
+| R10 | nieusunięty | Zrobione są (b) i (c): na produkcji jest 0 fałszywych zarzutów dla 5049 wartości `teryt_jednostki`, w tym 314 czterocyfrowych, a `+48 618 956 980` i `+48 53 605 53 11` dają zarzut. Punkt (a) jest niepełny: `FORMATY_POL` nie obejmuje pól TERYT `wlasciwosc.teryt`, `wlasciwosc_miejscowa.teryt` i `urzedy_wlasciwosc_miejscowa.teryt` (52 tys. wartości na poziomach 2, 4 i 7) ani `zus_placowki.telefon_centrum_obslugi`, a raport nie podaje dla nich jawnego wyjątku. |
+| R11 | usunięty | (a) Prawdziwy `pytest` ze złym shebangiem albo bez modułu pytest przechodzi na `uv run --frozen --group test` (wywołanie odnotowane przez atrapę uv). (b) Krok Operatora obejmuje zapisywalną pamięć podręczną, `uv sync --frozen --group test` i wpis do `/context/rejestr`, a ścieżki zgadzają się z `SRODOWISKO_UV`. Wykonanie należy do Operatora, bo sudo jest zablokowane. |
+| R12 | usunięty | Raport podaje polecenie `kopia_bezpieczenstwa.py --sprawdz` i porównanie z `MANIFEST.json`. Opis zgadza się z kodem: liczby tabel wobec `KOPIA.json` oraz `integrity_check`. |
+| R13 | usunięty | `test_bramka_runda1.py` zawiera 40 testów na schematach z prawdziwymi kluczami, z przypadkiem zgodnym i naruszeniem dla R1–R11. Przypadek zgodny dla R6 to `test_bez_zmian_gdy_bazy_identyczne`. |
+| R14 | usunięty | Raport zawiera wskazane punkty: R8b i R10b dla scalającego, stan pkt 91, krok Operatora R11b oraz konflikt z pkt 91 (R7) i drop-iny (R9) w „Zmianach u innych”. Utraconą przy przepisaniu treść opisuje W2. |
+| R15 | usunięty | Przy `DANACO_INSTYTUCJE_ROBOCZE=/danaco/proba/robocze` wartość `ROBOCZE` to `/danaco/proba/robocze`, a przy `DANACO_INSTYTUCJE_DANE` — `KATALOG_DANYCH`. Bez zmiennych obowiązują wartości domyślne, a gdy `kod/ustawienia.py` nie istnieje, `_UST` ma wartość `None`. |
+
+### Regresje
+
+- **W1 — bramka w trybie bieg nie kończy pracy na prawdziwej bazie.** `_warunek_klucza`
+  obejmuje obie strony klucza wyrażeniem `COALESCE(CAST(…))`, więc SQLite nie może użyć
+  indeksu. `EXPLAIN QUERY PLAN` pokazuje `SCAN m` i `SCAN b` dla `slowa` (482 041 wierszy),
+  `karty` i `radcowie_prawni`. Pomiary na kopii bez zmian:
+  - `zarzuty_zakazu_usuwania(kopia, kopia)`: ponad 600 s, przerwane (w `08fa0df` — 2,0 s);
+  - pełne `bramka_bazy.py --tryb bieg --bez-testow`: przerwane przez `timeout` po 30:00, bez
+    pliku `--wynik` (w `08fa0df` — 5,4 s z werdyktem).
+
+  Część 2 czeka na ten plik, więc bieg kwartalny by się zawiesił. Warunek zaliczenia:
+  złączenie po surowych kolumnach klucza (plan bez `SCAN` po obu stronach) i pełna bramka
+  na kopii w czasie liczonym w minutach, zakończona zarzutem dla trzech opróżnień z R1.
+- **W2 — przy przepisaniu raportu zniknęła treść zatwierdzona w poprzednich rundach.**
+  Brakuje sekcji „Interfejs bramki (KONTRAKTY K4)” i „Pozycje planu”. Z sekcji „Zmiany
+  wymagane u innych” zniknęły pozycje:
+  - część 2: `wejscie_na_produkcje.py` ma `TEST = … "test_bazy.py"` — do zmiany na
+    `bramka_bazy.py`, z `--tryb` i werdyktem `bez zmian`; `bieg_kwartalny.sh` — krok
+    świeżości i wywołanie z `--tryb bieg`;
+  - część 4: `zbuduj_baze`;
+  - część 8: komentarz w `ujednolicenie_wartosci.py`;
+  - `[project]` w `pyproject.toml`, `UKLAD.md` i `README.md`.
+
+  Zniknęły też kroki 1–3 dla scalającego. `wejscie_na_produkcje.py:50` nadal wskazuje
+  `test_bazy.py`, więc bez tej pozycji scalenie zepsuje wejście na produkcję. Porównanie:
+  `git show 08fa0df:dokumentacja/naprawa/CZESC-1.md`.
+
+Regresja testów: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` w katalogu pracy
+(z kopią bazy wedle K1) — **369 passed** w 120 s. `ruff check` na zmienionych plikach `.py`
+kończy się bez uwag. Zmienione pliki nie obejmują skryptów powłoki. Zakazy są dotrzymane:
+- `main` = `a4ba596`, a status głównego katalogu jest czysty;
+- suma produkcji wynosi `ea15f534…9fd1`;
+- usługi `szukaj` (PID 2160441) i `api` (PID 2159397) działają bez restartu;
+- `08fa0df..HEAD` nie zawiera danych instytucji ani plików `lex-drzewo`.
