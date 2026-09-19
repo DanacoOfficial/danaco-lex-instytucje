@@ -44,9 +44,6 @@ def _z_otoczenia(nazwa: str, domyslna: Path) -> Path:
 # nie istnieć; wołający tworzy go, gdy zapisuje, a odczyt sprawdza istnienie.
 KATALOG_DANYCH = _z_otoczenia("DANACO_INSTYTUCJE_DANE", KORZEN / "dane")
 
-# Pobrania surowe. Docelowo w drzewie danych; w okresie przejściowym stary układ.
-_POBRANIA_NOWE = KATALOG_DANYCH / "pobrania"
-KATALOG_POBRAN = _POBRANIA_NOWE if _POBRANIA_NOWE.is_dir() else (KORZEN / "robocza" / "zrodla")
 
 ZRODLO_PRAWDY = KATALOG_DANYCH / "zrodlo-prawdy"
 
@@ -58,6 +55,11 @@ ODRZUCONE_PODMIANY = _z_otoczenia(
 
 # Warstwa robocza — następca `wytwor/`. Tu składa się kandydata przed wydaniem.
 ROBOCZE = _z_otoczenia("DANACO_INSTYTUCJE_ROBOCZE", KORZEN / "robocze")
+
+# Pobrania surowe — wyłącznie materiał roboczy biegu (Operator 19.09.2026): po
+# przerobieniu na zestaw zmian nie trafiają do repozytorium danych, bo źródłem
+# bazy jest wyłącznie zrodlo-prawdy/*.jsonl; dowód (cytat, adres) zostaje w zestawie.
+KATALOG_POBRAN = _z_otoczenia("DANACO_INSTYTUCJE_POBRANIA", ROBOCZE / "pobrania")
 
 # Kod usług — źródło migawki wydania. NALEŻY DO REPOZYTORIUM KODU, poza wskaźnikiem
 # ``produkcja`` (pkt 21, 104): gdy ``produkcja`` staje się dowiązaniem na wydanie,

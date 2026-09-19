@@ -18,6 +18,10 @@ werdykt opiera się na dowodzie, który agent sam sprawdził.
 adres strony albo rejestru źródłowego, data pobrania, **dosłowny fragment surowego
 pobrania** i suma kontrolna pliku pobrania. Brak któregokolwiek z tych pól w
 wierszu = pozycja z sygnałem „brak dowodu” (sprawdzana w całości, p. 3).
+Surowe pobrania leżą w `robocze/pobrania/` tylko na czas biegu (decyzja Operatora
+19.09.2026 — nie są trzymane w repozytorium danych); dosłowny fragment musi więc
+być w samym wierszu zestawu, a pobrania z budowy `dane/` są w historii repozytorium
+danych (`git -C dane show <rewizja>:pobrania/…`).
 
 ## 2. Klasy zmian
 
