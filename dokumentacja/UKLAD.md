@@ -18,22 +18,32 @@ kopiowania. Kopią bezpieczeństwa jest poprzednie wydanie, nie osobny plik.
 ```
 danaco-lex-instytucje/
   kod/  dokumentacja/  pyproject.toml  README.md      repozytorium kodu (GitHub, prywatne)
-  dane/                                               repozytorium danych (tylko serwer)
+  dane/                                               repozytorium danych (tylko serwer, własny .git)
     pobrania/<grupa>/[<podgrupa>/]<rodzaj>/<źródło>/<data>/
     pobrania/_calosc/<źródło>/<data>/                 oryginały ogólnokrajowe (dowód)
     zrodlo-prawdy/<grupa>/[<podgrupa>/]<rodzaj>/instytucje.jsonl
+    teryt/                                            słowniki TERYT (część 3, pkt 75)
+    kpp/                                              pobrania z Katalogu Podmiotów Publicznych (pkt 75)
+    odrzucone-podmiany.jsonl                          podmiany odrzucone w weryfikacji (pkt 97)
   robocze/                                            tu powstaje wydanie; to pokazuje podgląd
   wydania/
     2026-12-27-01/  kod/  baza/  podglad/  MANIFEST.json  dziennik/
     2026-09-18-01/  …
   przedsionek  →  wydania/2026-12-27-01               pomarańczowy, czeka na Operatora
   produkcja    →  wydania/2026-09-18-01               obowiązuje; usługi czytają przez wskaźnik
-  dzienniki/                                          dziennik biegów i artefakty (poza wskaźnikiem)
+  dzienniki/                                          biegi.jsonl oraz ślad biegów BEZ wydania
 ```
 
 Nikt nie wpisuje ścieżek na sztywno — wszystkie położenia bierze się
 z `kod/ustawienia.py` (`KORZEN`, `KATALOG_DANYCH`, `KATALOG_POBRAN`,
-`ZRODLO_PRAWDY`, `ROBOCZE`, `WYDANIA`, `PRZEDSIONEK`, `PRODUKCJA`).
+`ZRODLO_PRAWDY`, `ROBOCZE`, `WYDANIA`, `PRZEDSIONEK`, `PRODUKCJA`,
+`DZIENNIKI`, `ODRZUCONE_PODMIANY`).
+
+**Okres przejściowy (przed podziałem kod/dane, pkt 75).** Dopóki `dane/pobrania`
+nie istnieje, `KATALOG_POBRAN` wskazuje stary `robocza/zrodla` — i tam leżą dziś
+pobrania surowe. `dane/teryt`, `dane/kpp` i `dane/zrodlo-prawdy` powstają wraz
+z podziałem kod/dane (części 3 i 4); do tego czasu `KATALOG_DANYCH` (`dane/`) może
+nie istnieć, a `rewizja_zrodla_prawdy` w manifeście bywa `null`.
 
 ## Wydanie = kod + baza + podgląd
 
@@ -42,14 +52,34 @@ po zbudowaniu** (baza dostaje atrybut tylko-do-odczytu):
 
 | Element | Zawartość |
 |---|---|
-| `kod/` | migawka kodu usług — usługa wydania biegnie z niej, nie z bieżącego `kod/` |
+| `kod/` | migawka drzewa `kod/` **oraz kodu usług** w `kod/usluga/` (z `produkcja/usluga`: `api_instytucje.py`, `api_szukaj.py`, `instytucje_db.py`, `most_instytucje.py`, schemat) — usługa wydania biegnie z tej migawki, nie z bieżącego `kod/` ani `produkcja/usluga` |
 | `baza/instytucje.db` | baza zdjęta przez `VACUUM INTO` — zwarta, bez plików pobocznych |
-| `podglad/` | podgląd do klikania złożony z tej bazy |
-| `MANIFEST.json` | numer, rewizja kodu, rewizja źródła prawdy, SHA-256, liczby tabel, `integrity_check`, wersja schematu, werdykt |
-| `dziennik/` | wynik bramki, wykaz podmian, ślad przełączeń i cofnięć |
+| `podglad/` | podgląd do klikania złożony z tej bazy (z `produkcja/podglad`, część 7) |
+| `MANIFEST.json` | numer, rewizja kodu, `rewizja_brudna`, rewizja źródła prawdy (HEAD `dane/`), SHA-256, liczby tabel, `integrity_check`, wersja schematu, werdykt, zatwierdzający |
+| `dziennik/` | wynik bramki, wykaz podmian, `zestaw-zmian.jsonl`, ślad przełączeń i cofnięć; dla biegu, który zbudował to wydanie — także jego log i list |
 
 Działanie usługi wynika jednocześnie z kodu i z bazy, więc jedno i drugie idzie
-razem: w przedsionku (bramka testuje je łącznie), na produkcji i przy cofnięciu.
+razem: w przedsionku (bramka testuje bazę; kod usług idzie w migawce wydania), na
+produkcji i przy cofnięciu.
+
+### Gdzie leży kod usług i jednostki systemd
+
+Gdy `produkcja` staje się wskaźnikiem na wydanie, **kod usług docelowo biegnie
+z `wydania/<nr>/kod/usluga`** (jest w migawce każdego wydania), a nie z osobnego
+`produkcja/usluga`. Jednostki systemd wskazują wtedy wydanie: `ExecStart` i
+`DANACO_SZUKAJ_DB` prowadzą do `<projekt>/wydania/<nr>/…` — a że wskaźnik `produkcja`
+jest dowiązaniem na to wydanie, wygodnie kierować je przez `produkcja/kod/usluga`
+i `produkcja/baza/instytucje.db`, żeby przełączenie wskaźnika przenosiło usługi
+bez dotykania jednostek. Pliki jednostek żyją poza katalogiem projektu
+(`/etc/systemd/system/`), a ich wersjonowane wzorce — w `kod/aktualizacja/systemd/`
+(własność części 7). Docelowe rozstrzygnięcie, czy `produkcja/usluga` znika z
+repozytorium kodu, należy do części 7 i Operatora; do tego czasu `produkcja/usluga`
+zostaje jako źródło migawki.
+
+**Okres przejściowy:** dziś jednostki wskazują `produkcja/usluga/api_*.py` i
+`produkcja/biezaca/instytucje.db` (stary układ). Przełączenie tych ścieżek na
+katalog wydania jest **pierwszym** krokiem migracji żywego układu (patrz niżej),
+przed samym przeniesieniem katalogów.
 
 ## Trzy stany werdyktu i stop w przedsionku
 
@@ -63,8 +93,11 @@ przedsionku z werdyktem pomarańczowym** — produkcji nie dotyka:
 - **zielony** — wyłącznie po ręcznej weryfikacji i ręcznym wydaniu; automat tego
   stanu nie nadaje nigdy.
 
-Wymuszone mechanizmem, nie skryptem: kod podmiany produkcji odmawia pracy bez
-ręcznego zatwierdzającego, więc przeróbka `bieg_kwartalny.sh` nie otworzy drogi
+Wymuszone mechanizmem, nie skryptem: kod podmiany produkcji odmawia pracy, gdy
+(a) brak człowieka zatwierdzającego, (b) wydanie nie ma werdyktu zielonego z
+zapisem zatwierdzenia w manifeście — sam napis `zatwierdzajacy` niczego nie
+otwiera — albo (c) układ nie jest zmigrowany na wydania (odmowa zapada wtedy przed
+zatrzymaniem usług). Dzięki temu przeróbka `bieg_kwartalny.sh` nie otworzy drogi
 na produkcję.
 
 ## Droga wydania
@@ -91,11 +124,24 @@ i awarii.
 kod/aktualizacja/zatwierdz_bieg.sh <numer biegu>
 ```
 
-Ponowny bieg bramki, werdykt zielony, zapis zatwierdzonych podmian w źródle
-prawdy, baza zbudowana z nowego stanu, przestawienie wskaźnika produkcji, restart
-usług, potwierdzenie zdrowia, znacznik wydania. Odmawia, jeżeli produkcja
-zmieniła się od postawienia kandydata (wydanie cofnęłoby zmiany z międzyczasu).
-Odrzucone podmiany trafiają na listę, żeby automat nie proponował ich co kwartał.
+Ponowny bieg bramki, zapis zatwierdzonych podmian w źródle prawdy (przez interfejs
+części 4 `zastosuj_zestaw`, z pominięciem podmian odrzuconych), baza zbudowana z
+nowego stanu i **ostemplowana** tym samym `stan_na`/`user_version` co kandydat,
+przepuszczona przez bramkę przed podmianą, werdykt zielony, przestawienie wskaźnika
+produkcji, restart usług, potwierdzenie zdrowia, znacznik na rewizji kodu z
+manifestu. Zestaw zmian bierze z dziennika kandydata (kopiuje go tam bieg), więc
+polecenie nie wymaga `--zestaw`. Odmawia, jeżeli: produkcja zmieniła się od
+postawienia kandydata; przy dostępnym module części 4 brak jest zestawu zmian
+(nie wolno wydać bazy kandydata z pominięciem źródła prawdy); ponowna bramka daje
+czerwony. Po wydaniu kandydat schodzi z przedsionka (status „zatwierdzony”),
+a odrzucone podmiany trafiają na listę w repozytorium danych, żeby automat nie
+proponował ich co kwartał.
+
+**Okres przejściowy (przed częścią 4):** dopóki modułu `kod/zrodlo` nie ma, zapisu
+do źródła prawdy nie da się wykonać — zatwierdzenie promuje wtedy bazę kandydata
+w miejscu (relabel na zielony), a przy niepustej liście odrzuconych **odmawia**
+(baza kandydata nadal nosiłaby wartości odrzucone). Po scaleniu części 4 droga
+przez `zastosuj_zestaw` staje się jedyną.
 
 ### Wdrożenie pełnego złożenia
 
@@ -115,9 +161,11 @@ kod/aktualizacja/cofnij.sh --do 2026-09-18-01 --powod "…"
 ```
 
 Przestawia produkcję na poprzednie sprawne wydanie — kod i baza razem — sprawdza,
-że usługi stanęły, restartuje je, potwierdza zdrowie, zapisuje w dzienniku.
-Nic nie jest kopiowane; cofnięcie trwa tyle, co przestawienie wskaźnika.
-Automatyczne cofnięcie po nieudanej podmianie przywraca tę samą parę.
+że usługi stanęły, restartuje je, potwierdza zdrowie, zapisuje w dzienniku i
+**wysyła powiadomienie** (pkt 30). Nic nie jest kopiowane; cofnięcie trwa tyle, co
+przestawienie wskaźnika. Automatyczne cofnięcie po nieudanej podmianie przywraca
+tę samą parę, zdejmuje z nieudanego wydania werdykt „zielony” (nie jest już
+sprawne ani celem następnego cofnięcia) i zostawia ślad w dzienniku obu wydań.
 
 ## Kopia bezpieczeństwa i przechowywanie
 
@@ -147,10 +195,34 @@ pracę w toku widać od razu, bez udziału agenta. Zabezpieczenie i witryna: cz�
 ## Przejście na nowy układ
 
 Żywy układ (dawne `produkcja/biezaca`, `produkcja/kopia-bezpieczenstwa`, luźne
-pliki w `produkcja/aktualizacje`, zniesiony `wytwor/`) przenosi na ten układ
-skrypt `kod/aktualizacja/migracja_ukladu.py` — **przygotowany, uruchamiany
-wyłącznie na kopii, nigdy na żywej produkcji**. Domyślnie wypisuje plan; `--wykonaj`
-wymaga potwierdzenia i odmawia pracy na głównym katalogu projektu.
+pliki i podkatalogi `cofniete/` oraz `dodane/` w `produkcja/aktualizacje`,
+zniesiony `wytwor/`) przenosi na ten układ skrypt
+`kod/aktualizacja/migracja_ukladu.py` — **przygotowany, nieuruchomiony na
+produkcji**. Buduje pierwsze wydanie z bieżącej bazy, migawki `kod/` i
+`produkcja/usluga`, przenosi **całe** `produkcja/aktualizacje/` (z `cofniete/`
+i `dodane/`) do dziennika tego wydania, zakłada `robocze/`, archiwizuje dawną
+`produkcja/` i stawia w jej miejsce wskaźnik.
+
+Tryby:
+
+- bez `--wykonaj` — wypisuje plan, niczego nie zmienia;
+- `--wykonaj --rozumiem-ze-to-kopia` — wykonuje na **kopii** (nie na głównym katalogu);
+- `--wykonaj --zywy-uklad` — wykonuje na żywym głównym katalogu; **wyłącznie po
+  decyzji Operatora**. Bezwarunkowa odmowa na głównym katalogu została zniesiona
+  na rzecz tego jawnego przełącznika.
+
+**Kolejność przełączenia żywego układu (wiążąca):**
+
+1. Przestaw jednostki systemd na katalog wydania: `ExecStart` z
+   `wydania/<nr>/kod/usluga/api_*.py` (albo przez wskaźnik `produkcja/kod/usluga`)
+   i `DANACO_SZUKAJ_DB` z `wydania/<nr>/baza/instytucje.db` (albo
+   `produkcja/baza/instytucje.db`), potem `systemctl daemon-reload`. Bez tego po
+   restarcie usługi wskazywałyby ścieżki, które migracja właśnie przeniosła.
+2. Uruchom migrację (`--zywy-uklad`).
+3. Wystartuj usługi z nowych ścieżek i sprawdź `/zdrowie`.
+
+Droga odwrotu: archiwum `stan-dawny-produkcja/` trzyma oryginał; przywrócenie to
+przestawienie jednostek z powrotem i odtworzenie katalogu `produkcja/` z archiwum.
 
 ## Czego w projekcie nie ma i być nie powinno
 

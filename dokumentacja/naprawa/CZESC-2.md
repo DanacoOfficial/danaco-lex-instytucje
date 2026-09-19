@@ -23,20 +23,29 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
 
 ## Testy i kontrola
 
-- `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` (z kopią bazy): **302 passed**;
-  sam katalog `kod/aktualizacja`: **61 passed**. Nowe testy części 2: 26.
+- `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` (z kopią bazy): **317 passed**;
+  sam katalog `kod/aktualizacja`: **76 passed**. Nowych testów części 2: **48**
+  (`test_wydania` 12, `test_przelaczanie` 8, `test_wejscie` 6, `test_zatwierdzenie` 7,
+  `test_cofniecie` 3, `test_zgodnosc` 4, `test_bramka` 3, `test_migracja` 5).
 - `ruff check kod produkcja`: bez zarzutów.
-- `shellcheck` na czterech skryptach części 2: bez zarzutów.
+- `shellcheck` na skryptach części 2 (`bieg_kwartalny.sh`, `cofnij.sh`,
+  `zatwierdz_bieg.sh`, `wdroz_wytwor.sh`): bez zarzutów.
 
 ## Stan pozycji
+
+> Stany i dowody poniżej opisują stan po **rundzie poprawek 2**; szczegółowy dowód
+> usunięcia każdego zarzutu — w sekcji „Poprawki — runda 2” na końcu raportu.
 
 - **104 — układ wzorem Vercela.** Wykonane. `kod/ustawienia.py` daje jedno źródło
   położeń (`KORZEN`, `KATALOG_DANYCH`, `KATALOG_POBRAN`, `ZRODLO_PRAWDY`, `ROBOCZE`,
   `WYDANIA`, `PRZEDSIONEK`, `PRODUKCJA`). `kod/aktualizacja/wydania.py` składa
   nienaruszalne wydanie `wydania/<data>-<nr>/{kod,baza,podglad,MANIFEST.json,dziennik}`,
   przestawia wskaźniki atomowo, prowadzi listę i sprzątanie. `wytwor/` zniesiony —
-  ścieżki przestawione na `ROBOCZE`; kod nie odtwarza `wytwor/`. Dowód:
-  `test_wydania.py` (6 prób), `test_przelaczanie.py` (6).
+  ścieżki przestawione na `ROBOCZE`; kod nie odtwarza `wytwor/`. `podmien_produkcje`
+  ma try/finally i osłonę `uklad_zmigrowany()`; dziennik biegu wędruje do wydania;
+  robocze sprzątane. Dowód: `test_wydania.py` (12 prób), `test_przelaczanie.py` (8),
+  `::test_odmowa_na_niezmigrowanym_ukladzie_bez_zatrzymania`,
+  `::test_przenies_slad_do_dziennika_wydania`.
 - **21 — wydanie = kod + baza + podgląd.** Wykonane. `zbuduj_wydanie` bierze bazę
   (`VACUUM INTO`), migawkę kodu i podgląd, zapisuje manifest z rewizją kodu
   i źródła prawdy oraz sumami; baza dostaje atrybut tylko-do-odczytu. Dowód:
@@ -72,10 +81,15 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
   `test_przelaczanie.py::test_odmowa_podmiany_bez_zatwierdzajacego`.
 - **84 — ręczne wydanie jednym poleceniem.** Wykonane.
   `kod/aktualizacja/zatwierdz_bieg.sh <bieg>` → `zatwierdzenie.py`: ponowny bieg
-  bramki, werdykt zielony, zapis podmian w źródle prawdy (interfejs części 4),
-  baza z nowego stanu, przestawienie produkcji, znacznik, list. Odmawia, gdy
-  produkcja zmieniła się od postawienia kandydata; kandydat na który przyszedł
-  nowszy bieg dostaje status „zastapiony”. Dowód: `test_zatwierdzenie.py` (4 próby).
+  bramki, zapis podmian w źródle prawdy (interfejs części 4, z pominięciem
+  odrzuconych), baza z nowego stanu ostemplowana i przepuszczona przez bramkę,
+  werdykt zielony, przestawienie produkcji, znacznik na rewizji z manifestu, list.
+  `przy_produkcji` = numer wydania produkcyjnego (nie nazwa wskaźnika), więc wejście
+  → zatwierdzenie działa bez ręcznego manifestu. Bez zestawu przy dostępnym module —
+  odmowa; kandydat po wydaniu schodzi z przedsionka (status „zatwierdzony”). Dowód:
+  `test_zatwierdzenie.py` (7 prób), w tym
+  `test_wejscie_potem_zatwierdzenie_bez_recznego_manifestu`,
+  `test_bez_zestawu_z_modulem_odmawia`, `test_zrodlo_prawdy_pomija_odrzucone`.
 - **85 — materiał do weryfikacji w powiadomieniu.** Wykonane. `powiadom.py` przy
   werdykcie pomarańczowym wypisuje wykaz podmian (karta, pole, przed, po, źródło)
   z `zmiany-pol.jsonl` skopiowanego do dziennika wydania, liczby bramki,
@@ -83,11 +97,12 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
 - **98 — usługa sprawdza zgodność kodu z bazą przy starcie.** Wykonane po stronie
   narzędzia: `kod/aktualizacja/zgodnosc.py` (`wymus_zgodnosc_albo_wyjdz`) porównuje
   wersję schematu z manifestu wydania z wersją bazy i przy rozjeździe kończy proces
-  kodem 1. Wpięcie w usługi należy do części 7 (patrz „Zmiany wymagane u innych”).
-  Dowód: `test_zgodnosc.py` (4 próby).
+  kodem 1. Wpięcie w usługi: `api_instytucje.py` — część 7; `api_szukaj.py` — **część 6**
+  (K3), nie 7 (patrz „Zmiany wymagane u innych”). Dowód: `test_zgodnosc.py` (4 próby).
 - **1 — kod wyjścia zgodny z werdyktem.** Wykonane. `wejscie_na_produkcje.py`
-  zwraca 0 dla „pomarańczowy” i „bez zmian”, 2 dla „czerwony” i awarii;
-  `bieg_kwartalny.sh` propaguje ten kod. Dowód: `test_wejscie.py` (kody 0/2).
+  zwraca 0 dla „pomarańczowy” i „bez zmian”, 2 dla „czerwony” i obsłużonej awarii;
+  `bieg_kwartalny.sh` propaguje ten kod. Wyjątek nieprzechwycony kończy proces
+  kodem 1 (domyślny Python) — to również różne od zera. Dowód: `test_wejscie.py` (kody 0/2).
 - **6 — wyłącznik STOP w programie wejścia.** Wykonane. `wejscie_na_produkcje.py`
   sprawdza `STOP`/`produkcja/STOP` na wejściu, nie tylko w powłoce. Dowód:
   `test_wejscie.py::test_stop_wstrzymuje`.
@@ -101,12 +116,19 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
   Uwaga: `stan_na` przy poprawkach danych i drugi numer REGON (pkt 17 część danych)
   należą do części 5 — tu wykonano wyłącznie ustawianie `stan_na` z `user_version`.
 - **76 — znaczniki wydań.** Wykonane. `wydania.znacznik_wydania` zakłada znacznik
-  `wydanie-<data>-<nr>` na rewizji kodu; wołany przy ręcznym wydaniu (nie na `main`,
-  bez wypchnięcia). Dowód: `test_wydania.py::test_znacznik_wydania_w_repozytorium`.
+  `wydanie-<data>-<nr>` **na rewizji kodu z manifestu wydania** (nie na bieżącym
+  HEAD), wołany przy ręcznym wydaniu (nie na `main`, bez wypchnięcia). Manifest
+  niesie też `rewizja_brudna` (drzewo niezatwierdzone) i rewizję danych z
+  `KATALOG_DANYCH`. Dowód: `test_wydania.py::test_znacznik_na_rewizji_z_manifestu`,
+  `::test_drzewo_brudne_i_rewizja_danych`.
 - **Skrypt migracji układu — przygotowany, nieuruchomiony.** Wykonane.
-  `kod/aktualizacja/migracja_ukladu.py`: domyślnie plan; `--wykonaj` tylko na kopii,
-  odmawia na głównym katalogu i bez `--rozumiem-ze-to-kopia`. Przetestowany na
-  kopii układu (`test_migracja.py`). **Nie uruchamiany na produkcji.**
+  `kod/aktualizacja/migracja_ukladu.py`: domyślnie plan; `--wykonaj --rozumiem-ze-to-kopia`
+  na kopii; `--wykonaj --zywy-uklad` na żywym głównym katalogu — wyłącznie po decyzji
+  Operatora (bezwarunkowa odmowa zniesiona). Przenosi całe `produkcja/aktualizacje/`
+  (w tym `cofniete/` i `dodane/`) do dziennika wydania, dokłada kod usług. Kolejność
+  przełączenia (jednostki systemd → migracja) i droga odwrotu — w `UKLAD.md`.
+  Przetestowany na układzie z `cofniete/`+`dodane/` (`test_migracja.py`).
+  **Nie uruchamiany na produkcji.**
 - **`UKLAD.md` — przebudowany w całości** wedle nowego układu (wersja 2.0.0).
 
 ## Zmiany wymagane u innych
@@ -122,6 +144,11 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
    plików `zestaw-zmian.jsonl` (zestaw wedle K4) i `zmiany-pol.jsonl` (wiersz na
    podmianę: `klucz`/`karta`, `pole`, `przed`, `po`, `zrodlo_domena`). Proszę
    utrzymać te nazwy wyjścia albo zgłosić inne — poprawię wywołanie.
+   Dodatkowo (pkt 97): lista podmian odrzuconych w weryfikacji leży teraz pod
+   `ustawienia.ODRZUCONE_PODMIANY` (`dane/odrzucone-podmiany.jsonl`, zmienna
+   `DANACO_INSTYTUCJE_ODRZUCONE`) — w repozytorium danych, nie w `.dane-robocze`.
+   Część 3, czytając odrzucone, ma sięgać po `ust.ODRZUCONE_PODMIANY`, nie po
+   ścieżkę wpisaną na sztywno. Format wiersza: `{id_zmiany, bieg, odrzucil, czas}`.
 3. **Część 4 — `kod/zrodlo/`.** `zatwierdzenie.py` woła `zrodlo.zastosuj_zestaw(
    sciezka, zatwierdzajacy, powod) -> rewizja` i `zrodlo.zbuduj_baze(cel,
    rewizja=None) -> Path` (kontrakt K4); `bieg_kwartalny.sh` woła
@@ -130,13 +157,20 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
    przyjąłem roboczo — do uzgodnienia z częścią 4. Dodatkowo (pkt 36) proszę wpisać
    do tabeli `metryka` klucz `wersja_schematu`; mój `wydania.wersja_schematu` sięga
    po niego, a w braku po `indeks_wersja`.
-4. **Część 7 — usługi.** Na starcie `api_instytucje.py` i `api_szukaj.py` dodać:
-   `from aktualizacja.zgodnosc import wymus_zgodnosc_albo_wyjdz;
-   wymus_zgodnosc_albo_wyjdz(sciezka_bazy)` (pkt 98). Usługi mają czytać bazę przez
-   wskaźnik produkcji (`ustawienia.baza_przez_wskaznik`) i biec z kodu wydania;
-   `ExecStart` jednostek systemd — z katalogu wydania. Nazwy usług i tras `/zdrowie`
-   w `uslugi.py` zgodne z dzisiejszymi; przy zmianie proszę zgłosić.
-5. **Część 8 — `.gitignore`.** Repozytorium kodu ma wykluczyć stan i ciężkie bazy
+4. **Część 7 — `api_instytucje.py` i jednostki systemd.** Na starcie
+   `api_instytucje.py` dodać: `from aktualizacja.zgodnosc import
+   wymus_zgodnosc_albo_wyjdz; wymus_zgodnosc_albo_wyjdz(sciezka_bazy)` (pkt 98).
+   Usługi mają czytać bazę przez wskaźnik produkcji (`ustawienia.baza_przez_wskaznik`)
+   i biec z kodu wydania; `ExecStart` jednostek systemd — z katalogu wydania (albo
+   przez wskaźnik `produkcja/kod/usluga` i `produkcja/baza/instytucje.db`), a
+   przestawienie tych ścieżek jest **pierwszym** krokiem migracji żywego układu
+   (kolejność w `UKLAD.md`). Nazwy usług i tras `/zdrowie` w `uslugi.py` zgodne
+   z dzisiejszymi; przy zmianie proszę zgłosić.
+5. **Część 6 — `produkcja/usluga/api_szukaj.py` (8773).** Ten sam wpis zgodności
+   co w części 7: na starcie `wymus_zgodnosc_albo_wyjdz(sciezka_bazy)` (pkt 98).
+   Plik należy do części 6 (K3), nie 7 — poprzedni raport błędnie kierował go do
+   części 7. Baza przez wskaźnik produkcji, kod z migawki wydania.
+6. **Część 8 — `.gitignore`.** Repozytorium kodu ma wykluczyć stan i ciężkie bazy
    nowego układu: `wydania/*/baza/`, `wydania/*/podglad/`, `robocze/`, `dzienniki/`,
    oraz wskaźniki `przedsionek` i `produkcja`. Manifesty i dzienniki wydań
    (`wydania/*/MANIFEST.json`, `wydania/*/dziennik/`) — do decyzji: to lekki ślad
@@ -299,3 +333,130 @@ po sprawdzeniu.
 Stan pozycji po weryfikacji: zgodne — 1, 6, 7, 32; częściowo — 104, 21, 30, 31, 33, 99, 83,
 85, 98 (wpięcie w usługi słusznie poza częścią 2), 17, 76, skrypt migracji, `UKLAD.md`;
 niezgodne — 84. `STAN-PRAC.md` nieodhaczony — odhacza się dopiero przy zatwierdzeniu.
+
+## Poprawki — runda 2
+
+Runda poprawek 2 na tej samej gałęzi `naprawa/2-wydania`. Każdy zarzut usunięty
+i pokryty testem. Testy z kopią bazy wedle K1: **317 passed** (pełny zestaw),
+`kod/aktualizacja` **76 passed**; `ruff check kod produkcja` — czysto; `shellcheck`
+na czterech skryptach — czysto. Zakazy K2 dotrzymane: praca wyłącznie w katalogu
+`.galezie/czesc-2`, produkcji/usług/bazy głównego katalogu nie dotykano, migracji
+na produkcji nie uruchamiano, dane wytworzone (kopia bazy do testów) — poza gitem.
+
+- **Z1 (84) — `przy_produkcji` jako numer wydania.** `wejscie_na_produkcje.py`:
+  `przy_produkcji` bierze się z `wydania.wskazywane(PRODUKCJA).name` (nowa funkcja
+  `_nazwa_produkcji`), nie z `odniesienie.parent.parent.name` (nazwa wskaźnika).
+  Dowód: `test_zatwierdzenie.py::test_wejscie_potem_zatwierdzenie_bez_recznego_manifestu`
+  — wejście → zatwierdzenie daje kod 0 i produkcję na kandydacie, bez ręcznego manifestu.
+
+- **Z2 (84, 96, WYMAGANIA 2.1, 3.7) — zestaw do dziennika i do zatwierdzenia.**
+  `bieg_kwartalny.sh` przekazuje `--zestaw "$ZESTAW"` do wejścia; `_wpisy_dziennika`
+  kopiuje `zestaw-zmian.jsonl` do `wydania/<nr>/dziennik/`. `zatwierdzenie.py` bierze
+  zestaw z dziennika kandydata (albo z `--zestaw`) i przy dostępnym module części 4
+  bez zestawu **odmawia** (nie wydaje bazy kandydata). Dowód:
+  `test_zatwierdzenie.py::test_zrodlo_prawdy_pomija_odrzucone` (fałszywy `zrodlo`,
+  `zastosuj_zestaw` wywołane bez `--zestaw`), `::test_bez_zestawu_z_modulem_odmawia`
+  (kod 2, `zbuduj_baze` niewywołane).
+
+- **Z3 (84, WYMAGANIA 3.6) — odrzucone wyłączone z zestawu.**
+  `zestaw_bez_odrzuconych` usuwa wiersze o `id_zmiany` z listy odrzuconych przed
+  `zastosuj_zestaw`; w drodze zastępczej (bez modułu) przy niepustej liście odrzuconych
+  `zbuduj_ze_zrodla_prawdy` zwraca odmowę. Dowód:
+  `test_zatwierdzenie.py::test_zrodlo_prawdy_pomija_odrzucone` — do `zastosuj_zestaw`
+  trafia `["zm-1","zm-3"]` (zm-2 wyłączone).
+
+- **Z4 (K4) — koniec ścieżki na sztywno.** `zatwierdzenie.py` nie ma już stałej
+  `ODRZUCONE` do `.dane-robocze/czesc-2`; położenie bierze z `ustawienia.ODRZUCONE_PODMIANY`
+  (`dane/odrzucone-podmiany.jsonl`, zmienna `DANACO_INSTYTUCJE_ODRZUCONE`). Opis dla
+  części 3 — w „Zmianach wymaganych u innych” (pkt 2). Dowód:
+  `test_zatwierdzenie.py::test_zrodlo_prawdy_pomija_odrzucone` (lista czytana z ustawień).
+
+- **Z5 (83) — odmowa bez zapisu zatwierdzenia; koniec `getpass`.**
+  `przelaczanie._sprawdz_zgode` odmawia (`PermissionError`), gdy wydanie nie ma
+  werdyktu zielonego z zapisem zatwierdzenia w manifeście. Domyślny `getpass.getuser()`
+  usunięty z `zatwierdzenie.py` i `cofniecie.py` — zatwierdzający musi być podany
+  wprost. Dowód: `test_przelaczanie.py::test_odmowa_wydania_bez_zapisu_zatwierdzenia`
+  (wydanie czerwone z `zatwierdzajacy='bieg_kwartalny'` → `PermissionError`).
+
+- **Z6 (30, 99) — nieudana podmiana zdejmuje „zielony”.** Po nieudanej kontroli
+  zdrowia `przelaczanie._nieudana_podmiana` woła `wydania.oznacz_nieudane`
+  (werdykt „nieudany”, wpis w dzienniku wydania) — `wydania_sprawne` przestaje je
+  liczyć. Dowód:
+  `test_przelaczanie.py::test_nieudana_podmiana_zdejmuje_zielony_i_cofa` —
+  `poprzednie_sprawne(w2)` po nieudanej podmianie zwraca `w0`.
+
+- **Z7 (30) — powiadomienie i ślad cofnięcia.** `cofniecie.py` woła
+  `powiadom.powiadom_o_cofnieciu(stan)`; nieudana podmiana i auto-cofnięcie zapisują
+  się w dzienniku obu wydań (`_nieudana_podmiana`). Dowód:
+  `test_cofniecie.py::test_cofniecie_wysyla_powiadomienie`,
+  `test_przelaczanie.py::test_nieudana_podmiana_zdejmuje_zielony_i_cofa`.
+
+- **Z8 (104) — osłona usług i niezmigrowany układ.** `podmien_produkcje` odmawia
+  (`RuntimeError`) przed zatrzymaniem usług, gdy `ust.uklad_zmigrowany()` jest
+  fałszywe (produkcja to zwykły katalog); po zatrzymaniu usług reszta idzie w
+  `try/finally`, które przy każdym wyjątku podnosi usługi. Dowód:
+  `test_przelaczanie.py::test_odmowa_na_niezmigrowanym_ukladzie_bez_zatrzymania`
+  (produkcja jako katalog → odmowa bez wywołania „stop”).
+
+- **Z9 (33, 83) — bazy odrzuconych i zastąpionych.** `sprzataj_ciezkie_bazy`
+  chroni bazę trzech ostatnich wydań w każdej grupie (zielony, czerwony, zastąpiony,
+  nieudany), więc świeżo odrzucony ani zastąpiony kandydat nie traci bazy. Nowe
+  `sprzataj_robocze` usuwa `robocze/kandydat-*` i `robocze/podmiany-*` spoza trójki
+  ostatnich; wołane z wejścia i zatwierdzenia. Dowód:
+  `test_wejscie.py::test_czerwony_zachowuje_baze`,
+  `test_wydania.py::test_sprzatanie_zostawia_odrzucone_i_zastapione`,
+  `::test_sprzataj_robocze_trzyma_trzy_ostatnie`.
+
+- **Z10 (21) — kod usług w migawce.** `zbuduj_wydanie` domyślnie dokłada kod usług
+  (`produkcja/usluga` → `kod/usluga`) i podgląd; `bieg_kwartalny.sh` podaje
+  `--podglad produkcja/podglad`. Dowód:
+  `test_wydania.py::test_migawka_ma_kod_uslug` — domyślne `zbuduj_wydanie` daje
+  `kod/usluga/api_instytucje.py` i `api_szukaj.py`.
+
+- **Z11 (31, 76) — rewizje w manifeście.** `zbuduj_wydanie` zapisuje `rewizja_brudna`
+  (`drzewo_brudne`) i rewizję danych z `KATALOG_DANYCH` (`rewizja_danych`);
+  `znacznik_wydania` zakłada znacznik na podanej rewizji (z manifestu). Dowód:
+  `test_wydania.py::test_znacznik_na_rewizji_z_manifestu`,
+  `::test_drzewo_brudne_i_rewizja_danych`.
+
+- **Z12 (17, 84) — stempel, bramka i zejście z przedsionka w drodze części 4.**
+  W drodze przez moduł `zrodlo` baza jest stemplowana `user_version`+`stan_na`
+  z kandydata (`ostempluj_wersja`), przechodzi bramkę przed podmianą, a kandydat
+  po wydaniu dostaje status „zatwierdzony” i schodzi z przedsionka
+  (`_zdejmij_z_przedsionka`). Dowód:
+  `test_zatwierdzenie.py::test_zrodlo_prawdy_stempluje_i_bramkuje`.
+
+- **Z13 (85) — uwagi bramki i zakres biegu.** `wejscie_na_produkcje.py` przenosi
+  `uwagi` bramki do wpisu, `powiadom.py` wypisuje je jako „zastrzeżenie bramki”.
+  Formuła zakresu w `powiadom.py` i `bieg_kwartalny.sh` przepisana wedle
+  WYMAGANIA-STALE 3.3 (dane kontaktowe, adresowe i identyfikacyjne, w tym NIP i REGON,
+  instytucji i wydziałów oraz wszystkie osoby funkcyjne).
+
+- **Z14 (104) — dziennik biegu przy wydaniu.** `wydania.przenies_slad` przenosi log
+  i list biegu, który zbudował wydanie, do `wydania/<nr>/dziennik/`; `bieg_kwartalny.sh`
+  woła to na końcu. `dzienniki/` zostaje dla biegów bez wydania — tak opisany w
+  `UKLAD.md`. Dowód: `test_wydania.py::test_przenies_slad_do_dziennika_wydania`.
+
+- **Z15 (migracja) — cofniete/dodane, żywy układ, kolejność.** `migracja_ukladu.py`
+  przenosi całe `produkcja/aktualizacje/` (z `cofniete/` i `dodane/`) do dziennika
+  wydania; przełącznik `--zywy-uklad` zdejmuje bezwarunkową odmowę na głównym
+  katalogu (po decyzji Operatora); kolejność jednostki systemd → migracja i droga
+  odwrotu opisane w `plan_migracji`, docstringu i `UKLAD.md`. Test na układzie z
+  `cofniete/`+`dodane/` i kodem usług. Dowód:
+  `test_migracja.py::test_migracja_na_kopii_daje_uklad_wydan`,
+  `::test_zywy_uklad_otwiera_droge_po_decyzji`. **Na produkcji nieuruchamiany.**
+
+- **Z16 (UKLAD.md) — zgodność z kodem.** Usunięto twierdzenia sprzeczne z kodem
+  (jedno polecenie zapisuje w źródle prawdy — dodano warunki i okres przejściowy;
+  odmowa tylko przy zmianie produkcji — dopisano brak zapisu zatwierdzenia i
+  niezmigrowany układ). Dodano położenie kodu usług i jednostek systemd w nowym
+  układzie, `robocza/zrodla` w okresie przejściowym oraz `dane/teryt` i `dane/kpp`.
+
+- **Z17 (raport) — nieścisłości.** `api_szukaj.py` skierowany do części 6 (K3);
+  liczby prób poprawione (48 nowych; `test_przelaczanie` 8); kod wyjścia przy
+  wyjątku nieprzechwyconym opisany jako 1 (domyślny Python). Stany i dowody
+  zaktualizowane w „Stan pozycji” i tej sekcji.
+
+Stan pozycji po rundzie 2: wykonane — 104, 21, 30, 31, 32, 33, 99, 83, 84, 85, 98
+(narzędzie; wpięcie w usługi u części 6 i 7), 1, 6, 7, 17 (`stan_na`), 76, skrypt
+migracji, `UKLAD.md`. `STAN-PRAC.md` nieodhaczony — odhacza weryfikator.
