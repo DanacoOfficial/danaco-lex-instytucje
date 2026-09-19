@@ -32,7 +32,7 @@ import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
-from kod.szukaj import silnik, wydawane, wzory
+from kod.szukaj import mapa, silnik, slownik_filtrow, wydawane, wzory
 from kod.podglad import roznice
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
@@ -222,6 +222,8 @@ class Obsluga(BaseHTTPRequestHandler):
                 self._json(200, self._szukaj(parse_qs(adres.query)))
             elif sciezka == "/api/instytucja":
                 self._instytucja(parse_qs(adres.query))
+            elif sciezka == "/api/mapa":
+                self._mapa(parse_qs(adres.query))
             else:
                 self._json(404, {"blad": "nieznana ścieżka podglądu"})
         except ValueError as blad:
@@ -258,6 +260,7 @@ class Obsluga(BaseHTTPRequestHandler):
         try:
             ile, wiersze, fasety = silnik.szukaj(baza, fraza, pole=pole, limit=limit,
                                                  offset=offset, **filtry)
+            nieznane = slownik_filtrow.nieznane_wartosci(baza, filtry) if not ile else []
         finally:
             baza.close()
         # Wykaz bez kontaktów — klient podglądu używa z listy tylko id, nazwy
@@ -265,8 +268,11 @@ class Obsluga(BaseHTTPRequestHandler):
         # Bez tego przejście gałęzi oddawało telefon, e-mail, www i adres całej bazy.
         skrocone = [{"id": _publiczny(w.get("id")), "nazwa": w.get("nazwa"),
                      "miejscowosc": w.get("miejscowosc")} for w in wiersze]
-        return {"liczba": ile, "limit": limit, "offset": offset, "pole": pole,
-                "wyniki": skrocone, "fasety": fasety}
+        wynik = {"liczba": ile, "limit": limit, "offset": offset, "pole": pole,
+                 "wyniki": skrocone, "fasety": fasety}
+        if nieznane:
+            wynik["komunikat"] = slownik_filtrow.komunikat(nieznane)
+        return wynik
 
     def _instytucja(self, parametry):
         ident = parametry.get("id", [None])[0]
@@ -283,7 +289,32 @@ class Obsluga(BaseHTTPRequestHandler):
         if rekord is None:
             self._json(404, {"blad": "nie znaleziono karty"})
         else:
-            self._json(200, wydawane.karta(rekord))
+            karta = wydawane.karta(rekord)
+            # Sam znak dostępności osadzenia — klucz wychodzi dopiero z /api/mapa.
+            karta["mapa_osadzenie"] = bool(karta.get("mapa") and mapa.klucz_osadzenia())
+            self._json(200, karta)
+
+    def _mapa(self, parametry):
+        """Adresy Map Google dla karty — wołane dopiero po kliknięciu (pkt 110).
+
+        Bez klucza `osadzenie` jest puste: przycisk mapy się nie pokazuje,
+        a „Wyznacz trasę” działa, bo nie wymaga klucza.
+        """
+        ident = parametry.get("id", [None])[0]
+        if ident is None:
+            raise ValueError("brak parametru id")
+        wewnetrzny = wydawane.wewnetrzny_id(ident)
+        baza = silnik.polacz(SCIEZKA_BAZY)
+        try:
+            rekord = silnik.karta(baza, wewnetrzny)
+        finally:
+            baza.close()
+        if rekord is None:
+            self._json(404, {"blad": "nie znaleziono karty"})
+            return
+        pole = mapa.pole_mapy(rekord)
+        self._json(200, {"osadzenie": mapa.adres_osadzenia(pole, mapa.klucz_osadzenia()),
+                         "trasa": mapa.adres_trasy(pole)})
 
 
 def main():

@@ -61,7 +61,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from kod.aktualizacja import zgodnosc
 from kod.eksport import postacie
-from kod.szukaj import asystent, silnik, wlasciwosc, wydawane, wzory
+from kod.szukaj import asystent, silnik, slownik_filtrow, wlasciwosc, wydawane, wzory
 
 # Ochrona przed pobieraniem maszynowym pisze część 7 (`produkcja/usluga/ochrona.py`).
 # Import warunkowy wedle kontraktu K4: dopóki modułu nie ma, usługa działa bez
@@ -405,6 +405,11 @@ class Obsluga(BaseHTTPRequestHandler):
                            if pole == "nazwa" and fraza.strip() else [])
                 odpowiedz.update(asystent.wyjasnij_puste(
                     baza(), dict(filtry, q=fraza), wydawane.podpowiedzi(bliskie)))
+            # Wartość filtru spoza słownika — komunikat z poprawną nazwą (pkt 39).
+            nieznane = slownik_filtrow.nieznane_wartosci(baza(), filtry)
+            if nieznane:
+                odpowiedz["komunikat"] = slownik_filtrow.komunikat(nieznane)
+                odpowiedz["nieznane_wartosci"] = nieznane
         return odpowiedz
 
     def obsluz_najblizej(self, parametry):
@@ -434,13 +439,20 @@ class Obsluga(BaseHTTPRequestHandler):
         # Białą listą i publicznym id; karty wliczone do budżetu (pkt 58).
         wydane = wydawane.wyniki(wyniki)
         self._odnotuj_karty(w.get("id") for w in wydane)
-        return {
+        odpowiedz = {
             "punkt": {"szerokosc": szerokosc, "dlugosc": dlugosc},
             "odniesienie": odniesienie,
             "zastrzezenie": ZASTRZEZENIE_ODLEGLOSCI,
             "liczba": len(wydane),
             "wyniki": wydane,
         }
+        # Rodzaj spoza słownika — komunikat, nie cicha pustka (pkt 39).
+        nieznane = slownik_filtrow.nieznane_wartosci(
+            baza(), {"rodzaj": parametry.get("rodzaj") or []})
+        if nieznane:
+            odpowiedz["komunikat"] = slownik_filtrow.komunikat(nieznane)
+            odpowiedz["nieznane_wartosci"] = nieznane
+        return odpowiedz
 
     def obsluz_wlasciwe(self, parametry):
         """Komplet organów dla miejsca — po kodzie TERYT, nazwie gminy albo kodzie pocztowym.

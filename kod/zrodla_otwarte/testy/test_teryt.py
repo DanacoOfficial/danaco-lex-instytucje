@@ -3,6 +3,8 @@
 import io
 import zipfile
 
+import pytest
+
 from kod.zrodla_otwarte import teryt
 
 TERC = "\n".join([
@@ -164,3 +166,29 @@ def test_zapewnij_z_wiersza_polecen_bez_pobierania_gdy_rejestr_jest(tmp_path, ca
     (cel / "SIMC.csv").write_text("SYM;NAZWA\n", encoding="utf-8")
     assert teryt.main(["--zapewnij", "--katalog", str(tmp_path), "--data", "2026-01-01"]) == 0
     assert str(cel / "TERC.csv") in capsys.readouterr().out
+
+
+class _OtwieraczZepsuty(_Otwieracz):
+    """eTeryt zwraca na POST stronę błędu albo CSV bez właściwego nagłówka."""
+
+    def __init__(self, odpowiedz_post, formularz=FORMULARZ):
+        super().__init__()
+        self.odpowiedz_post = odpowiedz_post
+        self.formularz = formularz
+
+    def open(self, zadanie, timeout=None):
+        self.zadania.append(zadanie)
+        if zadanie.data is None:
+            return _Odpowiedz(self.formularz.encode("utf-8"))
+        return _Odpowiedz(self.odpowiedz_post)
+
+
+@pytest.mark.parametrize("odpowiedz, formularz, fragment", [
+    (b"<html>blad serwera</html>", FORMULARZ, "zamiast archiwum"),
+    (_zip_z_csv("TERC_Urzedowy.csv", "A;B\n1;2\n"), FORMULARZ, "bez kolumny GMI"),
+    (b"", "<form></form>", "__VIEWSTATE"),
+])
+def test_pobierz_odrzuca_zla_odpowiedz_i_nie_zostawia_pliku(tmp_path, odpowiedz, formularz, fragment):
+    with pytest.raises(RuntimeError, match=fragment):
+        teryt.pobierz(tmp_path, "2026-01-01", otwieracz=_OtwieraczZepsuty(odpowiedz, formularz))
+    assert not (tmp_path / "teryt" / "2026-01-01" / "TERC.csv").exists()

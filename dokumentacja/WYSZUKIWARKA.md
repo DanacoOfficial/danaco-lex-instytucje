@@ -76,6 +76,11 @@ prawdy, pilnowany wartą w bramce (`WYMAGANIA-STALE.md` 2.6, pkt 101). Filtr
 `imie_nazwisko` jest dozwolony (np. komornik o danym nazwisku); to jawny filtr,
 nie wyszukiwanie po nazwisku w oknie.
 
+**Wartość filtru spoza słownika** (`rodzaj`, `grupa`, `podgrupa`, `wojewodztwo`,
+`powiat`; np. „Urzędy Skarbowe” zamiast „Urzędy skarbowe”) daje w `/szukaj`
+i `/najblizej` pole `komunikat` („Nieznany rodzaj … — poprawna nazwa: …”) oraz
+`nieznane_wartosci` z podpowiedzią, nie cichą pustkę (pkt 39).
+
 ## 3. Ochrona przed pobieraniem maszynowym
 
 Warstwa części 6 (reszta — budżet kart, limity zapytań, wykrywanie wzorca,
@@ -148,6 +153,16 @@ Nasłuch domyślnie na `127.0.0.1`; token w nagłówku `X-Danaco-Szukaj-Token`
 Nieznany parametr kończy się odpowiedzią 400 z jego nazwą. `/szukaj` bez `q`
 i bez filtru odmawia wydania całego wykazu. Identyfikatory w odpowiedziach są
 publiczne; `/instytucja` i `/eksport` przyjmują identyfikator publiczny.
+
+**Mapa Google na karcie (pkt 110).** `/instytucja` niesie pole `mapa`:
+`zapytanie` (nazwa z adresem), `szerokosc`, `dlugosc` — bez adresów Google w danych.
+Serwis platformy składa z niego sam: ramkę Maps Embed API w trybie miejsca
+(`https://www.google.com/maps/embed/v1/place?key=…&q=<zapytanie>`, przy
+współrzędnych `center` i `zoom`), ładowaną dopiero po kliknięciu „Pokaż na mapie
+Google”, oraz „Wyznacz trasę” (`https://www.google.com/maps/dir/?api=1&destination=<zapytanie>`,
+bez klucza, w tym samym oknie). Klucz: zmienna `GOOGLE_MAPS_EMBED_KEY` z pliku
+`/etc/danaco/mapy-google.env`; bez klucza przycisk mapy się nie pokazuje, trasa działa.
+Podgląd Operatora robi to samo przez `/api/mapa?id=` (`kod/szukaj/mapa.py`).
 
 **Trasa `/slownik` została wycofana** (Operator 19.09.2026, pkt 42): fakty bierze
 się z bazy, a przekład słów potocznych na oficjalny rodzaj prowadzi model na
