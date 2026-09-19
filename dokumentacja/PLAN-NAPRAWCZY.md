@@ -188,6 +188,16 @@ scala jako pierwszą — niesie ten zapis planu.
 
   Jeżeli scalony kod któregoś z nich jednak używa — nie usuwać, tylko zapisać w raporcie, co go woła i dlaczego. Po usunięciu: pełne testy, `ruff`, `shellcheck`, sprawdzenie, że żaden plik nie odwołuje się do usuniętych nazw (`rg`), usunięcie odwołań z dokumentacji.
 - [ ] **107.** **Model dwóch repozytoriów** (Operator 19.09.2026). Repozytorium kodu — wyłącznie kod, prywatne na GitHubie. Repozytorium danych `dane/` — własny git, **tylko na serwerze**, z blokadą wypchnięcia (hook `pre-push` odrzucający wszystko) i bez adresu zdalnego. Drzewo robocze `dane/` = wyłącznie stan bieżący (aktualne źródło prawdy, najnowsze pobranie każdego źródła); starsze wersje i pobrania zostają w historii jako dokumentacja. Propozycje biegu i ich pobrania wyłącznie w przedsionku; **akceptacja = jedna rewizja w `dane/` z opisem: co, gdzie, kiedy, dlaczego, kto zatwierdził**. **Cofnięcie jednym poleceniem** przestawia produkcję na wskazane wydanie i przywraca `dane/` do rewizji z manifestu tego wydania (jako rewizja z opisem); zatwierdzenie tak samo w jednym kroku — nigdy dwie osobne czynności. Warta spójności: bramka i usługa przy starcie porównują rewizję `dane/` z manifestem wydania na produkcji; rozjazd zgłaszany natychmiast.
+
+  **Pobrania do zdjęcia z drzewa `dane/`** (zostają w historii repozytorium danych jako dokumentacja; nie mogły zejść w trakcie orkiestracji — są w gicie gałęzi głównej, a część 3, 4 i 8 się do nich odwoływały):
+
+  | pobranie | dlaczego |
+  |---|---|
+  | `2026-09-16-lex-drzewo` (124 pliki, 12 MB) | surowe drzewo wi.lex.pl — źródło porzucone (pkt 103) |
+  | `2026-09-16-kierownictwo` (8 plików) | zastąpione pobraniem z 17.09 |
+
+  Przed zdjęciem: usunąć odwołania do nich ze scalonego kodu i dokumentów (w chwili zapisu: `kod/scalanie/zloz_baze.sh` i `kod/scalanie/testy/test_main_dymny.py` — część 4, `kod/aktualizacja/bieg_raport.sh` — część 3, `README.md` — część 8). **Testy nie mogą wskazywać katalogów z danymi** — po podziale dane nie leżą w repozytorium kodu; testy korzystają z małych danych próbnych zapisanych przy testach.
+
 - [ ] **108.** **Dokumenty wiążące zgodne z pkt 105–107:** `WYMAGANIA-STALE.md` (2.1, 2.3 — model dwóch repozytoriów, cofanie w parze), plan (75, 89, 96, 30, 23), `KONTRAKTY.md` (K4); odhaczenie w `STAN-PRAC.md`.
 
 ## A. Pilne — przed pierwszym działającym biegiem automatycznym (≈ 12 h)
