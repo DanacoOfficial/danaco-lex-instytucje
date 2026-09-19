@@ -524,3 +524,18 @@ zarzut 1 weryfikacji etapu 1. Zmieniony jest tylko ten dokument; kod i testy bez
 2026-09-18 14:48:16 UTC, PID 2160441; api: Fri 2026-09-18 14:47:35 UTC, PID 2159397;
 `.git/lfs/objects` — 471 plików; końcówki `naprawa/1-…`–`naprawa/9-…` bez zmian.
 Pięć plików `robocza/zrodla/2026-09-16-lex-drzewo/*.json` (artefakt LFS) poza rewizją.
+
+## Tor 1 — dociągnięcie części 3
+
+Gałąź `naprawa/tor-1` (od `naprawa/scalenie`). Rewizja scalająca `4b58cbc`
+(`git merge --no-ff naprawa/3-zrodla`) dokłada rewizje części 3 od `2143951`
+do `d37826f` (rundy 4–5, stan zatwierdzony).
+
+- Konflikt tylko w `kod/zrodla_otwarte/przygotuj_kancelarie.py` (`_indeks_radcow`):
+  treść części 3 (indeks po numerze wpisu, numery niejednoznaczne), z adnotacjami
+  `dict`/`list` wymaganymi przez mypy gałęzi scalenia. Importy pakietowe (pkt 66)
+  zachowane, `sys.path.insert` w scalonych plikach brak.
+- `kod/pobieranie/testy/test_rejestry.py`: `import re` z wnętrza testu na górę
+  pliku (ruff PLC0415).
+- Dowody: `ruff check` na zmienionych plikach — czysto; `mypy` — „no issues found
+  in 139 source files”; pełny pytest na kopii bazy — 910 passed.
