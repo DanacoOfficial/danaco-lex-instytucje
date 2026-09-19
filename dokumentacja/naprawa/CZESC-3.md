@@ -31,7 +31,7 @@ kontrakt K2 pkt 4).
 
 ## Stan pozycji
 
-### 103 — dane kontaktowe i bieg na źródłach otwartych (KPP) — wykonane
+### 103 — dane kontaktowe i bieg na źródłach otwartych (KPP) — wykonane; poprawki runda 1 (R1, R2, R3, R6, R8) w „Poprawki zakresowe — runda 1"
 `kod/zrodla_otwarte/kpp.py`: pobranie jednego pliku CSV z dane.gov.pl (zbiór 3520,
 CC0), oryginał nietknięty z sumą kontrolną w `pobrania/_calosc/kpp/<data>/`,
 wczytanie do pól karty w zapisie bazy, indeks po NIP i REGON. `dopasowanie.py`:
@@ -39,8 +39,11 @@ dopasowanie po NIP, po REGON, a w braku po nazwie i obszarze.
 **Dowód (bieg próbny na pełnym KPP 2026-08-13 wobec kopii produkcji):** 81 160
 aktywnych podmiotów, 18 088 kart dopasowanych (NIP 10 120, REGON 1 551, nazwa
 6 409, nazwa+obszar 8) w rundzie 1. **Po poprawkach rundy 2** (konflikty Z3/Z4,
-format bazy Z5): 17 947 kart dopasowanych, 140 kart w konfliktach, 12 159 podmian.
-Zestaw i konflikty w `.dane-robocze/czesc-3/biegi/proba-2026-08-13/`.
+format bazy Z5): 17 938 kart dopasowanych, 149 kart w konfliktach
+(`podsumowanie-proba20260813.json`). **Po poprawkach runda 1** (R1–R8): 17 938
+dopasowanych, 149 konfliktów, 11 361 podmian, 1 157 pól KPP spoza formatu K4
+odłożonych do wykazu; odtworzony zestaw w `.dane-robocze/czesc-3/biegi/proba-r1/`.
+Zestaw i konflikty rundy 2 w `.dane-robocze/czesc-3/biegi/proba-2026-08-13/`.
 
 Uwaga do terminu: zdanie z rundy 1 „bieg z zegara nie przerwie się na kroku 1"
 było przedwczesne. Bieg pobiera KPP sam (automatyka zależna), więc przy dostępnej
@@ -100,7 +103,7 @@ bieg pomija podmiany wcześniej odrzucone. `przygotuj_podmiany` przyjmuje
 Podsumowanie biegu podaje `pominietych_kart`. **Zapis do `biegi_aktualizacji`
 robi część 2** (`wejscie_na_produkcje.ostempluj`) — patrz „Zmiany wymagane u innych”.
 
-### 38 — adwokaci i radcowie jako kancelarie — wykonane (projekt karty i zestaw dopisania)
+### 38 — adwokaci i radcowie jako kancelarie — wykonane (projekt karty i zestaw dopisania); poprawki runda 1 (R5) w „Poprawki zakresowe — runda 1"
 `kod/zrodla_otwarte/kancelarie.py` + `przygotuj_kancelarie.py`: karta kancelarii
 z miejscem wykonywania zawodu; adwokaci grupowani w kancelarie **bez izby w kluczu**
 (spółka spod jednego adresu łączy członków z różnych izb — Z14). Radca nie dostaje
@@ -109,9 +112,11 @@ grupowanie spółek radców tą samą regułą adresu. Wiersz dopisania w formac
 (id_zmiany, klucz, ustalono). Wytworzono **zestaw dopisania 71 419 kart**
 (27 072 adwokackie, 44 347 radcowskie — tylko wykonujący zawód) w
 `.dane-robocze/czesc-3/kancelarie/`. **Kart nie dopisano** — dopisanie wyłącznie
-ręcznie po zatwierdzeniu. Wydajność: generacja pełnego zestawu w 0,75 s; z bazą
-27 460 kart daje ok. 99 tys. kart. Sprawdzony brak adresu radców w wykazie KIRP —
-patrz „Kroki wymagające decyzji Operatora”.
+ręcznie po zatwierdzeniu. **Pomiar wydajności silnika przy ok. 99 tys. kart**
+(kopia produkcji rozszerzona próbnie, obecny silnik) — liczby w „Poprawki
+zakresowe — runda 1" (R5): przebudowa indeksu 14,3 s, zapytanie 4,6–41 ms,
+podgląd karty 0,1 ms, baza z indeksem 267 MB. Sprawdzony brak adresu radców
+w wykazie KIRP — patrz „Kroki wymagające decyzji Operatora”.
 
 ### wytwor → ROBOCZE — wykonane
 `bieg_raport.sh` bierze `ROBOCZE` z `polozenia.robocze()` (kod/ustawienia.py, K4 —
@@ -751,7 +756,109 @@ pokój … pozostałe osoby” i „13 wydziałów dopasowanych” bez informacj
 a 2 błędne (R4), wydajność (R5); nagłówek „38 — wykonane” wobec „częściowo” w meldunku;
 „103 — wykonane” (R6). Oczekiwane: raport zgodny z wynikami poleceń powyżej.
 
+## Poprawki zakresowe — runda 1
+
+Zakres: 11 zarzutów weryfikatora r2 (R1–R11). Bieg próbny odtworzony na tym samym
+pełnym KPP 2026-08-13 wobec kopii produkcji (K1); `Z` = nowy
+`zestaw-zmian-probaR1.jsonl`. Czytnik wydziałów odtworzony na żywo dla dwóch sądów
+(SO Katowice 8795, SR dla m.st. Warszawy 9807). Kancelarie odtworzone z bazy.
+
+- **R1 (telefony/faksy w formacie K4).** `kpp._wyczysc` nie przepuszcza numeru
+  spoza ścisłego K4 — odkłada go do wykazu (`pol_kpp_spoza_formatu` = 1157);
+  `tozsamosc("telefon")` zdejmuje numer krajowy 48/0048/0.
+  `grep -cE '"pole": "(telefon|faks)", "przed": "[^"]*", "po": "[^"]*E\+' Z` → **0** (było 147);
+  jq „numery spoza formatu K4" → **0** (było 922). Testy: `test_telefon_wykladniczy_z_arkusza_nie_przechodzi`,
+  `test_telefon_o_zlej_dlugosci_nie_przechodzi`, `test_tozsamosc_telefonu_zdejmuje_numer_krajowy`,
+  `test_ten_sam_numer_bez_48_nie_jest_podmiana`.
+- **R2 (ulica).** Ulica sprowadzona do zapisu bazy (bez podwojonego przedrostka,
+  adres bez ulicy jako „<miejscowość> <numer>"); porównanie bez wielkości liter i
+  przedrostka. jq: samą wielkością liter **0** (było 138); podwojony przedrostek
+  **0** (było 79); pusty „przed" a „po" bez litery **0** (było 52). Testy:
+  `test_ulica_podwojony_przedrostek_zdjety`, `test_adres_bez_ulicy_skladany_z_miejscowoscia`,
+  `test_numer_bez_cyfry_nie_jest_adresem`, `test_ulica_rozna_tylko_*`.
+- **R3 (potwierdzenie).** Data `potwierdzono` (rodowód karty) już nie chroni
+  wartości — potwierdzenie wyłącznie jawne (pole `potwierdzone`).
+  jq „www jednowartościowe → z ';'": **0** (było 664); dopisań ePUAP: **0** (było 828).
+  Test: `test_data_potwierdzono_nie_chroni_wartosci`.
+- **R4 (czytnik wydziałów).** Blok wydziału ograniczony do jego sekcji (bez stopki,
+  BOI i nawigacji BIP); dopasowanie po numerze, a przy pustym numerze — po nazwie;
+  telefon i faks w K4, adres bez kodu i miasta; komórki z bazy nieobecne na stronie →
+  wykaz; przewodniczący jako pole komórki, a kierownik/pozostali bez funkcji w bazie →
+  wykaz z opisem. Bieg czytnika na SO Katowice i SR m.st. Warszawy: skażonych pól
+  ze stopki **0** (było: komórka 431 brała „ul. Francuska 38" i „informacja@…").
+  Bieg podmian z tak wczytanymi wydziałami: podmian komórek/osób **0** błędnych.
+  Testy: `test_ostatni_wydzial_nie_bierze_danych_ze_stopki`,
+  `test_zbadaj_wydzialy_zero_bledow_ze_stopka`,
+  `test_wydzial_bez_numeru_dopasowany_po_nazwie_a_brak_na_stronie_do_wykazu`.
+  **Pokój** nie ma kolumny w tabeli `komorki`, a **pozostałe osoby** ani przewodniczący
+  nie mają w tabeli `osoby` funkcji wydziałowych (0 wierszy) — przewodniczący jest polem
+  `komorki.przewodniczacy`; pokoju i pozostałych osób bieg nie wprowadza (brak pola w
+  bazie), kierownik sekretariatu idzie do wykazu z opisem.
+- **R5 (kancelarie).** `id_zmiany` z jednoznacznego klucza grupy —
+  `jq -r .id_zmiany … | sort | uniq -d | wc -l` → **0** dla obu plików (było 2455);
+  nazw „Filia Kancelarii Adwokackiej" **0** (było 2516) — filia i inne nazwy generyczne
+  zbiorowe dostają nazwę z nazwisk członków; telefonów spoza `+48 …` **0** (było 26 031,
+  w tym adres e-mail w polu telefonu — odpada); ulic z przedrostkiem „ul." **0**.
+  Odświeżenie z rejestrów: tabela `adwokaci` niesie `miejsca_wykonywania` z ulicą,
+  kodem i telefonami (zrzut z rejestradwokatow.pl) — to dane rejestru; masowy wykaz
+  KIRP (`radcowie_prawni`) ma tylko nazwisko, numer wpisu, izbę, miasto i znacznik
+  strony — **adresu ani telefonu radcy nie wydaje** (dowód: kolumny tabeli), więc pola
+  adresowe radców zostają puste. Ponowny zrzut per profil (24 tys. adwokatów) to koszt
+  zewnętrzny — decyzja Operatora. Testy: `test_filia_ma_nazwe_z_osoby_nie_etykiete`,
+  `test_id_zmiany_jest_jednoznaczne_dla_wielu_kart`, `test_telefon_karty_w_formacie_k4`.
+  **Pomiar wydajności (kopia produkcji rozszerzona próbnie do 99 000 kart, obecny
+  silnik):** przebudowa indeksu 14,3 s; indeks słowny 1 638 909 wpisów, `slowa_pelne`
+  1 415 040, `karty_szukaj` 99 000; baza z indeksem 267 MB; `silnik.szukaj` (mediana
+  z 15) 4,6–41,0 ms na zapytanie (maks. 272 ms przy pierwszym, zimnym); podpowiedź
+  0,1 ms; podgląd karty (`silnik.karta`) 0,1 ms.
+- **R6 (stan 103 i źródła rodzaj po rodzaju).** Tabela rodzaj → źródło dla
+  9 373 kart niedopasowanych (96 rodzajów) — niżej. Poza sądami dane kontaktowe idą
+  ze stron instytucji, dla których czytnika jeszcze nie ma; e-mail nie ma źródła
+  masowego dla żadnej karty (KPP go nie wydaje).
+- **R7 (źródło prawdy).** `_przez_zrodlo` łapie wyłącznie brak samego modułu
+  (`ImportError.name == "zrodlo"`); błąd wnętrza `kod/zrodlo` przerywa bieg (kod ≠ 0).
+  Test bez PYTHONPATH z modułem w skopiowanym `kod/zrodlo/`:
+  `test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg`.
+- **R8 (konflikty).** Każdy konflikt niesie KPPID (przy identyfikatorze wspólnym —
+  wszystkie) i numer wiersza oryginału. `jq -c 'select(has("kpp_id")|not)' konflikty … | wc -l`
+  → **0** (było 88). Test: `test_konflikt_niesie_kppid_i_wiersz`.
+- **R9 (lista odrzuconych).** Położenie domyślne w `polozenia.katalog_danych()`
+  (pamięć decyzji przetrwa wydania), z nadpisaniem `DANACO_INSTYTUCJE_ODRZUCONE`.
+  Test biegu bez `--odrzucone`: `test_odrzucona_z_polozenia_domyslnego_bez_flagi`.
+- **R10 (rejestr TERYT).** Bieg podmian TERYT-u nie woła i nie używa — to źródło
+  kontroli w bramce (część 1). Sprostowane docstringi `przygotuj_podmiany` i
+  `teryt.py`; opis dla części 1 w „Zmianach wymaganych u innych" wraz ze źródłem
+  daty wersji (`STAN_NA` z TERC).
+- **R11 (raport).** Liczby doprowadzone do zgodności z biegiem (17 938 dopasowanych,
+  149 konfliktów); zdania o „13 wydziałach" i „czytaniu pokoju/pozostałych osób"
+  zastąpione stanem faktycznym (wyżej, R4); nagłówki 103 i 38 opatrzone stanem po
+  poprawkach.
+
+### Tabela rodzaj → źródło (9 373 karty niedopasowane, 96 rodzajów) — pkt 103, R6
+
+Wszystkie rodzaje poza sądami wskazują źródło „strona instytucji (bez czytnika)";
+sądy mają czytnik (`pobierz_prezesow --wydzialy`). E-mail nie ma źródła masowego.
+
+| rodzaj | kart | źródło |
+|---|---:|---|
+| Kancelarie notarialne | 3 578 | strona instytucji / rejestr notariuszy (bez czytnika) |
+| Komornicy sądowi | 2 736 | strona instytucji / KRK komorników (bez czytnika) |
+| Domy pomocy społecznej | 436 | strona instytucji (bez czytnika) |
+| Placówki opiekuńczo-wychowawcze | 390 | strona instytucji (bez czytnika) |
+| ZUS – jednostki terytorialne | 325 | strona instytucji (bez czytnika) |
+| Konsulaty honorowe państw obcych w Polsce | 211 | strona instytucji (bez czytnika) |
+| Środowiskowe domy samopomocy | 183 | strona instytucji (bez czytnika) |
+| Urzędy stanu cywilnego | 147 | strona instytucji (bez czytnika) |
+| Powiatowe Urzędy Pracy – filie | 141 | strona instytucji (bez czytnika) |
+| Ambasady państw obcych w Polsce | 98 | strona instytucji (bez czytnika) |
+| pozostałe 86 rodzajów | 1 128 | strona instytucji (bez czytnika) |
+| **razem** | **9 373** | — |
+
 ### Ocena pozycji
+
+Ocena poniżej to stan sprzed poprawek runda 1 (mapa zarzutów). Po poprawkach
+komendy sprawdzające z tej rundy dają 0, a testy przechodzą — patrz „Poprawki
+zakresowe — runda 1".
 
 | pozycja | ocena | zarzuty |
 |---|---|---|
