@@ -448,3 +448,22 @@ więc nie narusza pkt 54. Nazwę można zmienić przy okazji.
   (`kod/szukaj/wydawane.py`, `produkcja/usluga/api_szukaj.py`,
   `produkcja/usluga/testy/test_naglowki_i_ochrona.py`) → czysto. Skryptów powłoki
   nie zmieniano.
+
+## Weryfikacja zakresowa — runda 2
+
+Weryfikator poprawek części 6, 19.09.2026. Sprawdzona rewizja `7eb5e83` gałęzi
+`naprawa/6-wyszukiwarka` (poprawki `4336aed..7eb5e83`: `e5e9f22`, `7eb5e83`),
+na kopii bazy wedle K1 (treść zgodna z produkcją: 27 460 kart, 32 179 wpisów
+właściwości, 36 184 strony). **Werdykt: zatwierdzone.**
+
+Bramki: pełny `pytest -q` w katalogu pracy → **322 passed**, bez pominięć;
+`ruff check` na zmienionych plikach `.py` oraz `ruff check kod produkcja` → czysto;
+w zakresie `7d09c35..HEAD` nie ma skryptów powłoki. Zakazy dochowane: `main` =
+`a4ba596`, główny katalog czysty, suma bazy produkcyjnej `ea15f534…29fd1`, obie
+usługi bez zmian (szukaj 14:48:16, PID 2160441; api 14:47:35, PID 2159397); w
+różnicy nie ma danych instytucji ani plików `robocza/zrodla`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| 1 (zarzut 6, kanoniczny id) | usunięty | własna próba z podstawioną `api.ochrona`: `/instytucja?id=6W4VZ`, `6w4vz`, `06W4VZ`, `/eksport?postac=blok&id=6w4vz`, `…=6W4VZ` oraz `/eksport?postac=vcard&id=06w4vz` → każda odpowiedź 200 i każdy zapis `['6W4VZ']`; nieznana karta → 404 bez zapisu; `/szukaj` zapisuje te same id, które wychodzą w wynikach. |
+| 2 (zarzut 6, dokumentacja) | usunięty | sekcja „Wywołania ochrony (K4)” i `WYSZUKIWARKA.md` rozdz. 3 podają nagłówek `X-Danaco-Uzytkownik` tylko przy `DANACO_SZUKAJ_TOKEN` (inaczej adres; próba bez tokenu z podstawionym nagłówkiem zapisała `127.0.0.1`) oraz wliczanie kart z `/szukaj` i `/najblizej` przez `_odnotuj_karty` — zgodnie z kodem. |
