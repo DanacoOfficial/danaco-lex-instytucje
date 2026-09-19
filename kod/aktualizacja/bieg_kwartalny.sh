@@ -6,8 +6,10 @@
 # i stawia go w przedsionku z werdyktem POMARAŃCZOWYM. Produkcji nie rusza —
 # przestawia ją wyłącznie ręczne `zatwierdz_bieg.sh` (pkt 83, 84).
 #
-# Bieg odświeża WYŁĄCZNIE treść pól (adres, telefon, faks, poczta, strona,
-# ePUAP, e-Doręczenia, obsada stanowisk). Nie zakłada i nie kasuje kart.
+# Zakres biegu wedle WYMAGANIA-STALE 3.3: dane kontaktowe, adresowe i identyfikacyjne
+# (w tym NIP i REGON) instytucji I wydziałów oraz WSZYSTKIE osoby funkcyjne. Nie nazwy,
+# nie struktura, nie warstwy prawne. Instytucji ani wydziałów bieg nie zakłada i nie
+# kasuje — nowe albo niezauważone trafiają do wykazu, do decyzji człowieka (3.2).
 #
 # Kody wyjścia (pkt 1): 0 dla „pomarańczowy” i „bez zmian”, inny niż 0 dla awarii
 # i werdyktu czerwonego — systemd nie zgłasza awarii co kwartał, a nieudany bieg
@@ -60,9 +62,12 @@ python3 kod/zrodlo/zbuduj_kandydata.py --zestaw "$ZESTAW" --cel "$KANDYDAT" \
   || { zapisz "budowa kandydata zakończona kodem $? — bieg przerwany"; exit 1; }
 
 # 3. Przedsionek: bramka i werdykt pomarańczowy. Produkcji bieg nie dotyka.
+#    Zestaw zmian idzie do dziennika wydania — zatwierdzenie zapisze z niego
+#    podmiany w źródle prawdy (pkt 2.1, 3.7, 96).
 zapisz "wejście do przedsionka (werdykt najwyżej pomarańczowy)"
 python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$KANDYDAT" --bieg "$BIEG" \
-  --tryb bieg --zmiany-pol "$ZMIANY_POL" >>"$DZIENNIK" 2>&1
+  --tryb bieg --zmiany-pol "$ZMIANY_POL" --zestaw "$ZESTAW" \
+  --podglad produkcja/podglad >>"$DZIENNIK" 2>&1
 KOD=$?
 zapisz "wejście do przedsionka zakończone kodem $KOD"
 
@@ -70,5 +75,16 @@ zapisz "wejście do przedsionka zakończone kodem $KOD"
 python3 kod/aktualizacja/powiadom.py --bieg "$BIEG" --dziennik "$DZIENNIK" --kod "$KOD" \
   >/dev/null 2>&1 || zapisz "powiadomienie zakończone kodem $?"
 
+# 5. Dziennik biegu i list wędrują do dziennika wydania, jeśli bieg je zbudował
+#    (pkt 104); dla biegu bez wydania zostają w dzienniki/.
 zapisz "bieg kwartalny domknięty — kandydat czeka na ręczne wydanie"
+POCZTA="$DZIENNIKI/poczta-$BIEG.txt"
+python3 - "$BIEG" "$DZIENNIK" "$POCZTA" <<'PY' || true
+import sys
+sys.path.insert(0, "kod")
+sys.path.insert(0, "kod/aktualizacja")
+import wydania
+bieg, *pliki = sys.argv[1:]
+wydania.przenies_slad(bieg, pliki)
+PY
 exit "$KOD"

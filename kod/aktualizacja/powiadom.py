@@ -34,9 +34,13 @@ KLASY = {0: "Uwaga", 1: "Uwaga", 2: "Awaria"}
 # Ile podmian wypisać wprost w liście; pełny wykaz jest w dzienniku wydania.
 PODMIAN_W_LISCIE = 40
 
-ZAKRES = ("zakres biegu: wyłącznie treść pól (adres, telefon, faks, poczta, strona,"
-          " ePUAP, e-Doręczenia, obsada stanowisk kierowniczych); kart nie zakłada"
-          " i nie kasuje — to robi człowiek, na podstawie wykazu podmian")
+# Zakres biegu wedle WYMAGANIA-STALE 3.3: dane kontaktowe, adresowe i identyfikacyjne
+# (w tym NIP i REGON) instytucji I wydziałów oraz WSZYSTKIE osoby funkcyjne — nie tylko
+# obsada kierownicza. Nie nazwy, nie struktura, nie warstwy prawne.
+ZAKRES = ("zakres biegu: dane kontaktowe, adresowe i identyfikacyjne (w tym NIP i REGON)"
+          " instytucji i wydziałów oraz wszystkie osoby funkcyjne; nie nazwy, nie struktura,"
+          " nie warstwy prawne. Instytucji ani wydziałów bieg nie zakłada i nie kasuje —"
+          " nowe albo niezauważone trafiają do wykazu, do decyzji człowieka")
 
 
 def ostatni_wpis(bieg: str) -> dict:
@@ -94,6 +98,9 @@ def pozycje_listu(wpis: dict, bieg: str) -> list[str]:
             poz.append(f"{tabela}: {k}{roznica}")
     for zarzut in wpis.get("zarzuty", []):
         poz.append(f"zastrzeżenie bramki: {zarzut}")
+    # Uwagi bramki (pkt 85) — zastrzeżenia do weryfikacji, nawet gdy werdykt pomarańczowy.
+    for uwaga in wpis.get("uwagi", []):
+        poz.append(f"zastrzeżenie bramki: {uwaga}")
     if werdykt == "pomaranczowy":
         poz += wykaz_podmian(wpis)
         poz.append(f"gotowe polecenie wydania: kod/aktualizacja/zatwierdz_bieg.sh {bieg}")
@@ -125,6 +132,32 @@ def wyslij(klasa: str, tytul: str, podtytul: str, pozycje: list[str], tekst: str
     except Exception as blad:  # noqa: BLE001
         print(f"wysyłka nie powiodła się ({blad})")
         return False
+
+
+def powiadom_o_cofnieciu(stan: dict) -> str:
+    """List o cofnięciu produkcji (pkt 30) — kopia zawsze w ``dzienniki/``, wysyłka gdy się da.
+
+    Cofnięcie to zdarzenie, o którym Operator musi wiedzieć od razu; list powstaje
+    także wtedy, gdy poczta jest niedostępna. Zwraca ścieżkę kopii.
+    """
+    udane = bool(stan.get("udane"))
+    klasa = "Uwaga" if udane else "Awaria"
+    tytul = "baza instytucji — cofnięcie produkcji"
+    podtytul = (f"produkcja cofnięta na {stan.get('wydanie')}" if udane
+                else "cofnięcie nie powiodło się")
+    pozycje = [
+        f"decyzja: {stan.get('decyzja', '—')}",
+        f"wydanie docelowe: {stan.get('wydanie', '—')}",
+        f"poprzednie: {stan.get('poprzednie', '—')}",
+        f"zatwierdził: {stan.get('zatwierdzajacy', '—')}",
+        f"powód: {stan.get('powod', '—')}",
+    ]
+    tekst = tekst_listu("cofnięcie", pozycje)
+    kopia = ust.DZIENNIKI / f"poczta-cofniecie-{stan.get('czas', '').replace(':', '')}.txt"
+    kopia.parent.mkdir(parents=True, exist_ok=True)
+    kopia.write_text(f"[{klasa}] {tytul} — {podtytul}\n\n{tekst}\n", encoding="utf-8")
+    wyslij(klasa, tytul, podtytul, pozycje, tekst)
+    return str(kopia)
 
 
 def main() -> int:

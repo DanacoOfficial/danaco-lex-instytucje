@@ -11,7 +11,6 @@ wskaźnika, więc trwa tyle, co jego zmiana (wzór Vercela, pkt 104).
 from __future__ import annotations
 
 import argparse
-import getpass
 import json
 import os
 import sys
@@ -19,6 +18,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import powiadom  # noqa: E402
 import przelaczanie  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -35,21 +35,36 @@ def main() -> int:
     ap.add_argument("--do", default=None, help="nazwa wydania docelowego; bez niej — poprzednie sprawne")
     ap.add_argument("--zatwierdzajacy", default=None)
     ap.add_argument("--bez-restartu", action="store_true")
+    ap.add_argument("--bez-powiadomienia", action="store_true", help="nie wysyłaj listu")
     a = ap.parse_args()
 
-    zatwierdzajacy = (a.zatwierdzajacy or os.environ.get("DANACO_ZATWIERDZAJACY")
-                      or getpass.getuser())
+    # Bez domyślnego getpass.getuser(): cofnięcie produkcji to ręczna decyzja
+    # człowieka, więc zatwierdzający musi być podany wprost (pkt 83).
+    zatwierdzajacy = a.zatwierdzajacy or os.environ.get("DANACO_ZATWIERDZAJACY")
+    if not zatwierdzajacy:
+        print("cofnięcie wymaga --zatwierdzajacy (albo DANACO_ZATWIERDZAJACY)", file=sys.stderr)
+        return 2
     do = (ust.WYDANIA / a.do) if a.do else None
     if do is not None and not do.is_dir():
         print(f"nie ma wydania {a.do}", file=sys.stderr)
         return 2
 
-    stan = przelaczanie.cofnij(zatwierdzajacy=zatwierdzajacy, powod=a.powod,
-                               do=do, restartuj=not a.bez_restartu)
+    try:
+        stan = przelaczanie.cofnij(zatwierdzajacy=zatwierdzajacy, powod=a.powod,
+                                   do=do, restartuj=not a.bez_restartu)
+    except (PermissionError, RuntimeError) as blad:
+        print(str(blad), file=sys.stderr)
+        return 2
     ust.DZIENNIK_BIEGOW.parent.mkdir(parents=True, exist_ok=True)
     with ust.DZIENNIK_BIEGOW.open("a", encoding="utf-8") as f:
         f.write(json.dumps({"czas": teraz(), "zdarzenie": "cofnięcie", **stan},
                            ensure_ascii=False) + "\n")
+    # Powiadomienie o cofnięciu — pkt 30 wymaga tego wprost.
+    if not a.bez_powiadomienia:
+        try:
+            powiadom.powiadom_o_cofnieciu(stan)
+        except Exception as blad:  # noqa: BLE001
+            print(f"powiadomienie o cofnięciu nie powiodło się: {blad}", file=sys.stderr)
     print(json.dumps({"udane": stan.get("udane"), "decyzja": stan.get("decyzja"),
                       "wydanie": stan.get("wydanie")}, ensure_ascii=False))
     return 0 if stan.get("udane") else 2

@@ -23,8 +23,16 @@ miejsce kodu usług — czy ``produkcja/usluga`` zostaje w repozytorium kodu, cz
 usługi biegną wyłącznie z ``wydania/<nr>/kod``. Migawka usług jest w wydaniu,
 więc wydanie jest samowystarczalne; archiwum trzyma oryginał do decyzji.
 
+Migracja żywego układu (główny katalog) nie jest już bezwarunkowo odmawiana:
+otwiera ją jawny przełącznik ``--zywy-uklad``, wyłącznie po decyzji Operatora.
+Kolejność jest wiążąca: **najpierw** przestaw jednostki systemd na katalog wydania
+(``ExecStart`` i ``DANACO_SZUKAJ_DB`` z ``wydania/<nr>``), potem daemon-reload,
+dopiero potem migracja — inaczej po restarcie usługi wskazywałyby ścieżki, które
+migracja właśnie przeniosła. Pełna procedura: ``dokumentacja/UKLAD.md``.
+
     python3 migracja_ukladu.py --korzen /ścieżka/do/kopii            # tylko plan
     python3 migracja_ukladu.py --korzen /ścieżka/do/kopii --wykonaj --rozumiem-ze-to-kopia
+    python3 migracja_ukladu.py --korzen <główny> --wykonaj --zywy-uklad   # po decyzji Operatora
 """
 from __future__ import annotations
 
@@ -53,11 +61,16 @@ def _symlink_wzgledny(wskaznik: Path, cel: Path) -> None:
 def plan_migracji(korzen: Path, data: str) -> list[str]:
     baza = korzen / "produkcja" / "biezaca" / "instytucje.db"
     kroki = [
+        "PRZED migracją żywego układu: przestaw jednostki systemd na katalog wydania "
+        "(ExecStart i DANACO_SZUKAJ_DB z wydania/<nr>/kod i wydania/<nr>/baza), potem "
+        "daemon-reload — inaczej po restarcie usługi wskazywałyby nieistniejące już ścieżki",
         f"wydanie {data}-01 z bazy {baza} + migawka kod/ i produkcja/usluga/",
-        "luźne pliki produkcja/aktualizacje/ → wydania/<nr>/dziennik/aktualizacje-dawne/",
+        "całe produkcja/aktualizacje/ (w tym cofniete/ i dodane/) → "
+        "wydania/<nr>/dziennik/aktualizacje-dawne/",
         "założenie robocze/",
         "archiwizacja produkcja/ → stan-dawny-produkcja/",
         "wskaźnik produkcja → wydania/<nr>",
+        "PO migracji: start usług z nowych ścieżek i kontrola /zdrowie",
     ]
     return kroki
 
@@ -76,23 +89,22 @@ def wykonaj(korzen: Path, data: str) -> dict:
     wydanie = wydania.zbuduj_wydanie(
         baza, werdykt="zielony", bieg=None,
         kod_zrodlo=korzen / "kod",
+        uslugi_zrodlo=usluga_zrodlo if usluga_zrodlo.is_dir() else None,
         podglad_zrodlo=podglad_zrodlo if podglad_zrodlo.is_dir() else None,
+        zatwierdzajacy="migracja układu",
+        powod="stan obowiązujący na produkcji w chwili migracji",
         data=data, korzen_wydan=korzen_wydan,
         dodatki_manifestu={"pochodzenie": "migracja układu na wzór Vercela"})
 
-    # Kod usług do migawki wydania — usługa wydania biegnie z niej (pkt 21).
-    if usluga_zrodlo.is_dir():
-        shutil.copytree(usluga_zrodlo, wydanie / wydania.ust.PODKAT_KOD / "usluga",
-                        ignore=wydania.POMIJANE_W_KODZIE, dirs_exist_ok=True)
+    # Kod usług do migawki wydania robi już zbuduj_wydanie (uslugi_zrodlo, pkt 21).
 
-    # Luźne pliki aktualizacji → dziennik wydania, którego dotyczą.
+    # Całe drzewo aktualizacji → dziennik wydania: luźne pliki oraz podkatalogi
+    # cofniete/ (POWOD.json) i dodane/ (WYNIK-TESTU.json, ZRODLO.txt). Bez tego
+    # ślad dawnych biegów zostałby tylko w archiwum, nie w dzienniku (pkt 104).
     aktualizacje = korzen / "produkcja" / "aktualizacje"
     if aktualizacje.is_dir():
         cel = wydania.ust.dziennik_wydania(wydanie) / "aktualizacje-dawne"
-        cel.mkdir(parents=True, exist_ok=True)
-        for plik in aktualizacje.iterdir():
-            if plik.is_file():
-                shutil.copy2(plik, cel / plik.name)
+        shutil.copytree(aktualizacje, cel, dirs_exist_ok=True)
 
     (korzen / "robocze").mkdir(exist_ok=True)
 
@@ -112,6 +124,9 @@ def main() -> int:
     ap.add_argument("--wykonaj", action="store_true", help="wykonaj migrację (inaczej tylko plan)")
     ap.add_argument("--rozumiem-ze-to-kopia", action="store_true",
                     help="potwierdzenie, że --korzen to kopia, nie żywa produkcja")
+    ap.add_argument("--zywy-uklad", action="store_true",
+                    help="migracja ŻYWEGO układu głównego katalogu — wyłącznie po decyzji "
+                         "Operatora i po przestawieniu jednostek systemd (patrz UKLAD.md)")
     a = ap.parse_args()
 
     korzen = Path(a.korzen).resolve()
@@ -124,13 +139,17 @@ def main() -> int:
                           "kroki": plan_migracji(korzen, a.data)}, ensure_ascii=False, indent=1))
         return 0
 
-    if korzen == GLOWNY_KATALOG:
-        print("odmowa: --wykonaj wskazuje główny katalog produkcyjny; migruj kopię",
-              file=sys.stderr)
+    # Główny katalog: bezwarunkowa odmowa zniesiona — jawny przełącznik --zywy-uklad
+    # otwiera drogę po decyzji Operatora (kolejność: jednostki systemd → migracja).
+    czy_glowny = korzen == GLOWNY_KATALOG
+    if czy_glowny and not a.zywy_uklad:
+        print("odmowa: --wykonaj wskazuje główny katalog produkcyjny. Migruj kopię, a żywy "
+              "układ — po decyzji Operatora i po przestawieniu jednostek systemd — przełącznikiem "
+              "--zywy-uklad (procedura w dokumentacja/UKLAD.md)", file=sys.stderr)
         return 2
-    if not a.rozumiem_ze_to_kopia:
-        print("odmowa: --wykonaj wymaga --rozumiem-ze-to-kopia (skrypt zmienia układ na miejscu)",
-              file=sys.stderr)
+    if not czy_glowny and not a.rozumiem_ze_to_kopia:
+        print("odmowa: --wykonaj na kopii wymaga --rozumiem-ze-to-kopia (skrypt zmienia układ "
+              "na miejscu)", file=sys.stderr)
         return 2
 
     wynik = wykonaj(korzen, a.data)

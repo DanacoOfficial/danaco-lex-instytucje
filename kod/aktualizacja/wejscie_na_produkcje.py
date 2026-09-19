@@ -63,6 +63,18 @@ def baza_produkcyjna() -> Path | None:
     return baza if baza.exists() else None
 
 
+def _nazwa_produkcji() -> str | None:
+    """Numer wydania, na który patrzy produkcja — nie nazwa wskaźnika (pkt 84).
+
+    ``przy_produkcji`` w manifeście kandydata ma trzymać numer wydania (np.
+    ``2026-09-18-01``), żeby zatwierdzenie mogło sprawdzić, czy produkcja nie
+    zmieniła się od postawienia kandydata. Nazwa samego wskaźnika („produkcja”)
+    nigdy nie zgodziłaby się z numerem wydania i blokowałaby zatwierdzenie.
+    """
+    wsk = wydania.wskazywane(ust.PRODUKCJA)
+    return wsk.name if wsk else None
+
+
 def policz_zmiany_pol(sciezka: str | None) -> int:
     if not sciezka or not Path(sciezka).exists():
         return 0
@@ -112,6 +124,8 @@ def main() -> int:
                     help="tryb bramki wedle K4")
     ap.add_argument("--kod-zrodlo", default=None, help="katalog kodu do migawki wydania")
     ap.add_argument("--podglad", default=None, help="katalog podglądu do migawki wydania")
+    ap.add_argument("--zestaw", default=None,
+                    help="zestaw-zmian.jsonl biegu — trafia do dziennika wydania (do zatwierdzenia)")
     a = ap.parse_args()
 
     if a.zmiana_skladu and not a.powod_skladu.strip():
@@ -141,8 +155,8 @@ def main() -> int:
         zmiana_skladu=a.zmiana_skladu, powod_skladu=a.powod_skladu)
 
     wpis = {"bieg": bieg, "kandydat": str(kandydat), "werdykt": werdykt,
-            "zarzuty": wynik.get("zarzuty", []), "liczby": wynik.get("liczby", {}),
-            "czas": teraz(),
+            "zarzuty": wynik.get("zarzuty", []), "uwagi": wynik.get("uwagi", []),
+            "liczby": wynik.get("liczby", {}), "czas": teraz(),
             "zmiana_skladu": {"zgoda": bool(a.zmiana_skladu), "powod": a.powod_skladu}}
     print(f"bramka: {werdykt}"
           + (f" — {'; '.join(wynik.get('zarzuty', []))}" if wynik.get("zarzuty") else ""))
@@ -179,9 +193,10 @@ def main() -> int:
         podglad_zrodlo=Path(a.podglad) if a.podglad else None,
         wpisy_dziennika=_wpisy_dziennika(a, wynik_json),
         dodatki_manifestu={"stan_na": stempel["stan_na"], "zmian_pol": stempel["zmian_pol"],
-                           "przy_produkcji": odniesienie.parent.parent.name if odniesienie else None})
+                           "przy_produkcji": _nazwa_produkcji()})
     stan_przedsionka = przelaczanie.postaw_przedsionek(kandydat_wydanie)
     wydania.sprzataj_ciezkie_bazy()
+    wydania.sprzataj_robocze()
 
     wpis.update({"decyzja": f"pomarańczowy — czeka w przedsionku → {kandydat_wydanie.name}",
                  "werdykt": "pomaranczowy", "wydanie": kandydat_wydanie.name,
@@ -195,10 +210,17 @@ def main() -> int:
 
 
 def _wpisy_dziennika(a, wynik_json: Path) -> dict[str, Path]:
-    """Materiał do dziennika wydania: wynik bramki i wykaz podmian (pkt 85)."""
+    """Materiał do dziennika wydania: wynik bramki, wykaz podmian, zestaw zmian (pkt 85, 96).
+
+    Zestaw zmian trafia do dziennika wydania, żeby zatwierdzenie miało z czego
+    zapisać podmiany w źródle prawdy — bez sięgania do warstwy roboczej biegu,
+    która może być już posprzątana (pkt 2.1, 3.7).
+    """
     wpisy = {"bramka.json": wynik_json}
     if a.zmiany_pol and Path(a.zmiany_pol).exists():
         wpisy["zmiany-pol.jsonl"] = Path(a.zmiany_pol)
+    if a.zestaw and Path(a.zestaw).exists():
+        wpisy["zestaw-zmian.jsonl"] = Path(a.zestaw)
     return wpisy
 
 

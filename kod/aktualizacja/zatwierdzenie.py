@@ -22,7 +22,6 @@ do źródła prawdy zostaje odnotowana — piszemy pod interfejs (kontrakt K4).
 from __future__ import annotations
 
 import argparse
-import getpass
 import importlib
 import json
 import os
@@ -38,9 +37,15 @@ import wydania  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import ustawienia as ust  # noqa: E402
 
-# Odrzucone podmiany — dane, więc poza gitem kodu (K2 pkt 4): automat nie ma ich
-# proponować co kwartał (pkt 97).
-ODRZUCONE = ust.KORZEN / ".dane-robocze" / "czesc-2" / "odrzucone-podmiany.jsonl"
+
+def _plik_odrzuconych() -> Path:
+    """Położenie listy odrzuconych z ``ustawienia`` (repozytorium danych, K4).
+
+    Czytane przez funkcję, nie stałą, żeby test i drugi serwer mogły je przestawić
+    przez ``ustawienia`` (zmienna ``DANACO_INSTYTUCJE_ODRZUCONE``), bez ścieżki
+    wpisanej na sztywno do katalogu roboczego orkiestracji.
+    """
+    return ust.ODRZUCONE_PODMIANY
 
 
 def teraz() -> str:
@@ -70,8 +75,9 @@ def znajdz_kandydata(bieg: str | None, wydanie: str | None) -> Path | None:
 def zapisz_odrzucone(odrzucone: list[str], zatwierdzajacy: str, bieg: str | None) -> int:
     if not odrzucone:
         return 0
-    ODRZUCONE.parent.mkdir(parents=True, exist_ok=True)
-    with ODRZUCONE.open("a", encoding="utf-8") as f:
+    plik = _plik_odrzuconych()
+    plik.parent.mkdir(parents=True, exist_ok=True)
+    with plik.open("a", encoding="utf-8") as f:
         for id_zmiany in odrzucone:
             f.write(json.dumps({"id_zmiany": id_zmiany, "bieg": bieg,
                                 "odrzucil": zatwierdzajacy, "czas": teraz()},
@@ -91,23 +97,78 @@ def wczytaj_zrodlo():
             return None
 
 
-def zbuduj_ze_zrodla_prawdy(zestaw: Path | None, zatwierdzajacy: str,
-                            powod: str) -> tuple[Path | None, str | None, str]:
+def zestaw_bez_odrzuconych(zestaw: Path, odrzucone: list[str]) -> Path:
+    """Zestaw do zapisu w źródle prawdy z wyłączonymi podmianami odrzuconymi (pkt 3.6).
+
+    Odrzucone podmiany nie mają trafić do źródła prawdy ani na produkcję — usuwamy
+    wiersze o ich ``id_zmiany`` i piszemy okrojony zestaw do warstwy roboczej.
+    """
+    if not odrzucone:
+        return zestaw
+    do_pominiecia = set(odrzucone)
+    cel = ust.ROBOCZE / "zatwierdzenie" / "zestaw-zatwierdzony.jsonl"
+    cel.parent.mkdir(parents=True, exist_ok=True)
+    with zestaw.open(encoding="utf-8") as we, cel.open("w", encoding="utf-8") as wy:
+        for wiersz in we:
+            if not wiersz.strip():
+                continue
+            try:
+                rekord = json.loads(wiersz)
+            except ValueError:
+                continue
+            if rekord.get("id_zmiany") in do_pominiecia:
+                continue
+            wy.write(json.dumps(rekord, ensure_ascii=False) + "\n")
+    return cel
+
+
+def zbuduj_ze_zrodla_prawdy(zestaw: Path | None, odrzucone: list[str], zatwierdzajacy: str,
+                            powod: str) -> tuple[Path | None, str | None, str, bool]:
     """Zapisuje zestaw w źródle prawdy i buduje bazę z nowego stanu (część 4).
 
-    Zwraca (baza, rewizja_źródła, notatka). Bez modułu części 4 zwraca (None, None,
-    powód) — wołający obejmie produkcją bazę kandydata i odnotuje dług.
+    Zwraca (baza, rewizja_źródła, notatka, odmowa). ``odmowa=True`` przerywa
+    zatwierdzenie: bez zestawu (przy dostępnym module) nie wolno wydać bazy
+    kandydata z pominięciem źródła prawdy (pkt 2.1, 3.7), a w drodze zastępczej
+    (bez modułu) nie wolno wydać kandydata, gdy są odrzucone podmiany — baza
+    kandydata nadal je niesie (pkt 3.6). Bez modułu i bez odrzuconych zwraca
+    (None, None, notatka, False) — wołający wyda tę samą bazę kandydata.
     """
     zrodlo = wczytaj_zrodlo()
     if zrodlo is None:
-        return None, None, "moduł części 4 (kod/zrodlo) niedostępny — zapis do źródła prawdy oczekuje"
+        if odrzucone:
+            return (None, None,
+                    "brak modułu części 4, a lista odrzuconych niepusta — baza kandydata "
+                    "nadal niesie odrzucone wartości; zatwierdzenie odmówione (pkt 3.6)", True)
+        return None, None, "moduł części 4 (kod/zrodlo) niedostępny — zapis do źródła prawdy oczekuje", False
     if zestaw is None or not zestaw.exists():
-        return None, None, "brak zestawu zmian — produkcja z bazy kandydata"
-    rewizja = zrodlo.zastosuj_zestaw(str(zestaw), zatwierdzajacy, powod)
+        return (None, None,
+                "brak zestawu zmian — nie wolno wydać bazy kandydata bez zapisu w źródle "
+                "prawdy; zatwierdzenie odmówione (pkt 2.1, 3.7)", True)
+    zestaw_do_zapisu = zestaw_bez_odrzuconych(zestaw, odrzucone)
+    rewizja = zrodlo.zastosuj_zestaw(str(zestaw_do_zapisu), zatwierdzajacy, powod)
     cel = ust.ROBOCZE / "zatwierdzenie" / ust.NAZWA_BAZY
     cel.parent.mkdir(parents=True, exist_ok=True)
     baza = zrodlo.zbuduj_baze(str(cel), rewizja=rewizja)
-    return Path(baza), str(rewizja), f"źródło prawdy zapisane, rewizja {rewizja}"
+    return Path(baza), str(rewizja), f"źródło prawdy zapisane, rewizja {rewizja}", False
+
+
+def _zdejmij_z_przedsionka(kandydat: Path, wydanie: Path) -> None:
+    """Kandydat schodzi z przedsionka po zatwierdzeniu (pkt 84).
+
+    Gdy zatwierdzenie zbudowało nowe wydanie ze źródła prawdy, kandydat pomarańczowy
+    dostaje w manifeście status „zatwierdzony” (nie „zastąpiony” — nie zostanie tak
+    oznaczony przez następny bieg). Wskaźnik przedsionka, jeśli wciąż patrzy na
+    kandydata, jest zdejmowany: nie ma już nic do weryfikacji.
+    """
+    if wydanie.resolve() != kandydat.resolve():
+        m = wydania.czytaj_manifest(kandydat)
+        m["werdykt"] = "zatwierdzony"
+        m["zatwierdzony_jako"] = wydanie.name
+        m["zatwierdzony_o"] = teraz()
+        wydania.zapisz_manifest(kandydat, m)
+    wsk = wydania.wskazywane(ust.PRZEDSIONEK)
+    if wsk and wsk.resolve() == kandydat.resolve() and ust.PRZEDSIONEK.is_symlink():
+        ust.PRZEDSIONEK.unlink()
 
 
 def main() -> int:
@@ -123,8 +184,12 @@ def main() -> int:
     ap.add_argument("--bez-znacznika", action="store_true", help="nie zakładaj znacznika gita")
     a = ap.parse_args()
 
-    zatwierdzajacy = (a.zatwierdzajacy or os.environ.get("DANACO_ZATWIERDZAJACY")
-                      or getpass.getuser())
+    # Bez domyślnego getpass.getuser(): wydanie na produkcję to ręczna decyzja
+    # człowieka, więc zatwierdzający musi być podany wprost (pkt 83).
+    zatwierdzajacy = a.zatwierdzajacy or os.environ.get("DANACO_ZATWIERDZAJACY")
+    if not zatwierdzajacy:
+        print("zatwierdzenie wymaga --zatwierdzajacy (albo DANACO_ZATWIERDZAJACY)", file=sys.stderr)
+        return 2
     kandydat = znajdz_kandydata(a.bieg, a.wydanie)
     if kandydat is None:
         print("nie ma kandydata do zatwierdzenia (brak w przedsionku albo zły numer)",
@@ -166,18 +231,50 @@ def main() -> int:
                      if w.strip()]
     zapisano_odrzucone = zapisz_odrzucone(odrzucone, zatwierdzajacy, a.bieg)
 
-    # Zapis do źródła prawdy i baza z nowego stanu (część 4). Bez modułu — baza
-    # kandydata; wtedy zatwierdzamy to samo wydanie, relabelując werdykt.
-    baza_nowa, rewizja_zp, notatka_zp = zbuduj_ze_zrodla_prawdy(
-        Path(a.zestaw) if a.zestaw else None, zatwierdzajacy, a.powod)
+    # Zestaw zmian: z argumentu albo z dziennika kandydata (tam kopiuje go wejście,
+    # pkt 96); bez sięgania do warstwy roboczej biegu, która bywa już posprzątana.
+    zestaw = Path(a.zestaw) if a.zestaw else None
+    if zestaw is None:
+        z_dziennika = kandydat / ust.PODKAT_DZIENNIK / "zestaw-zmian.jsonl"
+        if z_dziennika.exists():
+            zestaw = z_dziennika
+
+    # Zapis do źródła prawdy i baza z nowego stanu (część 4). Odrzucone podmiany
+    # wyłączone z zestawu (pkt 3.6); bez zestawu przy dostępnym module — odmowa.
+    baza_nowa, rewizja_zp, notatka_zp, odmowa = zbuduj_ze_zrodla_prawdy(
+        zestaw, odrzucone, zatwierdzajacy, a.powod)
+    if odmowa:
+        print(f"zatwierdzenie odmówione — {notatka_zp}", file=sys.stderr)
+        dopisz_dziennik({"bieg": manifest.get("bieg"), "wydanie": kandydat.name,
+                         "czas": teraz(), "decyzja": "zatwierdzenie odmówione",
+                         "zrodlo_prawdy": notatka_zp})
+        return 2
 
     if baza_nowa is not None:
+        # Baza ze źródła prawdy dostaje ten sam stempel co kandydat (pkt 17) i idzie
+        # przez bramkę przed podmianą (pkt 84) — bramka biegła dotąd na kandydacie.
+        stan_na = manifest.get("stan_na") or ""
+        user_version = wydania.wersja_danych(ust.baza_wydania(kandydat))
+        if stan_na:
+            wydania.ostempluj_wersja(baza_nowa, user_version, stan_na)
+        wynik_json_zp = kandydat / ust.PODKAT_DZIENNIK / "bramka-zrodlo-prawdy.json"
+        werdykt_zp, wynik_zp = bramka.uruchom(
+            baza_nowa, odniesienie, tryb="wydanie", wynik=wynik_json_zp)
+        if werdykt_zp == "czerwony":
+            print(f"bramka bazy ze źródła prawdy: czerwony — {'; '.join(wynik_zp.get('zarzuty', []))}",
+                  file=sys.stderr)
+            dopisz_dziennik({"bieg": manifest.get("bieg"), "wydanie": kandydat.name,
+                             "czas": teraz(), "decyzja": "zatwierdzenie odrzucone — bramka bazy źródła",
+                             "zarzuty": wynik_zp.get("zarzuty", [])})
+            return 2
         wydanie = wydania.zbuduj_wydanie(
             baza_nowa, werdykt="zielony", bieg=manifest.get("bieg"),
             rewizja_zrodla_prawdy=rewizja_zp, zatwierdzajacy=zatwierdzajacy, powod=a.powod,
-            dodatki_manifestu={"z_kandydata": kandydat.name, "notatka_zrodla": notatka_zp})
+            dodatki_manifestu={"z_kandydata": kandydat.name, "notatka_zrodla": notatka_zp,
+                               "stan_na": stan_na})
     else:
-        # Promujemy ten sam kandydat — relabel na zielony (baza bez zmian).
+        # Droga zastępcza bez modułu części 4 i bez odrzuconych: promujemy ten sam
+        # kandydat — relabel na zielony (baza bez zmian, stempel już na niej jest).
         manifest.update({"werdykt": "zielony", "zatwierdzajacy": zatwierdzajacy,
                          "powod": a.powod, "zatwierdzono": teraz(),
                          "notatka_zrodla": notatka_zp})
@@ -187,19 +284,25 @@ def main() -> int:
     try:
         stan = przelaczanie.podmien_produkcje(
             wydanie, zatwierdzajacy=zatwierdzajacy, powod=a.powod, restartuj=not a.bez_restartu)
-    except PermissionError as blad:
+    except (PermissionError, RuntimeError) as blad:
         print(str(blad), file=sys.stderr)
         return 2
 
     znacznik = None
     if stan.get("udane") and not a.bez_znacznika:
-        znacznik = wydania.znacznik_wydania(wydanie.name)
+        # Znacznik na rewizji kodu z manifestu wydania, nie na bieżącym HEAD (pkt 76).
+        m = wydania.czytaj_manifest(wydanie)
+        znacznik = wydania.znacznik_wydania(wydanie.name, rewizja=m.get("rewizja_kodu"))
         if znacznik:
-            m = wydania.czytaj_manifest(wydanie)
             m["znacznik"] = znacznik
             wydania.zapisz_manifest(wydanie, m)
     if stan.get("udane"):
+        # Kandydat zszedł z przedsionka: jeżeli zbudowano nowe wydanie ze źródła
+        # prawdy, kandydat dostaje status „zatwierdzony”; wskaźnik przedsionka —
+        # na produkcyjne wydanie albo, gdy nie ma nowego kandydata, zdjęty (pkt 84).
+        _zdejmij_z_przedsionka(kandydat, wydanie)
         wydania.sprzataj_ciezkie_bazy()
+        wydania.sprzataj_robocze()
 
     wpis = {"bieg": manifest.get("bieg"), "wydanie": wydanie.name, "czas": teraz(),
             "werdykt": "zielony" if stan.get("udane") else "czerwony",
