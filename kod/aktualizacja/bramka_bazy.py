@@ -17,6 +17,13 @@ Dwa tryby (`--tryb`):
 Werdykt: `zielony` (wolno wydać), `czerwony` (wada — nie wydawać),
 `bez zmian` (kandydat nie różni się od bieżącej — nie ma czego wydawać).
 
+Stan zastany a regresja: warty formatów, TERYT oraz sum kontrolnych porównują
+kandydata z bazą bieżącą — niezgodność obecna już w bazie bieżącej idzie do uwag
+z liczbą, zarzutem jest tylko nowa. W trybie wydanie `--zestaw` każe warcie 91
+zbudować „źródło prawdy + zestaw”, a `--swiadome-zmiany` (moduł `swiadome_zmiany`)
+rozlicza każdą zmianę tabeli, schematu i jednostki systemd z jawnym powodem.
+Testy biegną w piaskownicy położeń (`srodowisko_testow`), nigdy na danych projektu.
+
     python3 -m kod.aktualizacja.bramka_bazy --kandydat produkcja/przedsionek/instytucje.db \
                            --biezaca produkcja/biezaca/instytucje.db --tryb wydanie
 """
@@ -35,12 +42,15 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 
+from kod.aktualizacja import swiadome_zmiany
 from kod.aktualizacja.systemd import sprawdz_jednostki
 from kod.poprawki.kontrola_skrzynki import niezgodnosci as niezgodnosci_skrzynek
 from kod.poprawki.walidatory import nip_ok, regon_ok
-from kod.zrodlo.formaty import warta_formatow
+from kod.zrodlo.formaty import sprawdziany_tabeli
+from kod.zrodlo.uklad import POLA_UJEDNOLICONE, ZASTANA_KORZENIE
 
 KORZEN = Path(__file__).resolve().parents[2]
 
@@ -528,17 +538,40 @@ def _srodowisko_uszkodzone(rc: int | None, przebieglo: int, wyjscie: str, blad_o
     return przebieglo == 0 and not _podsumowanie_pytest(wyjscie)
 
 
+# Położenia projektu, które testy mogłyby odziedziczyć z otoczenia bramki (K4). Bieg
+# wskazuje nimi prawdziwe repozytorium danych, wydania i dzienniki; test, który
+# stawia próbne źródło prawdy pod `DANACO_INSTYTUCJE_DANE`, nadpisałby wtedy
+# `dane/zrodlo-prawdy/katalog.json` (zdarzyło się 19.09.2026). Testy dostają
+# piaskownicę; kod usług (`DANACO_INSTYTUCJE_USLUGA`) wraca do położenia domyślnego.
+ZMIENNE_POLOZEN = ("DANE", "POBRANIA", "ROBOCZE", "WYDANIA", "PRZEDSIONEK",
+                   "PRODUKCJA", "DZIENNIKI", "ODRZUCONE")
+
+
+def srodowisko_testow(srodowisko: dict, piaskownica: Path) -> dict:
+    """Otoczenie testów: położenia projektu przestawione do piaskownicy, nigdy odziedziczone."""
+    wynik = dict(srodowisko)
+    for nazwa in ZMIENNE_POLOZEN:
+        wynik["DANACO_INSTYTUCJE_" + nazwa] = str(piaskownica / nazwa.lower())
+    wynik["DANACO_INSTYTUCJE_ODRZUCONE"] = str(piaskownica / "odrzucone" / "odrzucone.jsonl")
+    wynik.pop("DANACO_INSTYTUCJE_USLUGA", None)
+    return wynik
+
+
 def _uruchom_testy(polecenie: list[str], srodowisko: dict,
                    katalogi: list[str]) -> tuple[int | None, str, str | None]:
-    """Uruchamia pytest; zwraca (kod, wyjście, błąd OSError | None)."""
+    """Uruchamia pytest w piaskownicy położeń; zwraca (kod, wyjście, błąd OSError | None)."""
+    ROBOCZE.mkdir(parents=True, exist_ok=True)
+    piaskownica = Path(tempfile.mkdtemp(prefix="testy-bramki-", dir=str(ROBOCZE)))
     try:
         proces = subprocess.run(
             [*polecenie, *katalogi, "-q", "--no-header"],
             capture_output=True, text=True, check=False, cwd=str(KORZEN),
-            env=srodowisko or None,
+            env=srodowisko_testow(srodowisko or os.environ, piaskownica),
         )
     except OSError as blad:
         return None, "", str(blad)
+    finally:
+        shutil.rmtree(piaskownica, ignore_errors=True)
     return proces.returncode, proces.stdout + proces.stderr, None
 
 
@@ -1313,7 +1346,33 @@ def _tabele_do_porownania(pol: sqlite3.Connection) -> set[str]:
     }
 
 
-def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str | None]:
+# Dziennik biegów: stempel biegu (`wejscie_na_produkcje.ostempluj`) dopisuje wiersz
+# kandydatowi po zbudowaniu, więc warta 91 wymaga tu zawierania wierszy źródła,
+# a wiersze dopisane wykazuje w uwadze (zatwierdzenie bada kandydata ze stemplem).
+TABELE_DOPISYWANE = frozenset({"biegi_aktualizacji"})
+
+
+def _wiersze_tabeli(pol: sqlite3.Connection, tabela: str) -> Counter:
+    kol = kolumny(pol, tabela)
+    sklejka = ", ".join('COALESCE(CAST("%s" AS TEXT), \'\')' % k for k in kol)
+    return Counter(pol.execute('SELECT %s FROM "%s"' % (sklejka, tabela)).fetchall())
+
+
+def _buduj_ze_zestawem(zestaw: Path):
+    """Budowa „źródło prawdy + zestaw” tą samą drogą co kandydat biegu (R7, część 4)."""
+    from kod.zrodlo.zbuduj_kandydata import zbuduj_kandydata  # noqa: PLC0415 — awaria importu to zarzut
+
+    raport: dict = {}
+
+    def buduj(cel):
+        raport.update(zbuduj_kandydata(str(zestaw), str(cel), robocze=ROBOCZE))
+        return Path(cel)
+
+    return buduj, raport
+
+
+def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None,
+                          zestaw: Path | None = None) -> tuple[list[str], str | None]:
     """Warta: produkcja == zbudowane ze źródła prawdy (pkt 91, Z4).
 
     Buduje bazę ze źródła prawdy (część 4, `kod/zrodlo.zbuduj_baze`) i porównuje
@@ -1322,12 +1381,20 @@ def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str 
     wyłącznie wtedy, gdy nie ma katalogu `kod/zrodlo/`; każdy inny błąd importu lub
     budowy jest zarzutem. Baza ze źródła powstaje w katalogu projektu (ROBOCZE).
     `buduj` wstrzykiwane w teście na atrapie.
+
+    Z `zestaw` warta buduje „źródło + zestaw” (`zbuduj_kandydata`) — kandydat
+    wydania niesie zestaw jeszcze niezapisany w źródle prawdy (pkt 96), więc dowodem
+    jest równość z tą budową: poza zestawem kandydat nie ma żadnej innej zmiany.
     """
+    raport_zestawu: dict = {}
     if buduj is None:
         if not KATALOG_ZRODLA.exists():
             return [], "źródło prawdy jeszcze nie wpięte (brak %s) — warta pominięta" % KATALOG_ZRODLA
         try:
-            from kod.zrodlo import zbuduj_baze as buduj  # type: ignore  # noqa: PLC0415 — awaria importu to zarzut
+            if zestaw is not None:
+                buduj, raport_zestawu = _buduj_ze_zestawem(Path(zestaw))
+            else:
+                from kod.zrodlo import zbuduj_baze as buduj  # type: ignore  # noqa: PLC0415 — awaria importu to zarzut
         except Exception as blad:  # noqa: BLE001 — każda awaria modułu części 4 to zarzut warty 91
             return ["moduł źródła prawdy (kod/zrodlo) nie daje się wczytać: %s" % blad], None
     ROBOCZE.mkdir(parents=True, exist_ok=True)
@@ -1338,7 +1405,8 @@ def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str 
     except Exception as blad:  # noqa: BLE001 — każda awaria budowy to zarzut warty 91
         shutil.rmtree(katalog, ignore_errors=True)
         return ["budowa bazy ze źródła prawdy nie powiodła się: %s" % blad], None
-    zarzuty = []
+    zarzuty: list[str] = []
+    uwagi: list[str] = []
     try:
         ze_zrodla = polacz(cel)
         kand = polacz(kandydat_p)
@@ -1349,6 +1417,16 @@ def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str 
         for t in sorted(tab_k - tab_z):
             zarzuty.append("tabela kandydata nieobecna w źródle prawdy: %s" % t)
         for t in sorted(tab_z & tab_k):
+            if t in TABELE_DOPISYWANE:
+                w_zrodle, w_kandydacie = _wiersze_tabeli(ze_zrodla, t), _wiersze_tabeli(kand, t)
+                if w_zrodle - w_kandydacie:
+                    zarzuty.append("produkcja różni się od zbudowanej ze źródła prawdy: tabela"
+                                   " %s (brak %d wierszy źródła)"
+                                   % (t, sum((w_zrodle - w_kandydacie).values())))
+                elif w_kandydacie - w_zrodle:
+                    uwagi.append("%s: %d wierszy dopisanych poza źródłem (stempel biegu)"
+                                 % (t, sum((w_kandydacie - w_zrodle).values())))
+                continue
             oz, ok = odcisk_tabeli(ze_zrodla, t), odcisk_tabeli(kand, t)
             if oz != ok:
                 zarzuty.append(
@@ -1357,7 +1435,12 @@ def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str 
         kand.close()
     finally:
         shutil.rmtree(katalog, ignore_errors=True)
-    return zarzuty, None
+    if raport_zestawu:
+        uwagi.insert(0, "warta źródła prawdy (pkt 91) wobec budowy „źródło + zestaw” %s:"
+                        " naniesionych %s, odrzuconych %s"
+                     % (Path(zestaw).name, raport_zestawu.get("naniesione"),
+                        raport_zestawu.get("odrzucone")))
+    return zarzuty, ("; ".join(uwagi) if uwagi else None)
 
 
 def zarzuty_kolejnosci_korekt() -> list[str]:
@@ -1484,8 +1567,44 @@ def _wczytaj_terc(terc: Path) -> tuple[dict, dict, dict, str | None]:
     return gminy, powiaty, woj, None
 
 
+def _karty_teryt(pol: sqlite3.Connection) -> dict:
+    """Karta → (teryt_siedziby, gmina, wojewodztwo, powiat, teryt_miejscowosci) — teksty, bez NULL."""
+    kol = kolumny(pol, "karty")
+    pola = ["teryt_siedziby", "gmina", "wojewodztwo", "powiat", "teryt_miejscowosci"]
+    wybor = ", ".join('COALESCE(CAST("%s" AS TEXT), \'\')' % k if k in kol else "''" for k in pola)
+    return {r[0]: tuple(str(x).strip() for x in r[1:])
+            for r in pol.execute("SELECT id, %s FROM karty" % wybor)}
+
+
+# Pozycje wartości w krotce `_karty_teryt` dla rodzaju niezgodności TERC.
+_POLE_TERYT = {"gmina": 1, "wojewodztwo": 2, "powiat": 3}
+
+
+def _klasa_teryt(rodzaj: str, kod: str, karta_k: tuple, karta_b: tuple | None) -> str:
+    """Czy niezgodność z rejestrem jest regresją (`nowa`), czy stanem bazy bieżącej.
+
+    `zastana` — ten sam kod i ta sama nazwa w bazie bieżącej; `brak_nazwy` — nazwa
+    pusta i niezmieniona, a kod nadany albo zmieniony (uzupełnienie, pkt 100);
+    `sygnal` — nazwa niepusta i niezmieniona, a kod nadany albo zmieniony: do
+    sprawdzenia w całości przy weryfikacji (pkt 109.2 p. 5). Każda niezgodność
+    wywołana zmianą nazwy albo wartością, której baza bieżąca nie znała, jest nowa.
+    """
+    if karta_b is None:
+        return "nowa"
+    if rodzaj in ("spoza", "simc"):
+        pozycja = 0 if rodzaj == "spoza" else 4
+        return "zastana" if karta_b[pozycja].zfill(7) == kod else "nowa"
+    pozycja = _POLE_TERYT[rodzaj]
+    if karta_k[pozycja] != karta_b[pozycja]:
+        return "nowa"
+    if karta_b[0].zfill(7) == kod and karta_b[0]:
+        return "zastana"
+    return "brak_nazwy" if not karta_k[pozycja] else "sygnal"
+
+
 def zarzuty_teryt(kandydat: sqlite3.Connection, simc: Path | None = None,
-                  terc: Path | None = None) -> tuple[list[str], str | None]:
+                  terc: Path | None = None,
+                  biezaca: sqlite3.Connection | None = None) -> tuple[list[str], str | None]:
     """Warta TERYT (pkt 29, Z5).
 
     `teryt_siedziby` to kod gminy TERC (WOJ+POW+GMI+RODZ, 7 cyfr — Białogard
@@ -1493,14 +1612,32 @@ def zarzuty_teryt(kandydat: sqlite3.Connection, simc: Path | None = None,
     wobec kolumn karty (`gmina`, `wojewodztwo`, `powiat`). `teryt_miejscowosci` to
     kod SIMC (SYM — Białogard `0949690`): sprawdzany wobec rejestru SIMC. Brak
     rejestru — uwaga, nie zarzut. Kolumny wedle urzędowych plików GUS.
+
+    Z bazą bieżącą zarzutem jest tylko niezgodność nowa (`_klasa_teryt`); stan
+    zastany, brak nazwy przy nadanym kodzie i sygnał do weryfikacji idą do uwagi
+    z liczbami — tak jak błąd zastany w warcie sum kontrolnych.
     """
     simc = simc or _domyslny_simc()
     terc = terc or _domyslny_terc()
     if not simc.exists() and not terc.exists():
         return [], "rejestr TERYT (TERC/SIMC) niewpięty: %s — warta pominięta" % terc.parent
 
-    kol_karty = kolumny(kandydat, "karty")
-    zarzuty = []
+    try:
+        karty_k = _karty_teryt(kandydat)
+        karty_b = _karty_teryt(biezaca) if biezaca is not None else {}
+    except sqlite3.DatabaseError as blad:
+        return ["nie udało się odczytać teryt_siedziby: %s" % blad], None
+    zarzuty: list[str] = []
+    klasy: dict[str, Counter] = {"zastana": Counter(), "brak_nazwy": Counter(),
+                                 "sygnal": Counter()}
+
+    def rozlicz(rodzaj: str, kid, kod: str, opis: str, nowe: list[str]) -> None:
+        klasa = (_klasa_teryt(rodzaj, kod, karty_k[kid], karty_b.get(kid))
+                 if biezaca is not None else "nowa")
+        if klasa == "nowa":
+            nowe.append(opis)
+        else:
+            klasy[klasa][rodzaj] += 1
 
     # ── TERC: kod gminy siedziby, nazwa gminy, województwo, powiat ──
     if terc.exists():
@@ -1508,58 +1645,62 @@ def zarzuty_teryt(kandydat: sqlite3.Connection, simc: Path | None = None,
         if blad:
             zarzuty.append(blad)
         else:
-            try:
-                wiersze = kandydat.execute(
-                    "SELECT teryt_siedziby, gmina, wojewodztwo, powiat FROM karty"
-                    " WHERE COALESCE(teryt_siedziby,'') <> ''").fetchall()
-            except sqlite3.DatabaseError as blad:
-                return ["nie udało się odczytać teryt_siedziby: %s" % blad], None
-            spoza, zla_gmina, zle_woj, zly_pow = [], [], [], []
-            for kod_r, gmina_k, woj_k, pow_k in wiersze:
-                kod = str(kod_r).strip().zfill(7)
-                if kod not in gminy:
-                    spoza.append(kod)
+            spoza: list[str] = []
+            zla: dict[str, list[str]] = {"gmina": [], "wojewodztwo": [], "powiat": []}
+            for kid, (kod_r, gmina_k, woj_k, pow_k, _) in karty_k.items():
+                if not kod_r:
                     continue
-                if _norm_nazwa(gmina_k) != _norm_nazwa(gminy[kod]):
-                    zla_gmina.append("%s: karta=%s TERC=%s" % (kod, gmina_k, gminy[kod]))
-                nazwa_woj = woj.get(kod[:2])
-                if nazwa_woj is not None and _norm_nazwa(woj_k) != _norm_nazwa(nazwa_woj):
-                    zle_woj.append("%s: karta=%s TERC=%s" % (kod, woj_k, nazwa_woj))
-                nazwa_pow = powiaty.get((kod[:2], kod[2:4]))
-                if nazwa_pow is not None and _norm_nazwa(pow_k) != _norm_nazwa(nazwa_pow):
-                    zly_pow.append("%s: karta=%s TERC=%s" % (kod, pow_k, nazwa_pow))
+                kod = kod_r.zfill(7)
+                if kod not in gminy:
+                    rozlicz("spoza", kid, kod, kod, spoza)
+                    continue
+                wzorce = (("gmina", gmina_k, gminy[kod]),
+                          ("wojewodztwo", woj_k, woj.get(kod[:2])),
+                          ("powiat", pow_k, powiaty.get((kod[:2], kod[2:4]))))
+                for rodzaj, wartosc, nazwa in wzorce:
+                    if nazwa is not None and _norm_nazwa(wartosc) != _norm_nazwa(nazwa):
+                        rozlicz(rodzaj, kid, kod, "%s: karta=%s TERC=%s" % (kod, wartosc, nazwa),
+                                zla[rodzaj])
             if spoza:
                 zarzuty.append("kody TERC siedziby spoza rejestru: %d (np. %s)"
                                % (len(spoza), ", ".join(sorted(set(spoza))[:3])))
-            if zla_gmina:
-                zarzuty.append("nazwa gminy niezgodna z TERC: %d (np. %s)"
-                               % (len(zla_gmina), "; ".join(zla_gmina[:2])))
-            if zle_woj:
-                zarzuty.append("województwo niezgodne z TERC: %d (np. %s)"
-                               % (len(zle_woj), "; ".join(zle_woj[:2])))
-            if zly_pow:
-                zarzuty.append("powiat niezgodny z TERC: %d (np. %s)"
-                               % (len(zly_pow), "; ".join(zly_pow[:2])))
+            for rodzaj, tekst in (("gmina", "nazwa gminy niezgodna z TERC"),
+                                  ("wojewodztwo", "województwo niezgodne z TERC"),
+                                  ("powiat", "powiat niezgodny z TERC")):
+                if zla[rodzaj]:
+                    zarzuty.append("%s: %d (np. %s)"
+                                   % (tekst, len(zla[rodzaj]), "; ".join(zla[rodzaj][:2])))
 
     # ── SIMC: kod miejscowości ──
-    if simc.exists() and "teryt_miejscowosci" in kol_karty:
+    if simc.exists() and "teryt_miejscowosci" in kolumny(kandydat, "karty"):
         naglowki, wiersze = _wczytaj_csv(simc)
         kol_sym = _kolumna(naglowki, "sym")
         if not kol_sym:
             zarzuty.append("rejestr SIMC bez kolumny SYM (nagłówki: %s)" % ", ".join(naglowki))
         else:
             znane = {str(w[kol_sym]).strip().zfill(7) for w in wiersze if w.get(kol_sym)}
-            try:
-                kody_m = [str(r[0]).strip().zfill(7) for r in kandydat.execute(
-                    "SELECT teryt_miejscowosci FROM karty"
-                    " WHERE COALESCE(teryt_miejscowosci,'') <> ''")]
-            except sqlite3.DatabaseError as blad:
-                return ["nie udało się odczytać teryt_miejscowosci: %s" % blad], None
-            obce = [k for k in kody_m if k not in znane]
+            obce: list[str] = []
+            for kid, krotka in karty_k.items():
+                kod = krotka[4].zfill(7)
+                if krotka[4] and kod not in znane:
+                    rozlicz("simc", kid, kod, kod, obce)
             if obce:
                 zarzuty.append("kody SIMC miejscowości spoza rejestru: %d (np. %s)"
                                % (len(obce), ", ".join(sorted(set(obce))[:3])))
-    return zarzuty, None
+
+    uwaga = None
+    if biezaca is not None and any(klasy.values()):
+        opisy = {"zastana": "stan zastany (ta sama niezgodność w bazie bieżącej)",
+                 "brak_nazwy": "brak nazwy przy nadanym albo zmienionym kodzie (pkt 100)",
+                 "sygnal": "sygnał do weryfikacji — kod nadany albo zmieniony przy"
+                           " niezmienionej nazwie niezgodnej z TERC (pkt 109.2 p. 5)"}
+        czesci = []
+        for klasa, licznik in klasy.items():
+            if licznik:
+                czesci.append("%s: %s" % (opisy[klasa], ", ".join(
+                    "%s %d" % (r, n) for r, n in sorted(licznik.items()))))
+        uwaga = "TERYT bez regresji — " + "; ".join(czesci)
+    return zarzuty, uwaga
 
 
 # Jednostki systemd w repozytorium (pkt 61). Warta porównuje ich treść z jednostką
@@ -1655,6 +1796,26 @@ def zarzuty_jednostek_systemd(cat=_systemctl_cat, pliki=None,
     return zarzuty, uwaga
 
 
+def odciski_jednostek(cat=_systemctl_cat, pliki=None,
+                      dropiny=_dropiny_repo) -> dict[str, tuple[str, str | None]]:
+    """Nazwa jednostki → (odcisk z repozytorium, odcisk działającej) — do wykazu świadomych zmian.
+
+    Te same wiersze znaczące, które porównuje `zarzuty_jednostek_systemd`: jednostka
+    z drop-inami po stronie repozytorium, `systemctl cat` po stronie działającej.
+    """
+    pliki = _jednostki_repo() if pliki is None else pliki
+    wynik = {}
+    for plik in pliki:
+        nazwa = _nazwa_jednostki(plik)
+        czesci = [plik.read_text(encoding="utf-8")]
+        czesci += [d.read_text(encoding="utf-8") for d in dropiny(plik)]
+        systemowa = cat(nazwa)
+        wynik[nazwa] = (swiadome_zmiany.odcisk_tekstu(istotne_wiersze("\n".join(czesci))),
+                        None if systemowa is None
+                        else swiadome_zmiany.odcisk_tekstu(istotne_wiersze(systemowa)))
+    return wynik
+
+
 # Jeden format każdego pola (pkt 101, Z8, R10). Wzory kanoniczne z KONTRAKTY.md K4.
 # Pole wielokrotne rozdzielone dokładnie „; " — wzór obejmuje cały wpis, więc pilnuje
 # separatora i nie obcina wartości: „a;b" (bez odstępu) i „ a" (odstęp na brzegu) są zarzutem.
@@ -1672,9 +1833,11 @@ RE_EMAIL = re.compile(r"^%s(?:; %s)*$" % (_EMAIL, _EMAIL))
 
 # Dwucyfrowe strefy numeracyjne stacjonarne (plan numeracji krajowej). Numer
 # zaczynający się od strefy grupujemy 2-3-2-2, każdy inny (komórkowy) 3-3-3 (R10c).
+# Wykaz równy `kod/korekty/pola_tekstowe.KIERUNKOWE` i `kod/poprawki/telefon.py`
+# (test zgodności): 26 (resort obrony) i 47 (Policja) to strefy stacjonarne.
 STREFY_STACJONARNE = frozenset({
-    "12", "13", "14", "15", "16", "17", "18", "22", "23", "24", "25", "29",
-    "32", "33", "34", "41", "42", "43", "44", "46", "48", "52", "54", "55",
+    "12", "13", "14", "15", "16", "17", "18", "22", "23", "24", "25", "26", "29",
+    "32", "33", "34", "41", "42", "43", "44", "46", "47", "48", "52", "54", "55",
     "56", "58", "59", "61", "62", "63", "65", "67", "68", "71", "74", "75",
     "76", "77", "81", "82", "83", "84", "85", "86", "87", "89", "91", "94", "95",
 })
@@ -1773,46 +1936,114 @@ def _formaty_pol() -> tuple:
 FORMATY_POL = _formaty_pol()
 
 
-def zarzuty_formatow(kandydat: sqlite3.Connection) -> list[str]:
+def _reguly_formatow(kandydat: sqlite3.Connection) -> list[tuple]:
+    """(tabela, kolumna, predykat, opis, z_warty_zrodla) każdego pola o formacie kanonicznym.
+
+    Najpierw `FORMATY_POL`, potem kolumny, które warta formatów źródła prawdy
+    (część 4, `sprawdziany_tabeli`) rozpoznaje po nazwie, a `FORMATY_POL` ich nie
+    obejmuje — jedna niezgodność nie może dać dwóch zarzutów.
+    """
+    reguly = [(t, k, spr, opis, False) for t, k, spr, opis in FORMATY_POL
+              if k in kolumny(kandydat, t)]
+    objete = {(t, k) for t, k, *_ in FORMATY_POL}
+    for (tabela,) in kandydat.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+            " ORDER BY name"):
+        for kolumna, sprawdzian in sorted(sprawdziany_tabeli(kandydat, tabela).items()):
+            if (tabela, kolumna) not in objete:
+                reguly.append((tabela, kolumna, sprawdzian, "", True))
+    return reguly
+
+
+def _niezgodne_wiersze(pol: sqlite3.Connection, tabela: str, kolumna: str, sprawdz,
+                       klucz: tuple[str, ...]) -> Counter:
+    """Licznik par (klucz wiersza, wartość) niezgodnych z formatem; bez klucza — sama wartość."""
+    wynik: Counter = Counter()
+    if kolumna not in kolumny(pol, tabela):
+        return wynik
+    wybor = ", ".join('"%s"' % k for k in klucz) if klucz else "NULL"
+    try:
+        wiersze = pol.execute('SELECT %s, "%s" FROM "%s" WHERE COALESCE("%s",\'\') <> \'\''
+                              % (wybor, kolumna, tabela, kolumna))
+        for *ident, wartosc in wiersze:
+            if not sprawdz(wartosc):
+                wynik[(tuple(str(i) for i in ident) if klucz else (), str(wartosc))] += 1
+    except sqlite3.DatabaseError:
+        return Counter()
+    return wynik
+
+
+def _wartosci_kart_zastanych(biezaca: sqlite3.Connection, tabela: str, kolumna: str) -> Counter:
+    """Wartości pola karty bazy bieżącej przypisane wierszowi warstwy zastanej (pkt 90).
+
+    Budowa ze źródła prawdy bierze pola kontaktowe `urzedy`, `jednostki` i
+    `izby_komornicze` z karty, z którą wiersz jest związany (`tabela_zastana`,
+    `id_zastany`). Wartość karty obecna w bazie bieżącej nie jest więc nowa — nowy
+    jest tylko jej widok w warstwie 8772. Klucz zwrotny jak w `_niezgodne_wiersze`.
+    """
+    if tabela not in ZASTANA_KORZENIE or kolumna not in POLA_UJEDNOLICONE:
+        return Counter()
+    if not {"tabela_zastana", "id_zastany", kolumna} <= set(kolumny(biezaca, "karty")):
+        return Counter()
+    wynik: Counter = Counter()
+    for ident, wartosc in biezaca.execute(
+            'SELECT id_zastany, "%s" FROM karty WHERE tabela_zastana = ?'
+            ' AND COALESCE("%s",\'\') <> \'\'' % (kolumna, kolumna), (tabela,)):
+        wynik[((str(ident),), str(wartosc))] += 1
+    return wynik
+
+
+def zarzuty_formatow(kandydat: sqlite3.Connection, biezaca: sqlite3.Connection | None = None,
+                     uwagi: list[str] | None = None) -> list[str]:
     """Warta jednego formatu pola (pkt 101, Z8, R10).
 
     Wartość niepusta niezgodna z formatem kanonicznym jest zarzutem — to warunek
     wymuszonego wzoru wpisu w wyszukiwarce (pkt 39). Predykat obejmuje cały wpis
     wraz z separatorem „; ", więc wartość jest sprawdzana bez obcinania i dzielenia.
+
+    Z bazą bieżącą warta odróżnia regresję od stanu zastanego, tak jak warta sum
+    kontrolnych: niezgodność w tym samym wierszu z tą samą wartością co w bazie
+    bieżącej albo wartość karty bieżącej przeniesiona ujednoliceniem do warstwy
+    zastanej (pkt 90) nie jest nowa — idzie do `uwagi` z liczbą. Zarzutem jest
+    każda niezgodność, której baza bieżąca nie miała.
     """
-    zarzuty = []
-    for tabela, kolumna, sprawdz, opis in FORMATY_POL:
-        if kolumna not in kolumny(kandydat, tabela):
+    zarzuty: list[str] = []
+    zastane_opis, z_kart_opis = [], []
+    for tabela, kolumna, sprawdz, opis, z_warty in _reguly_formatow(kandydat):
+        klucz = klucz_tabeli(kandydat, "main", tabela)
+        if biezaca is not None and not all(k in kolumny(biezaca, tabela) for k in klucz):
+            klucz = ()
+        zle = _niezgodne_wiersze(kandydat, tabela, kolumna, sprawdz, klucz)
+        if not zle:
             continue
-        niezgodne = 0
-        przyklad = None
-        try:
-            wiersze = kandydat.execute(
-                'SELECT "%s" FROM "%s" WHERE COALESCE("%s",\'\') <> \'\''
-                % (kolumna, tabela, kolumna))
-        except sqlite3.DatabaseError:
+        nowe = zle
+        if biezaca is not None:
+            zastane = zle & _niezgodne_wiersze(biezaca, tabela, kolumna, sprawdz, klucz)
+            nowe = zle - zastane
+            z_kart = (nowe & _wartosci_kart_zastanych(biezaca, tabela, kolumna)) if klucz else Counter()
+            nowe = nowe - z_kart
+            if zastane:
+                zastane_opis.append("%s.%s: %d" % (tabela, kolumna, sum(zastane.values())))
+            if z_kart:
+                z_kart_opis.append("%s.%s: %d" % (tabela, kolumna, sum(z_kart.values())))
+        ile = sum(nowe.values())
+        if not ile:
             continue
-        for (wartosc,) in wiersze:
-            if not sprawdz(wartosc):
-                niezgodne += 1
-                if przyklad is None:
-                    przyklad = str(wartosc)[:40]
-        if niezgodne:
-            zarzuty.append("%s.%s poza formatem (%s): %d (np. „%s”)"
-                           % (tabela, kolumna, opis, niezgodne, przyklad))
-    # Warta formatów źródła prawdy (część 4, `kod.zrodlo.formaty`) bada każdą tabelę
-    # po nazwie kolumny. Dokładamy wyłącznie kolumny spoza FORMATY_POL — jedna
-    # niezgodność nie może dać dwóch zarzutów.
-    objete = {(t, k) for t, k, *_ in FORMATY_POL}
-    wynik = warta_formatow(kandydat)
-    for klucz, ile in sorted(wynik["niezgodne"].items()):
-        tabela, pole = klucz.split(".", 1)
-        if (tabela, pole) in objete:
-            continue
-        przyklad = next((str(p["wartosc"])[:40] for p in wynik["przyklady"]
-                         if p["tabela"] == tabela and p["pole"] == pole), "")
-        zarzuty.append("%s.%s poza formatem kanonicznym (warta źródła prawdy): %d%s"
-                       % (tabela, pole, ile, " (np. „%s”)" % przyklad if przyklad else ""))
+        przyklad = min(nowe)[1][:40]
+        dopisek = " — nowe wobec bazy bieżącej" if biezaca is not None else ""
+        if z_warty:
+            zarzuty.append("%s.%s poza formatem kanonicznym (warta źródła prawdy): %d (np. „%s”)%s"
+                           % (tabela, kolumna, ile, przyklad, dopisek))
+        else:
+            zarzuty.append("%s.%s poza formatem (%s): %d (np. „%s”)%s"
+                           % (tabela, kolumna, opis, ile, przyklad, dopisek))
+    if uwagi is not None and zastane_opis:
+        uwagi.append("pola poza formatem — stan zastany (ten sam wiersz i wartość w bazie"
+                     " bieżącej, bez regresji): %s" % ", ".join(zastane_opis))
+    if uwagi is not None and z_kart_opis:
+        uwagi.append("pola poza formatem przeniesione z karty bazy bieżącej ujednoliceniem"
+                     " warstwy zastanej (pkt 90, wartość już obecna w bazie): %s"
+                     % ", ".join(z_kart_opis))
     return zarzuty
 
 
@@ -2047,6 +2278,12 @@ def main() -> int:
     ap.add_argument(
         "--zmiana-skladu", action="store_true",
         help="świadome wydanie zmieniające skład kart — spadek liczebności staje się uwagą")
+    ap.add_argument(
+        "--zestaw", default=None,
+        help="zestaw zmian naniesiony na kandydata — warta 91 buduje „źródło + zestaw”")
+    ap.add_argument(
+        "--swiadome-zmiany", default=None,
+        help="wykaz świadomych zmian (JSON, tylko tryb wydanie) — kod.aktualizacja.swiadome_zmiany")
     a = ap.parse_args()
 
     kandydat_p = Path(a.kandydat)
@@ -2058,6 +2295,22 @@ def main() -> int:
         return _emituj(_wynik_pelny(
             str(kandydat_p), a.biezaca, a.tryb, "czerwony",
             ["zgoda na zmianę składu bez podanego powodu — podaj --powod-skladu"]), a.wynik)
+
+    # Wykaz świadomych zmian wyłącznie przy ręcznym wydaniu: bieg z zegara nie ma
+    # zmian poza zakresem pól, więc nie ma czego deklarować (pkt 83, 86).
+    deklaracje: dict | None = None
+    if a.swiadome_zmiany:
+        if a.tryb != "wydanie":
+            return _emituj(_wynik_pelny(
+                str(kandydat_p), a.biezaca, a.tryb, "czerwony",
+                ["wykaz świadomych zmian dopuszczalny wyłącznie w trybie wydanie"]), a.wynik)
+        deklaracje, bledy_deklaracji = swiadome_zmiany.wczytaj(Path(a.swiadome_zmiany))
+        if bledy_deklaracji:
+            return _emituj(_wynik_pelny(str(kandydat_p), a.biezaca, a.tryb, "czerwony",
+                                        bledy_deklaracji), a.wynik)
+    if a.zestaw and not Path(a.zestaw).exists():
+        return _emituj(_wynik_pelny(str(kandydat_p), a.biezaca, a.tryb, "czerwony",
+                                    ["nie ma zestawu zmian %s" % a.zestaw]), a.wynik)
 
     # Baza bieżąca: w trybie bieg jest obowiązkowa (Z3c). Brak --biezaca albo
     # nieistniejąca ścieżka wyłączałyby po cichu warty 3 i 86 — teraz to zarzut.
@@ -2082,10 +2335,13 @@ def main() -> int:
     zarzuty_s, czasy_s = wyszukiwarka(kandydat_p)
     zarzuty += zarzuty_s
     zarzuty += zarzuty_trafnosci(kandydat_p)
-    zarzuty += zarzuty_formatow(pol_k)
+    uwagi = uwagi_korekt(pol_k)
+    # Z bazą bieżącą warta formatów zgłasza tylko niezgodności nowe; stan zastany
+    # idzie do uwag z liczbą (pkt 101, jak warta sum kontrolnych części 5).
+    zarzuty += (zarzuty_formatow(pol_k, pol_b, uwagi=uwagi) if pol_b is not None
+                else zarzuty_formatow(pol_k))
     zarzuty += zarzuty_kolejnosci_korekt()
     czasy.update(czasy_s)
-    uwagi = uwagi_korekt(pol_k)
     zarzuty_5, uwagi_5 = zarzuty_sum_i_skrzynek(pol_k, pol_b)
     zarzuty += zarzuty_5
     uwagi += uwagi_5
@@ -2102,25 +2358,35 @@ def main() -> int:
     # ją zatem wyłącznie w trybie wydanie; w biegu zgodność ze źródłem sprawdza
     # część 2, składając kandydata jako źródło + zestaw (patrz raport, „Zmiany u innych").
     if a.tryb == "wydanie":
-        zarzuty_zp, uwaga_zp = zarzuty_zrodla_prawdy(kandydat_p)
+        zarzuty_zp, uwaga_zp = (zarzuty_zrodla_prawdy(kandydat_p, zestaw=Path(a.zestaw))
+                                if a.zestaw else zarzuty_zrodla_prawdy(kandydat_p))
         zarzuty += zarzuty_zp
         if uwaga_zp:
             uwagi.append(uwaga_zp)
     else:
         uwagi.append("warta źródła prawdy (pkt 91) pominięta w trybie bieg —"
                      " kandydat = źródło + zestaw; zgodność sprawdza część 2 (R7)")
-    zarzuty_t29, uwaga_t29 = zarzuty_teryt(pol_k)
+    zarzuty_t29, uwaga_t29 = (zarzuty_teryt(pol_k, biezaca=pol_b) if pol_b is not None
+                              else zarzuty_teryt(pol_k))
     zarzuty += zarzuty_t29
     if uwaga_t29:
         uwagi.append(uwaga_t29)
     zarzuty_j, uwaga_j = zarzuty_jednostek_systemd()
-    zarzuty += zarzuty_j
     if uwaga_j:
         uwagi.append(uwaga_j)
     if a.tryb == "wydanie":
         zarzuty_pj, uwagi_pj = zarzuty_pozostalosci_jednostek()
-        zarzuty += zarzuty_pj
+        zarzuty_j += zarzuty_pj
         uwagi += uwagi_pj
+    swiadome: list[dict] = []
+    if deklaracje is not None and zarzuty_j:
+        # Rozjazd jednostki wdrażanej dopiero pakietem przełączenia — zgoda tylko przy
+        # zgodnych odciskach obu stron (kod.aktualizacja.swiadome_zmiany).
+        zarzuty_j, uwagi_j, rozliczone_j = swiadome_zmiany.rozlicz_zarzuty_uslug(
+            zarzuty_j, deklaracje, odciski_jednostek())
+        uwagi += uwagi_j
+        swiadome += rozliczone_j
+    zarzuty += zarzuty_j
 
     zarzuty_p, spadki, liczby, pusty = porownanie(pol_k, pol_b)
     zarzuty += zarzuty_p
@@ -2144,9 +2410,23 @@ def main() -> int:
         zarzuty += spadki
         liczby["zmiany_tabel"] = raport_zmian_tabel(pol_k, pol_b)
 
+    if deklaracje is not None:
+        # Każda zmiana tabeli i schematu ma deklarację z klasą i powodem, zgodną co
+        # do liczby wierszy i odcisku — inaczej zarzut (pkt 83, 85).
+        zarzuty_d, uwagi_d, rozliczone_d = swiadome_zmiany.rozlicz_tabele(
+            deklaracje.get("tabele", []), liczby.get("zmiany_tabel", {}))
+        schemat = liczby.get("odcisk_schematu", {})
+        zarzuty_s2, uwagi_s2, rozliczone_s2 = swiadome_zmiany.rozlicz_schemat(
+            deklaracje.get("schemat"), schemat.get("biezaca"), schemat.get("kandydat", ""))
+        zarzuty += zarzuty_d + zarzuty_s2
+        uwagi += uwagi_d + uwagi_s2
+        swiadome += rozliczone_s2 + rozliczone_d
+
     werdykt = "czerwony" if zarzuty else ("bez zmian" if pusty else "zielony")
     wynik = _wynik_pelny(str(kandydat_p), a.biezaca, a.tryb, werdykt,
                          zarzuty, uwagi, liczby, testy, czasy)
+    if deklaracje is not None:
+        wynik["swiadome"] = swiadome
     return _emituj(wynik, a.wynik)
 
 

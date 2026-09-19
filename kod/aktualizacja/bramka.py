@@ -25,17 +25,24 @@ def polecenie_bramki() -> list[str]:
 
 def uruchom(kandydat: Path, biezaca: Path, *, tryb: str, wynik: Path,
             zmiana_skladu: bool = False, powod_skladu: str = "",
-            bez_testow: bool = False) -> tuple[str, dict]:
+            bez_testow: bool = False, zestaw: Path | None = None,
+            swiadome_zmiany: Path | None = None) -> tuple[str, dict]:
     """Uruchamia bramkę na kandydacie wobec bazy odniesienia.
 
     ``tryb`` to ``bieg`` albo ``wydanie`` (kontrakt K4). Werdykt „pusty”
     sprowadzamy do „bez zmian”. Brak czytelnego wyniku traktujemy jak werdykt
     czerwony, żeby milczenie bramki nigdy nie otwierało drogi na produkcję.
+    ``zestaw`` — zestaw naniesiony na kandydata (warta 91 buduje „źródło + zestaw”);
+    ``swiadome_zmiany`` — wykaz świadomych zmian wydania (tylko tryb ``wydanie``).
     """
     polecenie = [*polecenie_bramki(), "--kandydat", str(kandydat),
                  "--biezaca", str(biezaca), "--wynik", str(wynik), "--tryb", tryb]
     if zmiana_skladu:
         polecenie += ["--zmiana-skladu", "--powod-skladu", powod_skladu]
+    if zestaw is not None:
+        polecenie += ["--zestaw", str(zestaw)]
+    if swiadome_zmiany is not None:
+        polecenie += ["--swiadome-zmiany", str(swiadome_zmiany)]
     if bez_testow:
         polecenie.append("--bez-testow")
     proces = subprocess.run(polecenie, capture_output=True, text=True, check=False,
