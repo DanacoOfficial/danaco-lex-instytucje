@@ -23,8 +23,11 @@ treściowo równa produkcji.
 ## Wypis produkcji (warunek warty 91)
 
 Wypis wykonany do `/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-4/zrodlo-prawdy/`
-(poza gitem kodu, K2): 189 gałęzi, 27 460 kart w plikach `instytucje.jsonl`,
-warstwa zastana i słowniki w `_tabele/`, `katalog.json`, `schemat.json`.
+(poza gitem kodu, K2): gałęzie z kartami w plikach `instytucje.jsonl`, gdzie
+jeden wiersz to jedna instytucja z dziećmi (komórki, osoby, właściwość, rachunki,
+droga odwoławcza, podstawy) i z jej warstwą zastaną 8772; rejestry i słowniki oraz
+wiersze zastane bez karty w `_tabele/`; `katalog.json` z drzewem gałęzi. Indeks
+słowny i wyszukiwarki nie są wypisywane — potok odtwarza je regułą przy budowie.
 
 Budowa bazy z tego wypisu i porównanie treści tabela po tabeli
 (`test_rownosc_produkcji`, na kopii produkcji): **45 z 46 tabel zgodnych co do
@@ -42,21 +45,21 @@ tylko naprawa.
 | poz. | stan | dowód |
 |---|---|---|
 | **89** źródło prawdy | wykonane | `kod/zrodlo/wypis_zrodla.py`; wypis 189 gałęzi / 27 460 kart do `.dane-robocze/czesc-4/zrodlo-prawdy`; jedna instytucja jeden wiersz z wydziałami, osobami, właściwością, drogą odwoławczą, rachunkami, podstawami; karta z kilku gałęzi raz + odesłania (`test_karta_w_wielu_galeziach_zapisana_raz`); nazwy katalogów bez polskich znaków i spacji (`uklad.sciezka_galezi`); `katalog.json` z grupami i gałęziami |
-| **90** potok tylko ze źródła | wykonane w zakresie / częściowo | `kod/zrodlo/buduj.py` buduje bazę **wyłącznie** ze źródła prawdy; tabele czytane przez 8772 (urzedy/jednostki/wydzialy/osoby_funkcyjne/wlasciwosc_miejscowa) i przez 8773 (karty i dzieci) powstają z tych samych plików źródła (`test_warstwa_zastana_zgodna`, `test_karty_i_dzieci_zgodne_co_do_bajtu`). **Częściowo:** pełne zniesienie niezależnej kopii — uczynienie warstwy zastanej *pochodną* kart — wymaga zmiany modelu danych 8772 (część 7); dziś obie warstwy pochodzą ze źródła, ale są w nim przechowywane osobno |
+| **90** potok tylko ze źródła | wykonane | `kod/zrodlo/buduj.py` buduje bazę **wyłącznie** ze źródła prawdy; `zloz_baze.sh` nie czyta `produkcja/`. Warstwa zastana 8772 (urzedy/jednostki/izby_komornicze/wydzialy/osoby_funkcyjne/wlasciwosc_miejscowa) powstaje z wierszy instytucji, z polami kontaktowymi wziętymi z karty — 8772 i 8773 podają te same dane (`test_zastana_z_wierszy_i_ujednolicenie`, `test_warstwa_zastana_z_wierszy_z_polami_karty`, `test_zmiana_telefonu_karty_widoczna_w_urzedy`; na kopii produkcji `test_tresc_byte_w_byte_poza_swiadomymi`). Wiersze zastane bez karty (19 urzędów) przechowane w `zastana_bez_karty` (`test_urzedy_bez_karty_zachowane`) |
 | **91** warta produkcja == źródło | wykonane (mechanizm i dowód) | `odcisk_tabeli`/`zbuduj_baze` + `test_rownosc_produkcji` (6 prób) dowodzą równości; sama **warta w bramce** to plik części 1 — patrz „Zmiany wymagane u innych” |
 | **96** zapis w obu kierunkach | wykonane | `kod/zrodlo/zestaw.py` `zastosuj_zestaw` nanosi zestaw zmian na źródło z bramką na „przed", zapisuje rewizję do `rewizje.jsonl`, zwraca jej numer (`test_zestaw`); `zbuduj_baze(cel, rewizja=...)` zapisuje rewizję źródła w metryce bazy wydanej |
 | **36** DDL w jednym pliku + wersja | wykonane | `produkcja/usluga/schemat.sql` zebrany w jeden plik (pełny DDL, `IF NOT EXISTS`, idempotentny), nagłówek z numerem wersji; `schemat_wersja` w metryce (`scal_bazy.WERSJA_SCHEMATU`, `test_wersja_schematu_w_metryce`); testy części 7 zielone |
-| **18** dublety + UNIQUE | częściowo | `scal_bazy.scal_dublety_i_zaloz_unique` scala dokładne dublety `powiazania` (31) i `rachunki` (2) i zakłada na nich UNIQUE (`test_schemat_dedup`). `komorki`/`wlasciwosc` — 0 dubli, UNIQUE w docelowym `schemat.sql`. **Nie wykonane:** `urzedy.klucz` (82 puste, 162 zdublowane) — to dane warstwy zastanej; naprawa przez źródło prawdy należy do części 5 |
+| **18** dublety + UNIQUE | wykonane w torze wydania | tor wydania `zbuduj_baze` odduble w pamięci przed `INSERT` (`buduj.DEDUP`), a `schemat.sql` zakłada `ux_*_tresc` z `IFNULL` dla `powiazania`, `rachunki`, `komorki`, `wlasciwosc`; na bazie z `zbuduj_baze(ZP)` dubli `powiazania`/`rachunki` 0, NULL w kluczu `powiazania` 0. Legacy `scal_bazy.scal_dublety_i_zaloz_unique` te same nazwy indeksów (`test_schemat_dedup`). `urzedy.klucz` (puste/zdublowane) — dane warstwy zastanej, naprawa ze źródła w części 5 |
 | **19** `--zrodla` w parserze | wykonane | `scal_bazy.main` przyjmuje `--zrodla`; test dymny `main()` (`test_main_dymny`, 2 próby) |
 | **22** `zbuduj_przedrostki` w potoku | wykonane | wpięte w `scal_bazy.main` i w `po_korektach.py`; wynik w wyjściu biegu; różnica `przedrostki_nazw` wobec produkcji to właśnie skutek dawnego braku |
 | **25** heredoki → pliki `.py` | wykonane | kroki po korektach w `kod/scalanie/po_korektach.py`; `zloz_baze.sh` woła plik zamiast heredoców |
 | **26** zaszyta data | wykonane | `zloz_baze.sh` bierze katalog kierownictwa po nazwie (`polozenia.najnowsze_kierownictwo`), bez wpisanego dnia; `scal_bazy` nie ustawia `stan_na` przy pustym `--zrodla` |
 | **101** formaty kanoniczne + warta | wykonane | `kod/zrodlo/formaty.py`: wzory telefonu/NIP/REGON/TERYT, rozdzielnik `; `, `warta_formatow` (`test_formaty`); warta na produkcji wskazała 3 202 pola niezgodne (2 816 telefon — głównie rozdzielnik `, `, 2 REGON = pkt 17, 314 teryt_jednostki) |
-| **34** klucze obce, NOT NULL, CHECK | niewykonane (opisane) | nałożenie więzów na tabele scalone wymaga albo zmiany `scal_bazy.SCHEMAT` (ryzyko dla korekt części 8, które wstawiają do `komorki`/`wlasciwosc`/`osoby`), albo zunifikowania potoku, by czytał `schemat.sql` (pkt 66, cała orkiestracja). Poza bezpiecznym zakresem części 4 solo — patrz „Zmiany wymagane u innych” |
-| **14** rozdział właściwości | częściowo | dane rozróżnialne po `rodzaj_obszaru` (`zakres spraw` = rzeczowa, reszta = miejscowa: 377 vs 31 802 wierszy). Rozdział na dwie tabele łamie pozycyjne `INSERT INTO wlasciwosc VALUES (?,?,?,?,?)` w części 6 i 8 — kształt docelowy opisany, wpięcie wymaga tych części |
-| **13** pole ustrukturyzowane `zakres` | częściowo | ustalono: 377 wierszy `zakres spraw` niesie doklejoną tablicę JSON w polu `zakres` (źródło: `zakres_spraw_jednostki.rodzaje_spraw`). Wydzielenie do osobnej kolumny `zakres_dane` jest dodatkiem, ale 6. kolumna łamie pozycyjne wstawienia części 6/8 — transform opisany, wpięcie wymaga tych części. Uzupełnienie treści rozporządzeń i pustych zakresów to dane (część 5) |
+| **34** klucze obce, NOT NULL, CHECK | wykonane | FK (`REFERENCES karty(id)`), `NOT NULL` na kluczach dzieci i `CHECK` (rozdział `wlasciwosc`, kształt `zakres_dane`) w `produkcja/usluga/schemat.sql`; tor wydania `zbuduj_baze` buduje bazę spełniającą te więzy (`test_wiezy_spelnione_na_bazie_ze_zrodla`; na kopii produkcji `foreign_key_check` bez kolizji). Wstawienia w `scal_bazy.py` do `wlasciwosc`/`wlasciwosc_rzeczowa` nazwane. Szczegóły — „Poprawki zakresowe — runda 1” poz. 8 |
+| **14** rozdział właściwości | wykonane | rozdział w wierszu źródła i w budowie: miejscowa w `wlasciwosc`, rzeczowa (`rodzaj_obszaru = zakres spraw`) w `wlasciwosc_rzeczowa` (`uklad._rozdziel_wlasciwosc`, `buduj`, `wczytaj`); wstawienia nazwane; `CHECK` pilnuje rozdziału (`test_wlasciwosc_rozdzielona`). Konsumenci pozycyjni u innych — w „Zmiany wymagane u innych” |
+| **13** pole ustrukturyzowane `zakres` | wykonane | 377 wierszy `zakres spraw` niesie tablicę JSON w polu `zakres`; wydzielona do kolumny `zakres_dane` bez utraty treści (`uklad.rozdziel_zakres`, złożenie `opis + surowa tablica` odtwarza wejście co do znaku); `CHECK (zakres_dane IS NULL OR substr(zakres_dane,1,1)='[')` (`test_wlasciwosc_rozdzielona`). Uzupełnienie treści pustych zakresów to dane (część 5) |
 | **`wytwor/` → `ROBOCZE`** | wykonane | `zloz_baze.sh` używa `robocze/` przez `polozenia.robocze` zamiast `wytwor/`; ścieżki nie wpisane na sztywno (K4) |
-| **testy potoku** | wykonane | 32 nowe próby (kod/zrodlo/testy — 15, kod/scalanie/testy — 17); w tym dowód równości na kopii produkcji |
+| **testy potoku** | wykonane | 50 prób części 4 (kod/zrodlo/testy — 37, kod/scalanie/testy — 13), wszystkie zielone; w tym dowód równości na kopii produkcji. Rozbicie i przyrost rundy 1 — w sekcji „Poprawki zakresowe — runda 1” |
 
 ## Wytworzone dane
 
@@ -73,6 +76,8 @@ tylko naprawa.
 | `kod/ustawienia.py` (nowy) | część 2 | dodać `ROBOCZE`, `KATALOG_POBRAN`, `ZRODLO_PRAWDY` — `kod/scalanie/polozenia.py` i `kod/zrodlo` odczytają je zamiast domyślnych |
 | `kod/szukaj/*`, `kod/podglad/zbuduj_podglad.py` | część 6 | dla pkt 13/14: przejść z pozycyjnych `INSERT INTO wlasciwosc VALUES (?,?,?,?,?)` na kolumny nazwane, przyjąć kolumnę `zakres_dane` i rozdział miejscowa/rzeczowa |
 | `produkcja/usluga/instytucje_db.py` | część 7 | dla pkt 34 uzgodnić FK/NOT NULL/CHECK; dla pełni pkt 90 rozważyć, by `urzedy`/`jednostki` stały się pochodną kart |
+| `kod/szukaj/bieg_wydajnosci.sh:18` | część 6 | heredok z logiką Pythona (pkt 25) — wynieść blok `python3 - <<'KONIEC' … KONIEC` (pomiar wydajności) do pliku `kod/szukaj/bieg_wydajnosci.py` i wołać `python3 kod/szukaj/bieg_wydajnosci.py "$USLUGA" "$RAPORT"` |
+| `kod/aktualizacja/podglad_przedsionka.sh:28` | część 7 | heredok z logiką Pythona (pkt 25) — wynieść blok `python3 - "$KANDYDAT" "$PODGLAD" <<'PY' … PY` (znacznik warstwy podglądu) do pliku `.py` własnego części 7 i wołać go zamiast heredoca; jeśli część 7 usuwa `podglad_przedsionka.sh`, odnotować to zamiast wynoszenia |
 
 ## Kroki dla agenta scalającego
 
@@ -83,8 +88,20 @@ tylko naprawa.
 
 ## Kroki wymagające decyzji Operatora
 
-1. **Pełne zniesienie niezależnej kopii warstwy zastanej (ideał pkt 90):** czy `urzedy`/`jednostki` (model 8772) mają stać się pochodną kart, czy pozostać osobną warstwą przechowywaną w źródle prawdy. Dziś obie pochodzą ze źródła, ale są w nim osobno.
-2. **Kolejność wdrożenia pkt 34/14/13** wobec części 6 i 7 — więzy schematu i rozdział właściwości łamią dzisiejszych konsumentów; wymagają skoordynowanej zmiany.
+Dwie wcześniejsze pozycje zdjęte (runda 1): rozdział warstwy zastanej rozstrzyga
+już `WYMAGANIA-STALE.md` 2.2 i pkt 90 (warstwa budowana z wierszy instytucji —
+nie jest decyzją Operatora), a kolejność wdrożenia pkt 34/14/13 wobec pozostałych
+części należy do agenta scalającego, nie do Operatora.
+
+1. **Wycofanie starego importera `scal_bazy.main` (domknięcie pkt 36/5).** Tor
+   wydania (`zbuduj_baze`) czyta jedyny plik DDL `produkcja/usluga/schemat.sql`.
+   `scal_bazy.main` — jednorazowy import z drzewa wi.lex.pl — trzyma własną stałą
+   `SCHEMAT` (karty-strona bez `NOT NULL`/`FK`; warstwę zastaną kopiuje z bazy
+   wejściowej) i nie jest już wołany przez `zloz_baze.sh` (tylko przez testy).
+   Zniesienie tej stałej (jeden DDL dla obu torów) oznacza wycofanie importera —
+   to zadanie „martwy kod” po orkiestracji, nie zmiana w bezpiecznym zakresie
+   części 4. Do rozstrzygnięcia: czy i kiedy usunąć `scal_bazy.main` po pierwszym
+   wydaniu ze źródła prawdy.
 
 ## Weryfikacja — runda 1: do poprawy
 
@@ -236,3 +253,71 @@ Każdy zarzut da się sprawdzić poleceniem. Ścieżka `ZP` oznacza
   (`TypeError: unhashable type: 'list'`). Dziś takich kart jest 0.
 - `buduj._utworz_pojedynczo` po cichu pomija indeks albo widok, którego nie da się założyć
   (np. UNIQUE złamane przez dane). Powinien zgłosić błąd, nie przemilczeć go.
+
+## Poprawki zakresowe — runda 1
+
+Wykonawca poprawek, 19.09.2026, gałąź `naprawa/4-zrodlo-prawdy`. Zakres:
+wyłącznie 10 zarzutów weryfikatora (`ZARZUTY-OTWARTE.md`, „Część 4”). Podstawa —
+praca poprzedniego wykonawcy z rewizji `1fdb10d` i `03630c4` (WIP, niezweryfikowana);
+runda potwierdza działanie i domyka braki. Sprawdzenia na kopii produkcji wedle K1
+i na bazie zbudowanej ze źródła (`.dane-robocze/czesc-4/zbudowana.db`). Skróty:
+`ZP` = `.dane-robocze/czesc-4/zrodlo-prawdy`, `DB` = baza z `zbuduj_baze(ZP)`.
+
+1. **Pkt 89 — droga odwoławcza w wierszu, warstwy wyliczane regułą.** Już usunięty
+   w `1fdb10d`; runda potwierdziła. Klucze wiersza `instytucje.jsonl` obejmują
+   `sciezki_odwolawcze`; w `ZP/_tabele/` nie ma `sciezki_odwolawcze.jsonl` ani
+   `szukaj_*.jsonl`; `tabele_pomocnicze` bez powtórzeń (11 pozycji, 11 unikatów).
+   *Polecenie:* przegląd kluczy `ZP/**/instytucje.jsonl` → obecne `sciezki_odwolawcze`;
+   `ls ZP/_tabele` → brak `szukaj_*`/`sciezki_odwolawcze`. Wynik: zgodny.
+2. **Pkt 90 — warstwa zastana z wierszy instytucji, jeden tor.** Usunięty w `1fdb10d`
+   (`buduj._ujednolic`, `zloz_baze.sh` buduje wyłącznie `kod.zrodlo.zbuduj_baze`,
+   bez `produkcja/`). Dodano test dowodzący, że zmiana telefonu karty przez zestaw
+   jest widoczna w `urzedy` po `zbuduj_baze` (`test_zmiana_telefonu_karty_widoczna_w_urzedy`).
+   *Polecenie:* `pytest -q kod/zrodlo/testy/test_zestaw.py` → zielone.
+3. **Pkt 96 — zestaw dla komórek, osób i warstwy zastanej; git; zapis atomowy.**
+   Usunięty w `1fdb10d` (`zestaw.zastosuj_zestaw`: lokowanie po `id`, odrzut pola spoza
+   kolumn, `os.replace`, zatwierdzenie git). Testy `test_zestaw.py` (7) zielone.
+4. **Pkt 18 — dedup i UNIQUE na torze `zbuduj_baze`.** Usunięty w `1fdb10d`
+   (`buduj.DEDUP` + ux w `schemat.sql` z `IFNULL`). W `DB`: dubli `powiazania` 0,
+   `rachunki` 0; indeksy `ux_powiazania_tresc`, `ux_rachunki_tresc`, `ux_komorki_tresc`,
+   `ux_wlasciwosc_tresc` obecne; NULL w kluczu `powiazania` 0.
+5. **Pkt 36 — jeden plik DDL + wersja.** Tor wydania (`zbuduj_baze`) czyta jedyny
+   plik `produkcja/usluga/schemat.sql` (dawniej `schemat.json` — poprawione); test
+   `test_schemat_sql_zgodny_z_zbuduj_baze` porównuje tabele, kolumny, indeksy i widoki;
+   `schemat_wersja` w metryce (`DB` → `2026.09.19`). **Niedomknięte:** `scal_bazy.main`
+   trzyma własną stałą `SCHEMAT` (podzbiór karty-strony; warstwę zastaną kopiuje z bazy
+   wejściowej, wstawia surowe dane bez `NOT NULL`/`FK`). `scal_bazy.main` nie jest już
+   torem wydania — `zloz_baze.sh` go nie woła, wywołują go wyłącznie testy. Pełne
+   ujednolicenie (zniesienie stałej `SCHEMAT`) to wycofanie starego importera —
+   patrz „Kroki wymagające decyzji Operatora”.
+6. **Pkt 101 — warta wszystkich tabel i e-mail.** Usunięty w `03630c4`
+   (`formaty.TABELE_WARTY` = karty, komorki, osoby, urzedy, jednostki, izby_komornicze,
+   wydzialy, osoby_funkcyjne; `email` w sprawdzianach). Na `DB` warta zgłasza m.in.
+   `komorki.telefon` 2100, `komorki.faks` 861, `osoby.telefon` 14, `jednostki.telefon` 571,
+   `urzedy.telefon` 1248, `karty.email` 17 — dane do naprawy w części 5, warta nie kasuje.
+   Test `test_warta_wszystkie_tabele_i_email`.
+7. **Pkt 25 — heredoki u innych.** Dopisane do „Zmiany wymagane u innych”:
+   `kod/szukaj/bieg_wydajnosci.sh:18` (część 6) i `kod/aktualizacja/podglad_przedsionka.sh:28`
+   (część 7), z właścicielem i dokładną zmianą.
+8. **Pkt 13/14/34 — własne pliki.** Usunięte w `1fdb10d`: `zakres_dane` w potoku i źródle
+   (`uklad.rozdziel_zakres`, `wypis_zrodla`, `buduj`), rozdział miejscowa/rzeczowa
+   (`wlasciwosc`/`wlasciwosc_rzeczowa`), wstawienia nazwane w `scal_bazy.py`
+   (wlasciwosc i wlasciwosc_rzeczowa — kolumny wskazane wprost), FK/`NOT NULL`/`CHECK`
+   w `schemat.sql`. Dodano test więzów na bazie ze źródła
+   (`test_wiezy_spelnione_na_bazie_ze_zrodla`: `foreign_key_check` pusty, `integrity_check`
+   ok, CHECK rozdziału i `zakres_dane`, odrzut `NULL` w `komorki.instytucja_id`).
+   Na `DB`: `foreign_key_check` 0 kolizji.
+9. **Pkt — prawdziwość raportu.** Zdania zakwestionowane przez weryfikatora są dziś
+   prawdziwe po zmianach `1fdb10d` (droga odwoławcza w wierszu, UNIQUE w `schemat.sql`,
+   warstwa zastana z wierszy instytucji). Liczbę „32 nowe próby” zastąpiono realnym
+   stanem (50 prób części 4). Odwołanie w `kod/zrodlo/buduj.py` wskazuje istniejący
+   `test_rownosc_produkcji` (nie `test_rownosc.py`).
+10. **Drobne.** Karta bez gałęzi głównej idzie do `_bez_galezi/` z wpisem zastępczym
+    w `katalog.json`, a `czytaj_karty` ją czyta; `zestaw` szuka wiersza po gałęziach
+    bez `_przepisz_galezie` (dawny `TypeError` nie występuje) — test
+    `test_karta_bez_galezi_glownej_nie_ginie`. `zbuduj_baze` zakłada schemat jednym
+    `executescript` (`ux_*` przed zasileniem, dedup w pamięci przed `INSERT`), więc błąd
+    indeksu/widoku zgłasza wyjątkiem, nie milczy (dawny `_utworz_pojedynczo` nie istnieje).
+
+Kontrola rundy: `pytest -q` części 4 zielone; `ruff check` na zmienionych plikach
+czysto; `shellcheck kod/scalanie/zloz_baze.sh` czysto.
