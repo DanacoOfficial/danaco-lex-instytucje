@@ -18,6 +18,8 @@ wskazała go karta stojąca w tym powiecie, a ścieżka odwoławcza tej karty st
 na przepisie — nie na domyśle.
 """
 
+import sqlite3
+
 RODZAJ_OBSZARU = "powiat"
 ZRODLO = "rozporządzenie o obszarach właściwości kolegiów, odczyt przez ścieżki odwoławcze"
 
@@ -36,7 +38,7 @@ def zastosuj(baza):
             "   AND LENGTH(IFNULL(k.teryt_siedziby, '')) >= 4"
             " GROUP BY s.organ_id, powiat"
         ).fetchall()
-    except Exception:
+    except sqlite3.OperationalError:
         # Bez tablicy ścieżek nie ma z czego odtworzyć obszarów — moduł milknie,
         # zamiast wywracać łańcuch korekt.
         return {"pominiety": 1, "powod": "brak tablicy ścieżek odwoławczych"}

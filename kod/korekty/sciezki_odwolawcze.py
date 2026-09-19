@@ -26,6 +26,8 @@ budowane są z tych właśnie powiązań, żeby dwa moduły nie orzekały o tym 
 osobno.
 """
 
+import sqlite3
+
 PEWNOSC_PRZEPIS = "z przepisu"
 PEWNOSC_ZALEZNA = "zależne od rodzaju sprawy"
 PEWNOSC_BRAK = "nieustalona"
@@ -925,7 +927,7 @@ def sprawdz(baza):
     zastrzezenia = []
     try:
         baza.execute("SELECT 1 FROM sciezki_odwolawcze LIMIT 1").fetchone()
-    except Exception:
+    except sqlite3.OperationalError:
         return ["tablica sciezki_odwolawcze nie powstała"]
 
     braki = baza.execute(

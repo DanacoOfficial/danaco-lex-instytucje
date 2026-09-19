@@ -17,8 +17,10 @@ odrębne.
 """
 
 import collections
+import glob
 import os
 import re
+import sqlite3
 import unicodedata
 import xml.etree.ElementTree as ET
 
@@ -35,9 +37,7 @@ WZORZEC_SIMC = "SIMC_*.xml"
 
 def _najnowszy(katalog, wzorzec):
     """Najświeższy plik wykazu w katalogu albo None, gdy żadnego nie ma."""
-    import glob as _glob
-
-    znalezione = sorted(_glob.glob(os.path.join(katalog, wzorzec)))
+    znalezione = sorted(glob.glob(os.path.join(katalog, wzorzec)))
     return znalezione[-1] if znalezione else None
 
 RODZAJE_GMINNE = ("Urzędy gmin", "Urzędy stanu cywilnego")
@@ -369,8 +369,6 @@ def _wolno_scalic(podstawa, gniazdo):
 
 def zastosuj(baza):
     """Nanosi korektę na otwartą bazę. Zwraca słownik liczb do dziennika."""
-    import sqlite3
-
     baza.row_factory = sqlite3.Row
     dopisane = _dopisz_kolumny(baza)
     try:
@@ -481,8 +479,6 @@ def _policz_podrzedne(baza, identyfikator):
 
 def sprawdz(baza):
     """Zwraca wykaz zastrzeżeń pozostałych po korekcie; pusty znaczy czysto."""
-    import sqlite3
-
     baza.row_factory = sqlite3.Row
     zastrzezenia = []
     if "teryt_jednostki" not in _kolumny(baza):

@@ -11,6 +11,7 @@ Treść pochodzi z `kod/szukaj/slownik_rodzajow.py`; ten moduł tylko wnosi ją
 do bazy i pilnuje, żeby żaden rodzaj nie został bez opisu.
 """
 
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -47,7 +48,7 @@ def sprawdz(baza):
     uwagi = []
     try:
         opisane = {w[0] for w in baza.execute("SELECT rodzaj FROM opisy_rodzajow")}
-    except Exception:
+    except sqlite3.OperationalError:
         return ["brak tablicy opisy_rodzajow"]
     rodzaje = {w[0] for w in baza.execute("SELECT DISTINCT rodzaj FROM katalog")}
     brakujace = sorted(rodzaje - opisane)

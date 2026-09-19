@@ -1,8 +1,5 @@
-"""Oprawa testów rejestru rodzajów: sam moduł, bez bazy."""
+"""Oprawa testów rejestru rodzajów: sam moduł, bez bazy.
 
-import os
-import sys
-
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "rodzaje"))
+Ścieżkę do `kod/rodzaje` daje `pythonpath` w `[tool.pytest.ini_options]`
+(pkt 66) — bez wstawki do `sys.path`.
+"""

@@ -19,7 +19,12 @@ exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco", "dane"]
 # gubiące błąd, PLW2901 — nadpisanie zmiennej pętli, RUF100 — martwa
 # dyrektywa `noqa`. E402 i N802 stały za dyrektywami `noqa` w kodzie i teraz
 # są włączone, więc te dyrektywy albo znaczą, albo padają pod RUF100.
-select = ["F", "E9", "B", "E402", "N802", "SIM115", "S110", "S112", "PLW2901", "RUF100"]
+# BLE001 (ślepe `except Exception`) i PLC0415 (import poza szczytem modułu)
+# także stały za dyrektywami `noqa` — włączone, żeby żadne `noqa` nie wskazywało
+# reguły wyłączonej (warunek `grep -c non-enabled` → 0). E501 (długość wiersza)
+# świadomie NIE włączone — patrz raport, „Kroki wymagające decyzji Operatora”
+# (201 trafień w całości, 28 w części 8; kod pisany po polsku).
+select = ["F", "E9", "B", "E402", "N802", "SIM115", "S110", "S112", "PLW2901", "RUF100", "BLE001", "PLC0415"]
 
 [tool.mypy]
 # Kontrola typów włączona (pkt 70). `check_untyped_defs` jest tu konieczny:
@@ -28,6 +33,10 @@ select = ["F", "E9", "B", "E402", "N802", "SIM115", "S110", "S112", "PLW2901", "
 # `sys.path` (normalizacja, wspólne) nie są pakietem, mypy ich nie rozwija;
 # po pkt 66 (układ pakietowy) można to zdjąć.
 python_version = "3.13"
+# `files` — żeby `mypy` bez argumentów działał (bez tego kończył się „Missing
+# target module, package, files, or command”, więc kontrola nie była wpięta).
+# Polecenia kontroli opisane w README.
+files = ["kod", "produkcja/usluga"]
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = false
@@ -40,6 +49,11 @@ exclude = ['(^|/)(robocza|wytwor|dane)/', '(^|/)testy/', '(^|/)test_[^/]*\.py$',
 # prób warstwy HTTP — nagłówki, wstrzyknięcia, brak śladu stosu — a to ten sam
 # bieg, którym bramka potwierdza jakość przed wejściem na produkcję.
 testpaths = ["kod", "produkcja"]
+# `pythonpath` zastępuje `sys.path.insert` w testach części 8 (pkt 66): testy
+# rejestru rodzajów i modułów korekt widzą swoje moduły przez tę ścieżkę, bez
+# wstawek w plikach testowych. Docelowy układ pakietowy (znosi 88 wstawek w
+# całym repozytorium) opisany w raporcie — to zmiana ponad częściami.
+pythonpath = ["kod/rodzaje", "kod/korekty", "kod/szukaj"]
 
 [tool.coverage.run]
 # Pomiar pokrycia obejmuje wszystkie moduły, także nietknięte przez żaden test
@@ -60,3 +74,9 @@ show_missing = true
 skip_covered = false
 # Moduł bez ani jednej linii wykonanej nadal ma się pokazać na liście.
 skip_empty = false
+# Bez tego coverage szuka niewykonanych plików wyłącznie w podkatalogach
+# z `__init__.py` (coverage/files.py, find_python_files), więc raport milczał
+# o modułach z katalogów bez `__init__.py` (całe kod/aktualizacja, kontrola,
+# pobieranie, zasilanie/przetwarzanie, dokumentacja, 3 moduły szukaj) —
+# widać było 57 z 81. Z tą flagą pełny bieg wykazuje wszystkie 81 (pkt 68).
+include_namespace_packages = true

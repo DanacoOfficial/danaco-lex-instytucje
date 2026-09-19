@@ -1,12 +1,12 @@
-"""Testy rejestru rodzajów — jedno źródło atrybutów rodzaju."""
+"""Testy rejestru rodzajów — jedno źródło atrybutów rodzaju.
 
-import os
-import sys
+Ścieżki do `kod/rodzaje`, `kod/korekty` i `kod/szukaj` daje `pythonpath`
+w `[tool.pytest.ini_options]` (pkt 66) — bez wstawek do `sys.path`.
+"""
 
+import identyfikatory
 import rejestr
-
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
+import taksonomia
 
 
 def test_grupa_zwraca_worek_dla_rodzaju_bez_przypisania():
@@ -34,11 +34,6 @@ def test_grupy_maja_niepuste_nazwy():
 
 def test_taksonomia_i_identyfikatory_czytaja_z_rejestru():
     """Konsolidacja (pkt 74): moduły korekt nie trzymają własnych kopii."""
-    sys.path.insert(0, os.path.join(KORZEN, "kod", "korekty"))
-    sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
-    import identyfikatory
-    import taksonomia
-
     assert taksonomia.PRZYPISANIE is rejestr.GRUPA
     assert taksonomia.WOREK == rejestr.WOREK
     assert identyfikatory.RODZAJ_NA_TYP is rejestr.TYP_KPP
