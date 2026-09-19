@@ -15,6 +15,8 @@ def _uruchom(tmp_path, *argumenty):
         KLUCZ_TYMCZASOWY=str(klucz),
         KLUCZ_DOCELOWY=str(tmp_path / "etc" / "mapy-google.env"),
         PAKIET_PRZELACZENIA=str(tmp_path / "brak.sh"),
+        # Próba nie może zależeć od tego, czy narzędzie jest już na serwerze.
+        GFR_KATALOG=str(tmp_path / "git-filter-repo"),
     )
     wynik = subprocess.run(
         ["bash", str(SKRYPT), *argumenty],
