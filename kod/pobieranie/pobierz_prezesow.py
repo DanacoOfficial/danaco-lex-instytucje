@@ -524,6 +524,80 @@ def czytaj_wydzialy(wiersze):
     return wydzialy
 
 
+def linki_wydzialow(strona, adres):
+    """Odnośniki do podstron poszczególnych wydziałów: numer rzymski → adres.
+
+    Spis wydziałów w BIP sądów okręgowych bywa samym wykazem nazw — telefon,
+    e-mail i adres leżą na osobnej podstronie każdego wydziału. Bierzemy odnośniki,
+    których etykieta zaczyna się od „<numer> Wydział…" i prowadzą w obrębie sądu
+    (zarzut R4). Pierwsze wystąpienie numeru wygrywa.
+    """
+    wynik = {}
+    baza_netloc = urllib.parse.urlparse(adres).netloc
+    for dop in re.finditer(
+        r"<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>(.{0,160}?)</a>", strona, re.S | re.I
+    ):
+        etykieta = html.unescape(ZNACZNIK.sub(" ", dop.group(2))).strip()
+        naglowek = WYDZIAL_NAGLOWEK.match(etykieta)
+        if not naglowek:
+            continue
+        cel = urllib.parse.urljoin(adres, dop.group(1))
+        if urllib.parse.urlparse(cel).netloc != baza_netloc:
+            continue
+        if cel.lower().endswith((".pdf", ".doc", ".docx", ".jpg", ".png", ".zip")):
+            continue
+        wynik.setdefault(naglowek.group(1).upper(), cel)
+    return wynik
+
+
+def _bogactwo_rekordu(wydzial):
+    """Ile pól kontaktowych niesie jeden wydział — do wyboru najbogatszego bloku."""
+    return sum(bool(wydzial.get(p)) for p in
+               ("telefon", "faks", "email", "adres", "przewodniczacy",
+                "kierownik_sekretariatu"))
+
+
+def _wydzial_ze_strony(strona, numer):
+    """Najbogatszy blok danego wydziału z jego podstrony (albo None).
+
+    Podstrona wydziału niesie w treści i nagłówek okruszka („… - Sąd Okręgowy"),
+    i właściwy blok z danymi — bierzemy blok o największej liczbie pól (zarzut R4).
+    """
+    wszystkie = czytaj_wydzialy(na_tekst(strona))
+    kandydaci = [w for w in wszystkie if w["numer"] == numer] or wszystkie
+    if not kandydaci:
+        return None
+    return max(kandydaci, key=_bogactwo_rekordu)
+
+
+def _uzupelnij_z_podstron(wydzialy, strona, adres, odstep):
+    """Dobiera dane kontaktowe wydziałów z ich podstron, gdy spis ich nie niesie.
+
+    Podstronę wydziału bierzemy tylko wtedy, gdy w spisie brak jego danych — strona
+    płaska (wszystko w jednym bloku) nie powoduje dodatkowych pobrań (zarzut R4).
+    """
+    linki = linki_wydzialow(strona, adres)
+    if not linki:
+        return wydzialy
+    for wydzial in wydzialy:
+        if _bogactwo_rekordu(wydzial) or wydzial["numer"] not in linki:
+            continue
+        time.sleep(odstep)
+        podstrona = pobierz(linki[wydzial["numer"]])
+        if not podstrona:
+            continue
+        bogaty = _wydzial_ze_strony(podstrona, wydzial["numer"])
+        if not bogaty:
+            continue
+        for pole in ("telefon", "faks", "email", "adres", "pokoj",
+                     "przewodniczacy", "kierownik_sekretariatu"):
+            if not wydzial[pole] and bogaty[pole]:
+                wydzial[pole] = bogaty[pole]
+        if bogaty.get("pozostali") and not wydzial.get("pozostali"):
+            wydzial["pozostali"] = bogaty["pozostali"]
+    return wydzialy
+
+
 def _komorki_sadu(baza, instytucja_id):
     """Komórki sądu do dopasowania: mapy po numerze i po nazwie oraz stan pełny.
 
@@ -570,6 +644,13 @@ def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowo
     """
     rek_kom, rek_os, wykaz = [], [], []
     dopasowane = set()
+    # Numery i nazwy wydziałów wymienionych na stronie — komórka z bazy o tym numerze
+    # albo tej nazwie jest na stronie obecna, choćby dopasowanie po numerze przypadło
+    # jej duplikatowi (komórka z pustym numerem i jej odpowiednik z numerem). Bez tego
+    # taki duplikat szedł do wykazu jako „nieobecna na stronie", choć sąd go wymienia
+    # (zarzut R4).
+    numery_na_stronie = {w["numer"] for w in wydzialy if w["numer"]}
+    nazwy_na_stronie = {_norm_nazwa(w["nazwa"]) for w in wydzialy}
     for wydzial in wydzialy:
         kid = komorki["po_numerze"].get(wydzial["numer"])
         if kid is None:
@@ -608,12 +689,17 @@ def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowo
                            "funkcja": funkcja_nazwa, "imie": imie, "nazwisko": nazwisko,
                            "zrodlo_domena": domena, "dowod": dowod})
     # Z12: komórki z bazy, których nie było na stronie — do wykazu, nie do podmian.
+    # Komórkę wymienioną na stronie (po numerze albo po nazwie) pomijamy, nawet gdy
+    # dopasowanie przypadło jej duplikatowi (zarzut R4).
     for kid, info in komorki["wszystkie"].items():
-        if kid not in dopasowane:
-            wykaz.append({"typ": "komorka", "stan": "w bazie, nieobecna na stronie",
-                          "id": kid, "instytucja_id": instytucja_id,
-                          "numer": info["numer"], "nazwa": info["nazwa"],
-                          "zrodlo_domena": domena})
+        if kid in dopasowane:
+            continue
+        if info["numer"] in numery_na_stronie or _norm_nazwa(info["nazwa"]) in nazwy_na_stronie:
+            continue
+        wykaz.append({"typ": "komorka", "stan": "w bazie, nieobecna na stronie",
+                      "id": kid, "instytucja_id": instytucja_id,
+                      "numer": info["numer"], "nazwa": info["nazwa"],
+                      "zrodlo_domena": domena})
     return rek_kom, rek_os, wykaz
 
 
@@ -644,19 +730,38 @@ def zbadaj_wydzialy(instytucja_id, www, baza, odstep, dowod_domena=""):
         return [], [], [], "brak adresu"
     domena = dowod_domena or urllib.parse.urlparse(
         www if www.startswith("http") else "https://" + www).netloc
+    korzen = "%s://%s" % (
+        urllib.parse.urlparse(www if www.startswith("http") else "https://" + www).scheme,
+        domena)
     najlepsze = None
-    for adres in (strony_wydzialow(www)
-                  + [www if www.startswith("http") else "https://" + www]):
+    # Kandydaci: znane ścieżki, a nadto strona główna, z której bierzemy odnośnik
+    # „Wydziały" — BIP sądów okręgowych trzyma spis pod adresem z przecinkami
+    # („/wydzialy,m,m1,395,240"), którego stały wykaz ścieżek nie zna (zarzut R4).
+    strona_glowna = pobierz(korzen + "/")
+    kandydaci = list(strony_wydzialow(www))
+    if strona_glowna:
+        kandydaci += _adresy_spisu_wydzialow(strona_glowna, korzen + "/")
+    kandydaci.append(www if www.startswith("http") else "https://" + www)
+    widziane = set()
+    for adres in kandydaci:
+        if adres in widziane:
+            continue
+        widziane.add(adres)
         strona = pobierz(adres)
         if not strona:
             continue
         wydzialy = czytaj_wydzialy(na_tekst(strona))
-        if wydzialy:
-            ocena = _bogactwo(wydzialy)
-            if najlepsze is None or ocena > najlepsze[0]:
-                najlepsze = (ocena, wydzialy, adres)
-            if ocena:  # strona z danymi kontaktowymi — nie szukamy dalej
-                break
+        if not wydzialy:
+            time.sleep(odstep)
+            continue
+        # Spis nazw bez danych kontaktowych — dobierz je z podstron wydziałów.
+        if not _bogactwo(wydzialy):
+            wydzialy = _uzupelnij_z_podstron(wydzialy, strona, adres, odstep)
+        ocena = _bogactwo(wydzialy)
+        if najlepsze is None or ocena > najlepsze[0]:
+            najlepsze = (ocena, wydzialy, adres)
+        if ocena:  # strona z danymi kontaktowymi — nie szukamy dalej
+            break
         time.sleep(odstep)
     if najlepsze is None:
         return [], [], [], "nie znaleziono wydziałów"
@@ -664,6 +769,31 @@ def zbadaj_wydzialy(instytucja_id, www, baza, odstep, dowod_domena=""):
     rk, ro, wy = rekordy_wydzialow(instytucja_id, wydzialy, komorki_bazy,
                                    osoby_bazy, domena, adres)
     return rk, ro, wy, ""
+
+
+def _adresy_spisu_wydzialow(strona, adres):
+    """Adresy podstron-spisów wydziałów z odnośników strony (etykieta „Wydziały")."""
+    wynik = []
+    baza_netloc = urllib.parse.urlparse(adres).netloc
+    for dop in re.finditer(
+        r"<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>(.{0,120}?)</a>", strona, re.S | re.I
+    ):
+        etykieta = html.unescape(ZNACZNIK.sub(" ", dop.group(2))).strip()
+        cel = dop.group(1)
+        if not re.search(r"(?i)wydzia[lł]", etykieta + " " + cel):
+            continue
+        # Odnośnik do jednego wydziału („I Wydział Cywilny") to nie spis — pomijamy,
+        # spis nosi etykietę „Wydziały".
+        if WYDZIAL_NAGLOWEK.match(etykieta):
+            continue
+        pelny = urllib.parse.urljoin(adres, cel)
+        if urllib.parse.urlparse(pelny).netloc != baza_netloc:
+            continue
+        if pelny.lower().endswith((".pdf", ".doc", ".docx", ".jpg", ".png", ".zip")):
+            continue
+        if pelny not in wynik:
+            wynik.append(pelny)
+    return wynik
 
 
 def main_wydzialy(argumenty):

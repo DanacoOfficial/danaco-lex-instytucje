@@ -1,9 +1,14 @@
 """Czytnik wydziałów sądów (pkt 93, 94; zarzuty Z10, Z12, R4) — na zapisanych stronach.
 
-Sprawdzamy wyłuskanie pól wydziału z zapisanej strony i dopasowanie do bazy po
-numerze (a przy pustym numerze — po nazwie): rekord z jednoznacznym `id` komórki,
-telefon i adres w formacie bazy, blok wydziału ograniczony do jego sekcji (bez
-stopki i biura obsługi interesantów), a komórki spoza strony i spoza bazy — do wykazu.
+Sprawdzamy wyłuskanie pól wydziału i dopasowanie do bazy po numerze (a przy pustym
+numerze — po nazwie): rekord z jednoznacznym `id` komórki, telefon i adres w formacie
+bazy, blok wydziału ograniczony do jego sekcji (bez stopki i biura obsługi interesantów),
+a komórki spoza strony i spoza bazy — do wykazu.
+
+Dowód R4 stoi na **zapisanych prawdziwych stronach** dwóch sądów: Sądu Okręgowego
+w Katowicach i Sądu Rejonowego dla m.st. Warszawy. Ich BIP trzyma spis wydziałów pod
+adresem z przecinkami, a dane kontaktowe na podstronie każdego wydziału — czytnik musi
+sięgnąć po spis z odnośnika strony i dobrać dane z podstron.
 """
 
 import sqlite3
@@ -17,9 +22,17 @@ import pobierz_prezesow as pp  # noqa: E402
 
 STRONY = Path(__file__).parent / "strony"
 STRONA = (STRONY / "sad-wydzialy.html").read_text(encoding="utf-8")
-KATOWICE = (STRONY / "sad-so-katowice.html").read_text(encoding="utf-8")
-BEZ_NUMERU = (STRONY / "sad-bez-numeru.html").read_text(encoding="utf-8")
 
+KAT = STRONY / "so-katowice"
+WAR = STRONY / "sr-warszawa"
+KAT_SPIS = (KAT / "wydzialy.html").read_text(encoding="utf-8")
+KAT_VI = (KAT / "vi.html").read_text(encoding="utf-8")
+KAT_VIII = (KAT / "viii.html").read_text(encoding="utf-8")
+WAR_SPIS = (WAR / "wydzialy.html").read_text(encoding="utf-8")
+WAR_V = (WAR / "v.html").read_text(encoding="utf-8")
+
+
+# --- Wyłuskanie pól z bloku wydziału (mechanika czytnika) ---
 
 def test_czyta_pola_wydzialow():
     wydzialy = pp.czytaj_wydzialy(pp.na_tekst(STRONA))
@@ -29,7 +42,6 @@ def test_czyta_pola_wydzialow():
     assert jeden["telefon"].replace(" ", "") == "221112233"
     assert jeden["faks"].replace(" ", "") == "221112234"
     assert jeden["email"] == "cywilny@przykladowo.sr.gov.pl"
-    # Adres w zapisie bazy: bez przedrostka i bez doklejonego kodu i miasta.
     assert jeden["adres"] == "Sądowa 1"
     assert jeden["pokoj"] == "12"
     assert jeden["przewodniczacy"] == "Jan Kowalski"
@@ -41,17 +53,20 @@ def test_wiele_numerow_telefonu_nie_gubi_drugiego():
     assert "22 111 22 41" in wydzialy["II"]["telefon"].replace("  ", " ")
 
 
-# --- Blok wydziału nie sięga stopki ani biura obsługi interesantów (zarzut R4) ---
+# --- Sąd Okręgowy w Katowicach: spis + podstrony wydziałów (zapisana prawdziwa strona) ---
 
-def test_ostatni_wydzial_nie_bierze_danych_ze_stopki():
-    wydzialy = {w["numer"]: w for w in pp.czytaj_wydzialy(pp.na_tekst(KATOWICE))}
-    assert set(wydzialy) == {"VI", "VII"}
-    siodmy = wydzialy["VII"]
-    # VII Wydział ma własny adres i e-mail — nie adres BOI „Francuska 38".
-    assert siodmy["adres"] == "Andrzeja 16/18"
-    assert siodmy["email"] == "w7ko@katowice.so.gov.pl"
-    assert "Francuska" not in siodmy["adres"]
-    assert "informacja@katowice.so.gov.pl" not in siodmy["email"]
+def _serw_katowice(adres, **_):
+    """Prawdziwe zapisane strony SO Katowice, dobierane po adresie."""
+    if adres.rstrip("/").endswith("katowice.so.gov.pl"):
+        # Strona główna niesie odnośnik do spisu wydziałów (adres z przecinkami).
+        return '<a href="/wydzialy,m,m1,395,240">Wydziały</a>'
+    if "wydzialy,m,m1,395,240" in adres:
+        return KAT_SPIS
+    if "vi-wydzial-karny-odwolawczy" in adres:
+        return KAT_VI
+    if "viii-wydzial-penitencjarny" in adres:
+        return KAT_VIII
+    return ""
 
 
 def _baza_katowice(tmp_path):
@@ -59,60 +74,91 @@ def _baza_katowice(tmp_path):
     baza.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
                  " numer TEXT, nazwa TEXT)")
     baza.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER, funkcja TEXT)")
-    baza.execute("INSERT INTO komorki VALUES (430, 8795, 'VI', 'VI Wydział Karny')")
-    baza.execute("INSERT INTO komorki VALUES (431, 8795, 'VII', 'VII Wydział Karny Odwoławczy')")
+    for kid, numer, nazwa in [
+        (430, "VI", "VI Wydział Karny Odwoławczy"),
+        (431, "VII", "VII Wydział Karny Odwoławczy"),
+        (432, "VIII", "VIII Wydział Penitencjarny i Nadzoru nad Wykonywaniem Orzeczeń Karnych"),
+        (433, "", "X Wydział Pracy i Ubezpieczeń Społecznych"),   # duplikat z pustym numerem
+        (444, "X", "X Wydział Ubezpieczeń Społecznych"),
+        (446, "XXI", "XXI Wydział Karny"),   # sąd tego wydziału już nie wymienia
+    ]:
+        baza.execute("INSERT INTO komorki VALUES (?,8795,?,?)", (kid, numer, nazwa))
     baza.commit()
     return baza
 
 
-def test_zbadaj_wydzialy_zero_bledow_ze_stopka(tmp_path, monkeypatch):
-    """Bieg czytnika na stronie ze stopką BOI: żadna podmiana nie bierze adresu
-
-    ani e-maila całego sądu — VII Wydział dostaje wyłącznie własne dane (zarzut R4).
-    """
+def test_katowice_wydzialy_maja_dane_i_zero_skazen_ze_stopki(tmp_path, monkeypatch):
+    """Prawdziwa strona SO Katowice: wydziały dostają własne dane kontaktowe, a żaden
+    nie bierze adresu ani e-maila biura obsługi interesantów (zarzut R4)."""
     baza = _baza_katowice(tmp_path)
-    monkeypatch.setattr(pp, "pobierz",
-                        lambda adres, **k: KATOWICE if adres.endswith("/wydzialy") else "")
-    rk, ro, wykaz, powod = pp.zbadaj_wydzialy(
-        8795, "https://katowice.so.gov.pl", baza, 0.0)
+    monkeypatch.setattr(pp, "pobierz", _serw_katowice)
+    rk, ro, wykaz, powod = pp.zbadaj_wydzialy(8795, "https://katowice.so.gov.pl", baza, 0.0)
     assert powod == ""
     po_id = {r["id"]: r for r in rk}
-    assert set(po_id) == {430, 431}
-    assert po_id[431]["ulica"] == "Andrzeja 16/18"
-    assert po_id[431]["email"] == "w7ko@katowice.so.gov.pl"
-    assert po_id[431]["telefon"] == "+48 32 607 02 00"  # sprowadzony do K4
+    # VI Wydział (Andrzeja 16/18) z własnym e-mailem, nie z BOI.
+    assert po_id[430]["email"] == "w6ko@katowice.so.gov.pl"
+    assert po_id[430]["ulica"] == "Andrzeja 16/18"
+    assert po_id[430]["telefon"].startswith("+48 32")
+    assert po_id[430]["przewodniczacy"] == "Jan Kurpas"
+    # VIII Wydział — dobrany z własnej podstrony (dowód, że jest odczytany).
+    assert po_id[432]["email"] == "w8p@katowice.so.gov.pl"
+    # Żaden wydział nie skażony stopką (BOI, e-mail ogólny sądu, redaktor BIP).
     for r in rk:
-        assert "Francuska" not in r["ulica"]
         assert "informacja@katowice.so.gov.pl" not in r["email"]
+        assert "Biuro" not in r["ulica"] and "interesant" not in r["ulica"].lower()
 
 
-def test_wydzial_bez_numeru_dopasowany_po_nazwie_a_brak_na_stronie_do_wykazu(tmp_path, monkeypatch):
-    """Komórka z pustym numerem dopasowana po nazwie (nie „nowa"); komórka z bazy
+def test_katowice_wykaz_nie_zglasza_obecnego_wydzialu(tmp_path, monkeypatch):
+    """VIII Wydział jest na stronie — nie może być w wykazie jako „nieobecna na stronie".
+    XXI Wydział, którego strona już nie wymienia, w wykazie być powinien (zarzut R4)."""
+    baza = _baza_katowice(tmp_path)
+    monkeypatch.setattr(pp, "pobierz", _serw_katowice)
+    _, _, wykaz, _ = pp.zbadaj_wydzialy(8795, "https://katowice.so.gov.pl", baza, 0.0)
+    nieobecne = {w["id"] for w in wykaz if w.get("stan") == "w bazie, nieobecna na stronie"}
+    assert 432 not in nieobecne  # VIII jest na stronie
+    assert 433 not in nieobecne  # duplikat „X" z pustym numerem — sąd go wymienia po nazwie
+    assert 446 in nieobecne      # XXI — strona go nie wymienia
 
-    nieobecna na stronie trafia do wykazu (zarzuty R4, Z12).
-    """
+
+# --- Sąd Rejonowy dla m.st. Warszawy: duplikaty z pustym numerem (zapisana prawdziwa strona) ---
+
+def _serw_warszawa(adres, **_):
+    if adres.rstrip("/").endswith("warszawa.sr.gov.pl"):
+        return '<a href="/wydzialy,m,m1,273,277">Wydziały</a>'
+    if "wydzialy,m,m1,273,277" in adres and "277," not in adres:
+        return WAR_SPIS
+    if "v-wydzial-karny" in adres:
+        return WAR_V
+    return ""
+
+
+def test_warszawa_pusty_numer_dopasowany_po_nazwie_nie_do_wykazu(tmp_path, monkeypatch):
+    """Komórka z pustym numerem („II Wydział Cywilny") jest na stronie po nazwie —
+    nie trafia do wykazu jako nieobecna, choć dopasowanie po numerze przypadło jej
+    numerowanemu odpowiednikowi (zarzut R4)."""
     baza = sqlite3.connect(tmp_path / "b.db")
     baza.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
                  " numer TEXT, nazwa TEXT)")
     baza.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER, funkcja TEXT)")
-    # II Wydział ma w bazie pusty numer — dopasowanie tylko po nazwie.
-    baza.execute("INSERT INTO komorki VALUES (762, 9807, '', 'II Wydział Cywilny')")
-    baza.execute("INSERT INTO komorki VALUES (763, 9807, 'III', 'III Wydział Karny')")
-    baza.execute("INSERT INTO komorki VALUES (764, 9807, 'IV', 'IV Wydział Rodzinny')")
+    for kid, numer, nazwa in [
+        (762, "", "II Wydział Cywilny"),   # duplikat z pustym numerem
+        (2856, "II", "II Wydział Cywilny"),
+        (2857, "V", "V Wydział Karny"),
+    ]:
+        baza.execute("INSERT INTO komorki VALUES (?,9807,?,?)", (kid, numer, nazwa))
     baza.commit()
-    monkeypatch.setattr(pp, "pobierz",
-                        lambda adres, **k: BEZ_NUMERU if adres.endswith("/wydzialy") else "")
-    rk, ro, wykaz, powod = pp.zbadaj_wydzialy(
-        9807, "https://beznumerowo.sr.gov.pl", baza, 0.0)
+    monkeypatch.setattr(pp, "pobierz", _serw_warszawa)
+    rk, _, wykaz, powod = pp.zbadaj_wydzialy(9807, "https://warszawa.sr.gov.pl", baza, 0.0)
     assert powod == ""
-    # II (pusty numer) dopasowany po nazwie do id 762, III po numerze do 763.
-    assert {r["id"] for r in rk} == {762, 763}
-    # IV Wydział jest w bazie, nie ma go na stronie → wykaz.
-    brakujace = [w for w in wykaz if w.get("id") == 764]
-    assert brakujace and brakujace[0]["stan"] == "w bazie, nieobecna na stronie"
-    # Żaden wydział ze strony nie trafił do wykazu jako „nowa/nieobecna w bazie".
-    assert not any(w["stan"] == "na stronie, nieobecna w bazie" for w in wykaz)
+    po_id = {r["id"]: r for r in rk}
+    # V Wydział dobrany z własnej podstrony.
+    assert po_id[2857]["przewodniczacy"] == "Edyta Syczewska-Kuźniak"
+    assert po_id[2857]["ulica"] == "Marszałkowska 82"
+    nieobecne = {w["id"] for w in wykaz if w.get("stan") == "w bazie, nieobecna na stronie"}
+    assert 762 not in nieobecne  # „II Wydział Cywilny" (pusty numer) jest na stronie po nazwie
 
+
+# --- Dopasowanie do bazy po numerze/nazwie i wykaz (mechanika, strona kontrolna) ---
 
 def _baza(tmp_path):
     baza = sqlite3.connect(tmp_path / "b.db")
@@ -131,14 +177,11 @@ def test_dopasowanie_do_bazy_daje_id_i_wykaz(tmp_path):
     rk, ro, wykaz = pp.rekordy_wydzialow(
         5, wydzialy, pp._komorki_sadu(baza, 5), pp._osoby_sadu(baza, 5),
         "przykladowo.sr.gov.pl", "https://przykladowo.sr.gov.pl/wydzialy")
-    # I i II mają id w bazie, V nie — trafia do wykazu.
     assert {r["id"] for r in rk} == {100, 101}
     assert all("id" in r for r in rk)
     assert any(w["typ"] == "komorka" and w["numer"] == "V"
                and w["stan"] == "na stronie, nieobecna w bazie" for w in wykaz)
-    # Przewodniczący idzie polem komórki, nie wierszem osoby.
     assert all(r["przewodniczacy"] for r in rk if r["numer"] == "I")
-    # Kierownik sekretariatu nie ma funkcji w bazie → wykaz z opisem, nie fałszywy rekord.
     assert ro == []
     assert any(w["typ"] == "osoba" and w["stan"] == "funkcja nieobecna w tabeli osób"
                for w in wykaz)
