@@ -368,3 +368,44 @@ K1. Zakres: 9 zarzutów weryfikatora r1 (wyżej). Część naprawiono w rewizji 
   (nip/regon istnieją, dodano `teryt_miejscowosci`, część 7 panel i biała lista,
   część 4 sufit przedrostków, części 1/4/8 słownik), a wpis o oboczności ą/ę
   wyjęto z „decyzji Operatora".
+
+## Weryfikacja zakresowa — runda 1
+
+Weryfikator poprawek części 6, 19.09.2026. Sprawdzona rewizja `7d09c35` gałęzi
+`naprawa/6-wyszukiwarka` (poprawki `2ea57cb..7d09c35`), na świeżej kopii bazy
+wedle K1. **Werdykt: do poprawy** (zarzut 6 nie jest usunięty w całości).
+
+Bramki: pełny `pytest -q` w katalogu pracy → **321 passed**; `ruff check` na
+zmienionych plikach `.py` oraz `ruff check kod produkcja` → czysto; w zakresie
+`2ea57cb..HEAD` nie ma skryptów `.sh`; miernik → MRR 95,9 %, P@5 98,9 %, czystość
+i cisza 100 %. Zakazy dochowane: `main` = `a4ba596`, główny katalog czysty, suma
+bazy produkcyjnej i obie usługi bez zmian; w różnicy nie ma danych instytucji
+ani plików `robocza/zrodla`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| 1 | usunięty | siedem zapytań → `[458, 2, 12, 1, 1, 2, 1]`, na czele 5742, 9077, 8864, 8828, 16479; „Sopot" → 20 kart, dokładnie komplet kart z Sopotem w nazwie (zestawione z `SELECT` w bazie). |
+| 2 | usunięty | „urzędu miasta krakowa" → `[5742]`, rodziny „miejscowosc" i „miejscowosc-filtr” rozdzielone, dziewięć kart urzędników przeniesiono do `zakazane`; test pierwszych 200 wyników przechodzi, a w raporcie podano zmianę 0,966 → 0,959 (zmierzono 95,9 %). |
+| 3 | usunięty | `podpowiedzi` → na czele 9082, 2751, 16492; wpis dla części 4 o `SUFIT_NA_PRZEDROSTEK` jest, zdanie „ponad dawne 40” zostało tylko w historii rundy 1. |
+| 4 | usunięty | „Jędrusiak” → 1 (karta 2402), „Zenon Kowalski” → 0; plan zapytania `SEARCH osoby USING INDEX i_osoby_nazwisko`; telefon `+48 66 055 80 97` → `BladWzoru` z opisem planu numeracji; e-mail nie jest przekształcany, a dobór nie rozróżnia wielkości liter (1 = 1); nowy wzór nie odrzuca żadnej wartości z bazy, którą przyjmował stary. |
+| 5 | usunięty | skan rekurencyjny `/instytucja` (437 kart, w tym 77FBZ i karty z podstawami prawnymi), `/katalog`, `/szukaj`, `/najblizej`, `/podpowiedz` na kopii bazy: brak `zrodl*` (poza `zrodlo_domena`), `pobrano`, `*_norm` i liczbowego `*_id`; `komorki[]` bez identyfikatorów. |
+| 6 | **nieusunięty** | nagłówki ochrony, tożsamość tylko przy tokenie i wliczanie `/szukaj` oraz `/najblizej` działają, ale `/instytucja` (`api_szukaj.py:663`) i `/eksport` blok/vCard (`:492`) nadal podają do `odnotuj_karte` surowy wpis: próba z podstawioną ochroną dla `6w4vz` i `06W4VZ` zapisała `['6W4VZ', '6w4vz', '06W4VZ', '6w4vz', …]`, choć odpowiedź niesie `6W4VZ`. |
+| 7 | usunięty | `kod/szukaj/slownik_rodzajow.py` nie istnieje w HEAD; w `SKROTY_WBUDOWANE` nie ma „skarbowka”, docstring nie podaje form potocznych, a wpisy dla części 1, 4 i 8 zostały dopisane. |
+| 8 | usunięty | „ratusz” → 0 i `niepasujace: ['ratusz']`; „Radom” (163 karty) daje tylko formy Radom/Radomiu/Radomski(ej), bez Radomska i Radomyśla. |
+| 9 | usunięty | `WYSZUKIWARKA.md` rozdz. 1, 4 i 8 zgadzają się z kodem (sprawdzone zapytaniami); raport: pkt 37 i 44 poprawione, `i_inst_nip`/`i_inst_regon` obecne i używane (`SEARCH … COVERING INDEX`), dopisano `teryt_miejscowosci`, część 7 i słownik; punkt o ą/ę usunięty z decyzji Operatora. |
+
+Do poprawy (runda 2, tylko zarzut 6):
+- `produkcja/usluga/api_szukaj.py` — w `/instytucja` i w `/eksport` (blok, vCard)
+  przekazać do `odnotuj_karte` identyfikator kanoniczny, np.
+  `identyfikatory.publiczny(wewnetrzny)`, a nie surowy `ident`/`surowy`. Sprawdzenie:
+  próba z podstawioną `api.ochrona`, zapytania `/instytucja?id=<kanon>`, `…=<małe litery>`,
+  `…=0<kanon>` i `/eksport?postac=blok&id=<małe litery>` → każdy zapis to `<kanon>`.
+- Dokumentacja zmienionego zachowania: sekcja „Wywołania ochrony (K4)” tego
+  raportu i `WYSZUKIWARKA.md` rozdz. 3 nadal podają tożsamość „z nagłówka, inaczej
+  z adresu” i wliczanie tylko `/instytucja` oraz `/eksport`. Należy dopisać, że
+  nagłówek jest przyjmowany tylko przy tokenie, a `/szukaj` i `/najblizej` wliczają
+  karty do budżetu. Część 7 dobiera budżet według K4.
+
+Uwaga, która nie blokuje: `/wlasciwe` niesie klucz `zrodlo` („teryt”, „gmina”,
+„kod pocztowy”). Oznacza on sposób wskazania miejsca, a nie pochodzenie danych,
+więc nie narusza pkt 54. Nazwę można zmienić przy okazji.
