@@ -1,165 +1,163 @@
 ---
 name: UKLAD
-description: Układ katalogów projektu i standard przenoszenia danych z warstwy roboczej na produkcję
+description: Układ katalogów projektu i droga wydania na produkcję — model wydań wzorem Vercela
 product: Danaco LEX — instytucje
-version: 1.0.0
-date: 16.09.2026
+version: 2.0.0
+date: 19.09.2026
 mark: obowiązujący
 ---
 
-# Układ projektu i standard przenoszenia
+# Układ projektu i droga wydania
 
-Każdy katalog ma jedno zadanie. Nic nie leży „na wszelki wypadek": materiał
-wejściowy w `robocza/`, wytwór w `wytwor/`, stan maszyny w `produkcja/`,
-programy w `kod/`, opis w `dokumentacja/`.
-
-## Cztery warstwy i droga między nimi
+Układ odwzorowuje model Vercela (plan pkt 104, wymaganie stałe Operatora): kod
+i dane osobno, **wydania nienaruszalne po zbudowaniu**, a `przedsionek`
+i `produkcja` to wskaźniki na wydania. Zatwierdzenie przestawia wskaźnik
+produkcji, cofnięcie — natychmiast na poprzednie działające wydanie, bez
+kopiowania. Kopią bezpieczeństwa jest poprzednie wydanie, nie osobny plik.
 
 ```
-robocza/  →  wytwor/  →  produkcja/przedsionek/  →  produkcja/biezaca/
- materiał    złożony       kandydat pod testem        baza serwowana
- źródłowy    produkt                                          │
-                                                              ↓
-                                            produkcja/kopia-bezpieczenstwa/
-                                              ostatni stan sprawdzony
+danaco-lex-instytucje/
+  kod/  dokumentacja/  pyproject.toml  README.md      repozytorium kodu (GitHub, prywatne)
+  dane/                                               repozytorium danych (tylko serwer)
+    pobrania/<grupa>/[<podgrupa>/]<rodzaj>/<źródło>/<data>/
+    pobrania/_calosc/<źródło>/<data>/                 oryginały ogólnokrajowe (dowód)
+    zrodlo-prawdy/<grupa>/[<podgrupa>/]<rodzaj>/instytucje.jsonl
+  robocze/                                            tu powstaje wydanie; to pokazuje podgląd
+  wydania/
+    2026-12-27-01/  kod/  baza/  podglad/  MANIFEST.json  dziennik/
+    2026-09-18-01/  …
+  przedsionek  →  wydania/2026-12-27-01               pomarańczowy, czeka na Operatora
+  produkcja    →  wydania/2026-09-18-01               obowiązuje; usługi czytają przez wskaźnik
+  dzienniki/                                          dziennik biegów i artefakty (poza wskaźnikiem)
 ```
 
-**Zasada nadrzędna: produkcja zmienia się wyłącznie przez przedsionek.** Żaden
-program nie zapisuje wprost do `produkcja/biezaca/`. Kandydat najpierw staje
-w przedsionku, tam przechodzi test, i dopiero zielony werdykt otwiera podmianę.
+Nikt nie wpisuje ścieżek na sztywno — wszystkie położenia bierze się
+z `kod/ustawienia.py` (`KORZEN`, `KATALOG_DANYCH`, `KATALOG_POBRAN`,
+`ZRODLO_PRAWDY`, `ROBOCZE`, `WYDANIA`, `PRZEDSIONEK`, `PRODUKCJA`).
 
-### 1. `robocza/` — materiał źródłowy, nietykalny
+## Wydanie = kod + baza + podgląd
 
-| Katalog | Zawartość |
+Wydanie to jeden katalog `wydania/<data>-<nr>/` z jednym numerem, **nienaruszalny
+po zbudowaniu** (baza dostaje atrybut tylko-do-odczytu):
+
+| Element | Zawartość |
 |---|---|
-| `zrodla/<dzień>-<zbiór>/` | to, co pobrano od wydawcy danego dnia; katalog na dzień pobrania |
+| `kod/` | migawka kodu usług — usługa wydania biegnie z niej, nie z bieżącego `kod/` |
+| `baza/instytucje.db` | baza zdjęta przez `VACUUM INTO` — zwarta, bez plików pobocznych |
+| `podglad/` | podgląd do klikania złożony z tej bazy |
+| `MANIFEST.json` | numer, rewizja kodu, rewizja źródła prawdy, SHA-256, liczby tabel, `integrity_check`, wersja schematu, werdykt |
+| `dziennik/` | wynik bramki, wykaz podmian, ślad przełączeń i cofnięć |
 
-Materiał źródłowy idzie przez Git LFS i **nigdy nie jest nadpisywany** — nowe
-pobranie zakłada nowy katalog z nową datą. Dzięki temu każdy wytwór da się
-odtworzyć z materiału, z którego powstał.
+Działanie usługi wynika jednocześnie z kodu i z bazy, więc jedno i drugie idzie
+razem: w przedsionku (bramka testuje je łącznie), na produkcji i przy cofnięciu.
 
-### 2. `wytwor/` — produkt, w całości odtwarzalny
+## Trzy stany werdyktu i stop w przedsionku
 
-| Katalog | Zawartość |
-|---|---|
-| `szukaj/` | warstwa katalogowa, wykazy TSV, kontrola indeksu i pokrycia |
-| `scalona/` | baza scalona i kontrola scalenia |
-| `podglad/` | podgląd do klikania |
-| `raporty/` | kwartalny raport o powstaniu i zniknięciu jednostek |
+Bieg z zegara pracuje w warstwie roboczej, buduje wydanie i **stawia je w
+przedsionku z werdyktem pomarańczowym** — produkcji nie dotyka:
 
-Poza repozytorium (`.gitignore`), bo powstaje jednym poleceniem:
-`kod/scalanie/zloz_baze.sh`. Kasowanie `wytwor/` jest bezpieczne.
+- **czerwony** — bramka znalazła wadę; kandydat zapisany jako wydanie odrzucone
+  (manifest i dziennik na zawsze), produkcja bez zmian;
+- **pomarańczowy — do weryfikacji** — bramka nie znalazła wady; kandydat czeka
+  w przedsionku; najwyższy werdykt, jaki może dać bieg z zegara;
+- **zielony** — wyłącznie po ręcznej weryfikacji i ręcznym wydaniu; automat tego
+  stanu nie nadaje nigdy.
 
-### 3. `produkcja/` — stan maszyny
+Wymuszone mechanizmem, nie skryptem: kod podmiany produkcji odmawia pracy bez
+ręcznego zatwierdzającego, więc przeróbka `bieg_kwartalny.sh` nie otworzy drogi
+na produkcję.
 
-| Katalog | Zawartość | W repozytorium |
-|---|---|---|
-| `usluga/` | programy usług i jednostki systemd | tak |
-| `biezaca/` | `instytucje.db` serwowana przez obie usługi | nie — stan |
-| `przedsionek/` | kandydat i werdykt testu, przed wejściem | nie — stan |
-| `kopia-bezpieczenstwa/` | ostatni stan sprawdzony wraz z manifestem | nie — stan |
-| `podglad/` | podgląd kandydata wystawiany na test.danaco-lex.pl | nie — stan |
-| `aktualizacje/` | dziennik biegów, listy, źródła przyjęte i cofnięte | nie — stan |
-
-### 4. `kod/` — programy, katalog na zadanie
-
-| Katalog | Zadanie |
-|---|---|
-| `pobieranie/` | pozyskanie materiału od wydawców |
-| `zasilanie/` | wczytanie pobranych zbiorów do bazy; wspólne przybory dopisywania kart |
-| `scalanie/` | złożenie bazy z warstwy katalogowej i zastanej |
-| `korekty/` | korekty nanoszone po scaleniu — 32 moduły, wołane przez `nanies.py` |
-| `geokodowanie/` | współrzędne kart z punktów adresowych |
-| `podstawy/` | podstawy prawne ELI — pobranie, przypisanie, wypis |
-| `szukaj/` | silnik wyszukiwania, kontrola trafności, powierzchnia asystenta |
-| `podglad/` | budowa podglądu do klikania |
-| `eksport/` | postacie kancelaryjne: blok adresowy, vCard, wykaz CSV |
-| `kontrola/` | kontrole wytworu — indeks, pokrycie, scalenie, dublety |
-| `aktualizacja/` | bieg kwartalny, bramka, przedsionek, wejście na produkcję, cofanie |
-| `dokumentacja/` | odświeżanie liczb w README i w opisie wyszukiwarki |
-| `warty/` | haczyk przedwysyłkowy, sprzątanie LFS, włączenie wieloprocesowości |
-
-### Droga od źródeł do wytworu
-
-`kod/scalanie/zloz_baze.sh` przechodzi ją w całości, jednym poleceniem:
+## Droga wydania
 
 ```
-indeks warstwy katalogowej  →  kontrola indeksu i pokrycia
-      →  scalenie z warstwą zastaną  →  kontrola scalenia
-      →  korekty (kod/korekty/nanies.py, 32 moduły)
-      →  przebudowa indeksu po korektach
-      →  podgląd  →  statystyki planisty
+robocze/  →  bramka  →  przedsionek (pomarańczowy)  →  ręczna weryfikacja
+   →  zatwierdzenie: zapis w źródle prawdy (do tyłu) + produkcja (do przodu)
 ```
 
-Korekty stoją **wewnątrz** potoku, nie obok niego: do 18.09.2026 nie wołał ich
-żaden skrypt i baza złożona ze źródeł wychodziła bez dróg odwoławczych, bez
-właściwości i bez słownika asystenta. Indeks przebudowuje się **po** korektach,
-bo część z nich zmienia nazwy i rodzaje.
-
-## Standard przedsionka
-
-1. **Kandydat** powstaje z kopii bazy serwowanej, nie z pustego miejsca — bieg
-   nie może zgubić tego, czego nie dotknął.
-2. **Test** (`kod/aktualizacja/test_bazy.py`) sprawdza sprawność pliku, komplet
-   tabel obu warstw, brak bytów osieroconych, spadek liczebności poniżej progu
-   oraz czasy zapytań odpowiadających trasom API. Werdykt: **zielony**,
-   **pusty** albo **czerwony**.
-3. **Kopia bezpieczeństwa** zdejmowana jest **tylko przy zielonym**, tuż przed
-   podmianą — nigdy z bazy niesprawdzonej.
-4. **Podmiana** pod zatrzymanymi usługami, potwierdzenie na bazie już
-   serwowanej; niepowodzenie cofa z kopii.
-5. **Ślad**: źródło do `aktualizacje/dodane/<bieg>` albo `cofniete/<bieg>`,
-   wiersz w `aktualizacje/dziennik.jsonl`, list w `aktualizacje/poczta-<bieg>.txt`.
-
-Bieg, który nic nie wniósł (werdykt **pusty**), nie zdejmuje kopii i nie rusza
-produkcji.
-
-## Podgląd przedsionka w przeglądarce
-
-Kandydat przed wejściem na produkcję jest do obejrzenia pod
-**https://test.danaco-lex.pl** — ten sam podgląd do klikania, co na produkcji,
-tyle że złożony z bazy stojącej w przedsionku, a nie z serwowanej.
-
-Witryna jest **zamknięta domyślnie**. Otwiera ją wyłącznie polecenie Operatora:
+### Bieg kwartalny (automat, do przedsionka)
 
 ```
-kod/aktualizacja/podglad_przedsionka.sh wlacz    # złóż podgląd i otwórz witrynę
-kod/aktualizacja/podglad_przedsionka.sh wylacz   # zamknij
-kod/aktualizacja/podglad_przedsionka.sh stan     # co jest otwarte i z czego złożone
+kod/aktualizacja/bieg_kwartalny.sh
 ```
 
-Zamknięcie polega na tym, że plik witryny nosi rozszerzenie `.caddy.wylaczony`,
-którego brama nie wciąga — poza pracami nazwa hosta nie ma certyfikatu i nie
-odpowiada. Witryna stoi za hasłem i nagłówkiem `X-Robots-Tag: noindex`;
-podgląd niesie plik `PRZEDSIONEK.json` ze znacznikiem warstwy, datą złożenia,
-liczbą kart i wersją danych, żeby z przeglądarki było widać, że to materiał
-przed przyjęciem, a nie produkcja.
+Liczy podmiany wobec źródła prawdy (część 3), składa kandydata (część 4), stawia
+go w przedsionku i wysyła list z wykazem podmian oraz gotowym poleceniem wydania.
+Kod wyjścia: 0 dla „pomarańczowy” i „bez zmian”, różny od zera dla „czerwony”
+i awarii.
 
-## Cofnięcie do stanu sprawdzonego
-
-`produkcja/kopia-bezpieczenstwa/` niesie ostatni stan, który przeszedł test
-i działał na produkcji, wraz z `KOPIA.json`: data zdjęcia, powód, rozmiar,
-skrót SHA-256, wynik `integrity_check` i liczebność dziesięciu tabel obu warstw.
-
-Cofnięcie jest jednym poleceniem i trwa tyle, co skopiowanie pliku:
+### Ręczne wydanie na produkcję
 
 ```
-kod/aktualizacja/wejscie_na_produkcje.py --cofnij
+kod/aktualizacja/zatwierdz_bieg.sh <numer biegu>
 ```
 
-Kopia jest **jedna i nadpisywana** — trzymamy ostatni stan sprawdzony, nie
-archiwum. Sprawdzenie kopii odtworzeniem jest częścią biegu: kopia, której
-nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
+Ponowny bieg bramki, werdykt zielony, zapis zatwierdzonych podmian w źródle
+prawdy, baza zbudowana z nowego stanu, przestawienie wskaźnika produkcji, restart
+usług, potwierdzenie zdrowia, znacznik wydania. Odmawia, jeżeli produkcja
+zmieniła się od postawienia kandydata (wydanie cofnęłoby zmiany z międzyczasu).
+Odrzucone podmiany trafiają na listę, żeby automat nie proponował ich co kwartał.
 
-Punkt odtworzenia zakłada się z **gotowej wersji produkcyjnej**, po tym jak
-przejdzie test — nie z dowolnego stanu pośredniego. Cofnięcie ma prowadzić do
-wersji wydanej i działającej, a nie do stanu sprzed bieżącej pracy.
+### Wdrożenie pełnego złożenia
+
+```
+kod/aktualizacja/wdroz_wytwor.sh --na-sucho
+kod/aktualizacja/wdroz_wytwor.sh --zatwierdzam --zmiana-skladu "…"
+```
+
+Pełne złożenie zmienia skład kart, więc wchodzi tylko świadomie: staje
+w przedsionku i przy `--zatwierdzam` jest wydawane ręcznym poleceniem.
+
+### Cofnięcie
+
+```
+kod/aktualizacja/cofnij.sh --powod "…"
+kod/aktualizacja/cofnij.sh --do 2026-09-18-01 --powod "…"
+```
+
+Przestawia produkcję na poprzednie sprawne wydanie — kod i baza razem — sprawdza,
+że usługi stanęły, restartuje je, potwierdza zdrowie, zapisuje w dzienniku.
+Nic nie jest kopiowane; cofnięcie trwa tyle, co przestawienie wskaźnika.
+Automatyczne cofnięcie po nieudanej podmianie przywraca tę samą parę.
+
+## Kopia bezpieczeństwa i przechowywanie
+
+Kopią bezpieczeństwa jest **poprzednie wydanie** — nie ma osobnego kopiowania
+bazy przed podmianą. Trzy ostatnie sprawne wydania trzymają swoją bazę gotową do
+natychmiastowego przełączenia; ze starszych i z odrzuconych na zawsze zostają
+`MANIFEST.json` i `dziennik/`, a ciężka baza — odtwarzalna z rewizji kodu
+i źródła prawdy — może zejść. Sprawdzenie wydania wobec jego manifestu:
+
+```
+kod/aktualizacja/kopia_bezpieczenstwa.py --wydanie 2026-09-18-01
+kod/aktualizacja/kopia_bezpieczenstwa.py --wszystkie
+```
+
+## Zgodność kodu z bazą przy starcie
+
+Usługa przy starcie porównuje wersję schematu, z którą zbudowano jej kod
+(`MANIFEST.json` wydania), z wersją bazy, którą ma serwować, i przy niezgodności
+odmawia startu — kod zestawiony z niewłaściwą bazą nie podaje błędnych wyników
+(`kod/aktualizacja/zgodnosc.py`).
+
+## Podgląd Operatora
+
+Podgląd na **test.danaco-lex.pl** pokazuje warstwę roboczą (`robocze/`) na żywo —
+pracę w toku widać od razu, bez udziału agenta. Zabezpieczenie i witryna: część 7.
+
+## Przejście na nowy układ
+
+Żywy układ (dawne `produkcja/biezaca`, `produkcja/kopia-bezpieczenstwa`, luźne
+pliki w `produkcja/aktualizacje`, zniesiony `wytwor/`) przenosi na ten układ
+skrypt `kod/aktualizacja/migracja_ukladu.py` — **przygotowany, uruchamiany
+wyłącznie na kopii, nigdy na żywej produkcji**. Domyślnie wypisuje plan; `--wykonaj`
+wymaga potwierdzenia i odmawia pracy na głównym katalogu projektu.
 
 ## Czego w projekcie nie ma i być nie powinno
 
-Plików roboczych, skryptów jednorazowych, wydruków pomocniczych, pamięci
-podręcznych narzędzi (`__pycache__`, `.ruff_cache`), pokoleń zaniechanych.
-Praca doraźna należy do katalogu tymczasowego sesji, nie do repozytorium.
+Katalogu `wytwor/` (zniesiony w całości — jego rolę przejęło `robocze/`; nie
+odtwarzać). Plików roboczych, skryptów jednorazowych, pamięci podręcznych
+narzędzi, pokoleń zaniechanych. Praca doraźna należy do katalogu tymczasowego
+sesji, nie do repozytorium.
 
 ---
 
