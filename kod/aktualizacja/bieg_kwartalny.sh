@@ -80,5 +80,8 @@ python3 kod/aktualizacja/powiadom.py --bieg "$BIEG" --dziennik "$DZIENNIK" --kod
 zapisz "bieg kwartalny domknięty — kandydat czeka na ręczne wydanie"
 POCZTA="$DZIENNIKI/poczta-$BIEG.txt"
 # Ślad biegu (log, list) do dziennika wydania — logika w .py, nie w heredocu (pkt 25).
-python3 kod/aktualizacja/slad_biegu.py "$BIEG" "$DZIENNIK" "$POCZTA" >>"$DZIENNIK" 2>&1 || true
+# Wyjścia slad_biegu.py NIE kierujemy do "$DZIENNIK": ten plik jest właśnie
+# przenoszony do wydania, a redirect zostawiłby po nim pusty ogon (SC2094).
+python3 kod/aktualizacja/slad_biegu.py "$BIEG" "$DZIENNIK" "$POCZTA" \
+  >"$DZIENNIKI/slad-$BIEG.log" 2>&1 || true
 exit "$KOD"
