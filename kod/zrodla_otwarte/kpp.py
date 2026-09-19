@@ -88,8 +88,9 @@ def _suma(sciezka):
 def pobierz(katalog_calosc, data=None, url=None):
     """Pobiera oryginał KPP do `katalog_calosc/kpp/<data>/export_gov.csv`.
 
-    Zapisuje obok `export_gov.csv.sha256` z sumą i źródłem. Gdy plik już jest
-    i suma się zgadza — nie pobiera powtórnie. Zwraca ścieżkę pliku.
+    Po pobraniu liczy sumę SHA-256 i zapisuje ją obok w `export_gov.csv.sha256`
+    wraz ze źródłem (dowód, pkt 89). Gdy plik i odcisk już są — nie pobiera
+    powtórnie (nie przelicza sumy istniejącego pliku). Zwraca ścieżkę pliku.
     """
     if data is None or url is None:
         data, url = najnowszy_zasob()
@@ -163,16 +164,36 @@ def wczytaj(sciezka, tylko_aktywne=True):
             oczyszczony = _wyczysc(rekord)
             if tylko_aktywne and oczyszczony["status"] and oczyszczony["status"] != "ACTIVE":
                 continue
+            # Numer wiersza oryginału — dowód sprawdzalny w wyciągach (pkt 89, Z6).
+            oczyszczony["wiersz_zrodla"] = czytnik.line_num
             yield oczyszczony
 
 
 def indeksuj(rekordy):
-    """Buduje indeksy po NIP i po REGON dla szybkiego dopasowania kart (pkt 103)."""
+    """Buduje indeksy po NIP i po REGON dla szybkiego dopasowania kart (pkt 103).
+
+    Poza indeksem zwraca zbiory identyfikatorów **wieloznacznych** — takich, pod
+    którymi kryje się więcej niż jeden odrębny podmiot KPP (różne KPPID). Tak jest
+    m.in. dla gmin: „Gmina X" (jednostka samorządu) i „Urząd Gminy X" (urząd) mają
+    ten sam NIP, a odrębne REGON-y. Dopasowanie po takim identyfikatorze podstawiłoby
+    dane jednego podmiotu pod kartę drugiego (zarzuty Z3, Z4) — dlatego trafia do
+    konfliktów, nie do podmian.
+    """
     po_nip = {}
     po_regon = {}
+    nip_id = {}
+    regon_id = {}
     for rekord in rekordy:
+        kppid = rekord.get("kpp_id") or ""
         if rekord["nip"]:
             po_nip.setdefault(rekord["nip"], rekord)
+            nip_id.setdefault(rekord["nip"], set()).add(kppid)
         if rekord["regon"]:
             po_regon.setdefault(rekord["regon"], rekord)
-    return {"nip": po_nip, "regon": po_regon}
+            regon_id.setdefault(rekord["regon"], set()).add(kppid)
+    return {
+        "nip": po_nip,
+        "regon": po_regon,
+        "nip_wiele": {n for n, ident in nip_id.items() if len(ident) > 1},
+        "regon_wiele": {r for r, ident in regon_id.items() if len(ident) > 1},
+    }

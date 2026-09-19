@@ -60,7 +60,58 @@ def test_dopasuj_wiele_liczy_metody():
         {"id": 2, "nip": "", "regon": "000999888"},
         {"id": 6, "nazwa": "Nieznana Instytucja"},
     ]
-    dopasowania, niedopasowane, licznik = dopasowanie.dopasuj(karty, indeks, nazwy)
+    dopasowania, niedopasowane, licznik, konflikty = dopasowanie.dopasuj(karty, indeks, nazwy)
     assert len(dopasowania) == 2
     assert niedopasowane == [6]
+    assert konflikty == []
     assert licznik["nip"] == 1 and licznik["regon"] == 1 and licznik["brak"] == 1
+
+
+# --- Konflikty dopasowania: cudzy identyfikator i obcy obszar (Z3, Z4) ---
+
+REKORDY_JST = [
+    {"kpp_id": "A", "nazwa": "Gmina Leśna", "nip": "6130004850", "regon": "230821434",
+     "wojewodztwo": "DOLNOŚLĄSKIE", "powiat": "lubański", "gmina": "Leśna", "miejscowosc": "Leśna"},
+    {"kpp_id": "B", "nazwa": "Urząd Miejski w Leśnej", "nip": "6130004850", "regon": "000528586",
+     "wojewodztwo": "DOLNOŚLĄSKIE", "powiat": "lubański", "gmina": "Leśna", "miejscowosc": "Leśna"},
+    {"kpp_id": "C", "nazwa": "Urząd Gminy Wierzbica", "nip": "7991458033", "regon": "000547419",
+     "wojewodztwo": "MAZOWIECKIE", "powiat": "radomski", "gmina": "Wierzbica", "miejscowosc": "Wierzbica"},
+]
+
+
+def test_nip_wspolny_kilku_rekordom_to_konflikt():
+    """Zarzut Z3/Z4: NIP gminy i urzędu wspólny — karta urzędu idzie do konfliktu,
+
+    nie dostaje REGON-u jednostki samorządu.
+    """
+    import kpp
+    indeks = kpp.indeksuj(REKORDY_JST)
+    karta = {"id": 5921, "nip": "6130004850", "regon": "000528586",
+             "wojewodztwo": "dolnośląskie", "powiat": "lubański"}
+    rekord, metoda = dopasowanie.dopasuj_karte(karta, indeks)
+    assert rekord is None and metoda.startswith("konflikt")
+
+
+def test_dopasowanie_po_nip_z_innego_obszaru_to_konflikt():
+    """Zarzut Z4: ten sam NIP nosi inna gmina o tej samej nazwie — inny obszar."""
+    import kpp
+    indeks = kpp.indeksuj(REKORDY_JST)
+    karta = {"id": 6207, "nip": "7991458033", "wojewodztwo": "lubelskie",
+             "powiat": "chełmski", "gmina": "Wierzbica"}
+    rekord, metoda = dopasowanie.dopasuj_karte(karta, indeks)
+    assert rekord is None and "obszar" in metoda
+
+
+def test_rekord_przypisany_kilku_kartom_to_konflikt():
+    """Zarzut Z4: jeden rekord KPP dopasowany do dwóch kart — obie do konfliktu."""
+    import kpp
+    rekordy = [{"kpp_id": "X", "nazwa": "Sąd", "nip": "1111111111", "regon": "",
+                "wojewodztwo": "mazowieckie", "powiat": "Warszawa", "gmina": "", "miejscowosc": ""}]
+    indeks = kpp.indeksuj(rekordy)
+    karty = [
+        {"id": 1, "nip": "1111111111", "wojewodztwo": "mazowieckie", "powiat": "Warszawa"},
+        {"id": 2, "nip": "1111111111", "wojewodztwo": "mazowieckie", "powiat": "Warszawa"},
+    ]
+    dopasowania, _, _, konflikty = dopasowanie.dopasuj(karty, indeks)
+    assert dopasowania == {}
+    assert {k["karta_id"] for k in konflikty} == {1, 2}
