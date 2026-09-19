@@ -92,11 +92,25 @@ def _zrodlo_z_bazy(baza, katalog_danych):
     return zrodlo
 
 
+def _otoczenie_proby(tmp_path, srodowisko=None):
+    """Otoczenie próby z położeniami w `tmp_path` — nigdy odziedziczonymi z bramki.
+
+    `setdefault` na kopii `os.environ` zostawiał `DANACO_INSTYTUCJE_DANE` z otoczenia;
+    pod bramką, która wskazuje nim prawdziwe repozytorium danych, próba nadpisywała
+    `dane/zrodlo-prawdy/katalog.json` (19.09.2026). Zmienne położeń równe
+    odziedziczonym odpadają; zostają tylko ustawione jawnie przez wołającego.
+    """
+    zrodlo = dict(os.environ if srodowisko is None else srodowisko)
+    wynik = {k: v for k, v in zrodlo.items()
+             if not (k.startswith("DANACO_INSTYTUCJE_") and os.environ.get(k) == v)}
+    wynik.setdefault("DANACO_INSTYTUCJE_DANE", str(tmp_path / "dane"))
+    wynik.setdefault("DANACO_INSTYTUCJE_ROBOCZE", str(tmp_path / "rob"))
+    return wynik
+
+
 def _program(tmp_path, argumenty, baza=None, srodowisko=None):
     """Bieg jako moduł pakietu (pkt 66) ze źródłem prawdy postawionym z bazy-pomostu."""
-    srodowisko = dict(os.environ if srodowisko is None else srodowisko)
-    srodowisko.setdefault("DANACO_INSTYTUCJE_DANE", str(tmp_path / "dane"))
-    srodowisko.setdefault("DANACO_INSTYTUCJE_ROBOCZE", str(tmp_path / "rob"))
+    srodowisko = _otoczenie_proby(tmp_path, srodowisko)
     if baza is not None:
         _zrodlo_z_bazy(baza, srodowisko["DANACO_INSTYTUCJE_DANE"])
     return subprocess.run([*PROGRAM, *argumenty], capture_output=True, text=True,
@@ -545,8 +559,7 @@ def test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg(tmp_path):
     plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
     baza = tmp_path / "zrodlo.db"
     _baza_pomost(baza)
-    srodowisko = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    srodowisko["DANACO_INSTYTUCJE_ROBOCZE"] = str(tmp_path / "rob")
+    srodowisko = {k: v for k, v in _otoczenie_proby(tmp_path).items() if k != "PYTHONPATH"}
     proces = subprocess.run(
         [*PROGRAM, "--bieg", "T", "--wyjscie", str(tmp_path / "w"), "--kpp", str(plik_kpp),
          "--baza", str(baza), "--bez-pobierania"],
@@ -591,3 +604,18 @@ def test_odrzucona_z_polozenia_domyslnego_bez_flagi(tmp_path):
     assert ulica == []
     assert podsumowanie["podmian_pominietych_odrzuconych"] >= 1
     assert podsumowanie["lista_odrzucen"] == str(odrzucone)
+
+
+def test_proba_nie_dziedziczy_polozenia_danych(tmp_path, monkeypatch):
+    """Pod bramką (`DANACO_INSTYTUCJE_DANE` w otoczeniu) próba pisze wyłącznie w tmp_path."""
+    prawdziwe = tmp_path / "prawdziwe-dane"
+    monkeypatch.setenv("DANACO_INSTYTUCJE_DANE", str(prawdziwe))
+    monkeypatch.setenv("DANACO_INSTYTUCJE_ROBOCZE", str(tmp_path / "prawdziwe-robocze"))
+    otoczenie = _otoczenie_proby(tmp_path / "proba")
+    assert otoczenie["DANACO_INSTYTUCJE_DANE"] == str(tmp_path / "proba" / "dane")
+    assert otoczenie["DANACO_INSTYTUCJE_ROBOCZE"] == str(tmp_path / "proba" / "rob")
+    baza = tmp_path / "zrodlo.db"
+    _baza_pomost(baza)
+    _zrodlo_z_bazy(baza, otoczenie["DANACO_INSTYTUCJE_DANE"])
+    assert not prawdziwe.exists()
+
