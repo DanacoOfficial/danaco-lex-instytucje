@@ -158,6 +158,7 @@ W = wykonane, U = uzasadnione (niewykonane w etapie 1 z podanego powodu).
 | 5. bramka: `sprawdz_jednostki.roznice()` (cz. 1) | W | `zarzuty_pozostalosci_jednostek` w trybie wydanie; `test_bramka_scalenie.py` |
 | 6. jednostka podglądu bez zmiennych ścieżek (cz. 2) | W | wzorzec `danaco-instytucje-podglad.service.wzor` bez `Environment=` ścieżek; `serwer_podglad` bierze `ROBOCZE`/`PRODUKCJA` z ustawień |
 | 7. e-kancelaria.app, danaco-lex.pl: nagłówek `X-Danaco-Uzytkownik` | U | poza repozytorium kodu — zadanie Operatora (sekcja 9) |
+| R1 (poprawki zakresowe, runda 1): e-kancelaria.app — kontakty w liście wyników | U | poza repozytorium kodu — zmiana widoku e-kancelaria.app, zadanie Operatora (sekcja 9, poz. 5). `/szukaj` i `/przegladaj` nie niosą już `adres`, `telefon`, `email` (zarzut 5, pkt 58); kontakt wydaje tylko karta (`/jednostka`, `/urzad`) oraz `/wlasciwosc`. Widok `e-kancelaria-app/danaco-web/aplikacja/src/app/instytucje/page.tsx:46` wyświetla `w.adres`, `w.telefon`, `w.email` z `/przegladaj` (`przegladajJednostki` w `src/lib/instytucje.ts`), więc musi pobrać je z karty. `instytucje/wlasciwosc/page.tsx:48` działa dalej — `/wlasciwosc` zwraca `adres`, `telefon`, `email` |
 
 **Część 8 → inni**
 
@@ -355,22 +356,37 @@ Bez `sudo`, bez zmian w `/etc`, bez `systemctl start/stop/restart/reload`, bez
    polecenia w dokumencie, kroki 1–9.
 4. **Nagłówek `X-Danaco-Uzytkownik` po stronie e-kancelaria.app i danaco-lex.pl**
    oraz przekazanie `DANACO_SZUKAJ_TOKEN` klientom 8773 — poza repozytorium.
-5. **Progi ochrony** (budżet 300/2 000, 8/s, 600/h, 5 000/dobę) — akceptacja albo
+5. **Kontakty w liście wyników e-kancelaria.app** (część 7, „Poprawki zakresowe —
+   runda 1”) — poza repozytorium. Po przejściu `main` na wynik scalenia (poz. 2)
+   `/szukaj` i `/przegladaj` nie niosą `adres`, `telefon` ani `email` (zarzut 5,
+   pkt 58); kontakt wydaje tylko karta (`/jednostka`, `/urzad`) oraz `/wlasciwosc`.
+   Widok `e-kancelaria-app/danaco-web/aplikacja/src/app/instytucje/page.tsx:46`
+   wyświetla `w.adres`, `w.telefon`, `w.email` z `/przegladaj`, więc **lista wyników
+   e-kancelarii straci adres, telefon i e-mail, dopóki widok nie pobierze ich
+   z karty**. Na kopii K1, fraza „Krowodrzy”: kod `a4ba596` daje 22 z 22 wierszy
+   z kontaktami (`/szukaj` i `/przegladaj`), kod `naprawa/scalenie` — 0 z 22. Wiersz
+   listy prowadzi już do karty (`/instytucje/jednostka/${w.id}`), a
+   `instytucje/wlasciwosc/page.tsx:48` działa dalej. Do decyzji: zmienić widok przed
+   poz. 2 albo przyjąć przejściowy brak kontaktów w liście. Miejsce zmiany:
+   ```bash
+   grep -n 'w\.adres' /danaco/projekty/e-kancelaria-app/danaco-web/aplikacja/src/app/instytucje/page.tsx   # wiersz 46
+   ```
+6. **Progi ochrony** (budżet 300/2 000, 8/s, 600/h, 5 000/dobę) — akceptacja albo
    własne `DANACO_OCHRONA_*` w pliku środowiska usługi.
-6. **Reguła `E501`** — włączyć (przełamanie ok. 200 wierszy) czy zostawić wyłączoną.
-7. **Pamięć podręczna uv dla bramki (R11b części 1)**:
+7. **Reguła `E501`** — włączyć (przełamanie ok. 200 wierszy) czy zostawić wyłączoną.
+8. **Pamięć podręczna uv dla bramki (R11b części 1)**:
    ```bash
    install -d -o danaco-root -g danaco-user -m 2775 /danaco/programy/python/cache
    UV_CACHE_DIR=/danaco/programy/python/cache UV_PYTHON_INSTALL_DIR=/danaco/programy/python/wersje \
      UV_PROJECT_ENVIRONMENT=/danaco/programy/srodowiska/bramka-testy uv sync --frozen --group test
    ```
-8. **Rodzina „nazwisko” w oknie wyszukiwarki** (część 6, pkt 48 wobec
+9. **Rodzina „nazwisko” w oknie wyszukiwarki** (część 6, pkt 48 wobec
    WYMAGANIA-STALE 5.2) — potwierdzenie odstępstwa.
-9. **Adresy radców i adwokatów, dopisanie kart kancelarii** (część 3, pkt 38) —
-   wyłącznie po zatwierdzeniu.
-10. **Wykazy do weryfikacji pozycja po pozycji** (część 5) i pierwsze wydanie ze
+10. **Adresy radców i adwokatów, dopisanie kart kancelarii** (część 3, pkt 38) —
+    wyłącznie po zatwierdzeniu.
+11. **Wykazy do weryfikacji pozycja po pozycji** (część 5) i pierwsze wydanie ze
     źródła prawdy przed zamknięciem pkt 16 (ETAP-3a, decyzja 2).
-11. **`git-filter-repo` w `/danaco/programy`, prywatne repozytorium na GitHubie,
+12. **`git-filter-repo` w `/danaco/programy`, prywatne repozytorium na GitHubie,
     wypchnięcie kodu** — etap 4 (polecenia w `kod/dokumentacja/PODZIAL-KOD-DANE.md`).
 
 ## Etap 1 — weryfikacja
@@ -474,3 +490,37 @@ testy i kontrole są zgodne.
 
 Naruszeń nie ma. Weryfikator pracował wyłącznie w katalogu pracy i w swoim scratchpadzie.
 W katalogu pracy odświeżył tylko kopię K1 (`produkcja/biezaca/`, poza gitem).
+
+## Etap 1 — poprawki, runda 1
+
+Agent scalający, 19.09.2026, gałąź `naprawa/scalenie` od `44da2eb`. Zakres: wyłącznie
+zarzut 1 weryfikacji etapu 1. Zmieniony jest tylko ten dokument; kod i testy bez zmian
+(weryfikator: poprawka nie wymaga ponownych testów).
+
+**Zarzut 1 — brak pozycji części 7 „Zmiana wymagana u innych (e-kancelaria.app)”.**
+
+- **Co zrobiono.** Sekcja 3, tabela części 7: wiersz „R1 (poprawki zakresowe, runda 1):
+  e-kancelaria.app — kontakty w liście wyników” ze stanem U (poza repozytorium kodu).
+  Sekcja 9: nowa poz. 5 tuż po poz. 4 (nagłówek `X-Danaco-Uzytkownik`) — po przejściu
+  `main` lista wyników e-kancelarii straci adres, telefon i e-mail, dopóki widok nie
+  pobierze ich z karty; dalsze pozycje przenumerowane (dawne 5–11 → 6–12; w dokumentacji
+  nie ma odwołań do ich numerów). Ta sama pozycja jest w decyzjach Operatora meldunku.
+- **Polecenia i wyniki** (kod scalenia — katalog pracy; kod `main` — `git archive a4ba596
+  produkcja/usluga` do scratchpadu; oba na kopii K1 `produkcja/biezaca/instytucje.db`
+  katalogu pracy, `DANACO_INSTYTUCJE_TOKEN=x`):
+
+| polecenie | wynik |
+|---|---|
+| `obsluz('/szukaj', {'q': 'Krowodrzy'})`, kod scalenia (`from produkcja.usluga import api_instytucje`) | 22 wiersze, klucze `etykieta, id, jednostka_nadrzedna_id, miejscowosc, nazwa, rodzaj, szczebel, wojewodztwo`; z `adres`/`telefon`/`email`: 0 |
+| `obsluz('/przegladaj', {'q': 'Krowodrzy'})`, kod scalenia | 22 wiersze, te same klucze; z kontaktami: 0 |
+| to samo na kodzie `a4ba596` (`import api_instytucje` w `produkcja/usluga`) | `/szukaj` i `/przegladaj`: 22 z 22 wierszy z niepustym `adres`, `telefon` albo `email` |
+| `grep -n 'w\.adres' …/e-kancelaria-app/danaco-web/aplikacja/src/app/instytucje/page.tsx` | `46:` `{[w.adres, w.telefon ? … : null, w.email].filter(Boolean)…}` |
+| `grep -n 'przegladaj' …/aplikacja/src/lib/instytucje.ts` | `przegladajJednostki` → `wolaj<StronaPrzegladania>("przegladaj", …)` |
+| `grep -n -e 'page.tsx' -e 'przegladaj' dokumentacja/naprawa/SCALENIE.md` | trafienia w sekcji 3 (wiersz R1 części 7), w sekcji 9 (poz. 5), w zarzucie weryfikacji i w tym raporcie |
+
+**Zakazy (po poprawce).** `main` = `a4ba596011c505c80ddb22c6ecff8b63c9e11270`;
+`git status --short` w katalogu głównym pusto; sha256 bazy produkcyjnej
+`ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1`; szukaj: Fri
+2026-09-18 14:48:16 UTC, PID 2160441; api: Fri 2026-09-18 14:47:35 UTC, PID 2159397;
+`.git/lfs/objects` — 471 plików; końcówki `naprawa/1-…`–`naprawa/9-…` bez zmian.
+Pięć plików `robocza/zrodla/2026-09-16-lex-drzewo/*.json` (artefakt LFS) poza rewizją.
