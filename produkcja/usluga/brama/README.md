@@ -15,14 +15,14 @@ Konfiguracja bramy dla podglądu Operatora na żywo (pkt 49, 58, 62). Pliki:
 |---|---|
 | `test-danaco-lex.caddy` | konfiguracja witryny: limit żądań na adres, hasło bez loginu przez żeton sesji w ciasteczku, proxy do usługi podglądu 8774; sekrety wyłącznie przez `{$PODGLAD_HASLO}` i `{$PODGLAD_ZETON}` |
 | `podglad-instytucje.env.wzor` | wzór chronionego pliku poświadczeń `/etc/danaco/podglad-instytucje.env` (mode 600) — hasło (bez zmian), żeton sesji |
-| `zbuduj_caddy_limit.sh` | budowa Caddy z modułem `http.handlers.rate_limit` do `/danaco/programy/caddy-limit`, obok działającego |
-| `rejestr-caddy-limit.yaml` | wpis do `/context/rejestr` — dopisać po wdrożeniu binarium |
+| `zbuduj_caddy_limit.sh` | budowa Caddy z modułem `http.handlers.rate_limit` do `/danaco/programy/caddy/caddy-limit`, obok działającego |
+| `rejestr-caddy-limit.yaml` | wpis do `/context/rejestr/uzupelnienia.yaml` (dopisany wraz z instalacją binarium) |
 
 Wdrożenie i droga odwrotu: `kod/aktualizacja/systemd/PAKIET-PRZELACZENIA.md`.
 
 ## Dlaczego osobne Caddy
 
-Działający `/danaco/programy/caddy` nie ma modułu limitu żądań. Budujemy drugie
+Działający `/danaco/programy/caddy/caddy` nie ma modułu limitu żądań. Budujemy drugie
 binarium z tym modułem, w wersji rdzenia zgodnej z działającym (v2.11.4), i nie
 podmieniamy działającego (pkt 58). Przy aktualizacji rdzenia trzeba powtórzyć
 budowę modułu — `zbuduj_caddy_limit.sh`.
