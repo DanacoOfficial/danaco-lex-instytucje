@@ -113,13 +113,28 @@ def test_wykaz_radcow_liczy_wszystkie_strony():
 
 
 def test_rekord_radcy_ma_url_cytat_i_bez_zmyslonego_adresu():
-    """R5e/R5f: rekord radcy niesie URL wykazu i cytat; adresu ulicy wykaz nie ma."""
+    """R5e/R5f: rekord radcy odtwarza żądanie POST /Home/GetDataW page=N; adresu nie ma."""
     wiersze = pr.wiersze_radcow(RAD_WYKAZ)
-    rekord = pr._rekord_radcy(wiersze[0], 1)
-    assert rekord["url"].startswith("https://rejestrradcow.pl/")
+    rekord = pr._rekord_radcy(wiersze[0], 13)
+    assert rekord["url"] == "https://rejestrradcow.pl/Home/GetDataW"
+    assert rekord["zadanie"] == "POST https://rejestrradcow.pl/Home/GetDataW page=13"
+    assert "GetDataW" in rekord["dowod"] and "page=13" in rekord["dowod"]
     assert rekord["numer_wpisu"] in rekord["cytat"]
     assert "ulica" not in rekord and "kod_pocztowy" not in rekord
-    assert "rejestrradcow.pl" in rekord["dowod"]
+
+
+def test_tekst_komorki_rozwija_encje_html():
+    """R5f/R5e: „OIRP Ł&#211;DŹ" → „OIRP ŁÓDŹ" (bez encji w izbie i cytacie)."""
+    assert pr._tekst_komorki("OIRP Ł&#211;DŹ") == "OIRP ŁÓDŹ"
+
+
+def test_wykaz_radcow_ld_m_1420_izba_oirp_lodz():
+    """R5f, encje: zapisany wiersz ŁD-M-1420 ma izbę „OIRP ŁÓDŹ", bez „&#”."""
+    wiersze = pr.wiersze_radcow(RAD_WYKAZ)
+    wpis = [w for w in wiersze if w["numer_wpisu"] == "ŁD-M-1420"]
+    assert wpis, "brak wiersza ŁD-M-1420 w zapisanej stronie"
+    assert wpis[0]["izba"] == "OIRP ŁÓDŹ"
+    assert not any("&#" in str(v) for v in wpis[0].values())
 
 
 def test_linie_pomija_skrypty():

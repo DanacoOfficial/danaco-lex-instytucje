@@ -30,6 +30,7 @@ pobrana ponownie przy wznowieniu.
 """
 
 import argparse
+import html
 import json
 import re
 import threading
@@ -193,8 +194,13 @@ def parsuj_adwokata(html, url=""):
 
 # --- Radcowie: rejestrradcow.pl (wykaz zbiorczy POST /Home/GetDataW) ---------------
 
-def _tekst_komorki(html):
-    return " ".join(re.sub(r"(?s)<[^>]+>", " ", html or "").split())
+def _tekst_komorki(fragment):
+    """Widoczny tekst komórki wykazu z rozwiniętymi encjami HTML (zarzut R5f, R5e).
+
+    Bez `html.unescape` izby z polskimi znakami zapisane encją (np. „OIRP Ł&#211;DŹ")
+    nie dopasowują się do bazy, a cytat radcy niesie surowe „&#211;”.
+    """
+    return " ".join(html.unescape(re.sub(r"(?s)<[^>]+>", " ", fragment or "")).split())
 
 
 def wiersze_radcow(html):
@@ -221,7 +227,10 @@ def liczba_stron_radcow(html):
 
 
 def _rekord_radcy(wiersz, strona):
-    url = "%s/Home/Index?page=%d" % (BAZA_RAD, strona)
+    # URL odtwarza żądanie, z którego pochodzi cytat: POST /Home/GetDataW page=N
+    # (GET /Home/Index?page=N zawsze zwraca stronę 1 — zarzut R5e).
+    url = "%s/Home/GetDataW" % BAZA_RAD
+    zadanie = "POST %s page=%d" % (url, strona)
     cytat = " ".join(x for x in (wiersz["nazwisko"], wiersz["imiona"],
                                  wiersz["numer_wpisu"], wiersz["izba"],
                                  wiersz["miejscowosc"], wiersz["stan"]) if x)
@@ -234,10 +243,11 @@ def _rekord_radcy(wiersz, strona):
         "miejscowosc": wiersz["miejscowosc"],
         "stan": wiersz["stan"],
         "url": url,
+        "zadanie": zadanie,
         "cytat": cytat,
         "dowod": ("Krajowy Rejestr Radców Prawnych KIRP, wykaz zbiorczy "
-                  "rejestrradcow.pl, strona %d (wpis, izba, miejscowość, stan; "
-                  "wykaz nie podaje adresu wykonywania zawodu)" % strona),
+                  "rejestrradcow.pl, %s (wpis, izba, miejscowość, stan; "
+                  "wykaz nie podaje adresu wykonywania zawodu)" % zadanie),
         "pobrano": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
 
