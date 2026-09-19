@@ -590,3 +590,21 @@ i `kod/zrodla_otwarte/*kancelari*` (tor 1) nietknięte.
   (+3: mapa bez klucza, z atrapą klucza, rodzaj spoza słownika), `kod/zrodla_otwarte/testy/test_teryt.py`
   (+3 przypadki złej odpowiedzi eTeryt). `ruff check` na zmienionych plikach — czysto.
 - **Pełny pytest** (kopia bazy w `produkcja/biezaca`, rewizja `1a3ed7f`): 915 passed in 542 s.
+## Tor 4 — skrypt roota (111), weryfikacja przedsionka (109), dokumenty (108)
+
+- **111** `kod/instalacja/przygotuj_serwer.sh` — jedno polecenie roota: katalogi bramki
+  `/danaco/programy/uv{,/cache,/python}` i `/danaco/programy/srodowiska/bramka-testy`
+  (danaco-root:danaco-user, 2775); klucz map → `/etc/danaco/mapy-google.env` (root:danaco-user, 640,
+  plik tymczasowy usuwany po `cmp`); git-filter-repo v2.47.0 z kontrolą SHA-256 wedle
+  `PODZIAL-KOD-DANE.md`; krok pakietu przełączenia przez `--z-pakietem` (woła
+  `kod/aktualizacja/systemd/pakiet_przelaczenia.sh` albo `PAKIET_PRZELACZENIA`; skrypt pakietu
+  jeszcze nie istnieje — dziś kroki z `PAKIET-PRZELACZENIA.md`). Tryb `--proba` wypisuje kroki.
+  Nie uruchomiony. Dowód: shellcheck czysty; `pytest kod/instalacja` — 5 zaliczonych.
+- **109** `dokumentacja/WERYFIKACJA-PRZEDSIONKA.md` — dowód przy zmianie, klasy, sygnały
+  (w całości), próbka w klasach z rozmiarem i ziarnem, własne pobranie, werdykty, `--odrzucone`,
+  raport w `dziennik/`, zatwierdzenie wyłącznie `zatwierdz_bieg.sh`. Pola dowodu i sygnały w samym
+  biegu — niewykonane (otwarte).
+- **108** `WYMAGANIA-STALE.md` 2.1 i 2.3, plan 75/89/96/30, `KONTRAKTY.md` K4 — dwa repozytoria
+  (kod → GitHub `DanacoGroup/danaco-lex-instytucje`, prywatne; dane → `dane/`, lokalnie, blokada
+  wypchnięcia), para rewizji w manifeście, cofanie w parze; wydanie niesie bazę, nie kopię danych;
+  historia danych wyłącznie w `dane/`. Pkt 23 nietknięty (tor 2). `STAN-PRAC.md`: 108/109/111 `[~]`.
