@@ -131,10 +131,15 @@ fi
 echo "Krok 4: kroki roota pakietu przełączenia (pkt 105)"
 if ((Z_PAKIETEM)); then
   if [[ -f "$PAKIET" ]]; then
+    # Argumenty pakietu (--wydanie <nr> --zatwierdzajacy <kto>) z PAKIET_ARGUMENTY.
+    read -r -a argumenty_pakietu <<<"${PAKIET_ARGUMENTY:-}"
     if ((PROBA)); then
-      wykonaj bash "$PAKIET" --proba
+      wykonaj bash "$PAKIET" "${argumenty_pakietu[@]}" --proba
+    elif ((${#argumenty_pakietu[@]} == 0)); then
+      echo "  podaj PAKIET_ARGUMENTY=\"--wydanie <nr> --zatwierdzajacy <kto>\"" >&2
+      exit 1
     else
-      wykonaj bash "$PAKIET"
+      wykonaj bash "$PAKIET" "${argumenty_pakietu[@]}"
     fi
     odnotuj "pakiet przełączenia: $PAKIET"
   else

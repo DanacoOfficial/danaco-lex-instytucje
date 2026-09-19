@@ -7,7 +7,41 @@ date: 19.09.2026
 mark: do wykonania ręcznie przez Operatora — nie uruchamia orkiestracja
 ---
 
-# Pakiet przełączenia — część 7
+# Pakiet przełączenia
+
+## Jedno polecenie (pkt 105)
+
+Po ręcznej weryfikacji kandydata w przedsionku i zatwierdzeniu go
+(`python3 -m kod.aktualizacja.zatwierdzenie …`, pkt 84) Operator uruchamia jako root:
+
+```bash
+bash /danaco/projekty/danaco-lex-instytucje/kod/aktualizacja/systemd/pakiet_przelaczenia.sh \
+  --wydanie <nr> --zatwierdzajacy <kto> --proba     # najpierw próba — nic nie zmienia
+bash /danaco/projekty/danaco-lex-instytucje/kod/aktualizacja/systemd/pakiet_przelaczenia.sh \
+  --wydanie <nr> --zatwierdzajacy <kto>
+```
+
+Pakiet: kopia stanu → zatrzymanie 8772/8773 → main na gałąź scalenia → dawny
+`produkcja/` do `stan-dawny-produkcja-<czas>` → wskaźnik `produkcja` →
+`wydania/<nr>` → baza API na wskaźnik → nowe jednostki → start → kontrola zdrowia
+(przy porażce samoczynne cofnięcie) → brama (podgląd na żywo 8774, witryna z
+limitem, Caddy z modułem limitu, hasło podglądu bez zmian, zbłąkany Caddy z :8899);
+porażka bramy przywraca poprzednią bramę i nie cofa usług. `--bez-bramy` pomija
+bramę, `--z-token-8773` zakłada token wyszukiwarki (wtedy klienci 8773 muszą go
+dostać). Cofnięcie jednym poleceniem — ścieżkę kopii pakiet wypisuje na końcu:
+
+```bash
+bash …/pakiet_przelaczenia.sh --cofnij /danaco/projekty/danaco-lex-instytucje/.dane-robocze/przelaczenie/<czas>
+```
+
+Próba przełączenia i cofnięcia na piaskownicy: `kod/aktualizacja/systemd/testy/test_pakiet_przelaczenia.py`.
+`stan-dawny-produkcja-<czas>` usuwa się dopiero, gdy nowa produkcja działa, istnieją
+2 wydania i cofnięcie między nimi jest sprawdzone (pkt 105). Poza pakietem zostają:
+most e-kancelarii (krok 8 niżej — inny projekt) i zmiany po stronie e-kancelaria.app.
+
+Kroki szczegółowe poniżej opisują, co pakiet robi, i służą do wykonania ręcznego.
+
+# Kroki szczegółowe — część 7
 
 Orkiestracja **nic nie zmienia** w `/etc`, w działających usługach ani w
 `produkcja/`. Poniższe kroki wykonuje Operator po decyzji o wdrożeniu.
