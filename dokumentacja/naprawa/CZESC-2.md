@@ -460,3 +460,156 @@ na produkcji nie uruchamiano, dane wytworzone (kopia bazy do testów) — poza g
 Stan pozycji po rundzie 2: wykonane — 104, 21, 30, 31, 32, 33, 99, 83, 84, 85, 98
 (narzędzie; wpięcie w usługi u części 6 i 7), 1, 6, 7, 17 (`stan_na`), 76, skrypt
 migracji, `UKLAD.md`. `STAN-PRAC.md` nieodhaczony — odhacza weryfikator.
+
+## Weryfikacja — runda 2: do poprawy
+
+Weryfikator części 2, 19.09.2026, rewizja sprawdzana `bc9bdbf`. **Werdykt: do poprawy.**
+
+**Sprawdzone i zgodne.** Zakazy K2 po stronie produkcji: `main` = `a4ba596`, `git status`
+głównego katalogu pusty, SHA-256 bazy produkcyjnej `ea15f534…29fd1` bez zmian, obie usługi
+z niezmienionym czasem startu (14:48:16 i 14:47:35), zmienione wyłącznie pliki części 2
+i raport, żadnych danych w gicie, żadnych znaczników w repozytorium. Testy z nową kopią bazy
+wedle K1: pełny zestaw **317 passed**, `kod/aktualizacja` **76 passed**, `ruff check kod
+produkcja` bez zarzutów, `shellcheck` na czterech skryptach bez zarzutów; liczba nowych prób
+(48 — 12+8+6+7+3+4+3+5) zgodna z raportem. Własnymi scenariuszami na piaskownicy
+(`przybory_wydania.py`, bramka i usługi podstawione) potwierdziłem usunięcie zarzutów
+rundy 1: Z1, Z2, Z3, Z4, Z5 (czerwone i pomarańczowe z dowolnym zatwierdzającym →
+`PermissionError`), Z6, Z7, Z8 (niezmigrowany układ → `RuntimeError` bez `stop`), Z9
+(pięć czerwonych — bazę tracą dwa najstarsze, manifesty zostają), Z13 (w liście: uwaga
+bramki, wykaz podmian ze źródłem, polecenie wydania), Z14, Z15 a i c (na kopii żywego układu:
+8 katalogów `cofniete/` i 7 `dodane/` w dzienniku pierwszego wydania). Pozycje zgodne:
+1, 6, 7, 17 (`stan_na`), 32, 33, 76, 98 (narzędzie; wpięcie w usługi u części 6 i 7).
+
+Skrypt migracji sprawdziłem na kopii żywego układu w `.dane-robocze/czesc-2/`
+(`git archive HEAD` z repozytorium próbnym, baza zdjęta kopią wedle K1, `produkcja/aktualizacje`
+i `produkcja/podglad` skopiowane do odczytu); kopię usunąłem po sprawdzeniu.
+
+1. **Pkt 30 i 99 — drugie cofnięcie wraca na wydanie, z którego właśnie cofnięto.**
+   `wydania.poprzednie_sprawne` bierze najnowsze wydanie „zielone” różne od bieżącego,
+   a wydanie zdjęte cofnięciem zostaje „zielone” (liczy się też do trójki sprawnych).
+   *Sprawdzenie:* `w0`, `w1`, `w2` zielone, każde po kolei `podmien_produkcje(…, restartuj=False)`;
+   `przelaczanie.cofnij(…)` → `w1`; drugi raz `przelaczanie.cofnij(…)`.
+   *Oczekiwane:* produkcja na `w0`. *Dziś:* produkcja na `w2` (2026-09-03-01) — z powrotem na
+   wydanie wadliwe. Cofnięcie ma iść wstecz od bieżącego, a wydanie zdjęte cofnięciem nie może
+   być celem następnego cofnięcia; test na podwójne cofnięcie.
+
+2. **Pkt 83, 84, 96; WYMAGANIA-STALE 3.6–3.7 — „zielony” nadany przed udaną podmianą
+   i niezdejmowany przy odmowie albo przerwaniu.**
+   (a) Droga zastępcza (`zatwierdzenie.py:278`) przepisuje kandydata na „zielony” z
+   zatwierdzającym **przed** `podmien_produkcje`. Gdy podmiana odmawia (`RuntimeError`,
+   układ niezmigrowany) albo przerywa (usługi nie stanęły, `udane: False`), kandydat zostaje
+   „zielony”, choć nigdy nie był na produkcji; nie da się go zatwierdzić ponownie
+   („zatwierdzać można tylko pomarańczowy”), a `poprzednie_sprawne(produkcja)` wskazuje go jako
+   cel cofnięcia. *Sprawdzenie:* `w0` na produkcji, kandydat pomarańczowy 2026-09-27-01,
+   `wczytaj_zrodlo → None`, `U.stanely → ["api"]`, `zatwierdzenie.main --bieg 20260927
+   --zatwierdzajacy op --bez-znacznika`. *Dziś:* kod 2, werdykt kandydata „zielony”, cel
+   cofnięcia 2026-09-27-01.
+   (b) Droga części 4: `zastosuj_zestaw` (zapis w źródle prawdy) i `zbuduj_wydanie(werdykt="zielony")`
+   biegną przed podmianą. Przerwana podmiana zostawia źródło prawdy zmienione, produkcję starą
+   i nowe „zielone” wydanie nigdy niewydane; ponowne zatwierdzenie stosuje ten sam zestaw
+   **drugi raz**. *Sprawdzenie:* jak wyżej z atrapą `zrodlo` liczącą wywołania, dwa razy
+   `zatwierdzenie.main`. *Dziś:* 2 wywołania `zastosuj_zestaw`, dwa nowe wydania „zielone”,
+   produkcja na `w0`.
+   *Oczekiwane:* „zielony” dopiero po udanej podmianie (albo zdjęty przy każdym niepowodzeniu,
+   kandydat wraca do przedsionka jako pomarańczowy); sprawdzenie układu i gotowości usług przed
+   zapisem do źródła prawdy; ponowienie bez podwójnego zapisu; testy na obie drogi.
+
+3. **Pkt 21, 104, skrypt migracji, `UKLAD.md` — po migracji nowe wydania nie mają kodu usług,
+   a repozytorium kodu traci pliki śledzone.** Po `migracja_ukladu.py --wykonaj
+   --rozumiem-ze-to-kopia` na kopii: `git status` pokazuje 13 usuniętych plików śledzonych
+   (`produkcja/usluga/api_instytucje.py`, `api_szukaj.py`, `instytucje_db.py`,
+   `most_instytucje.py`, `schemat.sql`, jednostka `danaco-instytucje-api.service` z drop-inem,
+   testy usług, README-y), bo całe `produkcja/` idzie do `stan-dawny-produkcja/`. Następne
+   domyślne `wydania.zbuduj_wydanie(…)` na zmigrowanej kopii daje wydanie **bez `kod/usluga`**:
+   `uslugi_zrodlo = KORZEN/produkcja/usluga` prowadzi przez wskaźnik do nieistniejącego
+   `wydania/<nr>/usluga` i jest po cichu pomijane. Po pierwszym zatwierdzeniu usługi uruchamiane
+   z `produkcja/kod/usluga` (kolejność z `UKLAD.md`) nie wstaną. `UKLAD.md` w. 75–77 („do tego
+   czasu `produkcja/usluga` zostaje jako źródło migawki”) jest po migracji nieprawdziwe.
+   *Oczekiwane:* kod usług ma po migracji stałe miejsce w repozytorium kodu poza wskaźnikiem
+   (rozstrzygnięcie docelowe może zostać Operatorowi, ale przygotowany skrypt nie może psuć
+   potoku), `zbuduj_wydanie` bez kodu usług odmawia zamiast pomijać; test: migracja kopii
+   z repozytorium → nowe wydanie ma `kod/usluga/api_szukaj.py` i `api_instytucje.py`,
+   `git status` bez usuniętych plików śledzonych.
+
+4. **Pkt 21 i 84 — wydanie zatwierdzone drogą części 4 niesie bieżący `kod/`, nie kod
+   kandydata.** `zatwierdzenie.py:270` woła `zbuduj_wydanie` bez `kod_zrodlo`, `uslugi_zrodlo`
+   i `podglad_zrodlo`, więc na produkcję idzie migawka drzewa z chwili zatwierdzenia (po dniach
+   w przedsionku może to być inny kod niż ten, który stał z bazą kandydata), a `rewizja_kodu` —
+   z chwili zatwierdzenia. *Sprawdzenie:* kandydat z `kod_zrodlo` = katalog z plikiem
+   `ZNACZNIK_KODU_KANDYDATA`, atrapa `zrodlo`, `zatwierdzenie.main … --bez-restartu --bez-znacznika`.
+   *Oczekiwane:* znacznik w `kod/` wydania produkcyjnego. *Dziś:* brak. Kod, usługi i podgląd
+   nowego wydania mają pochodzić z migawki kandydata, rewizja kodu — z jego manifestu; test.
+
+5. **Pkt 84 i 85 — gotowe polecenie wydania nie działa; `wdroz_wytwor.sh --zatwierdzam`
+   nie może się udać.** (a) Po zdjęciu `getpass` (Z5) `zatwierdzenie.py` wymaga
+   `--zatwierdzajacy` albo `DANACO_ZATWIERDZAJACY`, a list pomarańczowy (`powiadom.py:106`),
+   wydruk wejścia (`wejscie_na_produkcje.py:208`), użycie w `zatwierdz_bieg.sh` i `UKLAD.md`
+   w. 124 podają `zatwierdz_bieg.sh <bieg>` bez niego → kod 2 „zatwierdzenie wymaga
+   --zatwierdzajacy”. (b) `wdroz_wytwor.sh:87` woła zatwierdzenie bez `--zatwierdzajacy` →
+   zawsze kod 2. (c) Ponowna bramka w zatwierdzeniu (`zatwierdzenie.py:217`, `:261`) biegnie
+   bez zgody na zmianę składu, a wejście nie zapisuje tej zgody w manifeście — pełne złożenie
+   ze spadkiem 2–10 % (po to jest `--zmiana-skladu`) przejdzie wejście z uwagą i zostanie
+   odrzucone jako czerwone przy zatwierdzeniu. *Sprawdzenie:* `zatwierdzenie.main` z argumentami
+   jak w `wdroz_wytwor.sh` → kod 2; z zatwierdzającym atrapa bramki notuje argumenty
+   `{'tryb': 'wydanie', 'wynik': …}` — bez `zmiana_skladu`. *Oczekiwane:* polecenie w liście,
+   wydruku i `UKLAD.md` kompletne i działające; `wdroz_wytwor.sh` przekazuje zatwierdzającego;
+   zgoda na zmianę składu z powodem zapisana w manifeście kandydata i przekazana bramce przy
+   zatwierdzeniu; test.
+
+6. **K2 pkt 3 (sudo) — test wysyła prawdziwy list przez `sudo`.**
+   `test_cofniecie.py::test_cofniecie_wysyla_powiadomienie` woła `cofniecie.main()` bez
+   `--bez-powiadomienia` i bez atrapy `powiadom.wyslij` → `lex_poczta.wyslij` →
+   `sudo -n msmtp --file=/srv/danaco/baza-lex/dane/.msmtprc support@danaco-core.pl`.
+   *Sprawdzenie:* `PATH` z atrapą `sudo` zapisującą argumenty, `pytest kod/aktualizacja` →
+   jedno przechwycone wywołanie o tej treści. Każdy pełny przebieg testów — także w bramce,
+   która uruchamia zestaw przy każdym biegu i zatwierdzeniu — próbuje wysłać list o „cofnięciu
+   produkcji”; dziś zawodzi tylko dlatego, że pliku konfiguracji msmtp nie ma.
+   *Oczekiwane:* atrapa `wyslij` (albo tryb na sucho) w teście; zero wywołań `sudo`, `msmtp`
+   i `systemctl` w zestawie testów części 2.
+
+7. **Pkt 31, WYMAGANIA-STALE 4.1 — rewizja danych zgadnięta z repozytorium kodu.**
+   `wydania.rewizja_danych` woła `git -C dane rev-parse HEAD`; gdy `dane/` jest zwykłym
+   katalogiem wewnątrz repozytorium kodu, git idzie w górę i zwraca rewizję **kodu**.
+   `zatwierdzenie.zapisz_odrzucone` zakłada `dane/` właśnie jako zwykły katalog.
+   *Sprawdzenie:* repozytorium próbne z pustym `dane/` → `rewizja_danych(dane)` == HEAD
+   repozytorium. *Oczekiwane:* `None` (albo odmowa), gdy `KATALOG_DANYCH` nie jest korzeniem
+   własnego repozytorium (`git rev-parse --show-toplevel` == `KATALOG_DANYCH`); test.
+
+8. **Pkt 83 i 104 — na niezmigrowanym układzie wejście porównuje kandydata z nim samym**
+   (część zarzutu 8 rundy 1, nieusunięta). `baza_produkcyjna()` szuka
+   `produkcja/baza/instytucje.db`; przy dawnym `produkcja/biezaca/` zwraca `None` →
+   „pierwsze wydanie” → bramka `--kandydat K --biezaca K`, werdykt pomarańczowy bez porównania
+   z produkcją (warta zakazu usuwania i progi spadku milczą). *Sprawdzenie:* piaskownica
+   z `produkcja/biezaca/instytucje.db` (5 kart), kandydat z 2 kartami, atrapa bramki notująca
+   argumenty. *Dziś:* odniesienie = kandydat, kod 0. *Oczekiwane:* odniesieniem jest
+   `produkcja/biezaca/instytucje.db` albo wejście odmawia (kod ≠ 0) z komunikatem o migracji; test.
+
+9. **Drobne — do poprawy razem z powyższymi.**
+   (a) `przelaczanie.podmien_produkcje` łapie `except Exception`; `KeyboardInterrupt`
+   i `SystemExit` między zatrzymaniem a startem zostawiają usługi w dół, choć opis mówi
+   o `try/finally` — potrzebne `finally` z podniesieniem usług.
+   (b) Docstring `wydania.drzewo_brudne` twierdzi, że „znacznik gita nie powstaje na niepewnej
+   rewizji”, a zatwierdzenie zakłada znacznik także przy `rewizja_brudna: true` — poprawić
+   kod albo opis.
+   (c) `test_migracja.py::test_wykonaj_odmawia_na_glownym_katalogu` podaje skryptowi prawdziwy
+   główny katalog z `--wykonaj`; błąd osłony oznaczałby migrację żywej produkcji w trakcie
+   testów (także w bramce) — podstawić `GLOWNY_KATALOG` na katalog tymczasowy.
+   (d) `UKLAD.md` w. 57: `podglad/` „złożony z tej bazy” — kod kopiuje `produkcja/podglad`
+   (zrzut z bazy produkcyjnej), nie buduje podglądu z bazy wydania.
+   (e) `bieg_kwartalny.sh` w. 82–89 dokłada nową logikę Pythona w heredocu, wbrew kierunkowi
+   pkt 25 — przenieść do pliku `.py`.
+
+10. **Raport.** „Kroki dla agenta scalającego” pkt 1 wymienia części „1, 3, 4, 7, 8” — brak
+    części 6 (pkt 5 „Zmian wymaganych u innych”); „Kroki wymagające decyzji Operatora”
+    pomijają okres przejściowy zatwierdzenia bez części 4 (jest w meldunku). Stany „wykonane”
+    dla 21, 30, 31, 83, 84, 85, 99, 104, skryptu migracji i `UKLAD.md` — do skorygowania po
+    poprawkach 1–9.
+
+Stan pozycji po weryfikacji: zgodne — 1, 6, 7, 17 (`stan_na`), 32, 33, 76, 98 (narzędzie);
+częściowo — 104, 21, 30, 31, 99, 83, 84, 85, skrypt migracji, `UKLAD.md`. `STAN-PRAC.md`
+nieodhaczony — odhacza się dopiero przy zatwierdzeniu.
+
+Ujawnienie weryfikatora: przed wykryciem zarzutu 6 dwa przebiegi testów (pełny i
+`kod/aktualizacja`) wykonały to samo wywołanie `sudo -n msmtp` (bez skutku — brak pliku
+konfiguracji); ponadto jedno polecenie `sudo -n test -r` na tym pliku, tylko do odczytu,
+bez zmiany stanu. Dalsze przebiegi — z atrapą `sudo` w `PATH`.
