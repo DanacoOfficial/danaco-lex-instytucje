@@ -121,6 +121,35 @@ def test_ulica_podwojony_przedrostek_zdjety(tmp_path):
     assert rekord["ulica"] == "Plac Wolności 6"
 
 
+def test_ulica_podwojony_przedrostek_aleje_zdjety(tmp_path):
+    """„al. Aleje Jerozolimskie" — skrót przed liczbą mnogą „Aleje" (zarzut R2)."""
+    rekord = _rekord_z_telefonem(tmp_path, ulica="al. Aleje Jerozolimskie", budynek="202")
+    assert rekord["ulica"] == "Aleje Jerozolimskie 202"
+
+
+def test_numer_zepsuty_do_daty_idzie_do_wykazu(tmp_path):
+    """Numer „6/12" zniekształcony przez arkusz do „6.gru" — nie do odtworzenia,
+
+    więc adres do wykazu, nie do podmiany (zarzut R2, „naprawiać nie usuwać").
+    """
+    rekord = _rekord_z_telefonem(tmp_path, ulica="ul. Nowy Świat", budynek="6.gru")
+    assert rekord["ulica"] == ""
+    assert {"pole": "ulica", "wartosc": "Nowy Świat 6.gru"} in rekord["pola_odrzucone"]
+
+
+def test_numer_zepsuty_do_pelnej_daty_idzie_do_wykazu(tmp_path):
+    """„1/3/5" zniekształcone do „1.03.2005" — też do wykazu (zarzut R2)."""
+    rekord = _rekord_z_telefonem(tmp_path, ulica="pl. Solidarności", budynek="1.03.2005")
+    assert rekord["ulica"] == ""
+    assert {"pole": "ulica", "wartosc": "pl. Solidarności 1.03.2005"} in rekord["pola_odrzucone"]
+
+
+def test_numer_z_ukosnikiem_nie_jest_myslony_z_data(tmp_path):
+    """Zwykły numer „6/12" (bez zniekształcenia) przechodzi normalnie (zarzut R2)."""
+    rekord = _rekord_z_telefonem(tmp_path, ulica="ul. Nowy Świat", budynek="6", )
+    assert rekord["ulica"] == "Nowy Świat 6"
+
+
 def test_adres_bez_ulicy_skladany_z_miejscowoscia(tmp_path):
     rekord = _rekord_z_telefonem(tmp_path, ulica="", budynek="56", miasto="Domaniów")
     assert rekord["ulica"] == "Domaniów 56"

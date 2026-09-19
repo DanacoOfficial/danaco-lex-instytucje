@@ -123,18 +123,35 @@ def pobierz(katalog_calosc, data=None, url=None):
     return plik
 
 
-def _adres(rekord):
+# Numer budynku zniekształcony przez arkusz kalkulacyjny do daty: „6/12" → „6.gru",
+# „4-6" → „4.cze", „1/3/5" → „1.03.2005". Pierwotnego numeru nie da się odtworzyć
+# (nie wiadomo, czy „6.gru" to „6/12", czy „6/2012"), więc adres nie idzie do
+# podmiany, lecz do wykazu do decyzji człowieka — „naprawiać, nie usuwać" (zarzut R2).
+_NUMER_DATA = re.compile(
+    r"\d\.(?:sty|lut|mar|kwi|maj|cze|lip|sie|wrz|paź|lis|gru)\b"
+    r"|\d\.\d\d\.\d{4}", re.IGNORECASE)
+
+
+def _adres(rekord, pola_odrzucone=None):
     """Ulica bez przedrostka z numerem budynku i lokalu, zapisem jak w bazie.
 
     Adres bez nazwy ulicy składamy jako „<miejscowość> <numer>" (adres wiejski,
     jak „Domaniów 56" w bazie) — sam numer bez nazwy jest niepełny (zarzut R2).
     Numer bez ani jednej cyfry (sam myślnik, śmieć) nie jest adresem — pomijamy go.
+    Numer zniekształcony przez arkusz do daty odkładamy do wykazu (`pola_odrzucone`),
+    nie do podmiany — nie zgadujemy pierwotnej wartości (zarzut R2).
     """
     ulica = ulica_bez_przedrostka((rekord.get("ulica") or "").strip())
     numer = (rekord.get("numer_budynku") or "").strip()
     lokal = (rekord.get("numer_lokalu") or "").strip()
     if numer and lokal:
         numer = "%s/%s" % (numer, lokal)
+    if numer and _NUMER_DATA.search(numer):
+        if pola_odrzucone is not None:
+            calosc = (ulica + " " + numer).strip() if ulica else \
+                ("%s %s" % ((rekord.get("miejscowosc") or "").strip(), numer)).strip()
+            pola_odrzucone.append({"pole": "ulica", "wartosc": calosc})
+        return ""
     if ulica:
         return (ulica + " " + numer).strip()
     if numer and any(ch.isdigit() for ch in numer):
@@ -166,6 +183,7 @@ def _wyczysc(rekord):
     pola_odrzucone = []
     telefon = _telefon_do_k4(rekord, "telefon", pola_odrzucone)
     faks = _telefon_do_k4(rekord, "faks", pola_odrzucone)
+    ulica = _adres(rekord, pola_odrzucone)
     return {
         "pola_odrzucone": pola_odrzucone,
         "kpp_id": (rekord.get("kpp_id") or "").strip(),
@@ -179,7 +197,7 @@ def _wyczysc(rekord):
         "gmina": (rekord.get("gmina") or "").strip(),
         "miejscowosc": (rekord.get("miejscowosc") or "").strip(),
         "kod_pocztowy": (rekord.get("kod_pocztowy") or "").strip(),
-        "ulica": _adres(rekord),
+        "ulica": ulica,
         "telefon": telefon,
         "faks": faks,
         "www": (rekord.get("www") or "").strip(),
