@@ -163,6 +163,7 @@ odhacza jej weryfikator w chwili zatwierdzenia; sekcję scalenia — agent scala
 - [ ] 108 dokumenty wiążące zgodne z 105–107
 - [ ] 109 weryfikacja przedsionka na dowodach: dowód przy każdej zmianie, sygnały ostrzegawcze, procedura `WERYFIKACJA-PRZEDSIONKA.md`
 - [ ] 29 droga pobierania TERYT wpięta w moduł rejestru
+- [ ] 111 jedno polecenie roota dla Operatora: katalogi środowiska testowego, klucz Map Google do /etc/danaco
 - [ ] 110 mapa Google na karcie: pole `mapa` w usłudze, mapa w podglądzie, „Wyznacz trasę”, ładowanie po kliknięciu
 
 ## Decyzja Operatora
