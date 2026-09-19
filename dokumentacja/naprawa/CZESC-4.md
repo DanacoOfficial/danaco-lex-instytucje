@@ -12,7 +12,7 @@ mark: raport części orkiestracji planu naprawczego (K5)
 Gałąź `naprawa/4-zrodlo-prawdy`, katalog pracy `.galezie/czesc-4`, od rewizji
 `a4ba596`. Kopia bazy do testów zdjęta wedle K1 (backup SQLite, tylko odczyt
 produkcji). Testy: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` —
-części własne zielone; pełny bieg repozytorium **294 passed**. Kontrola:
+części własne zielone; pełny bieg repozytorium **313 passed**. Kontrola:
 `ruff check kod produkcja` — czysto; `shellcheck kod/scalanie/zloz_baze.sh` — czysto.
 
 Rdzeń części — nowy pakiet `kod/zrodlo/` — realizuje jedyne źródło prawdy:
@@ -48,13 +48,13 @@ tylko naprawa.
 | **90** potok tylko ze źródła | wykonane | `kod/zrodlo/buduj.py` buduje bazę **wyłącznie** ze źródła prawdy; `zloz_baze.sh` nie czyta `produkcja/`. Warstwa zastana 8772 (urzedy/jednostki/izby_komornicze/wydzialy/osoby_funkcyjne/wlasciwosc_miejscowa) powstaje z wierszy instytucji, z polami kontaktowymi wziętymi z karty — 8772 i 8773 podają te same dane (`test_zastana_z_wierszy_i_ujednolicenie`, `test_warstwa_zastana_z_wierszy_z_polami_karty`, `test_zmiana_telefonu_karty_widoczna_w_urzedy`; na kopii produkcji `test_tresc_byte_w_byte_poza_swiadomymi`). Wiersze zastane bez karty (19 urzędów) przechowane w `zastana_bez_karty` (`test_urzedy_bez_karty_zachowane`) |
 | **91** warta produkcja == źródło | wykonane (mechanizm i dowód) | `odcisk_tabeli`/`zbuduj_baze` + `test_rownosc_produkcji` (6 prób) dowodzą równości; sama **warta w bramce** to plik części 1 — patrz „Zmiany wymagane u innych” |
 | **96** zapis w obu kierunkach | wykonane | `kod/zrodlo/zestaw.py` `zastosuj_zestaw` nanosi zestaw zmian na źródło z bramką na „przed", zapisuje rewizję do `rewizje.jsonl`, zwraca jej numer (`test_zestaw`); `zbuduj_baze(cel, rewizja=...)` zapisuje rewizję źródła w metryce bazy wydanej |
-| **36** DDL w jednym pliku + wersja | wykonane | `produkcja/usluga/schemat.sql` zebrany w jeden plik (pełny DDL, `IF NOT EXISTS`, idempotentny), nagłówek z numerem wersji; `schemat_wersja` w metryce (`scal_bazy.WERSJA_SCHEMATU`, `test_wersja_schematu_w_metryce`); testy części 7 zielone |
+| **36** DDL w jednym pliku + wersja | wykonane | `produkcja/usluga/schemat.sql` zebrany w jeden plik — pełny, wierny DDL produkcji, **bez `IF NOT EXISTS`** (`grep -c 'IF NOT EXISTS' produkcja/usluga/schemat.sql` = 0), nagłówek z numerem wersji; `schemat_wersja` w metryce (`scal_bazy.WERSJA_SCHEMATU`, `test_wersja_schematu_w_metryce`, `test_schemat_sql_zgodny_z_zbuduj_baze`). Domknięcia toru importu — poz. 5 „Poprawki zakresowe — runda 1”. Skutki dla `instytucje_db.py` części 7 (brak `IF NOT EXISTS`, brak klucza na `slownik_wlasciwosci_rzeczowej(kod)`) — patrz „Zmiany wymagane u innych” |
 | **18** dublety + UNIQUE | wykonane w torze wydania | tor wydania `zbuduj_baze` odduble w pamięci przed `INSERT` (`buduj.DEDUP`), a `schemat.sql` zakłada `ux_*_tresc` z `IFNULL` dla `powiazania`, `rachunki`, `komorki`, `wlasciwosc`; na bazie z `zbuduj_baze(ZP)` dubli `powiazania`/`rachunki` 0, NULL w kluczu `powiazania` 0. Legacy `scal_bazy.scal_dublety_i_zaloz_unique` te same nazwy indeksów (`test_schemat_dedup`). `urzedy.klucz` (puste/zdublowane) — dane warstwy zastanej, naprawa ze źródła w części 5 |
 | **19** `--zrodla` w parserze | wykonane | `scal_bazy.main` przyjmuje `--zrodla`; test dymny `main()` (`test_main_dymny`, 2 próby) |
 | **22** `zbuduj_przedrostki` w potoku | wykonane | wpięte w `scal_bazy.main` i w `po_korektach.py`; wynik w wyjściu biegu; różnica `przedrostki_nazw` wobec produkcji to właśnie skutek dawnego braku |
-| **25** heredoki → pliki `.py` | wykonane | kroki po korektach w `kod/scalanie/po_korektach.py`; `zloz_baze.sh` woła plik zamiast heredoców |
+| **25** heredoki → pliki `.py` | wykonane | kroki po korektach wyniesione z heredoców do modułu `kod/scalanie/po_korektach.py`; `zloz_baze.sh` **nie woła** `po_korektach.py` (`grep -c po_korektach kod/scalanie/zloz_baze.sh` = 0) — moduł uruchamiają wyłącznie testy (patrz „Uwagi dla agenta domykającego” rundy 1). Heredoki u innych — poz. 7 „Poprawki zakresowe — runda 1” |
 | **26** zaszyta data | wykonane | `zloz_baze.sh` bierze katalog kierownictwa po nazwie (`polozenia.najnowsze_kierownictwo`), bez wpisanego dnia; `scal_bazy` nie ustawia `stan_na` przy pustym `--zrodla` |
-| **101** formaty kanoniczne + warta | wykonane | `kod/zrodlo/formaty.py`: wzory telefonu/NIP/REGON/TERYT, rozdzielnik `; `, `warta_formatow` (`test_formaty`); warta na produkcji wskazała 3 202 pola niezgodne (2 816 telefon — głównie rozdzielnik `, `, 2 REGON = pkt 17, 314 teryt_jednostki) |
+| **101** formaty kanoniczne + warta | wykonane | `kod/zrodlo/formaty.py`: wzory telefonu/e-maila/NIP/REGON/TERYT, rozdzielnik `; `, `warta_formatow` bada każdą tabelę źródła — karty, warstwę zastaną i rejestry zawodów (`test_formaty`, w tym `test_warta_warstwa_zastana_i_rejestry`). Na bazie z `zbuduj_baze(ZP)` warta wskazała **12 264 pola niezgodne w 29 kolumnach**: m.in. `karty.telefon` 2 816, `komorki.telefon` 2 100, `notariusze_izby.telefon` 1 933, `urzedy.telefon` 1 248, `komornicy_dodatkowe.telefony` 628, `notariusze_kin.telefon` 505, `zus_placowki.faks_z_komentarza_html` 315, `karty.teryt_jednostki` 314, `notariusze_izby.email` 236, `komornicy_dodatkowe.emaile` 72, `karty.email` 17, `adwokaci.email` 9, `karty.regon` 2 (= pkt 17) — dane do naprawy w części 5, warta nie kasuje |
 | **34** klucze obce, NOT NULL, CHECK | wykonane | FK (`REFERENCES karty(id)`), `NOT NULL` na kluczach dzieci i `CHECK` (rozdział `wlasciwosc`, kształt `zakres_dane`) w `produkcja/usluga/schemat.sql`; tor wydania `zbuduj_baze` buduje bazę spełniającą te więzy (`test_wiezy_spelnione_na_bazie_ze_zrodla`; na kopii produkcji `foreign_key_check` bez kolizji). Wstawienia w `scal_bazy.py` do `wlasciwosc`/`wlasciwosc_rzeczowa` nazwane. Szczegóły — „Poprawki zakresowe — runda 1” poz. 8 |
 | **14** rozdział właściwości | wykonane | rozdział w wierszu źródła i w budowie: miejscowa w `wlasciwosc`, rzeczowa (`rodzaj_obszaru = zakres spraw`) w `wlasciwosc_rzeczowa` (`uklad._rozdziel_wlasciwosc`, `buduj`, `wczytaj`); wstawienia nazwane; `CHECK` pilnuje rozdziału (`test_wlasciwosc_rozdzielona`). Konsumenci pozycyjni u innych — w „Zmiany wymagane u innych” |
 | **13** pole ustrukturyzowane `zakres` | wykonane | 377 wierszy `zakres spraw` niesie tablicę JSON w polu `zakres`; wydzielona do kolumny `zakres_dane` bez utraty treści (`uklad.rozdziel_zakres`, złożenie `opis + surowa tablica` odtwarza wejście co do znaku); `CHECK (zakres_dane IS NULL OR substr(zakres_dane,1,1)='[')` (`test_wlasciwosc_rozdzielona`). Uzupełnienie treści pustych zakresów to dane (część 5) |
@@ -76,6 +76,7 @@ tylko naprawa.
 | `kod/ustawienia.py` (nowy) | część 2 | dodać `ROBOCZE`, `KATALOG_POBRAN`, `ZRODLO_PRAWDY` — `kod/scalanie/polozenia.py` i `kod/zrodlo` odczytają je zamiast domyślnych |
 | `kod/szukaj/*`, `kod/podglad/zbuduj_podglad.py` | część 6 | dla pkt 13/14: przejść z pozycyjnych `INSERT INTO wlasciwosc VALUES (?,?,?,?,?)` na kolumny nazwane, przyjąć kolumnę `zakres_dane` i rozdział miejscowa/rzeczowa |
 | `produkcja/usluga/instytucje_db.py` | część 7 | dla pkt 34 uzgodnić FK/NOT NULL/CHECK; dla pełni pkt 90 rozważyć, by `urzedy`/`jednostki` stały się pochodną kart |
+| `produkcja/usluga/instytucje_db.py` (`utworz_schemat`) | część 7 | **regresja od zmiany `schemat.sql` w tej gałęzi** (pkt 36). `schemat.sql` jest teraz jedynym wiernym DDL produkcji: bez `IF NOT EXISTS` i bez klucza na `slownik_wlasciwosci_rzeczowej(kod)` (produkcja go nie ma). Wskutek tego `BazaInstytucji(nowa_pusta)` pada `ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint`, a na istniejącej bazie `table katalog already exists` (na `main`/`5449aaa` pusta baza otwierała się bez błędu). Dwie zmiany w `instytucje_db.py`: (1) `utworz_schemat` nie może wołać `executescript(schemat.sql)` na istniejącej bazie — wykonać DDL tylko na pustej (np. warunek na `SELECT count(*) FROM sqlite_master WHERE type='table'`); (2) upsert `ON CONFLICT(kod)` do `slownik_wlasciwosci_rzeczowej` wymaga unikatu na `kod` — założyć `CREATE UNIQUE INDEX IF NOT EXISTS ux_slownik_rzeczowej_kod ON slownik_wlasciwosci_rzeczowej(kod)` przed upsertem albo zmienić zapis (`INSERT OR REPLACE` po założeniu unikatu). Alternatywnie przywrócić zgodność w `schemat.sql`, ale kolidowałoby to z „jednym wiernym DDL bez `IF NOT EXISTS`” (pkt 36, wiersz 36) |
 | `kod/szukaj/bieg_wydajnosci.sh:18` | część 6 | heredok z logiką Pythona (pkt 25) — wynieść blok `python3 - <<'KONIEC' … KONIEC` (pomiar wydajności) do pliku `kod/szukaj/bieg_wydajnosci.py` i wołać `python3 kod/szukaj/bieg_wydajnosci.py "$USLUGA" "$RAPORT"` |
 | `kod/aktualizacja/podglad_przedsionka.sh:28` | część 7 | heredok z logiką Pythona (pkt 25) — wynieść blok `python3 - "$KANDYDAT" "$PODGLAD" <<'PY' … PY` (znacznik warstwy podglądu) do pliku `.py` własnego części 7 i wołać go zamiast heredoca; jeśli część 7 usuwa `podglad_przedsionka.sh`, odnotować to zamiast wynoszenia |
 
@@ -418,3 +419,37 @@ z `robocza/zrodla/2026-09-16-lex-drzewo`. `pytest -q` na świeżej kopii bazy we
 - Zakres D: `zestaw._zatwierdz_w_git` przy repozytorium bez tożsamości autora kończy się
   błędem `git commit` już po zapisie plików gałęzi i `rewizje.jsonl` — zmiany zostają
   niezatwierdzone. Repozytorium `dane/` potrzebuje ustawionej tożsamości.
+
+## Poprawki zakresowe — runda 2
+
+Wykonawca poprawek, 19.09.2026, gałąź `naprawa/4-zrodlo-prawdy`. Zakres: wyłącznie
+3 zarzuty weryfikatora rundy 1 (zarzuty 6, 9 i regresja). `ZP` = `.dane-robocze/czesc-4/zrodlo-prawdy`,
+`DB` = baza z `zbuduj_baze(ZP)`.
+
+1. **Zarzut 6 — warta bada wszystkie tabele źródła, w tym rejestry.** `kod/zrodlo/formaty.py`:
+   zamiast stałej listy tabel `warta_formatow` przechodzi każdą tabelę źródła i dobiera
+   sprawdzian po nazwie kolumny (`telefon`/`telefony`/`faks`, `email`/`emaile`, warianty
+   z przedrostkiem jak `telefon_jawny`, `faks_z_komentarza_html`); pola surowe `*_zrodlowy`
+   pomija. Obejmuje warstwę zastaną i rejestry (adwokaci, notariusze_izby, notariusze_kin,
+   komornicy_dodatkowe, zus_placowki). Dodany `test_warta_warstwa_zastana_i_rejestry`.
+   *Polecenie:* `warta_formatow` na `DB` → klucze `komornicy_dodatkowe.telefony` 628,
+   `notariusze_izby.telefon` 1 933, `notariusze_kin.telefon` 505, `adwokaci.email` 9
+   (obecne); `pytest -q kod/zrodlo/testy/test_formaty.py` → 6 passed.
+2. **Zarzut 9 — „Pozycje planu” zgodne ze stanem.** Wiersz 101: stan i liczby wg warty
+   po poprawce 1 (12 264 pola niezgodne w 29 kolumnach; rozbicie w wierszu). Wiersz 25:
+   zdanie zgodne z plikiem — `zloz_baze.sh` nie woła `po_korektach.py`
+   (`grep -c po_korektach kod/scalanie/zloz_baze.sh` = 0). Wiersz 36: usunięto
+   „`IF NOT EXISTS`, idempotentny” (`grep -c 'IF NOT EXISTS' produkcja/usluga/schemat.sql` = 0),
+   stan spięty z poz. 5 poprawek rundy 1. Nagłówek: **313 passed** (rzeczywisty bieg po
+   dodaniu testu z poz. 1; weryfikator rundy 1 oczekiwał 312).
+3. **Regresja — schemat.sql wobec `instytucje_db.py` części 7.** Dodano wiersz w
+   „Zmiany wymagane u innych” dla `produkcja/usluga/instytucje_db.py` (`utworz_schemat`):
+   opis obu skutków i dokładne zmiany. Nie ruszano kodu części 7 (poza zakresem części 4),
+   nie przywracano `IF NOT EXISTS` w `schemat.sql` (kolidowałoby z pkt 36 / wierszem 36).
+   *Polecenie (dowód regresji):* `BazaInstytucji(<nowa pusta>)` →
+   `ON CONFLICT clause does not match any PRIMARY KEY or UNIQUE constraint`;
+   na istniejącej → `table katalog already exists`. Warunek zarzutu spełnia obecność
+   wiersza w wykazie.
+
+Kontrola rundy 2: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` na kopii bazy wedle
+K1 → **313 passed**; `ruff check` na zmienionych plikach czysto; `schemat.sql` bez `IF NOT EXISTS`.
