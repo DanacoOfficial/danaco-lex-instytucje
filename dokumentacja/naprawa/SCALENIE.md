@@ -608,3 +608,410 @@ i `kod/zrodla_otwarte/*kancelari*` (tor 1) nietknięte.
   (kod → GitHub `DanacoGroup/danaco-lex-instytucje`, prywatne; dane → `dane/`, lokalnie, blokada
   wypchnięcia), para rewizji w manifeście, cofanie w parze; wydanie niesie bazę, nie kopię danych;
   historia danych wyłącznie w `dane/`. Pkt 23 nietknięty (tor 2). `STAN-PRAC.md`: 108/109/111 `[~]`.
+## Etap 3a
+
+Treść raportu `.dane-robocze/naprawa/ETAP-3a.md` przeniesiona bez zmian:
+
+## Etap 3a: repozytorium danych `dane/`
+
+Repozytorium danych stoi w `/danaco/projekty/danaco-lex-instytucje/dane`. Ma własny `.git`,
+zdalnego nie ma, a wypchnięcie blokuje hook `pre-push`. HEAD to `c947cec` (drzewo
+`fa151520…`), w historii jest 37 rewizji. W drzewie roboczym leży wyłącznie stan bieżący:
+`.gitattributes`, `pobrania/` (358 plików) i `zrodlo-prawdy/` (203 pliki). Obiektów LFS jest
+617 i każdy jest samodzielną kopią (liczba dowiązań 1), więc żaden nie dzieli pliku
+z `.git/lfs/objects` repozytorium kodu. Wszystkie 471 obiektów głównego repozytorium są
+w `dane/`, a ich sumy SHA-256 się zgadzają. Warta 91: baza zbudowana ze źródła prawdy
+ma 47 tabel. 34 z nich mają odcisk treści równy produkcji. Pozostałe 13 to świadome zmiany
+i cienie FTS, każda sprawdzona osobno. Nieoczekiwanych różnic: 0.
+
+Katalogów `.galezie/scalenie`, `main` ani głównego katalogu roboczego ten etap nie zmieniał.
+Kod projektu (część 4) uruchamiano tylko z `.galezie/czesc-4`, z ustawieniami
+`PYTHONDONTWRITEBYTECODE=1` i `DANACO_INSTYTUCJE_DANE=/danaco/projekty/danaco-lex-instytucje/dane`.
+
+### 1. Krok 1 (PODZIAL-KOD-DANE.md): pełna historia i komplet LFS
+
+Klon pośredni: `.dane-robocze/podzial/krok1`.
+
+```
+GIT_LFS_SKIP_SMUDGE=1 git clone --branch main --single-branch file:///danaco/projekty/danaco-lex-instytucje krok1
+git config filter.lfs.{process,clean,smudge} "/danaco/programy/narzedzia/git-lfs …"; filter.lfs.required true
+git lfs fetch --all          # git-lfs 3.8.0 z /danaco/programy/narzedzia na PATH
+```
+
+- Historia `main` wskazuje 467 OID. Wszystkie są na dysku. Na dysku jest 471 obiektów, bo
+  filtr `clean` utworzył 4 obiekty z 5 surowych plików JSON drzewa wi.lex.pl
+  (`113gs_59` i `317_41` mają tę samą treść). To te same 4 OID-y, które w głównym repozytorium
+  zostawiła rewizja `a0a6c98` gałęzi 8.
+- SHA-256 treści każdego obiektu równa się jego nazwie: 471 na 471, bez rozjazdu.
+- Zbiór OID i sumy klonu są identyczne z `/danaco/projekty/danaco-lex-instytucje/.git/lfs/objects`
+  (`cmp` list „OID suma”: zgodne, 471). `git lfs fsck --objects`: OK.
+- Gałęzie `naprawa/*` nie mają własnej historii danych. Każda ma 0 rewizji na
+  `robocza`/`dane` ponad `main`, z wyjątkiem 8. W gałęzi 8 rewizja `a0a6c98` przypadkowo zmieniła
+  5 plików, a `d6b1b98` je przywróciła, więc stan netto jest zerowy. Dlatego historia danych
+  to historia `main`, a gałęzi kodu do repozytorium danych nie wciągano.
+- `git-filter-repo` wzięto z `.dane-robocze/czesc-8/narzedzia/git-filter-repo`. SHA-256
+  `67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94` zgadza się z dokumentem.
+- Uwaga: `git lfs fetch` przez `file://` zakłada w klonie pośrednim dowiązania twarde
+  do obiektów głównego repozytorium. Tak samo działały wcześniejsze próby części 8. Liczba
+  dowiązań 467 plików głównego wzrosła z 7 do 8, ale treść i nazwy się nie zmieniły (sumy
+  471/471 zgodne na końcu etapu). Docelowe `dane/` ma już samodzielne kopie.
+
+### 2. Pkt 78 i oczyszczenie historii z kodu
+
+```
+git lfs migrate import --yes --everything \
+  --include="robocza/zrodla/2026-09-16-lex-drzewo/*.json,robocza/zrodla/**/*.xml"
+git remote remove origin        # bez tego refs/remotes/origin/main trzymałby starą historię z surowymi blobami
+python3 git-filter-repo --force --path robocza --path dane --path .gitattributes
+```
+
+- OID wskaźnika po migracji równa się SHA-256 treści sprzed migracji: `4f53cda1…` (113gs_59
+  i 317_41), `fc9ff4a2…` (katalog.json), `fe7694fe…` (rk_7), `ba9bb2d8…` (ug_29), `6e4e9aee…`
+  (SIMC XML), `84d4419a…` (TERC XML). W całej historii nie zostały surowe kopie tych plików (0).
+- Dodatkowo zachowano `--path .gitattributes`, w odróżnieniu od wzoru w dokumencie. Bez tego
+  stare rewizje tracą reguły LFS i przy wybraniu dawnej rewizji zamiast treści pojawiają się
+  wskaźniki.
+- Dowód równości historii (`porownaj_historie.py`). Manifest rewizji to para {ścieżka
+  `robocza/**`: SHA-256 treści}, a dla wskaźnika LFS brany jest jego OID. `main` ma
+  102 rewizje, z których 33 zmieniają dane. `dane/` do `main~3` ma 33 rewizje zmieniające dane
+  i jedną, która zmienia tylko `.gitattributes` (`e4c0d6e`). Wszystkie 33 manifesty się zgadzają,
+  tak samo jak metryka 33 rewizji (autor, data, temat). WYNIK: ZGODNE.
+
+### 3. Układ drzewa: w drzewie tylko stan bieżący (pkt 89, 107)
+
+Rewizja `47ccc92`. Mapę dał `kod/dokumentacja/uklad_drzewa.py` z `naprawa/8-jakosc`
+(196 par). Z nich odrzucono pary `2026-09-16-lex-drzewo` i `2026-09-16-kierownictwo`.
+
+| położenie | pliki | skąd |
+|---|---|---|
+| `pobrania/_calosc/eli-akty/2026-09-17/` | 15 | `robocza/zrodla/2026-09-17-eli` |
+| `pobrania/_calosc/strony-sadow/2026-09-17/` | 17 | `…-kierownictwo` (najnowsze; to z 16.09 zdjęte) |
+| `pobrania/_calosc/rozbudowa-zbiory/2026-09-17/` | 27 | `…-rozbudowa` |
+| `pobrania/_calosc/prg-gugik/2026-09-17/` | 2 | `…-geokodowanie` (usługa UUG GUGiK) |
+| `pobrania/_calosc/pkw-wybory/2026-09-17/` | 3 | `…-wlodarze` |
+| zdjęte z drzewa, zostają w historii | 124 + 8 | `2026-09-16-lex-drzewo`, `2026-09-16-kierownictwo` |
+
+Wszystkie 64 zmiany nazwy mają typ `R100`, czyli treść się nie zmieniła. Sprawdzenia z PODZIAL-KOD-DANE.md:
+- plików spoza `(pobrania|zrodlo-prawdy|teryt|kpp)/` i `.gitattributes`: 0;
+- źródło pomocnicze jako pierwszy człon po `pobrania/`: 0;
+- `suzby` lub `gowny` w ścieżkach: 0;
+- `robocza/` w drzewie: 0;
+- surowe bloby danych w `pobrania/` HEAD: 0;
+- `git fsck`: czysto.
+
+`.gitattributes` kieruje przez LFS wyłącznie pliki `pobrania/**` z rozszerzeniami jsonl, json,
+csv, tsv, xml, pdf, zip, zst, xls, xlsx i html. Pliki `.txt`, `.sha256` i `.zrodlo` zostają
+zwykłymi blobami, tak jak w dotychczasowej historii. **Źródło prawdy jest celowo poza LFS.**
+Pkt 89 wymaga, by każda podmiana była widoczna w historii, a przy LFS `git log -p` pokazywałby
+tylko zmianę wskaźnika. Drugi powód: `zastosuj_zestaw` części 4 zatwierdza w `dane/`, a bez
+filtra LFS na PATH taki zapis by się nie udał. Filtr jest wpisany ścieżką bezwzględną
+`/danaco/programy/narzedzia/git-lfs`, tak jak w repozytorium głównym, a tożsamość autora
+(`Danaco <support@danaco-group.pl>`) jest ustawiona.
+
+### 4. Pobrania części 3 (rewizja `50e9dac`)
+
+- Źródło: `.dane-robocze/czesc-3/pobrania`, 294 pliki. Rejestrów adwokatów i radców tam
+  nie ma, bo leżą w `czesc-3/rejestry` i `czesc-3/kancelarie` i zostają dla etapu 3b.
+- `_calosc/kpp/2026-08-13/export_gov.csv`: SHA-256 `2028735f…` zgodne z plikiem `.sha256`.
+  To ta sama treść co zignorowany `robocza/zrodla/2026-09-17-kpp/export_gov.csv` w głównym
+  katalogu. `_calosc/teryt/2026-01-01/{TERC,SIMC}.csv`: sumy zgodne z plikami `.sha256`.
+- 144 wyciągi `<grupa>/[<podgrupa>/]<rodzaj>/kpp/2026-08-13/wyciag.jsonl` mają razem
+  17 938 wierszy. Suma oryginału w każdym `.zrodlo` jest zgodna, liczby wierszy też. Każdy
+  `wiersz_oryginalu` wskazuje wiersz oryginału z tym samym `kpp_id` (0 niezgodnych).
+  Wszystkie 144 gałęzie wyciągów istnieją w `zrodlo-prawdy/`, a nazwy katalogów są wspólne.
+- **Jedyna zmiana treści:** pole `"oryginal"` w 144 plikach `.zrodlo` wskazuje teraz
+  `/danaco/projekty/danaco-lex-instytucje/dane/pobrania/_calosc/kpp/2026-08-13/export_gov.csv`
+  zamiast katalogu roboczego części 3. Taką wartość zapisałby kod `przygotuj_podmiany.zapisz_wyciagi`
+  uruchomiony z `DANACO_INSTYTUCJE_DANE=dane`. Poza tym polem wszystkie 294 pliki są bajt w bajt
+  takie jak w części 3 (sprawdzone `cmp` i `diff`). Wskazany plik istnieje, a jego suma równa się
+  `sha256_oryginalu` (0 niezgodnych).
+
+### 5. Źródło prawdy i warta 91 (rewizja `c947cec`)
+
+- `zrodlo-prawdy/` pochodzi z `.dane-robocze/czesc-4/zrodlo-prawdy`: 203 pliki, 170 MB,
+  189 gałęzi, 27 460 kart. `diff -rq` kopii ze źródłem: bez różnic.
+- **Świeży wypis kontrolny:** kopię produkcji zdjęto wedle K1 (`mode=ro` i `backup`) do
+  `.dane-robocze/podzial/produkcja-kopia/instytucje.db`, a następnie uruchomiono
+  `kod/zrodlo/wypis_zrodla.py` z `.galezie/czesc-4`. Wynik (`.dane-robocze/podzial/wypis-kontrolny`)
+  jest bajt w bajt równy wypisowi części 4 i `dane/zrodlo-prawdy`. Źródło prawdy odpowiada więc
+  dzisiejszej produkcji.
+- **Warta 91** (`warta91.py`, kod `kod/zrodlo` z `.galezie/czesc-4`): `zbuduj_baze(dane/zrodlo-prawdy)`
+  trwa 10,5 s i zapisuje wynik do `.dane-robocze/podzial/warta91/zbudowana.db`. Porównanie odcisków
+  `odcisk_tabeli` z kopią produkcji: pełny wynik w `.dane-robocze/podzial/warta91/raport.json`.
+
+Tabele o odcisku treści **równym** produkcji (34), z liczbą wierszy (produkcja = zbudowana):
+adwokaci 23 928, biegi_aktualizacji 79, jednostki_identyfikatory 3 302, karty 27 460,
+karty_katalog 27 476, karty_szukaj 27 460 (i config 1, data 877, docsize 27 460, idx 639),
+katalog 189, komorki 2 637, komornicy_dodatkowe 2 481, notariusze_izby 2 021, notariusze_kin 505,
+opisy_rodzajow 188, osoby 10 001, osoby_funkcyjne 7 209, podstawy_prawne 1 197,
+radcowie_prawni 57 517, sciezki_odwolawcze 66 393, skroty 153, slowa 482 041,
+slowa_pelne 401 970, slownik_wlasciwosci_rzeczowej 36, szukaj 22 329, szukaj_config 1,
+terminy_zaskarzenia 11, urzedy_rachunki 1 979, urzedy_wlasciwosc_miejscowa 7 809,
+wlasciwosc_miejscowa 15 124, wydzialy 2 191, zakres_spraw_jednostki 377, zus_placowki 316.
+
+Świadome zmiany (13), każda sprawdzona osobno:
+
+| tabela | produkcja → zbudowana | sprawdzenie |
+|---|---|---|
+| `przedrostki_nazw` | 72 903 → 72 908 | bieżąca reguła `scal_bazy.zbuduj_przedrostki` na kopii produkcji daje 72 908 i odcisk równy zbudowanej (pkt 22) |
+| `metryka` | 8 → 10 | dodane `schemat_wersja=2026.09.19` i `rewizja_zrodla=c947cec…`, nic zmienionego ani usuniętego (pkt 36, 96) |
+| `powiazania` | 136 394 → 136 363 | 31 dokładnych dubli zdjętych; zbiór DISTINCT po kluczu równy (pkt 18) |
+| `rachunki` | 3 449 → 3 447 | 2 dublety zdjęte; DISTINCT równy (pkt 18) |
+| `wlasciwosc` + `wlasciwosc_rzeczowa` | 32 179 → 31 802 + 377 | miejscowa równa produkcji bez „zakres spraw”; rzeczowa (opis i `zakres_dane`) składa się z powrotem na treść produkcji (pkt 13, 14) |
+| `szukaj_content/_data/_docsize/_idx` | 22 329/415/22 329/325 → 22 329/420/22 329/323 | cienie FTS; treść `szukaj` i `karty_szukaj` równa |
+| `urzedy` | 19 023 = 19 023 | kolumny niekontaktowe równe; **pola kontaktowe z karty** (pkt 90) — patrz niżej |
+| `jednostki` | 3 306 = 3 306 | jw. |
+| `izby_komornicze` | 11 = 11 | jw. |
+
+Integralność zbudowanej bazy: `integrity_check` ok, `foreign_key_check` 0.
+
+**Zastrzeżenie do „treściowo równa”.** Ujednolicenie warstwy zastanej z kartą (pkt 90, część 4)
+zmienia treść, a nie tylko schemat. 8772 pokaże po nim wartości karty w polach, w których dziś
+różni się od 8773. Dotyczy to 4 566 wierszy `urzedy` (telefon 2 863, faks 1 220, e-mail 1 070,
+NIP 315, REGON 317, ePUAP 1 199), 2 484 wierszy `jednostki` (telefon 1 516, faks 1 332,
+e-mail 355, REGON 7, ePUAP 198) i 6 wierszy `izby_komornicze` (telefon 5, e-mail 2). Dane nie
+przepadają: wiersz zastany z dawną wartością leży w wierszu instytucji źródła prawdy (klucz
+`zastana`; sprawdzone na karcie 8283 / `urzedy` 100203). Plan w pkt 16 każe jednak rozstrzygnąć
+rozjazdy ze stron instytucji **przed** ujednoliceniem. To warunek pierwszego wydania ze źródła
+prawdy, a nie tego etapu (patrz decyzje Operatora).
+
+### 6. Blokada wypchnięcia
+
+- `git remote -v`: pusto.
+- `.git/hooks/pre-push` (0755, `shellcheck` czysto) kończy się `exit 1` z komunikatem.
+  Próba na atrapie `.dane-robocze/podzial/atrapa-zdalna.git`: `git push atrapa main` dał
+  „Odmowa: repozytorium danych nie jest wypychane (pkt 75, 107)”, kod 1, a atrapa po próbie
+  ma 0 refów i 0 obiektów. Po próbie atrapę zdjęto ze zdalnych.
+- Druga zapora (dodana, bo hook da się ominąć przez `--no-verify`):
+  `url./nieistniejace/blokada-wypchniecia-danych/.pushInsteadOf=""` przekierowuje każdy adres
+  wypchnięcia w nicość, a `push.default=nothing` blokuje `git push` bez argumentów. Próby:
+  `git push --no-verify atrapa main` zwrócił kod 128 (0 refów w atrapie), `git push` bez
+  zdalnego też kod 128. Pobieranie (`fetch`) działa bez zmian. Zdjęcie drugiej zapory, gdyby
+  Operator chciał kiedyś kopię na drugim serwerze:
+  `git -C dane config --unset url./nieistniejace/blokada-wypchniecia-danych/.pushInsteadOf`.
+
+### 7. Rewizje w `dane/`
+
+Trzy rewizje etapu, każda z opisem „co, skąd, kiedy, kto”. Autor: `Danaco`. Wykonawca opisany
+w treści jako „agent scalający planu naprawczego (etap 3a) na zlecenie Operatora”. Każdy opis
+kończy się wierszem `Co-Authored-By: Claude Opus 5`.
+- `47ccc92` — układ drzewa pobrań i `.gitattributes`;
+- `50e9dac` — pobrania części 3 (KPP, TERYT);
+- `c947cec` — źródło prawdy.
+
+### 8. Kontrola zakazów (19.09.2026, po pracy)
+
+| sprawdzenie | wynik |
+|---|---|
+| `git rev-parse main` | `a4ba596011c505c80ddb22c6ecff8b63c9e11270` |
+| `git status --short` (główny katalog) | pusto (`dane/` wyłączone w `.git/info/exclude`) |
+| `sha256sum produkcja/biezaca/instytucje.db` | `ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1` |
+| `danaco-instytucje-szukaj` | Fri 2026-09-18 14:48:16 UTC, PID 2160441 |
+| `danaco-instytucje-api` | Fri 2026-09-18 14:47:35 UTC, PID 2159397 |
+| pliki w `.git/lfs/objects` | 471 (sumy zgodne z nazwami) |
+| `.galezie/czesc-4` | bez zmian (tylko 5 znanych artefaktów LFS) |
+| `.galezie/scalenie` | nietknięty |
+| poza katalogiem projektu (dopisane w rundzie poprawek 1) | `ls /tmp/x` → `No such file or directory`: lista OID przeniesiona do `.dane-robocze/podzial/oid-lfs-main.txt`, SHA-256 bez zmian; `find /tmp /var/tmp /dev/shm -xdev -user danaco-root -newermt '2026-09-19 09:09:36'` (start etapu) → tylko pusty katalog `/tmp/hsperfdata_danaco-root` (09:23:54), zakładany przez maszynę Javy; plików etapu 0 |
+
+### 9. Otwarte — dla etapu 3b i scalającego kod
+
+1. **Kod wskazuje stary układ `robocza/zrodla/<data>-<źródło>`.** Po przełączeniu na
+   `dane/pobrania` te miejsca nie znajdą plików (stan `naprawa/scalenie` `7a21fc5`):
+   - `kod/scalanie/polozenia.py`: `najnowsze_kierownictwo()` szuka `*-kierownictwo`, a teraz
+     jest `_calosc/strony-sadow/<data>/`;
+   - `kod/korekty/kierownictwo_sadow.py:18`;
+   - `kod/korekty/katalog_i_wlodarze.py:37` (`_calosc/pkw-wybory/2026-09-17/wlodarze.json`);
+   - `kod/geokodowanie/geokoduj.py:54-55` (`_calosc/prg-gugik/2026-09-17/`);
+   - `kod/korekty/identyfikatory.py:36`, `kod/poprawki/gen_rozjazdy.py:40` i
+     `kod/poprawki/kpp.py:16` (`_calosc/kpp/2026-08-13/export_gov.csv`);
+   - `kod/korekty/teryt_i_dublety.py:29` (`_calosc/teryt/2026-01-01/`);
+   - `kod/zasilanie/samorzady_zawodowe.py:14`;
+   - `kod/aktualizacja/bieg_raport.sh:25` (drzewo wi.lex.pl zdjęte z bieżącego drzewa).
+2. **Wyciągi gałęziowe dla pięciu dawnych zbiorów ogólnokrajowych** (pkt 89) nie powstały.
+   Oryginały są nietknięte w `_calosc/`, ale nie ma kodu, który by je rozciął, a układ z ręki
+   byłby zgadywaniem. Stan materiału: `strony-sadow` ma w wierszach `karta_id`, więc da się je
+   przypisać; `rozbudowa-zbiory` ma `grupa` i `rodzaj`; `prg-gugik/polozenia.csv` ma `id`,
+   a `odpowiedzi.jsonl` tylko adres; `pkw-wybory` ma gminy; `eli-akty` to dokumenty. Wyciągi
+   powinien wytwarzać kod pobierania przy następnym biegu, tak jak KPP w części 3.
+3. `zrodlo-prawdy/schemat.json` pisze wypis części 4, ale nic go nie czyta (uwaga weryfikatora
+   części 4, zakres C). Zostawiono go, bo tak wypisuje bieżący kod.
+4. W historii repozytorium kodu są pliki operacyjne `produkcja/aktualizacje/dziennik.jsonl`
+   i `poczta-20260915T174028.txt`, usunięte w `dd93ca6`. Do rozstrzygnięcia w kroku 4 (podział
+   historii kodu): nie są pod `robocza/`, więc `--invert-paths --path robocza --path dane`
+   ich nie usunie.
+5. Materiał roboczy etapu (zostawiony jako dowód) w `.dane-robocze/podzial/`:
+   - `krok1/` — klon pośredni z `.git/filter-repo/commit-map`;
+   - `produkcja-kopia/` — kopia K1;
+   - `wypis-kontrolny/`;
+   - `warta91/` — zbudowana baza i `raport.json`;
+   - `atrapa-zdalna.git`;
+   - `oid-lfs-main.txt` — 467 OID LFS historii `main` z kroku 1 (dawniej `/tmp/x`, przeniesiona
+     w rundzie poprawek 1).
+
+   Skrypty sprawdzeń (`warta91.py`, `porownaj_historie.py`), mapa `uklad.tsv` i opisy rewizji
+   leżą w `.dane-robocze/podzial/narzedzia/`.
+
+### 10. Decyzje Operatora
+
+1. **Instalacja `git-filter-repo` do `/danaco/programy`** (z konta root; polityka sudo blokuje
+   `install`/`cp`/`chmod`). Dziś narzędzie leży w `.dane-robocze/czesc-8/narzedzia/`,
+   a potrzebuje go też krok 4 (historia kodu). Polecenie:
+   ```
+   install -d -o danaco-root -g danaco-user -m 2775 /danaco/programy/git-filter-repo
+   curl -fsSL -o /danaco/programy/git-filter-repo/git-filter-repo \
+     https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo
+   sha256sum /danaco/programy/git-filter-repo/git-filter-repo
+   # ma dać: 67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94
+   ```
+   Następnie wpis do `/context/rejestr` (treść w PODZIAL-KOD-DANE.md).
+2. **Pierwsze wydanie ze źródła prawdy a pkt 16.** Budowa ujednolica warstwę 8772 z kartą, co
+   zmienia 4 566 wierszy `urzedy`, 2 484 wierszy `jednostki` i 6 wierszy `izby_komornicze`
+   (liczby w sekcji 5). Pkt 16 każe rozstrzygnąć te rozjazdy ze stron instytucji przed
+   ujednoliceniem. Do decyzji: czy pakiet przełączenia może wydać bazę ze źródła prawdy przed
+   zamknięciem pkt 16, czy czeka na część 5. Sprawdzenie stanu przed decyzją:
+   `python3 .dane-robocze/podzial/narzedzia/warta91.py dane/zrodlo-prawdy <kopia K1> <cel.db> <raport.json>`, klucz
+   `swiadome.urzedy.wartosci_zmienione_wobec_produkcji`.
+
+### Etap 3a — weryfikacja
+
+Weryfikator niezależny, 19.09.2026. Wszystkie sprawdzenia wykonane własnymi poleceniami. Skrypty
+i wyniki leżą w `.dane-robocze/podzial/weryfikacja-3a/`: `historia_weryfikator.py`,
+`warta91_weryfikator.py`, `warta91-weryfikacja.json`, listy OID i sum, własna kopia K1 i baza
+zbudowana. Stan sprawdzony: `dane/` HEAD `c947cec7…`, drzewo `fa151520…`. **Werdykt: do poprawy,
+jeden zarzut porządkowy (plik poza katalogiem projektu).** Poza nim wszystko zgodne.
+
+| sprawdzenie | polecenie lub metoda | wynik |
+|---|---|---|
+| obiekty LFS w `dane/` | `find .git/lfs/objects -type f` i `sha256sum` | 617; treść = nazwa 617/617; `nlink≠1`: 0 |
+| OID wskazywane w historii `dane/` | `git lfs ls-files --all --long` wobec dysku | 617 = 617, różnica 0 |
+| historia danych głównego repozytorium (wszystkie refy) | `git lfs ls-files --all --long` w katalogu głównym | 471 OID, wszystkie w `dane/`; sumy zgodne 471/471 |
+| `.git/lfs/objects` głównego repozytorium | liczba, sumy, pliki nowsze niż 06:00 | 471; treść = nazwa 471/471; nowych 0; `nlink` 467×8 i 4×2 (+1 z `krok1`, tak jak w raporcie) |
+| `git lfs fsck`, `git fsck` w `dane/` | — | OK, czysto |
+| równoważność historii | `historia_weryfikator.py`: manifest `robocza/`+`dane/`, normalizacja wskaźnik→OID, surowy blob→SHA-256, para po (autor, data, temat) | main 102 rewizje, 33 zmieniają dane; wszystkie 33 mają odpowiednik; 34/34 rewizji `dane/` do `HEAD~3` z manifestem zgodnym; stan końcowy `main` = `dane/ HEAD~3` (196 plików) |
+| gałęzie `naprawa/*` | `git rev-list main..<gałąź> -- robocza dane`, `git diff main <gałąź>` | 0 wszędzie; w 8: 2 rewizje, netto 0 |
+| pkt 78 | surowe bloby `lex-drzewo/*.json` i `*.xml` w całej historii `dane/` | 0 |
+| drzewo HEAD | `git ls-files` | 562 = `.gitattributes` + 358 `pobrania/` + 203 `zrodlo-prawdy/`; spoza układu 0; pomocnicze jako pierwszy człon 0; `suzby`/`gowny` 0; znaki spoza ASCII i spacje 0; `robocza/`, `lex-drzewo`, `2026-09-16`, `kierownictwo` 0 |
+| oryginały w `_calosc/` | `git ls-files pobrania/_calosc` | eli-akty 15, strony-sadow 17, rozbudowa-zbiory 27, prg-gugik 2, pkw-wybory 3 (wszystkie z 2026-09-17), kpp 2, teryt 4 |
+| zdjęte z drzewa, obecne w historii | `git ls-tree HEAD~3`, `git diff -M 47ccc92^ 47ccc92` | 124 `2026-09-16-lex-drzewo` + 8 `2026-09-16-kierownictwo` jako D; 64 × R100; 1 M (`.gitattributes`) |
+| surowe dane w `pobrania/` HEAD | `git cat-file` każdego pliku danych >0 B | 0 surowych; plików 0 B: 0 |
+| pobrania części 3 | `cmp` 294 plików z `.dane-robocze/czesc-3/pobrania`; JSON `.zrodlo` bez pola `oryginal` | 150 bajt w bajt; 144 `.zrodlo` różnią się wyłącznie polem `oryginal` |
+| KPP i TERYT | `sha256sum` wobec `.sha256`; wyciągi | sumy zgodne; 144 wyciągi, 17 938 wierszy, `wierszy_wyciagu` zgodne 144/144; `kpp_id` w wierszu oryginału: 0 niezgodnych; `oryginal` wskazuje istniejący plik o sumie z `.zrodlo` |
+| źródło prawdy | `diff -rq` z `czesc-4/zrodlo-prawdy` i z `podzial/wypis-kontrolny` | bez różnic; 203 pliki, 189 `instytucje.jsonl`; poza LFS (`filter: unspecified`) |
+| warta 91, powtórzona | własna kopia K1 (`mode=ro` + `backup`), `zbuduj_baze` i `odcisk_tabeli` z `.galezie/czesc-4` | budowa 10,2 s; 34 tabele równe; 12 różnych + `wlasciwosc_rzeczowa` tylko w zbudowanej, razem 13; każda wyjaśniona: przedrostki 72 908 = reguła `zbuduj_przedrostki` na kopii produkcji (odcisk równy); metryka +2 klucze, 0 zmienionych, 0 usuniętych; powiązania i rachunki DISTINCT równe (136 363, 3 447); właściwość miejscowa równa, rzeczowa złożona równa produkcji (377); `szukaj` i `karty_szukaj` treść równa; urzedy 4 566, jednostki 2 484, izby 6 wierszy zmienionych w polach kontaktowych, kolumny niekontaktowe równe (liczby jak w raporcie); `integrity_check` ok, `foreign_key_check` 0 |
+| zdalny | `git remote -v` | pusto |
+| hook `pre-push` | własna atrapa `weryfikacja-3a/atrapa-weryfikacja.git`; `git -c url.<atrapa>.pushInsteadOf=<atrapa> push <atrapa> main` (dłuższy przedrostek, bez zmiany konfiguracji `dane/`) | „Odmowa: repozytorium danych nie jest wypychane…”, kod 1; atrapa: 0 refów, 0 obiektów |
+| druga zapora | `git push --no-verify <atrapa> main`; `git push` | kod 128 i kod 128; atrapa nadal pusta |
+| `shellcheck` hooka | — | czysto |
+| `git-filter-repo` | `sha256sum .dane-robocze/czesc-8/narzedzia/git-filter-repo` | `67447413…7d94`, zgodne z dokumentem |
+
+**Kontrola zakazów (weryfikator, po sprawdzeniach):** `main` = `a4ba596011c5…`; `git status --short`
+w głównym katalogu jest pusty; `sha256` produkcji = `ea15f534…29fd1`; usługa szukaj: Fri 2026-09-18 14:48:16 UTC,
+PID 2160441; usługa api: Fri 2026-09-18 14:47:35 UTC, PID 2159397; w `.git/lfs/objects` 471 plików; `git ls-files dane`
+w repozytorium kodu: 0; `.galezie/czesc-4` ma 5 znanych zmian LFS. `dane/` jest wyłączone z gita kodu
+wpisem `/dane/` w `.git/info/exclude` (niewersjonowany plik lokalny).
+
+**Zarzut (naruszenie zakazu „nic poza katalogiem projektu”):**
+1. `/tmp/x` (30 355 B, 467 wierszy, `-rw-rw-r--`, 09:09:53) to lista OID LFS historii `main`.
+   Zapisał ją agent etapu 3a poleceniem `git lfs ls-files --all --long | … > /tmp/x` w kroku 1.
+   Plik jest w systemowym `/tmp`, poza katalogiem projektu, i czyta go każde konto. Treści
+   instytucji w nim nie ma, są tylko sumy. Poprawka: przenieść go do `.dane-robocze/podzial/`
+   albo usunąć przez `/danaco/programy/bin/rm /tmp/x`, a w sekcji 8 raportu dopisać wiersz
+   „poza katalogiem projektu”. Sprawdzenie: `ls /tmp/x` → brak pliku.
+
+**Uwagi bez zarzutu:**
+- Wyciągi według gałęzi dla pięciu dawnych zbiorów ogólnokrajowych nie powstały (pkt 89).
+  Raport podaje to otwarcie w sekcji 9.2. Oryginały leżą nietknięte w `_calosc/`, a wyciągów
+  nie da się wytworzyć bez kodu pobierania.
+- Pliki robocze etapu (listy OID, `uklad*.tsv`, próba `proba-insteadof`) leżą też w katalogu
+  tymczasowym sesji. Ten katalog wyznacza środowisko uruchomieniowe i danych instytucji w nim nie ma.
+- W `.galezie/scalenie` są 230 niezatwierdzone zmiany kodu z 09:00–09:26, m.in. pakietowanie
+  `kod` i importy. Pochodzą z równoległego etapu kodu, nie z 3a, bo etap 3a nie zmieniał plików
+  kodu. Zapis „nietknięty” w sekcji 8 dotyczy etapu 3a.
+- Raport leży w `.dane-robocze/` (`.gitignore:44`), więc sekcja weryfikacji nie ma rewizji.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+
+### Etap 3a — poprawki, runda 1
+
+Agent scalający, 19.09.2026. Zakres: wyłącznie zarzut weryfikatora. Rewizji nie ma, bo raport
+i przeniesiony plik leżą w `.dane-robocze/`, poza gitem.
+
+| zarzut | co zrobiono | polecenie i wynik |
+|---|---|---|
+| 1. `/tmp/x` (467 OID LFS historii `main`, 30 355 B, `-rw-rw-r--`) leży poza katalogiem projektu i czyta go każde konto | Plik przeniesiono do `.dane-robocze/podzial/oid-lfs-main.txt` (materiał dowodowy kroku 1, więc przeniesienie zamiast usunięcia). Grupa `danaco-user` jak u sąsiednich plików, czas zmiany 09:09:53 zachowany. W sekcji 8 dopisano wiersz „poza katalogiem projektu”, w sekcji 9.5 pozycję pliku | `sha256sum` przed i po: `07ae3a82a54652fff2935d92e81fa3a58329fd37ccf839e35884e5db16da417f`, równe; `wc -l` → 467; `ls /tmp/x` → `No such file or directory`; `find /tmp /var/tmp /dev/shm -xdev -user danaco-root -newermt '2026-09-19 09:09:36'` → tylko pusty `/tmp/hsperfdata_danaco-root` (katalog maszyny Javy), plików etapu 0 |
+
+Przeniesienie: `mv /tmp/x .dane-robocze/podzial/oid-lfs-main.txt`, następnie
+`cp --preserve=mode,timestamps` do pliku obok i `mv -f` z powrotem na tę samą nazwę. Podmiana
+w katalogu z bitem setgid nadała plikowi grupę `danaco-user`. Nic nie trafiło do kosza ani poza
+katalog projektu.
+
+**Kontrola zakazów (po poprawce):** `git rev-parse main` = `a4ba596011c505c80ddb22c6ecff8b63c9e11270`;
+`git status --short` w głównym katalogu pusto; `sha256sum produkcja/biezaca/instytucje.db` =
+`ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1`; `danaco-instytucje-szukaj`
+Fri 2026-09-18 14:48:16 UTC, PID 2160441; `danaco-instytucje-api` Fri 2026-09-18 14:47:35 UTC,
+PID 2159397; pliki w `.git/lfs/objects`: 471; `ls /tmp/x` → brak pliku. `main`, `.galezie/*`
+i `dane/` nie były w tej rundzie zmieniane.
+
+**Odnotowane poza zakresem zarzutu (bez zmian):** w `/tmp` leżą pliki konta `danaco-root` z 19.09
+sprzed startu etapu 3a (03:16–08:54), m.in. `/tmp/kpp_2026-08-13.csv` (46 240 695 B,
+`-rw-rw-r--`), `main_oids.txt`, `klon_oids.txt`, `head_kat.json` i `rr_*.html`. Etap 3a ich
+nie zapisał. Rozstrzyga Operator albo agent części, która je zapisała.
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+
+### Etap 3a — weryfikacja, runda 1
+
+Weryfikator niezależny, 19.09.2026. Zakres: zarzut 1 z weryfikacji i regresja miejsc zmienionych
+w tej rundzie. Wszystko sprawdzone własnymi poleceniami. Rewizji nie ma, bo raport leży
+w `.dane-robocze/`, poza gitem. **Werdykt: zatwierdzone.**
+
+| sprawdzenie | polecenie | wynik |
+|---|---|---|
+| zarzut 1: brak pliku w `/tmp` | `ls -la /tmp/x` | `No such file or directory` |
+| plik w nowym miejscu | `ls -la --time-style=full-iso .dane-robocze/podzial/oid-lfs-main.txt` | `-rw-rw-r--` `danaco-root` `danaco-user`, 30 355 B, 2026-09-19 09:09:53 |
+| treść bez zmian | `sha256sum`, `wc -lc` | `07ae3a82a54652fff2935d92e81fa3a58329fd37ccf839e35884e5db16da417f`, zgodne z meldunkiem; 467 wierszy, 30 355 B |
+| katalog docelowy | `stat -c '%a %U %G'` `.dane-robocze/podzial` | `2775 danaco-root danaco-user`, w obrębie projektu |
+| pliki etapu poza projektem | `find /tmp /var/tmp /dev/shm -xdev -user danaco-root -newermt '2026-09-19 09:09:36'` | tylko pusty katalog `/tmp/hsperfdata_danaco-root` (09:23:54) założony przez maszynę Javy; plików 0 |
+| raport, sekcja 8 | odczyt wiersza „poza katalogiem projektu” | jest, treść zgodna z wynikiem powyżej |
+| raport, sekcja 9.5 | odczyt | pozycja `oid-lfs-main.txt` dopisana, zgodna ze stanem na dysku |
+| repozytoria bez zmian w rundzie | `git rev-parse` | `.galezie/scalenie` HEAD `7a21fc5` (gałąź `naprawa/scalenie`); `dane/` HEAD `c947cec`, `git status --short` pusto |
+
+**Kontrola zakazów (weryfikator, po sprawdzeniach):** `git rev-parse main` = `a4ba596011c505c80ddb22c6ecff8b63c9e11270`;
+`git status --short` w głównym katalogu: 0 wierszy; `sha256sum produkcja/biezaca/instytucje.db` =
+`ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1`; `danaco-instytucje-szukaj`
+Fri 2026-09-18 14:48:16 UTC, PID 2160441; `danaco-instytucje-api` Fri 2026-09-18 14:47:35 UTC,
+PID 2159397; pliki w `.git/lfs/objects`: 471. Runda nie dodała niczego do gita kodu (`main`
+i HEAD `naprawa/scalenie` bez zmian). Wszystko zgodne.
+
+**Uwagi bez zarzutu:**
+- Liczba niezatwierdzonych zmian w `.galezie/scalenie` wzrosła z 230 do 248. To równoległy etap
+  kodu. Ta runda zmieniała tylko pliki w `.dane-robocze/`.
+- Pliki innych sesji w `/tmp`, sprzed startu etapu 3a, wykraczają poza zakres tej rundy.
+  Rozstrzyga Operator (meldunek scalającego, „decyzje Operatora”).
+
+Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
+
+## Tor 5 — kandydat w przedsionku i pakiet przełączenia (niedomknięty)
+
+Zrobiono:
+
+- Kandydat zbudowany ze źródła prawdy `dane/zrodlo-prawdy` (rewizja `c947cec7afd0a89001e01920aa0db0d1288849e9`)
+  z 11 zestawami części 5 (`zestaw-p*.jsonl`, 17 162 pozycje): naniesionych 16 331, odrzuconych 831
+  (bramka „przed”). Kancelarie (pkt 38) i pozycje `wykaz-p*.jsonl` części 5 nie weszły do kandydata.
+- Wada naprawiona: `zbuduj_kandydata` robił `git add -A` i `commit` w kopii źródła, która leży
+  w `robocze/`, czyli w drzewie repozytorium głównego. Zatwierdzenie trafiało do repozytorium
+  nadrzędnego. Pierwsza próba zakończyła się błędem, bo nie było nic do zatwierdzenia, a `main`
+  pozostał czysty. Poprawka: `zastosuj_zestaw(..., w_git=False)` dla kopii kandydata.
+  Testy: `pytest -q kod/zrodlo/testy` dało 40 passed. `ruff check` przeszedł.
+- Bramka (`wejscie_na_produkcje --tryb bieg`, odniesienie: kopia bazy produkcyjnej) dała werdykt
+  **czerwony**. Wydanie `wydania/2026-09-19-01` jest zapisane jako odrzucone (manifest i dziennik).
+  Wskaźnik `przedsionek` nie powstał. Wynik: `dzienniki/bramka-20260919-kandydat.json`.
+  Główne przyczyny: baza z samego źródła prawdy różni się od produkcji zbudowanej w starym
+  układzie (schemat, `wlasciwosc` 32 179 → 31 802, `powiazania`, 1 268 pól opróżnionych,
+  kolumny spoza zakresu biegu, zgodność z TERC). Do tego dochodzą formaty telefonów, 2 czerwone
+  testy w pełnym przebiegu, rozjazd README i rozjazd jednostek systemd.
+- Śledzenie `robocza/` zdjęte (`git rm -r --cached`, 196 plików; dane są w `dane/`).
+  Do `.gitignore` dodano `/robocza/`, a nazwy nowego układu już tam były.
+
+Nie zrobiono (brak czasu): werdyktu pomarańczowego, pakietu przełączenia (pkt 105) ani próby
+przełączenia i cofnięcia na piaskownicy.

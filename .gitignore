@@ -12,6 +12,9 @@ wydania/
 # przenosi śledzone pliki `produkcja/` — reguła dla niego należy do migracji.
 dzienniki/
 /przedsionek
+# Dawna warstwa robocza — dane przeniesione do repozytorium danych `dane/` (pkt 75);
+# pozostałości na dysku nie wracają do gita kodu.
+/robocza/
 
 # Stan maszyny, nie materiał do wersjonowania.
 produkcja/biezaca/
