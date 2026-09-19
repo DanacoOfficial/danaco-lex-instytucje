@@ -807,3 +807,52 @@ Zakres: cztery punkty „Do poprawy” z „Weryfikacji zakresowej — runda 1�
 (z bazą produkcyjną w `produkcja/biezaca/instytucje.db`, K1). `ruff check` na
 `zatwierdzenie.py`, `przelaczanie.py` i dwóch plikach testów → „All checks passed!”.
 Skryptów powłoki poprawki nie dotknęły, więc `shellcheck` bez zmian do sprawdzenia.
+
+## Weryfikacja zakresowa — runda 2
+
+Weryfikator poprawek części 2, 19.09.2026, rewizja sprawdzana `ff1ed51` (zakres
+`dbe19e2..ff1ed51`; poprawki w `a20f65c`, `2389618`, `ff1ed51`). **Werdykt: zatwierdzone.**
+
+**Kontrola.** Świeża kopia bazy wedle K1 (kopia, nie dowiązanie). Pełny `pytest -q`
+z atrapami `sudo`, `msmtp`, `systemctl` w `PATH` dał **329 passed** bez pominięć, a log
+atrap jest pusty. `ruff check` na zmienionych plikach `.py` oraz na `kod produkcja` przeszedł
+bez zarzutów. W zakresie nie ma skryptów `.sh`, a `shellcheck kod/aktualizacja/*.sh` kończy
+się kodem 0. Oba nowe testy uruchomione na kodzie `20946e5` **padają**: 1 wywołanie
+`zastosuj_zestaw` zamiast 0 i brak `PermissionError`. Zakazy są dotrzymane: `main` =
+`a4ba596`, status głównego katalogu pusty, SHA-256 bazy produkcyjnej `ea15f534…29fd1`.
+Usługi mają niezmieniony czas startu i PID (szukaj 14:48:16 / 2160441, api 14:47:35 /
+2159397). W `dbe19e2..HEAD` są wyłącznie pliki `kod/` i `dokumentacja/`, bez plików
+`robocza/zrodla`. Gałąź nie ma odpowiednika zdalnego, więc push nie nastąpił.
+
+Własne scenariusze uruchomiłem na piaskownicy (skrypt poza repozytorium) na kodzie gałęzi,
+a dla porównania na `20946e5` i `ae91fbd`. `systemctl` i `sudo` były w nich zablokowane.
+
+**Ocena zarzutów.**
+
+1. Usunięty. Warunki: `produkcja/` jest katalogiem z `biezaca/instytucje.db`, kandydat
+   pomarańczowy ma `zestaw-zmian.jsonl`, a atrapa `zrodlo` liczy wywołania. Wtedy
+   `zatwierdzenie.main --bieg 20260927 --zatwierdzajacy op` (także bez `--bez-restartu`)
+   daje kod 2, 0 wywołań `zastosuj_zestaw` i `zbuduj_baze`, a manifest nie zawiera
+   `zrodlo_zastosowane`. Na `20946e5` było 1 wywołanie i ślad w manifeście.
+2. Usunięty. `grep -n "zostaje jako źródło migawki" dokumentacja/UKLAD.md` nic nie zwraca
+   (kod 1). W. 75–80, opis migracji (w. 207–210) i droga odwrotu (w. 230–233) opisują
+   `kod/usluga` (`git mv`, `ust.KOD_USLUGA`) zgodnie z `migracja_ukladu.py` i `ustawienia.py`.
+3. Usunięty. „Kroki wymagające decyzji Operatora” pkt 2 opisuje przeniesienie do
+   `kod/usluga` i zostawia do decyzji tylko kształt jednostek systemd. Sekcja „Poprawki
+   zakresowe — runda 2” aktualizuje stan zarzutów 2 i 3.
+4. Usunięty. Scenariusz obejmuje: w0 zielony na produkcji, kandydata drogą zastępczą
+   i kontrolę zdrowia, która pada. Kończy się auto-cofnięciem na w0 i werdyktem
+   „nieudany” przy `zatwierdzone: true`. `cofnij(do=kandydat, zatwierdzajacy="ktokolwiek",
+   restartuj=False)` daje `PermissionError`, a produkcja zostaje na w0, tak jak na `ae91fbd`.
+   Na `20946e5` produkcja przechodziła na kandydata. Droga zielona po udanej podmianie
+   i ponowienie bez podwójnego zapisu nadal przechodzą.
+
+Uwagi poza zakresem, bez zarzutu:
+
+- Trzy rewizje poprawek kończą się wierszem `Co-Authored-By: Claude Opus 4.8 (1M context)`
+  zamiast wiersza z K1. Historii nie wolno przepisywać (K2), więc zostaje to jako ślad.
+- W drodze odwrotu w `UKLAD.md` przeniesienie `kod/usluga` → `produkcja/usluga` można
+  wykonać dopiero po odtworzeniu katalogu `produkcja/` z archiwum. Dopóki `produkcja` jest
+  dowiązaniem, `git mv` odmówi ścieżki za dowiązaniem.
+
+`STAN-PRAC.md` pozostaje bez zmian.
