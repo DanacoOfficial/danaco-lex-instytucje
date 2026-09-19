@@ -6,9 +6,12 @@
 # zbudowane z nowego stanu. Zielony werdykt nadaje wyłącznie ta droga — bieg
 # z zegara nigdy (pkt 83).
 #
-#   kod/aktualizacja/zatwierdz_bieg.sh 20260927
-#   kod/aktualizacja/zatwierdz_bieg.sh 20260927 --powod "…" --odrzucone lista.txt
-#   kod/aktualizacja/zatwierdz_bieg.sh --wydanie 2026-12-27-01 --powod "…"
+# Wydanie na produkcję to ręczna decyzja człowieka — WYMAGA --zatwierdzajacy
+# (albo zmiennej DANACO_ZATWIERDZAJACY); bez niego zatwierdzenie kończy się kodem 2.
+#
+#   kod/aktualizacja/zatwierdz_bieg.sh 20260927 --zatwierdzajacy jan
+#   kod/aktualizacja/zatwierdz_bieg.sh 20260927 --zatwierdzajacy jan --powod "…" --odrzucone lista.txt
+#   kod/aktualizacja/zatwierdz_bieg.sh --wydanie 2026-12-27-01 --zatwierdzajacy jan --powod "…"
 set -uo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN" || exit 1
@@ -24,8 +27,8 @@ fi
 ARGS+=("$@")
 
 if [ ${#ARGS[@]} -eq 0 ]; then
-  echo "użycie: zatwierdz_bieg.sh <numer biegu> [--powod …] [--zestaw …] [--odrzucone …]" >&2
-  echo "   albo: zatwierdz_bieg.sh --wydanie <nazwa> [--powod …]" >&2
+  echo "użycie: zatwierdz_bieg.sh <numer biegu> --zatwierdzajacy <ty> [--powod …] [--zestaw …] [--odrzucone …]" >&2
+  echo "   albo: zatwierdz_bieg.sh --wydanie <nazwa> --zatwierdzajacy <ty> [--powod …]" >&2
   exit 2
 fi
 

@@ -53,6 +53,58 @@ def test_cofniecie_wraca_do_poprzedniego(srodowisko, tmp_path):  # noqa: F811
     assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w1.resolve()
 
 
+def test_drugie_cofniecie_idzie_wstecz(srodowisko, tmp_path):  # noqa: F811
+    """w0→w1→w2, cofnij→w1, cofnij→w0 — nie z powrotem na w2 (zarzut 1, pkt 30, 99)."""
+    w0 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-01")
+    przelaczanie.podmien_produkcje(w0, zatwierdzajacy="op", powod="0", restartuj=False)
+    w1 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-02")
+    przelaczanie.podmien_produkcje(w1, zatwierdzajacy="op", powod="1", restartuj=False)
+    w2 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-03")
+    przelaczanie.podmien_produkcje(w2, zatwierdzajacy="op", powod="2", restartuj=False)
+
+    stan1 = przelaczanie.cofnij(zatwierdzajacy="op", powod="regres w2", restartuj=False)
+    assert stan1["udane"] is True
+    assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w1.resolve()
+    # w2 zdjęte cofnięciem — już nie jest sprawne (nie policzy się do trójki, pkt 99).
+    assert wydania.czytaj_manifest(w2)["werdykt"] == "cofniete"
+    assert w2.resolve() not in [w.resolve() for w in wydania.wydania_sprawne()]
+
+    stan2 = przelaczanie.cofnij(zatwierdzajacy="op", powod="regres w1", restartuj=False)
+    assert stan2["udane"] is True
+    # Drugie cofnięcie idzie WSTECZ na w0, nie wraca na w2 zdjęte pierwszym cofnięciem.
+    assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w0.resolve()
+    assert wydania.czytaj_manifest(w1)["werdykt"] == "cofniete"
+
+
+def test_przerwanie_podmiany_podnosi_uslugi(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """KeyboardInterrupt w połowie podmiany nie zostawia usług w dół (zarzut 9a)."""
+    monkeypatch.setattr(przelaczanie.time, "sleep", lambda *_: None)
+    wolania = []
+    monkeypatch.setattr(przelaczanie.U, "uslugi", lambda co: wolania.append(co) or {})
+    monkeypatch.setattr(przelaczanie.U, "stanely", lambda *a, **k: [])
+    w0 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-01")
+    przelaczanie.podmien_produkcje(w0, zatwierdzajacy="op", powod="0", restartuj=False)
+    wc = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-27")
+    wolania.clear()
+
+    orig = przelaczanie.wydania.przestaw_wskaznik
+
+    def moze_wybuchnac(wskaznik, cel):
+        # Przerwanie następuje przy przestawianiu wskaźnika na kandydata — usługi
+        # są już zatrzymane, a wskaźnik jeszcze nie zmieniony.
+        if cel.resolve() == wc.resolve():
+            raise KeyboardInterrupt()
+        return orig(wskaznik, cel)
+
+    monkeypatch.setattr(przelaczanie.wydania, "przestaw_wskaznik", moze_wybuchnac)
+    with pytest.raises(KeyboardInterrupt):
+        przelaczanie.podmien_produkcje(wc, zatwierdzajacy="op", powod="k", restartuj=True)
+    # Ostatnie wołanie usług to „start” — usługi podniesione mimo przerwania.
+    assert "start" in wolania and wolania[-1] == "start"
+    # Produkcja wróciła na w0 (wskaźnik przywrócony w obsłudze przerwania).
+    assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w0.resolve()
+
+
 def test_cofniecie_bez_poprzedniego(srodowisko, tmp_path):  # noqa: F811
     w1 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-18")
     przelaczanie.podmien_produkcje(w1, zatwierdzajacy="op", powod="1", restartuj=False)

@@ -18,10 +18,12 @@ Co robi (na kopii):
 4. archiwizuje dawny katalog ``produkcja/`` jako ``stan-dawny-produkcja/`` i stawia
    w jego miejsce wskaźnik ``produkcja`` → ``wydania/<data>-01``.
 
-Czego NIE rozstrzyga sam (do uzgodnienia z częścią 7 i scaleniem): docelowe
-miejsce kodu usług — czy ``produkcja/usluga`` zostaje w repozytorium kodu, czy
-usługi biegną wyłącznie z ``wydania/<nr>/kod``. Migawka usług jest w wydaniu,
-więc wydanie jest samowystarczalne; archiwum trzyma oryginał do decyzji.
+Kod usług **przenosi do repozytorium kodu** (``produkcja/usluga`` → ``kod/usluga``),
+poza wskaźnik ``produkcja``: gdy ``produkcja`` staje się dowiązaniem na wydanie,
+kod usług nie może pod nią zostać, bo zniknąłby z drzewa repozytorium kodu. W repo
+gita przeniesienie idzie przez ``git mv`` (zmiana nazwy, nie usunięcie — po migracji
+``git status`` nie pokazuje skasowanych plików śledzonych). Migawka usług jest też
+w każdym wydaniu (``kod/usluga``), więc wydanie jest samowystarczalne.
 
 Migracja żywego układu (główny katalog) nie jest już bezwarunkowo odmawiana:
 otwiera ją jawny przełącznik ``--zywy-uklad``, wyłącznie po decyzji Operatora.
@@ -40,6 +42,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,6 +61,30 @@ def _symlink_wzgledny(wskaznik: Path, cel: Path) -> None:
     wskaznik.symlink_to(wzgledny)
 
 
+def _repo_gita(korzen: Path) -> bool:
+    wynik = subprocess.run(["git", "-C", str(korzen), "rev-parse", "--is-inside-work-tree"],
+                           capture_output=True, text=True, check=False)
+    return wynik.returncode == 0 and wynik.stdout.strip() == "true"
+
+
+def _przenies(korzen: Path, src: Path, dst: Path, git: bool) -> None:
+    """Przenosi ``src`` do ``dst`` — przez ``git mv`` w repo (zmiana nazwy, nie usunięcie).
+
+    W repozytorium gita użycie ``git mv`` sprawia, że pliki śledzone są RENAME, nie
+    DELETE — po migracji ``git status`` nie pokazuje usuniętych plików śledzonych
+    (zarzut 3). Poza repo (albo gdy ``git mv`` odmówi) — zwykłe przeniesienie.
+    """
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if git:
+        wynik = subprocess.run(
+            ["git", "-C", str(korzen), "mv", str(src.relative_to(korzen)),
+             str(dst.relative_to(korzen))],
+            capture_output=True, text=True, check=False)
+        if wynik.returncode == 0:
+            return
+    shutil.move(str(src), str(dst))
+
+
 def plan_migracji(korzen: Path, data: str) -> list[str]:
     baza = korzen / "produkcja" / "biezaca" / "instytucje.db"
     kroki = [
@@ -68,7 +95,9 @@ def plan_migracji(korzen: Path, data: str) -> list[str]:
         "całe produkcja/aktualizacje/ (w tym cofniete/ i dodane/) → "
         "wydania/<nr>/dziennik/aktualizacje-dawne/",
         "założenie robocze/",
-        "archiwizacja produkcja/ → stan-dawny-produkcja/",
+        "archiwizacja produkcja/ → stan-dawny-produkcja/ (git mv — bez usuwania plików śledzonych)",
+        "przeniesienie kodu usług stan-dawny-produkcja/usluga → kod/usluga (git mv) — "
+        "kod usług zostaje w repozytorium kodu, poza wskaźnikiem",
         "wskaźnik produkcja → wydania/<nr>",
         "PO migracji: start usług z nowych ścieżek i kontrola /zdrowie",
     ]
@@ -84,17 +113,22 @@ def wykonaj(korzen: Path, data: str) -> dict:
     if korzen_wydan.exists():
         raise SystemExit(f"{korzen_wydan} już istnieje — układ wydań wygląda na założony")
 
+    git = _repo_gita(korzen)
     usluga_zrodlo = korzen / "produkcja" / "usluga"
     podglad_zrodlo = korzen / "produkcja" / "podglad"
+    if not usluga_zrodlo.is_dir():
+        raise SystemExit(f"nie ma kodu usług {usluga_zrodlo} — wydania nie da się zbudować "
+                         "bez kodu usług (pkt 21)")
     wydanie = wydania.zbuduj_wydanie(
         baza, werdykt="zielony", bieg=None,
         kod_zrodlo=korzen / "kod",
-        uslugi_zrodlo=usluga_zrodlo if usluga_zrodlo.is_dir() else None,
+        uslugi_zrodlo=usluga_zrodlo,
         podglad_zrodlo=podglad_zrodlo if podglad_zrodlo.is_dir() else None,
         zatwierdzajacy="migracja układu",
         powod="stan obowiązujący na produkcji w chwili migracji",
         data=data, korzen_wydan=korzen_wydan,
-        dodatki_manifestu={"pochodzenie": "migracja układu na wzór Vercela"})
+        dodatki_manifestu={"pochodzenie": "migracja układu na wzór Vercela",
+                           "zatwierdzone": True})
 
     # Kod usług do migawki wydania robi już zbuduj_wydanie (uslugi_zrodlo, pkt 21).
 
@@ -108,13 +142,24 @@ def wykonaj(korzen: Path, data: str) -> dict:
 
     (korzen / "robocze").mkdir(exist_ok=True)
 
-    # Archiwizacja dawnej produkcji i wskaźnik w jej miejsce.
+    # Archiwizacja dawnej produkcji (git mv — pliki śledzone jako RENAME, nie DELETE)
+    # i wskaźnik w jej miejsce.
     archiwum = korzen / "stan-dawny-produkcja"
-    shutil.move(str(korzen / "produkcja"), str(archiwum))
+    _przenies(korzen, korzen / "produkcja", archiwum, git)
+
+    # Kod usług zostaje W REPOZYTORIUM KODU, poza wskaźnikiem: stan-dawny-produkcja/usluga
+    # → kod/usluga (zarzut 3). Bez tego kolejne wydania budowałyby się bez kodu usług,
+    # a repozytorium straciłoby pliki usług.
+    usluga_docelowa = korzen / "kod" / "usluga"
+    usluga_w_archiwum = archiwum / "usluga"
+    if not usluga_docelowa.exists() and usluga_w_archiwum.is_dir():
+        _przenies(korzen, usluga_w_archiwum, usluga_docelowa, git)
+
     _symlink_wzgledny(korzen / "produkcja", wydanie)
 
     return {"wydanie": wydanie.name, "wskaznik_produkcja": str(korzen / "produkcja"),
-            "archiwum": str(archiwum), "robocze": str(korzen / "robocze")}
+            "archiwum": str(archiwum), "robocze": str(korzen / "robocze"),
+            "kod_uslug": str(usluga_docelowa), "gita": git}
 
 
 def main() -> int:

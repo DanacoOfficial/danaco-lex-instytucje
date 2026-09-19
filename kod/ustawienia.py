@@ -59,6 +59,18 @@ ODRZUCONE_PODMIANY = _z_otoczenia(
 # Warstwa robocza — następca `wytwor/`. Tu składa się kandydata przed wydaniem.
 ROBOCZE = _z_otoczenia("DANACO_INSTYTUCJE_ROBOCZE", KORZEN / "robocze")
 
+# Kod usług — źródło migawki wydania. NALEŻY DO REPOZYTORIUM KODU, poza wskaźnikiem
+# ``produkcja`` (pkt 21, 104): gdy ``produkcja`` staje się dowiązaniem na wydanie,
+# kod usług nie może leżeć pod nią, bo znika z drzewa repozytorium kodu. Docelowo
+# ``kod/usluga``; w okresie przejściowym (przed przeniesieniem, część 7 i scalenie)
+# stary ``produkcja/usluga``. Migracja przenosi go do ``kod/usluga`` bez usuwania
+# plików śledzonych (git mv). Bez kodu usług wydanie się nie buduje — usługi trzeba
+# dać z czego uruchomić.
+_USLUGA_W_KOD = KORZEN / "kod" / "usluga"
+KOD_USLUGA = _z_otoczenia(
+    "DANACO_INSTYTUCJE_USLUGA",
+    _USLUGA_W_KOD if _USLUGA_W_KOD.is_dir() else (KORZEN / "produkcja" / "usluga"))
+
 WYDANIA = _z_otoczenia("DANACO_INSTYTUCJE_WYDANIA", KORZEN / "wydania")
 PRZEDSIONEK = _z_otoczenia("DANACO_INSTYTUCJE_PRZEDSIONEK", KORZEN / "przedsionek")
 PRODUKCJA = _z_otoczenia("DANACO_INSTYTUCJE_PRODUKCJA", KORZEN / "produkcja")

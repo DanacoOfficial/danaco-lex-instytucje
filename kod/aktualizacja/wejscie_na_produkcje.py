@@ -56,11 +56,21 @@ def dopisz_dziennik(wpis: dict) -> None:
 
 
 def baza_produkcyjna() -> Path | None:
-    """Baza serwowana dziś — przez wskaźnik produkcji; ``None``, gdy brak."""
-    if not ust.PRODUKCJA.exists():
-        return None
-    baza = ust.baza_przez_wskaznik(ust.PRODUKCJA)
-    return baza if baza.exists() else None
+    """Baza serwowana dziś — przez wskaźnik produkcji albo ze starego układu.
+
+    Układ wydań: baza przez wskaźnik ``produkcja`` → ``…/baza/instytucje.db``.
+    Stary układ (przed migracją): ``produkcja`` jest zwykłym katalogiem, a baza
+    leży w ``produkcja/biezaca/instytucje.db`` — bramka ma porównać kandydata
+    z NIĄ, a nie z samym sobą (zarzut 8). ``None`` dopiero, gdy nie ma żadnej.
+    """
+    if ust.PRODUKCJA.exists():
+        baza = ust.baza_przez_wskaznik(ust.PRODUKCJA)
+        if baza.exists():
+            return baza
+        stara = ust.PRODUKCJA / "biezaca" / ust.NAZWA_BAZY
+        if stara.exists():
+            return stara
+    return None
 
 
 def _nazwa_produkcji() -> str | None:
@@ -192,8 +202,14 @@ def main() -> int:
         kod_zrodlo=Path(a.kod_zrodlo) if a.kod_zrodlo else None,
         podglad_zrodlo=Path(a.podglad) if a.podglad else None,
         wpisy_dziennika=_wpisy_dziennika(a, wynik_json),
+        # Zgoda na zmianę składu zapisana w manifeście kandydata (zarzut 5c): ponowna
+        # bramka przy zatwierdzeniu musi dostać tę samą zgodę, inaczej zgłosiłaby
+        # zmianę składu jako zarzut i wydanie ręczne (wdroz_wytwor.sh --zatwierdzam)
+        # nie mogłoby się udać (pkt 84).
         dodatki_manifestu={"stan_na": stempel["stan_na"], "zmian_pol": stempel["zmian_pol"],
-                           "przy_produkcji": _nazwa_produkcji()})
+                           "przy_produkcji": _nazwa_produkcji(),
+                           "zmiana_skladu": {"zgoda": bool(a.zmiana_skladu),
+                                             "powod": a.powod_skladu}})
     stan_przedsionka = przelaczanie.postaw_przedsionek(kandydat_wydanie)
     wydania.sprzataj_ciezkie_bazy()
     wydania.sprzataj_robocze()
@@ -205,7 +221,7 @@ def main() -> int:
     print(f"pomarańczowy — kandydat {kandydat_wydanie.name} czeka w przedsionku; "
           f"wersja danych {stempel['user_version']}, stan na {stempel['stan_na']}, "
           f"pól zmienionych {stempel['zmian_pol']}. "
-          f"Ręczne wydanie: kod/aktualizacja/zatwierdz_bieg.sh {bieg}")
+          f"Ręczne wydanie: kod/aktualizacja/zatwierdz_bieg.sh {bieg} --zatwierdzajacy <ty>")
     return 0
 
 

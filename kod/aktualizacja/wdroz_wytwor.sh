@@ -8,7 +8,7 @@
 # karty, więc wymaga świadomej zgody, nie wchodzi z automatu.
 #
 #   kod/aktualizacja/wdroz_wytwor.sh --na-sucho
-#   kod/aktualizacja/wdroz_wytwor.sh --zatwierdzam --zmiana-skladu "scalenie dubletów"
+#   kod/aktualizacja/wdroz_wytwor.sh --zatwierdzam --zatwierdzajacy jan --zmiana-skladu "scalenie dubletów"
 set -uo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN" || exit 1
@@ -18,12 +18,16 @@ BAZA="$ROBOCZE/scalona/instytucje.db"
 TRYB=""
 ZMIANA_SKLADU=""
 POWOD_SKLADU=""
+# Zatwierdzający: z argumentu albo ze zmiennej; wydanie na produkcję wymaga go
+# wprost (pkt 83), inaczej zatwierdzenie.py kończy się kodem 2 (zarzut 5b).
+ZATWIERDZAJACY="${DANACO_ZATWIERDZAJACY:-}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --na-sucho) TRYB="na-sucho" ;;
     --zatwierdzam) TRYB="zatwierdzam" ;;
     --baza) shift; BAZA="${1:-$BAZA}" ;;
+    --zatwierdzajacy) shift; ZATWIERDZAJACY="${1:-}" ;;
     --zmiana-skladu)
       shift
       POWOD_SKLADU="${1:-}"
@@ -44,12 +48,17 @@ if [ -n "$ZMIANA_SKLADU" ]; then
 fi
 
 if [ -z "$TRYB" ]; then
-  cat >&2 <<'KONIEC'
-Wdrożenie pełnego złożenia zmienia skład kart. Uruchom świadomie:
+  echo "Wdrożenie pełnego złożenia zmienia skład kart. Uruchom świadomie:" >&2
+  echo "  --na-sucho                 bramka w przedsionku, produkcji się nie dotyka" >&2
+  echo "  --zatwierdzam              postaw w przedsionku i wydaj na produkcję ręcznym poleceniem" >&2
+  echo "  --zatwierdzajacy <ty>      kto zatwierdza (wymagane przy --zatwierdzam; albo DANACO_ZATWIERDZAJACY)" >&2
+  echo "  --zmiana-skladu '<powód>'  świadoma zgoda na zmianę składu kart" >&2
+  exit 2
+fi
 
-  --na-sucho      bramka w przedsionku, produkcji się nie dotyka
-  --zatwierdzam   postaw w przedsionku i wydaj na produkcję ręcznym poleceniem
-KONIEC
+if [ "$TRYB" = "zatwierdzam" ] && [ -z "$ZATWIERDZAJACY" ]; then
+  echo "--zatwierdzam wymaga --zatwierdzajacy <ty> (albo DANACO_ZATWIERDZAJACY) — wydanie na"\
+       "produkcję to ręczna decyzja człowieka (pkt 83)" >&2
   exit 2
 fi
 
@@ -83,8 +92,8 @@ if [ "$KOD" -ne 0 ]; then
   exit "$KOD"
 fi
 
-# Ręczne wydanie na produkcję (pkt 84).
-python3 kod/aktualizacja/zatwierdzenie.py --bieg "$BIEG" \
+# Ręczne wydanie na produkcję (pkt 84) — z zatwierdzającym (zarzut 5b).
+python3 kod/aktualizacja/zatwierdzenie.py --bieg "$BIEG" --zatwierdzajacy "$ZATWIERDZAJACY" \
   --powod "wdrożenie pełnego złożenia z warstwy roboczej" 2>&1 | tee -a "$DZIENNIK"
 KOD="${PIPESTATUS[0]}"
 echo "zatwierdzenie zakończone kodem $KOD" | tee -a "$DZIENNIK"

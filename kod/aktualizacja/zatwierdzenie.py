@@ -122,7 +122,8 @@ def zestaw_bez_odrzuconych(zestaw: Path, odrzucone: list[str]) -> Path:
     return cel
 
 
-def zbuduj_ze_zrodla_prawdy(zestaw: Path | None, odrzucone: list[str], zatwierdzajacy: str,
+def zbuduj_ze_zrodla_prawdy(kandydat: Path, zestaw: Path | None, odrzucone: list[str],
+                            zatwierdzajacy: str,
                             powod: str) -> tuple[Path | None, str | None, str, bool]:
     """Zapisuje zestaw w źródle prawdy i buduje bazę z nowego stanu (część 4).
 
@@ -132,6 +133,12 @@ def zbuduj_ze_zrodla_prawdy(zestaw: Path | None, odrzucone: list[str], zatwierdz
     (bez modułu) nie wolno wydać kandydata, gdy są odrzucone podmiany — baza
     kandydata nadal je niesie (pkt 3.6). Bez modułu i bez odrzuconych zwraca
     (None, None, notatka, False) — wołający wyda tę samą bazę kandydata.
+
+    **Bez podwójnego zapisu (zarzut 2b).** ``zastosuj_zestaw`` pisze do źródła
+    prawdy dokładnie raz. Rewizję zapisujemy natychmiast w manifeście kandydata
+    (``zrodlo_zastosowane``); gdy podmiana na produkcję zawiedzie i Operator
+    ponowi zatwierdzenie, drugie wejście **nie** stosuje zestawu ponownie —
+    odczytuje zapisaną rewizję i tylko odbudowuje z niej bazę.
     """
     zrodlo = wczytaj_zrodlo()
     if zrodlo is None:
@@ -144,10 +151,24 @@ def zbuduj_ze_zrodla_prawdy(zestaw: Path | None, odrzucone: list[str], zatwierdz
         return (None, None,
                 "brak zestawu zmian — nie wolno wydać bazy kandydata bez zapisu w źródle "
                 "prawdy; zatwierdzenie odmówione (pkt 2.1, 3.7)", True)
-    zestaw_do_zapisu = zestaw_bez_odrzuconych(zestaw, odrzucone)
-    rewizja = zrodlo.zastosuj_zestaw(str(zestaw_do_zapisu), zatwierdzajacy, powod)
     cel = ust.ROBOCZE / "zatwierdzenie" / ust.NAZWA_BAZY
     cel.parent.mkdir(parents=True, exist_ok=True)
+    juz = wydania.czytaj_manifest(kandydat).get("zrodlo_zastosowane")
+    if juz and juz.get("rewizja"):
+        # Ponowienie po nieudanej podmianie: zestaw już w źródle prawdy — nie piszemy
+        # drugi raz, tylko odbudowujemy bazę z tej samej rewizji (zarzut 2b).
+        rewizja = juz["rewizja"]
+        baza = zrodlo.zbuduj_baze(str(cel), rewizja=rewizja)
+        return (Path(baza), str(rewizja),
+                f"źródło prawdy już zapisane (rewizja {rewizja}) — baza odbudowana bez "
+                "powtórnego zapisu", False)
+    zestaw_do_zapisu = zestaw_bez_odrzuconych(zestaw, odrzucone)
+    rewizja = zrodlo.zastosuj_zestaw(str(zestaw_do_zapisu), zatwierdzajacy, powod)
+    # Ślad zapisu w manifeście kandydata — zanim zbudujemy bazę i ruszymy produkcję,
+    # żeby ponowienie po awarii nie zastosowało zestawu po raz drugi.
+    m = wydania.czytaj_manifest(kandydat)
+    m["zrodlo_zastosowane"] = {"rewizja": str(rewizja), "o": teraz()}
+    wydania.zapisz_manifest(kandydat, m)
     baza = zrodlo.zbuduj_baze(str(cel), rewizja=rewizja)
     return Path(baza), str(rewizja), f"źródło prawdy zapisane, rewizja {rewizja}", False
 
@@ -211,11 +232,23 @@ def main() -> int:
               file=sys.stderr)
         return 2
 
-    # Ponowny bieg bramki na kandydacie wobec produkcji.
+    # Zgoda na zmianę składu z manifestu kandydata (zarzut 5c): ponowna bramka musi
+    # dostać tę samą zgodę, którą dostał bieg, inaczej zgłosiłaby zmianę składu jako
+    # zarzut i zablokowała wydanie świadomie przyjętego złożenia (pkt 84).
+    zgoda_skladu = manifest.get("zmiana_skladu") or {}
+    zmiana_skladu = bool(zgoda_skladu.get("zgoda"))
+    powod_skladu = zgoda_skladu.get("powod", "")
+
+    # Ponowny bieg bramki na kandydacie wobec produkcji. SPRAWDZENIA IDĄ PRZED
+    # zapisem do źródła prawdy (zarzut 2): dopiero po zielonym/pomarańczowym tej
+    # bramki dotykamy źródła prawdy.
     odniesienie = ust.baza_przez_wskaznik(ust.PRODUKCJA) if biezaca_prod else ust.baza_wydania(kandydat)
+    if not Path(odniesienie).exists():
+        odniesienie = ust.baza_wydania(kandydat)
     wynik_json = kandydat / ust.PODKAT_DZIENNIK / "bramka-zatwierdzenie.json"
     werdykt, wynik = bramka.uruchom(
-        ust.baza_wydania(kandydat), odniesienie, tryb="wydanie", wynik=wynik_json)
+        ust.baza_wydania(kandydat), odniesienie, tryb="wydanie", wynik=wynik_json,
+        zmiana_skladu=zmiana_skladu, powod_skladu=powod_skladu)
     if werdykt == "czerwony":
         print(f"bramka przy zatwierdzeniu: czerwony — {'; '.join(wynik.get('zarzuty', []))}",
               file=sys.stderr)
@@ -242,7 +275,7 @@ def main() -> int:
     # Zapis do źródła prawdy i baza z nowego stanu (część 4). Odrzucone podmiany
     # wyłączone z zestawu (pkt 3.6); bez zestawu przy dostępnym module — odmowa.
     baza_nowa, rewizja_zp, notatka_zp, odmowa = zbuduj_ze_zrodla_prawdy(
-        zestaw, odrzucone, zatwierdzajacy, a.powod)
+        kandydat, zestaw, odrzucone, zatwierdzajacy, a.powod)
     if odmowa:
         print(f"zatwierdzenie odmówione — {notatka_zp}", file=sys.stderr)
         dopisz_dziennik({"bieg": manifest.get("bieg"), "wydanie": kandydat.name,
@@ -259,7 +292,8 @@ def main() -> int:
             wydania.ostempluj_wersja(baza_nowa, user_version, stan_na)
         wynik_json_zp = kandydat / ust.PODKAT_DZIENNIK / "bramka-zrodlo-prawdy.json"
         werdykt_zp, wynik_zp = bramka.uruchom(
-            baza_nowa, odniesienie, tryb="wydanie", wynik=wynik_json_zp)
+            baza_nowa, odniesienie, tryb="wydanie", wynik=wynik_json_zp,
+            zmiana_skladu=zmiana_skladu, powod_skladu=powod_skladu)
         if werdykt_zp == "czerwony":
             print(f"bramka bazy ze źródła prawdy: czerwony — {'; '.join(wynik_zp.get('zarzuty', []))}",
                   file=sys.stderr)
@@ -267,15 +301,30 @@ def main() -> int:
                              "czas": teraz(), "decyzja": "zatwierdzenie odrzucone — bramka bazy źródła",
                              "zarzuty": wynik_zp.get("zarzuty", [])})
             return 2
+        # Wydanie produkcyjne budujemy z MIGAWKI KANDYDATA (zarzut 4): kod, kod usług
+        # i podgląd biorą się z kandydata, a rewizja kodu — z jego manifestu, nie
+        # z bieżącego stanu w chwili zatwierdzenia. Werdykt jeszcze NIE „zielony”:
+        # nadamy go dopiero po udanej podmianie (zarzut 2). Znacznik ``zatwierdzone``
+        # autoryzuje samą podmianę (pkt 83).
         wydanie = wydania.zbuduj_wydanie(
-            baza_nowa, werdykt="zielony", bieg=manifest.get("bieg"),
-            rewizja_zrodla_prawdy=rewizja_zp, zatwierdzajacy=zatwierdzajacy, powod=a.powod,
+            baza_nowa, werdykt="zatwierdzany", bieg=manifest.get("bieg"),
+            kod_zrodlo=kandydat / ust.PODKAT_KOD,
+            uslugi_zrodlo=None,  # kod usług jest już w migawce kod/ kandydata
+            podglad_zrodlo=(kandydat / ust.PODKAT_PODGLAD
+                            if (kandydat / ust.PODKAT_PODGLAD).is_dir() else None),
+            rewizja_zrodla_prawdy=rewizja_zp,
+            rewizja_kodu_jawna=manifest.get("rewizja_kodu"),
+            rewizja_brudna_jawna=bool(manifest.get("rewizja_brudna")),
+            zatwierdzajacy=zatwierdzajacy, powod=a.powod,
             dodatki_manifestu={"z_kandydata": kandydat.name, "notatka_zrodla": notatka_zp,
-                               "stan_na": stan_na})
+                               "stan_na": stan_na, "zatwierdzone": True,
+                               "zmiana_skladu": zgoda_skladu})
     else:
         # Droga zastępcza bez modułu części 4 i bez odrzuconych: promujemy ten sam
-        # kandydat — relabel na zielony (baza bez zmian, stempel już na niej jest).
-        manifest.update({"werdykt": "zielony", "zatwierdzajacy": zatwierdzajacy,
+        # kandydat. AUTORYZUJEMY podmianę znacznikiem ``zatwierdzone`` (baza bez zmian,
+        # stempel już na niej jest), ale NIE nadajemy jeszcze „zielonego” — nada go
+        # dopiero udana podmiana (zarzut 2a).
+        manifest.update({"zatwierdzone": True, "zatwierdzajacy": zatwierdzajacy,
                          "powod": a.powod, "zatwierdzono": teraz(),
                          "notatka_zrodla": notatka_zp})
         wydania.zapisz_manifest(kandydat, manifest)
@@ -288,14 +337,21 @@ def main() -> int:
         print(str(blad), file=sys.stderr)
         return 2
 
+    # Werdykt „zielony” DOPIERO po udanej podmianie (zarzut 2): teraz wydanie
+    # naprawdę weszło na produkcję. Przy niepowodzeniu zostaje „zatwierdzany”
+    # (nie liczy się jako sprawne, nie jest celem cofnięcia), a Operator może ponowić.
     znacznik = None
-    if stan.get("udane") and not a.bez_znacznika:
-        # Znacznik na rewizji kodu z manifestu wydania, nie na bieżącym HEAD (pkt 76).
+    if stan.get("udane"):
         m = wydania.czytaj_manifest(wydanie)
-        znacznik = wydania.znacznik_wydania(wydanie.name, rewizja=m.get("rewizja_kodu"))
-        if znacznik:
-            m["znacznik"] = znacznik
-            wydania.zapisz_manifest(wydanie, m)
+        m["werdykt"] = "zielony"
+        m["zatwierdzono"] = teraz()
+        wydania.zapisz_manifest(wydanie, m)
+        if not a.bez_znacznika:
+            # Znacznik na rewizji kodu z manifestu wydania, nie na bieżącym HEAD (pkt 76).
+            znacznik = wydania.znacznik_wydania(wydanie.name, rewizja=m.get("rewizja_kodu"))
+            if znacznik:
+                m["znacznik"] = znacznik
+                wydania.zapisz_manifest(wydanie, m)
     if stan.get("udane"):
         # Kandydat zszedł z przedsionka: jeżeli zbudowano nowe wydanie ze źródła
         # prawdy, kandydat dostaje status „zatwierdzony”; wskaźnik przedsionka —
@@ -305,7 +361,7 @@ def main() -> int:
         wydania.sprzataj_robocze()
 
     wpis = {"bieg": manifest.get("bieg"), "wydanie": wydanie.name, "czas": teraz(),
-            "werdykt": "zielony" if stan.get("udane") else "czerwony",
+            "werdykt": "zielony" if stan.get("udane") else "zatwierdzany (podmiana nieudana)",
             "zatwierdzajacy": zatwierdzajacy, "powod": a.powod,
             "zrodlo_prawdy": notatka_zp, "rewizja_zrodla_prawdy": rewizja_zp,
             "odrzuconych_podmian": zapisano_odrzucone, "znacznik": znacznik,

@@ -103,7 +103,11 @@ def pozycje_listu(wpis: dict, bieg: str) -> list[str]:
         poz.append(f"zastrzeżenie bramki: {uwaga}")
     if werdykt == "pomaranczowy":
         poz += wykaz_podmian(wpis)
-        poz.append(f"gotowe polecenie wydania: kod/aktualizacja/zatwierdz_bieg.sh {bieg}")
+        # Wydanie na produkcję to ręczna decyzja człowieka — polecenie WYMAGA
+        # ``--zatwierdzajacy`` (bez niego kończy się kodem 2), więc podajemy je
+        # w gotowej postaci z miejscem na podpis Operatora (pkt 84, zarzut 5a).
+        poz.append("gotowe polecenie wydania: "
+                   f"kod/aktualizacja/zatwierdz_bieg.sh {bieg} --zatwierdzajacy <ty>")
     return poz
 
 
@@ -112,6 +116,12 @@ def tekst_listu(bieg: str, pozycje: list[str]) -> str:
 
 
 def wyslij(klasa: str, tytul: str, podtytul: str, pozycje: list[str], tekst: str) -> bool:
+    # Tryb na sucho: nie sięgamy po `lex_poczta`, który wysyła listy przez
+    # `sudo -n msmtp`. Testy części 2 ustawiają tę zmienną (K2 pkt 3: żadnego sudo,
+    # msmtp ani systemctl w testach) — treść listu i tak powstaje i ląduje obok
+    # dziennika (kopię zapisuje wołający), więc pomijamy wyłącznie samą wysyłkę.
+    if os.environ.get("DANACO_INSTYTUCJE_POCZTA_NA_SUCHO"):
+        return False
     sys.path.insert(0, str(POCZTA_LEX))
     try:
         import lex_poczta as poczta

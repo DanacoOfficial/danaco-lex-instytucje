@@ -79,12 +79,6 @@ python3 kod/aktualizacja/powiadom.py --bieg "$BIEG" --dziennik "$DZIENNIK" --kod
 #    (pkt 104); dla biegu bez wydania zostają w dzienniki/.
 zapisz "bieg kwartalny domknięty — kandydat czeka na ręczne wydanie"
 POCZTA="$DZIENNIKI/poczta-$BIEG.txt"
-python3 - "$BIEG" "$DZIENNIK" "$POCZTA" <<'PY' || true
-import sys
-sys.path.insert(0, "kod")
-sys.path.insert(0, "kod/aktualizacja")
-import wydania
-bieg, *pliki = sys.argv[1:]
-wydania.przenies_slad(bieg, pliki)
-PY
+# Ślad biegu (log, list) do dziennika wydania — logika w .py, nie w heredocu (pkt 25).
+python3 kod/aktualizacja/slad_biegu.py "$BIEG" "$DZIENNIK" "$POCZTA" >>"$DZIENNIK" 2>&1 || true
 exit "$KOD"

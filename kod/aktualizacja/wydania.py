@@ -130,7 +130,9 @@ def drzewo_brudne(korzen: Path | None = None) -> bool:
     Migawka ``kod/`` pochodzi z drzewa roboczego, nie z rewizji. Jeżeli drzewo
     ma zmiany niezatwierdzone, ``rewizja_kodu`` (HEAD) nie opisuje wiernie tego,
     co trafiło do wydania — manifest odnotowuje to znacznikiem ``rewizja_brudna``
-    (pkt 31, 76), a znacznik gita nie powstaje na niepewnej rewizji.
+    (pkt 31, 76). Znacznik gita i tak powstaje na rewizji z manifestu (HEAD), a
+    ``rewizja_brudna`` w manifeście jest ostrzeżeniem, że wydanie mogło nieść
+    zmiany spoza tej rewizji.
     """
     korzen = korzen or ust.KORZEN
     wynik = subprocess.run(["git", "-C", str(korzen), "status", "--porcelain"],
@@ -141,9 +143,24 @@ def drzewo_brudne(korzen: Path | None = None) -> bool:
 
 
 def rewizja_danych(katalog: Path | None = None) -> str | None:
-    """Rewizja repozytorium danych (HEAD ``KATALOG_DANYCH``), pkt 4.1. Poza repo — ``None``."""
-    katalog = katalog or ust.KATALOG_DANYCH
-    if not Path(katalog).is_dir():
+    """Rewizja repozytorium danych (HEAD ``KATALOG_DANYCH``), pkt 4.1. Poza repo — ``None``.
+
+    Zwraca rewizję **tylko** wtedy, gdy ``KATALOG_DANYCH`` jest korzeniem własnego
+    repozytorium git (pkt 2.3, 4.1: dane i kod osobno). Dopóki podziału kod/dane
+    nie ma, ``dane/`` bywa zwykłym podkatalogiem repozytorium kodu — wtedy
+    ``git rev-parse HEAD`` zwróciłby HEAD **kodu** i wpisał go do manifestu jako
+    rewizję danych, co jest fałszem. W takim wypadku zwracamy ``None``: manifest
+    zaznaczy brak rewizji danych, zamiast podać cudzą.
+    """
+    katalog = Path(katalog or ust.KATALOG_DANYCH)
+    if not katalog.is_dir():
+        return None
+    korzen = subprocess.run(["git", "-C", str(katalog), "rev-parse", "--show-toplevel"],
+                            capture_output=True, text=True, check=False)
+    if korzen.returncode != 0:
+        return None
+    if Path(korzen.stdout.strip()).resolve() != katalog.resolve():
+        # ``dane/`` jest podkatalogiem cudzego repozytorium (np. kodu) — nie jego korzeniem.
         return None
     wynik = subprocess.run(["git", "-C", str(katalog), "rev-parse", "HEAD"],
                            capture_output=True, text=True, check=False)
@@ -195,6 +212,8 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
                    podglad_zrodlo: Path | None | object = _BRAK,
                    bieg: str | None = None,
                    rewizja_zrodla_prawdy: str | None = None,
+                   rewizja_kodu_jawna: str | None | object = _BRAK,
+                   rewizja_brudna_jawna: bool | object = _BRAK,
                    zatwierdzajacy: str | None = None,
                    powod: str | None = None,
                    wpisy_dziennika: dict[str, Path] | None = None,
@@ -204,11 +223,19 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
     """Składa nienaruszalne wydanie z bazy, migawki kodu, kodu usług i podglądu.
 
     Wydanie to „kod + baza + podgląd” (pkt 21): oprócz drzewa ``kod/`` migawka
-    obejmuje **kod usług** (``produkcja/usluga`` → ``kod/usluga``), więc usługę
-    wydania da się uruchomić z jego własnej migawki. Baza trafia przez
-    ``VACUUM INTO`` i dostaje atrybut tylko-do-odczytu. Manifest niesie rewizję
-    kodu i źródła prawdy, znacznik brudnego drzewa oraz sumy — dowód, czym jest
-    to wydanie (pkt 31).
+    obejmuje **kod usług** w ``kod/usluga`` (``ust.KOD_USLUGA`` — z repozytorium
+    kodu, poza wskaźnikiem ``produkcja``), więc usługę wydania da się uruchomić
+    z jego własnej migawki. **Bez kodu usług wydanie się nie buduje** (odmowa),
+    żeby nie powstało wydanie, którego usług nie ma z czego podnieść (pkt 21) —
+    chyba że wołający jawnie poda ``uslugi_zrodlo=None`` (piaskownica testu albo
+    kod usług już w ``kod_zrodlo``). Baza trafia przez ``VACUUM INTO`` i dostaje
+    atrybut tylko-do-odczytu. Manifest niesie rewizję kodu i źródła prawdy,
+    znacznik brudnego drzewa oraz sumy — dowód, czym jest to wydanie (pkt 31).
+
+    ``rewizja_kodu_jawna`` i ``rewizja_brudna_jawna`` pozwalają wpisać rewizję
+    z migawki kandydata, a nie z bieżącego HEAD: zatwierdzenie buduje wydanie
+    produkcyjne z kodu kandydata, więc i rewizja ma pochodzić z jego manifestu,
+    nie z chwili zatwierdzenia (pkt 84).
     """
     korzen_wydan = korzen_wydan or ust.WYDANIA
     data = data or dzis()
@@ -227,12 +254,28 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
         shutil.copytree(kod_zrodlo, wydanie / ust.PODKAT_KOD, ignore=POMIJANE_W_KODZIE)
 
     # Kod usług do migawki — bez niego usług nie da się podnieść z wydania (pkt 21).
-    # Domyślnie `produkcja/usluga`; ``None`` wyłącza (np. w piaskownicy testu).
+    # Domyślnie ``ust.KOD_USLUGA`` (repozytorium kodu, poza wskaźnikiem produkcji);
+    # ``None`` wyłącza (piaskownica testu albo kod usług już wewnątrz ``kod_zrodlo``).
     if uslugi_zrodlo is _BRAK:
-        uslugi_zrodlo = ust.KORZEN / "produkcja" / "usluga"
+        uslugi_zrodlo = ust.KOD_USLUGA
     if uslugi_zrodlo and Path(uslugi_zrodlo).is_dir():
         shutil.copytree(uslugi_zrodlo, wydanie / ust.PODKAT_KOD / "usluga",
                         ignore=POMIJANE_W_KODZIE, dirs_exist_ok=True)
+
+    # Odmowa budowy bez kodu usług (pkt 21): wydanie ma być samowystarczalne.
+    # Sprawdzamy, czy w migawce znalazł się kod usług (którakolwiek z tras API).
+    # ``uslugi_zrodlo is None`` znaczy „wołający świadomie nie dokłada usług”
+    # (piaskownica) — wtedy nie odmawiamy, ale nie udajemy, że kod usług tam jest.
+    if uslugi_zrodlo is not None:
+        migawka_uslug = wydanie / ust.PODKAT_KOD / "usluga"
+        ma_api = any((migawka_uslug / n).exists()
+                     for n in ("api_szukaj.py", "api_instytucje.py"))
+        if not ma_api:
+            shutil.rmtree(wydanie, ignore_errors=True)
+            raise RuntimeError(
+                "odmowa budowy wydania — brak kodu usług (api_szukaj.py/api_instytucje.py) "
+                f"w migawce; źródło kodu usług: {uslugi_zrodlo}. Kod usług musi być w "
+                "repozytorium kodu (kod/usluga), poza wskaźnikiem produkcji (pkt 21, 104)")
 
     # Podgląd — domyślnie `produkcja/podglad`; ``None`` wyłącza.
     if podglad_zrodlo is _BRAK:
@@ -244,14 +287,15 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
         if plik and Path(plik).exists():
             shutil.copy2(plik, wydanie / ust.PODKAT_DZIENNIK / nazwa)
 
-    brudne = drzewo_brudne()
+    rew_kodu = rewizja_kodu() if rewizja_kodu_jawna is _BRAK else rewizja_kodu_jawna
+    brudne = drzewo_brudne() if rewizja_brudna_jawna is _BRAK else bool(rewizja_brudna_jawna)
     manifest = {
         "numer": f"{data}-{nr}",
         "data": data,
         "utworzono": teraz(),
         "bieg": bieg,
         "werdykt": werdykt,
-        "rewizja_kodu": rewizja_kodu(),
+        "rewizja_kodu": rew_kodu,
         "rewizja_brudna": brudne,
         "rewizja_zrodla_prawdy": rewizja_zrodla_prawdy if rewizja_zrodla_prawdy is not None
         else rewizja_danych(),
@@ -372,7 +416,7 @@ def sprzataj_ciezkie_bazy(zachowanych: int = ZACHOWANYCH_BAZ,
     ostatnich swojej grupy. Bazy chronione dodatkowo to te, na które patrzą wskaźniki.
     """
     chronione: set[Path] = set()
-    for werdykt in ("zielony", "czerwony", "zastapiony", "nieudany"):
+    for werdykt in ("zielony", "czerwony", "zastapiony", "nieudany", "cofniete", "zatwierdzany"):
         for w in wydania_wg_werdyktu(werdykt, korzen_wydan)[:zachowanych]:
             chronione.add(w.resolve())
     for wskaznik in (ust.PRODUKCJA, ust.PRZEDSIONEK):
@@ -430,6 +474,24 @@ def oznacz_nieudane(wydanie: Path, powod: str) -> None:
     zapisz_manifest(wydanie, manifest)
     dopisz_dziennik_wydania(
         wydanie, {"zdarzenie": "nieudana podmiana", "powod": powod, "czas": teraz()})
+
+
+def oznacz_cofniete(wydanie: Path, powod: str, na: str | None = None) -> None:
+    """Zdejmuje z wydania werdykt „zielony” po ręcznym cofnięciu z niego (pkt 30, 99).
+
+    Wydanie, z którego produkcję cofnięto, przestało być sprawne — cofnięto z niego
+    właśnie dlatego, że coś było nie tak. ``wydania_sprawne`` przestaje je liczyć,
+    więc nie wejdzie do chronionej trójki (pkt 99) ani nie stanie się celem
+    następnego cofnięcia (inaczej drugie cofnięcie wróciłoby na wydanie zdjęte
+    pierwszym). Manifest i dziennik zostają na zawsze (pkt 33).
+    """
+    manifest = czytaj_manifest(wydanie)
+    manifest["werdykt"] = "cofniete"
+    manifest["cofniecie"] = {"powod": powod, "na": na, "czas": teraz()}
+    zapisz_manifest(wydanie, manifest)
+    dopisz_dziennik_wydania(
+        wydanie, {"zdarzenie": "cofnięte z produkcji", "na": na, "powod": powod,
+                  "czas": teraz()})
 
 
 def przenies_slad(bieg: str, sciezki, korzen_wydan: Path | None = None) -> str | None:

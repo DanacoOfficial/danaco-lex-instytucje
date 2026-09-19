@@ -54,20 +54,28 @@ def postaw_przedsionek(wydanie: Path) -> dict:
 def _sprawdz_zgode(wydanie: Path, zatwierdzajacy: str) -> None:
     """Odmowa podmiany bez ręcznego zatwierdzenia i bez zapisu zatwierdzenia (pkt 83).
 
-    Podmiana wymaga człowieka (``zatwierdzajacy``) **i** wydania, które ma werdykt
-    „zielony” nadany zatwierdzeniem (manifest niesie ``zatwierdzajacy``). Napis
+    Podmiana wymaga człowieka (``zatwierdzajacy``) **i** wydania z zapisem
+    zatwierdzenia w manifeście: albo już sprawnego (werdykt „zielony” — cel
+    cofnięcia), albo świeżo autoryzowanego do wejścia na produkcję (znacznik
+    ``zatwierdzone`` nadany przez ``zatwierdzenie.py`` przed podmianą). Napis
     ``zatwierdzajacy`` sam z siebie niczego nie otwiera: bieg z zegara, który poda
     ``zatwierdzajacy='bieg_kwartalny'`` na wydaniu czerwonym albo pomarańczowym,
-    dostaje ``PermissionError`` — werdykt nie jest zielony z zapisem zatwierdzenia.
+    dostaje ``PermissionError`` — nie ma ani „zielonego”, ani znacznika
+    ``zatwierdzone``.
+
+    Werdykt „zielony” nadaje **dopiero** ``zatwierdzenie.py`` po UDANEJ podmianie
+    (pkt 84) — tu go nie wymagamy przed podmianą, żeby wydanie nie stawało się
+    zielone, zanim faktycznie weszło na produkcję.
     """
     if not (zatwierdzajacy and zatwierdzajacy.strip()):
         raise PermissionError(
             "podmiana produkcji wymaga ręcznego zatwierdzenia — brak zatwierdzającego (pkt 83)")
     manifest = wydania.czytaj_manifest(wydanie)
-    if manifest.get("werdykt") != "zielony" or not manifest.get("zatwierdzajacy"):
+    autoryzacja = manifest.get("werdykt") == "zielony" or manifest.get("zatwierdzone")
+    if not autoryzacja or not manifest.get("zatwierdzajacy"):
         raise PermissionError(
-            f"podmiana odmówiona — wydanie {wydanie.name} nie ma werdyktu zielonego z zapisem "
-            f"zatwierdzenia (werdykt „{manifest.get('werdykt')}”, "
+            f"podmiana odmówiona — wydanie {wydanie.name} nie ma zapisu zatwierdzenia "
+            f"(werdykt „{manifest.get('werdykt')}”, zatwierdzone={bool(manifest.get('zatwierdzone'))}, "
             f"zatwierdził „{manifest.get('zatwierdzajacy')}”); pkt 83")
 
 
@@ -123,7 +131,9 @@ def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
         if chore or not zywa:
             _nieudana_podmiana(wydanie, poprzednie, wynik, chore, zywa)
             return wynik
-    except Exception as blad:  # noqa: BLE001 — podnosimy usługi i meldujemy, nie milczymy
+    except BaseException as blad:  # noqa: BLE001 — także KeyboardInterrupt: usługi muszą wstać
+        # Łapiemy BaseException, nie Exception: przerwanie z klawiatury (Ctrl-C) albo
+        # SystemExit w połowie podmiany nie może zostawić usług w dół (zarzut 9a).
         try:
             if poprzednie:
                 wydania.przestaw_wskaznik(ust.PRODUKCJA, poprzednie)
@@ -171,7 +181,13 @@ def _nieudana_podmiana(wydanie: Path, poprzednie: Path | None, wynik: dict,
 
 def cofnij(*, zatwierdzajacy: str, powod: str, do: Path | None = None,
            restartuj: bool = True) -> dict:
-    """Cofa produkcję na poprzednie sprawne wydanie — kod i baza razem (pkt 30)."""
+    """Cofa produkcję na poprzednie sprawne wydanie — kod i baza razem (pkt 30).
+
+    Wydanie, z którego cofamy, po udanym cofnięciu traci „zielony” (``oznacz_cofniete``):
+    przestaje być sprawne, więc następne cofnięcie nie wróci na nie (w0→w1→w2,
+    cofnij→w1, cofnij→w0 — nie z powrotem na w2), a chroniona trójka sprawnych go
+    nie liczy (pkt 30, 99).
+    """
     biezace = wydania.wskazywane(ust.PRODUKCJA)
     cel = do or wydania.poprzednie_sprawne(biezace)
     if cel is None:
@@ -180,4 +196,10 @@ def cofnij(*, zatwierdzajacy: str, powod: str, do: Path | None = None,
     wynik = podmien_produkcje(cel, zatwierdzajacy=zatwierdzajacy,
                               powod=f"cofnięcie: {powod}", restartuj=restartuj)
     wynik["zdarzenie"] = "cofnięcie"
+    # Wydanie zdjęte cofnięciem nie jest już sprawne (pkt 30, 99): zdejmujemy z niego
+    # „zielony” dopiero po UDANYM cofnięciu i tylko gdy różni się od celu.
+    if wynik.get("udane") and biezace and biezace.resolve() != cel.resolve():
+        if wydania.czytaj_manifest(biezace).get("werdykt") == "zielony":
+            wydania.oznacz_cofniete(biezace, powod=powod, na=cel.name)
+            wynik["cofniete_wydanie"] = biezace.name
     return wynik
