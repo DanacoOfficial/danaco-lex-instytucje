@@ -47,7 +47,12 @@ def _tylko_cyfry(s):
 def kanoniczny(numer):
     """Zwraca numer w postaci kanonicznej albo None, gdy się nie da."""
     s = (numer or "").strip()
-    if _STAC_RE.match(s) or _KOM_RE.match(s):
+    # Skrót „już kanoniczne" dla postaci stacjonarnej wolno zastosować tylko, gdy
+    # dwucyfrowa strefa jest w tabeli kierunkowych — inaczej komórkowy zapisany
+    # w układzie 3-2-2 (np. „+48 53 605 53 11") zostałby błędnie uznany za gotowy.
+    if _STAC_RE.match(s) and s[4:6] in KIERUNKOWE_STACJONARNE:
+        return s
+    if _KOM_RE.match(s):
         return s
     cyfry = _tylko_cyfry(numer)
     if cyfry.startswith("0048"):

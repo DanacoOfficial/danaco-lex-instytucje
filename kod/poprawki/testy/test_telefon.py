@@ -26,6 +26,17 @@ def test_juz_kanoniczny_zachowuje_grupowanie():
     assert znormalizowane_pole("+48 47 751 50 10")[0] == "+48 47 751 50 10"
 
 
+def test_komorkowy_w_ukladzie_3_2_2_nie_uchodzi_za_stacjonarny():
+    # strefa spoza tabeli kierunkowych: skrót „już kanoniczne" nie działa,
+    # numer jest przeliczany na postać komórkową 3-3-3
+    assert kanoniczny("+48 53 605 53 11") == "+48 536 055 311"
+
+
+def test_strefa_zero_odrzucona_mimo_ukladu_stacjonarnego():
+    # zapis wygląda jak stacjonarny, ale strefa „03" nie istnieje → do wykazu
+    assert kanoniczny("+48 03 262 32 40") is None
+
+
 def test_zla_liczba_cyfr_odrzucona():
     assert kanoniczny("261816131 22") is None  # 11 cyfr
     assert kanoniczny("12345") is None
