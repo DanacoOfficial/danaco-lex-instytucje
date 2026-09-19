@@ -21,9 +21,10 @@ extend-exclude = [
 ]
 
 [default]
-# Skróty gitowe i sumy SHA (ciągi szesnastkowe z co najmniej jedną cyfrą) nie
-# są słowami — inaczej „a4ba596" dawałoby literówkę „ba".
-extend-ignore-re = ["\\b(?=[0-9a-f]*[0-9])[0-9a-f]{6,}\\b"]
+# Skróty gitowe i sumy SHA (ciągi szesnastkowe od siedmiu znaków) nie są
+# słowami — inaczej „a4ba596" dawałoby literówkę „ba". Silnik typos nie zna
+# wyprzedzeń, więc próg długości zastępuje warunek „zawiera cyfrę".
+extend-ignore-re = ["\\b[0-9a-f]{7,}\\b"]
 
 [default.extend-words]
 adres = "adres"
