@@ -39,6 +39,31 @@ from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[2]
 
+
+def _ustawienia():
+    """Moduł `kod/ustawienia.py` (część 2, K4) albo None, gdy jeszcze nie wpięty.
+
+    Położenia (ROBOCZE, KATALOG_DANYCH, KATALOG_POBRAN) bierzemy stąd, nie na
+    sztywno. Import z zapasem: do czasu scalenia części 2 moduł nie istnieje.
+    """
+    with contextlib.suppress(Exception):
+        if str(KORZEN / "kod") not in sys.path:
+            sys.path.insert(0, str(KORZEN / "kod"))
+        import ustawienia  # type: ignore
+        return ustawienia
+    return None
+
+
+_UST = _ustawienia()
+
+
+def _polozenie(nazwa: str, zmienna: str, domyslne: Path) -> Path:
+    """Położenie z `kod/ustawienia.py`, inaczej ze zmiennej środowiska, inaczej domyślne (R15)."""
+    if _UST is not None and getattr(_UST, nazwa, None):
+        return Path(getattr(_UST, nazwa))
+    return Path(os.environ.get(zmienna, str(domyslne)))
+
+
 # Obiekty, o które pyta `api_instytucje.py` i `instytucje_db.py`. Baza bez
 # któregokolwiek z nich nie da się podmienić pod działającą usługą.
 WYMAGANE = (
@@ -479,19 +504,30 @@ def polecenie_testow(pytest_istnieje: bool) -> tuple[list[str], dict, str]:
     return [UV, "run", "--frozen", "--group", "test", "pytest"], srodowisko, "odtworzone"
 
 
-def wynik_testow() -> tuple[list[str], dict]:
-    """Testy jednostkowe jako warta bramki, z automatyką zależną (pkt 4).
+def _podsumowanie_pytest(wyjscie: str) -> bool:
+    """Czy wyjście niesie podsumowanie pytest (passed/failed/error albo brak testów)."""
+    return bool(re.search(r"\d+\s+(passed|failed|error)|no tests ran", wyjscie))
 
-    Zwraca (zarzuty, {srodowisko, przebieglo}). Nieudana instalacja środowiska —
-    zarzut. Czerwone testy — zarzut. Zielone — bez zarzutu, z liczbą przebiegłych.
+
+def _srodowisko_uszkodzone(rc: int | None, przebieglo: int, wyjscie: str, blad_os: str | None) -> bool:
+    """Czy gotowe środowisko jest uszkodzone i trzeba przejść na `uv run --frozen` (R11a).
+
+    Uszkodzenie: OSError (zły shebang), kod 126/127 (brak albo niewykonywalny plik),
+    brak modułu pytest, albo brak podsumowania przy zerze przebiegłych. Zwykła
+    czerwień testów (kod 1 z podsumowaniem) uszkodzeniem nie jest.
     """
-    katalogi = [str(KORZEN / k) for k in KATALOGI_TESTOW if (KORZEN / k).exists()]
-    if not katalogi:
-        return [], {"srodowisko": "brak", "przebieglo": 0}
-    polecenie, srodowisko, etykieta = polecenie_testow(os.path.exists(PYTEST))
-    if etykieta == "odtworzone" and not (shutil.which("uv") or Path(UV).exists()):
-        return (["nie udało się odtworzyć środowiska testowego: brak uv"],
-                {"srodowisko": "brak", "przebieglo": 0})
+    if blad_os is not None:
+        return True
+    if rc in (126, 127):
+        return True
+    if "No module named pytest" in wyjscie or "No module named 'pytest'" in wyjscie:
+        return True
+    return przebieglo == 0 and not _podsumowanie_pytest(wyjscie)
+
+
+def _uruchom_testy(polecenie: list[str], srodowisko: dict,
+                   katalogi: list[str]) -> tuple[int | None, str, str | None]:
+    """Uruchamia pytest; zwraca (kod, wyjście, błąd OSError | None)."""
     try:
         proces = subprocess.run(
             [*polecenie, *katalogi, "-q", "--no-header"],
@@ -499,21 +535,59 @@ def wynik_testow() -> tuple[list[str], dict]:
             env=srodowisko or None,
         )
     except OSError as blad:
-        return (["nie udało się uruchomić testów (%s): %s" % (etykieta, blad)],
-                {"srodowisko": "brak", "przebieglo": 0})
-    wyjscie = proces.stdout + proces.stderr
-    trafienie = RE_PRZEBIEGLO.search(wyjscie)
-    przebieglo = int(trafienie.group(1)) if trafienie else 0
+        return None, "", str(blad)
+    return proces.returncode, proces.stdout + proces.stderr, None
+
+
+def _werdykt_testow(rc: int | None, przebieglo: int, wyjscie: str, etykieta: str) -> tuple[list[str], dict]:
     stan = {"srodowisko": etykieta, "przebieglo": przebieglo}
-    # Kod 2 przy odtwarzaniu to najczęściej porażka `uv` (instalacja), nie test.
-    if etykieta == "odtworzone" and przebieglo == 0 and proces.returncode not in (0, 1):
-        ogon = wyjscie.strip().splitlines()
-        return (["nie udało się odtworzyć środowiska testowego: %s"
-                 % (ogon[-1] if ogon else "bez wyjaśnienia")], {"srodowisko": "brak", "przebieglo": 0})
-    if proces.returncode == 0:
+    if rc == 0:
         return [], stan
     ogon = wyjscie.strip().splitlines()
     return ["testy jednostkowe czerwone: %s" % (ogon[-1] if ogon else "bez wyjaśnienia")], stan
+
+
+def _przebieglo(wyjscie: str) -> int:
+    trafienie = RE_PRZEBIEGLO.search(wyjscie)
+    return int(trafienie.group(1)) if trafienie else 0
+
+
+def wynik_testow(uruchom=_uruchom_testy) -> tuple[list[str], dict]:
+    """Testy jednostkowe jako warta bramki, z automatyką zależną (pkt 4, R11a).
+
+    Gotowe środowisko → testy w nim; **uszkodzone** gotowe (zły shebang, brak
+    modułu pytest, kod 126/127, brak podsumowania) → przejście na `uv run --frozen`.
+    Werdykt czerwony wyłącznie wtedy, gdy zawiedzie sama instalacja środowiska.
+    `uruchom` wstrzykiwane w teście (decyzja bez dotykania środowiska serwera).
+    """
+    katalogi = [str(KORZEN / k) for k in KATALOGI_TESTOW if (KORZEN / k).exists()]
+    if not katalogi:
+        return [], {"srodowisko": "brak", "przebieglo": 0}
+
+    if os.path.exists(PYTEST):
+        polecenie, srodowisko, _ = polecenie_testow(True)
+        rc, wyjscie, blad = uruchom(polecenie, srodowisko, katalogi)
+        przebieglo = _przebieglo(wyjscie)
+        if not _srodowisko_uszkodzone(rc, przebieglo, wyjscie, blad):
+            return _werdykt_testow(rc, przebieglo, wyjscie, "obecne")
+        # Gotowe środowisko uszkodzone — próba odtworzenia z uv (pkt 4).
+
+    if not (shutil.which("uv") or Path(UV).exists()):
+        return (["nie udało się odtworzyć środowiska testowego: brak uv"],
+                {"srodowisko": "brak", "przebieglo": 0})
+    polecenie, srodowisko, _ = polecenie_testow(False)
+    rc, wyjscie, blad = uruchom(polecenie, srodowisko, katalogi)
+    if blad is not None:
+        return (["nie udało się odtworzyć środowiska testowego: %s" % blad],
+                {"srodowisko": "brak", "przebieglo": 0})
+    przebieglo = _przebieglo(wyjscie)
+    # Kod inny niż 0/1 bez podsumowania przy odtwarzaniu to porażka instalacji uv.
+    if przebieglo == 0 and rc not in (0, 1) and not _podsumowanie_pytest(wyjscie):
+        ogon = wyjscie.strip().splitlines()
+        return (["nie udało się odtworzyć środowiska testowego: %s"
+                 % (ogon[-1] if ogon else "bez wyjaśnienia")],
+                {"srodowisko": "brak", "przebieglo": 0})
+    return _werdykt_testow(rc, przebieglo, wyjscie, "odtworzone")
 
 
 def zarzuty_dokumentacji(kandydat: Path) -> list[str]:
@@ -626,13 +700,15 @@ def odcisk_schematu(polaczenie: sqlite3.Connection) -> str:
 # poprawki zmieniają wartościami, nie liczbą wierszy.
 TABELE_ZNAMIENIA = ("karty", *TABELE_TRESCI)
 
-# Znamię treści osobno dla każdej z tych tabel (pkt 3): warstwa scalona, którą
-# poprawki i bieg zmieniają wartościami. Osobne odciski pozwalają wskazać, która
-# tabela się zmieniła, i rozstrzygnąć, czy zmiana mieści się w zakresie biegu.
-# Warstwa zastana (osoby_funkcyjne, wlasciwosc_miejscowa, urzedy_*, komornicy,
-# izby, zakres spraw, identyfikatory) dołączona po rundzie 1 (Z1): zmiana samego
-# `komorki.telefon`, `osoby.nazwisko` czy `osoby_funkcyjne.nazwisko` musi zdjąć
-# werdykt „bez zmian", bo to dokładnie bieg z pkt 93–94.
+# Odcisk liczymy dla KAŻDEJ tabeli danych (pkt 3, R6), z jawnymi wyjątkami:
+# indeks pełnotekstowy i jego tabele cienia (pochodne warstwy scalonej), metryka
+# (znaczniki budowy: data, rewizja — różne z definicji między budowami) i dziennik
+# biegów. Dawny stały wykaz 22 tabel pomijał m.in. adwokatów i radców, więc
+# UPDATE adwokaci SET nazwisko='X' czytał się jako „bez zmian".
+WYJATKI_ODCISKU = frozenset({"metryka", "biegi_aktualizacji"})
+
+# Bazowy wykaz — utrzymany dla zgodności i dla baz syntetycznych; przy realnej
+# bazie warta liczy odcisk dla wszystkich tabel z `tabele_do_odciskow`.
 TABELE_ODCISKU = (
     "karty", "osoby", "komorki", "wlasciwosc", "rachunki", "powiazania",
     "jednostki", "urzedy", "wydzialy",
@@ -641,7 +717,22 @@ TABELE_ODCISKU = (
     "osoby_funkcyjne", "wlasciwosc_miejscowa", "urzedy_wlasciwosc_miejscowa",
     "urzedy_rachunki", "komornicy_dodatkowe", "izby_komornicze",
     "zakres_spraw_jednostki", "jednostki_identyfikatory",
+    "adwokaci", "radcowie_prawni", "notariusze_izby", "notariusze_kin", "zus_placowki",
 )
+
+
+def tabele_do_odciskow(polaczenie: sqlite3.Connection) -> list[str]:
+    """Wszystkie tabele danych do odcisku (R6): bez indeksów FTS i jawnych wyjątków."""
+    try:
+        nazwy = {r[0] for r in polaczenie.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+    except sqlite3.DatabaseError:
+        return list(TABELE_ODCISKU)
+    return sorted(
+        t for t in nazwy
+        if not t.startswith("sqlite_")
+        and not t.startswith("szukaj") and not t.startswith("karty_szukaj")
+        and t not in WYJATKI_ODCISKU)
 
 
 def odcisk_tabeli(polaczenie: sqlite3.Connection, tabela: str) -> str:
@@ -663,8 +754,8 @@ def odcisk_tabeli(polaczenie: sqlite3.Connection, tabela: str) -> str:
 
 
 def odciski_tabel(polaczenie: sqlite3.Connection) -> dict:
-    """Znamię treści osobno dla każdej tabeli z `TABELE_ODCISKU` (pkt 3)."""
-    return {t: odcisk_tabeli(polaczenie, t) for t in TABELE_ODCISKU}
+    """Znamię treści osobno dla każdej tabeli danych (pkt 3, R6)."""
+    return {t: odcisk_tabeli(polaczenie, t) for t in tabele_do_odciskow(polaczenie)}
 
 
 def odcisk_tresci(polaczenie: sqlite3.Connection) -> str:
@@ -710,8 +801,11 @@ POLA_IDENT = ("nip", "regon", "teryt_siedziby", "teryt_jednostki", "teryt_miejsc
               "rachunki", "krs", "nip_jst", "regon_jst", "teryt_jst", "ade")
 POLA_OSOBY = ("imie", "nazwisko", "tytul", "od_kiedy", "funkcja", "funkcja_norm",
               "kieruje", "przewodniczacy", "kierownik_sekretariatu")
+# `aktywna` NIE jest polem dozwolonym w biegu (R3): usługa 8772 filtruje aktywna=1,
+# więc aktywna=0 gasi instytucję bez usunięcia wiersza — to zmiana widoczności, czyli
+# struktury, którą bieg zgłasza jako zarzut, a nie ciche pole źródłowe.
 POLA_ZRODLO = ("zrodlo_url", "zrodla", "zrodlo_id", "pobrano", "utworzono", "zmieniono",
-               "stan_danych", "zrodla_uzupelniajace", "aktywna", "potwierdzono",
+               "stan_danych", "zrodla_uzupelniajace", "potwierdzono",
                "szerokosc", "dlugosc", "dokladnosc_polozenia", "zrodlo_polozenia",
                "uwagi", "tekst")
 _DOZWOLONE_WSPOLNE = frozenset(
@@ -733,6 +827,34 @@ ZAKRES_BIEGU = {
 # kasuje wierszy tych tabel.
 STRUKTURA_TABELE = ("karty", "jednostki", "urzedy", "wydzialy", "komorki")
 
+# Tabele zastane niosące dane kontaktowe i identyfikacyjne instytucji spoza
+# siedmiu rdzeniowych (R5): bieg wolno zmienić w nich kontakt/identyfikatory,
+# ale nie nazwy (imię, nazwisko, nazwa kancelarii). Struktury pilnuje warta kluczy.
+KONTAKT_ZASTANE = (
+    "komornicy_dodatkowe", "notariusze_izby", "notariusze_kin", "adwokaci",
+    "izby_komornicze", "radcowie_prawni", "urzedy_rachunki",
+    "jednostki_identyfikatory", "rachunki", "zus_placowki",
+)
+
+# Kolumny nazwy chronione w biegu we wszystkich tabelach — bieg nie rusza nazw
+# (WYMAGANIA-STALE 3.3). Zmiana którejkolwiek wiersz w wiersz jest zarzutem.
+KOLUMNY_NAZW = frozenset({
+    "nazwa", "nazwa_glowna", "nazwa_skrocona", "nazwa_norm", "imie", "imie2",
+    "imie_nazwisko", "nazwisko", "imiona", "nadrzedna", "nazwa_obszaru",
+    "wspolnicy_spolki", "nazwa_urzedu",
+})
+
+# Tabele zamknięte w biegu (R5): warstwa prawna, właściwość, powiązania, katalogi
+# pomocnicze. Bieg nie zmienia ich wcale — odcisk i liczebność muszą być równe
+# bieżącej. Tabele pochodne (indeks pełnotekstowy, słowa, katalog liczników) i
+# znaczniki budowy (metryka, dziennik biegów) pilnują inne warty, więc tu ich nie ma.
+BIEG_TABELE_ZAMKNIETE = (
+    "wlasciwosc", "wlasciwosc_miejscowa", "urzedy_wlasciwosc_miejscowa",
+    "sciezki_odwolawcze", "podstawy_prawne", "przedrostki_nazw",
+    "terminy_zaskarzenia", "zakres_spraw_jednostki", "slownik_wlasciwosci_rzeczowej",
+    "opisy_rodzajow", "skroty", "powiazania",
+)
+
 
 def _attach_ro(kandydat_p: Path, biezaca_p: Path) -> sqlite3.Connection:
     """Połączenie kandydata (main) z dołączoną bazą bieżącą (biez), obie do odczytu."""
@@ -746,6 +868,52 @@ def _kolumny_schematu(pol: sqlite3.Connection, schemat: str, tabela: str) -> lis
         return [w[1] for w in pol.execute('PRAGMA %s.table_info("%s")' % (schemat, tabela))]
     except sqlite3.DatabaseError:
         return []
+
+
+def _info_schematu(pol: sqlite3.Connection, schemat: str, tabela: str) -> list[tuple]:
+    """PRAGMA table_info z flagą klucza głównego (kolumna 5 — pozycja w PK, 0 gdy nie)."""
+    try:
+        return list(pol.execute('PRAGMA %s.table_info("%s")' % (schemat, tabela)))
+    except sqlite3.DatabaseError:
+        return []
+
+
+# Klucze naturalne tabel bez zadeklarowanego PRIMARY KEY i bez kolumny `id`
+# (sprawdzone na schemacie produkcyjnym — każdy jest jednoznaczny). Bez tego
+# wykazu 14 takich tabel dostawało zmyślony klucz „id", którego nie mają, i po
+# cichu wypadało z warty zakazu usuwania (R1).
+KLUCZE_NATURALNE = {
+    "jednostki_identyfikatory": ("jednostka_id",),
+    "zakres_spraw_jednostki": ("jednostka_id",),
+    "komornicy_dodatkowe": ("jednostka_id",),
+    "notariusze_izby": ("klucz",),
+    "notariusze_kin": ("klucz",),
+    "radcowie_prawni": ("numer_wpisu", "izba"),
+    "urzedy_rachunki": ("urzad_id", "numer_rachunku", "rodzaj_rachunku"),
+    "zus_placowki": ("nazwa",),
+}
+
+
+def klucz_tabeli(pol: sqlite3.Connection, schemat: str, tabela: str) -> tuple[str, ...]:
+    """Kolumny klucza tabeli wedle rzeczywistego schematu (R1).
+
+    Kolejno: zadeklarowany PRIMARY KEY (także złożony), klucz naturalny z wykazu,
+    kolumna `id`. Pusta krotka znaczy „brak klucza" — takiej tabeli nie da się
+    dopasować wiersz w wiersz, więc pilnujemy jej wyłącznie liczebnością i odciskiem.
+    """
+    info = _info_schematu(pol, schemat, tabela)
+    if not info:
+        return ()
+    pk = [w[1] for w in sorted((c for c in info if c[5]), key=lambda c: c[5])]
+    if pk:
+        return tuple(pk)
+    kolumny_zbior = {c[1] for c in info}
+    naturalny = KLUCZE_NATURALNE.get(tabela)
+    if naturalny and all(k in kolumny_zbior for k in naturalny):
+        return naturalny
+    if "id" in kolumny_zbior:
+        return ("id",)
+    return ()
 
 
 def zarzuty_zakresu_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
@@ -800,9 +968,11 @@ def _licz_schematu(pol: sqlite3.Connection, schemat: str, tabela: str) -> int:
 
 def raport_zmian_tabel(kandydat: sqlite3.Connection,
                        biezaca: sqlite3.Connection | None) -> dict:
-    """Zmiany tabela po tabeli z liczbą wierszy — do wydania korekt (pkt 3)."""
+    """Zmiany tabela po tabeli z liczbą wierszy — do wydania korekt (pkt 3, R6)."""
     raport = {}
-    for t in TABELE_ODCISKU:
+    tabele = sorted(set(tabele_do_odciskow(kandydat))
+                    | (set(tabele_do_odciskow(biezaca)) if biezaca is not None else set()))
+    for t in tabele:
         b = licz(kandydat, t)
         a = licz(biezaca, t) if biezaca is not None else None
         if a is None and b < 0:
@@ -815,28 +985,20 @@ def raport_zmian_tabel(kandydat: sqlite3.Connection,
     return raport
 
 
-# Kolumna klucza łącząca wiersze przy kontroli „wartość → pustka" (Z3a). Bez klucza
-# nie da się dopasować wiersza bieżącej do kandydata, więc taką tabelę pomijamy przy
-# kontroli pól, ale nadal pilnujemy jej liczebności i obecności.
-KLUCZE_TABEL = {
-    "karty": "id", "komorki": "id", "wydzialy": "id", "osoby": "id",
-    "osoby_funkcyjne": "id", "jednostki": "id", "urzedy": "id", "wlasciwosc": "id",
-    "rachunki": "id", "powiazania": "id", "sciezki_odwolawcze": "id",
-    "wlasciwosc_miejscowa": "id", "urzedy_wlasciwosc_miejscowa": "id",
-    "urzedy_rachunki": "id", "komornicy_dodatkowe": "id", "izby_komornicze": "id",
-    "zakres_spraw_jednostki": "id", "jednostki_identyfikatory": "id",
-    "podstawy_prawne": "id", "przedrostki_nazw": "id", "terminy_zaskarzenia": "id",
-    "adwokaci": "id", "radcowie_prawni": "id", "zus_placowki": "id",
-    "notariusze_kin": "id", "notariusze_izby": "id",
-}
+def _warunek_klucza(klucz: tuple[str, ...]) -> str:
+    """Złączenie po kluczu (także złożonym), NULL-bezpieczne, wartości jako tekst."""
+    return " AND ".join(
+        'COALESCE(CAST(m."%s" AS TEXT),\'\') = COALESCE(CAST(b."%s" AS TEXT),\'\')' % (k, k)
+        for k in klucz)
 
 
 def zarzuty_zakazu_usuwania(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
-    """Warta zakazu usuwania w biegu (pkt 86, Z3).
+    """Warta zakazu usuwania w biegu (pkt 86, Z3, R1).
 
     Żadna tabela nie znika i nie traci wiersza; żadne pole żadnej tabeli nie
-    przechodzi z wartości w pustkę (porównanie wiersz w wiersz po kluczu, każda
-    wspólna kolumna). Obie bazy wyłącznie do odczytu, złączone ATTACH.
+    przechodzi z wartości w pustkę (porównanie wiersz w wiersz po **rzeczywistym**
+    kluczu, także złożonym, każda wspólna kolumna). Obie bazy wyłącznie do odczytu,
+    złączone ATTACH.
     """
     if biezaca_p is None:
         return []
@@ -866,32 +1028,182 @@ def zarzuty_zakazu_usuwania(kandydat_p: Path, biezaca_p: Path | None) -> list[st
             b = _licz_schematu(pol, "main", t)
             if a > b >= 0:
                 zarzuty.append("bieg usunął wiersze z tabeli %s: %d → %d" % (t, a, b))
-        # (a) „Wartość → pustka" — każda wspólna kolumna każdej wspólnej tabeli, po kluczu.
+        # (a) „Wartość → pustka" — każda wspólna kolumna każdej wspólnej tabeli, po
+        # kluczu rzeczywistym (R1). Tabele bez klucza (np. powiazania) pomijamy tu,
+        # ale ubytek wierszy i odcisk trzymają je pod wartą.
         oproznione = 0
         for t in wspolne:
-            klucz = KLUCZE_TABEL.get(t)
-            kol_wsp = set(_kolumny_schematu(pol, "main", t)) & set(_kolumny_schematu(pol, "biez", t))
-            if not klucz or klucz not in kol_wsp:
+            if t.startswith("karty_szukaj") or t.startswith("szukaj"):
                 continue
-            for kol in sorted(kol_wsp - {klucz}):
+            klucz = klucz_tabeli(pol, "main", t)
+            kol_wsp = set(_kolumny_schematu(pol, "main", t)) & set(_kolumny_schematu(pol, "biez", t))
+            if not klucz or not all(k in kol_wsp for k in klucz):
+                continue
+            warunek = _warunek_klucza(klucz)
+            for kol in sorted(kol_wsp - set(klucz)):
                 with contextlib.suppress(sqlite3.DatabaseError):
                     oproznione += pol.execute(
-                        'SELECT COUNT(*) FROM main."%s" m JOIN biez."%s" b ON b."%s" = m."%s"'
+                        'SELECT COUNT(*) FROM main."%s" m JOIN biez."%s" b ON %s'
                         ' WHERE COALESCE(CAST(b."%s" AS TEXT),\'\') <> \'\''
                         '   AND COALESCE(CAST(m."%s" AS TEXT),\'\') = \'\''
-                        % (t, t, klucz, klucz, kol, kol)).fetchone()[0]
+                        % (t, t, warunek, kol, kol)).fetchone()[0]
         if oproznione:
             zarzuty.append(
                 "bieg opróżnił pola (wartość → pustka): %d — zakaz z pkt 86" % oproznione)
+        # (c) Klucze wierszy bieżącej muszą być obecne w kandydacie; w tabelach
+        # struktury nie może pojawić się nowy klucz (R2, pkt 3.2, 86).
+        zarzuty += _zarzuty_kluczy(pol, wspolne)
     finally:
         pol.close()
+    return zarzuty
+
+
+def _zarzuty_kluczy(pol: sqlite3.Connection, wspolne: list[str]) -> list[str]:
+    """Znikające i nowe klucze (R2).
+
+    Klucz obecny w bieżącej, a nieobecny w kandydacie, znaczy usunięty albo
+    przenumerowany wiersz — zarzut dla każdej tabeli z kluczem. Nowy klucz
+    w kandydacie jest zarzutem w tabelach struktury (bieg nie dodaje instytucji
+    ani wydziałów), więc podmiana `id` przy tej samej liczbie wierszy nie ujdzie.
+    """
+    zarzuty = []
+    for t in wspolne:
+        if t.startswith("karty_szukaj") or t.startswith("szukaj"):
+            continue
+        klucz = klucz_tabeli(pol, "main", t)
+        kol_wsp = set(_kolumny_schematu(pol, "main", t)) & set(_kolumny_schematu(pol, "biez", t))
+        if not klucz or not all(k in kol_wsp for k in klucz):
+            continue
+        warunek = _warunek_klucza(klucz)
+        with contextlib.suppress(sqlite3.DatabaseError):
+            znikniete = pol.execute(
+                'SELECT COUNT(*) FROM biez."%s" b WHERE NOT EXISTS'
+                ' (SELECT 1 FROM main."%s" m WHERE %s)' % (t, t, warunek)).fetchone()[0]
+            if znikniete:
+                zarzuty.append(
+                    "bieg zgubił klucze wierszy tabeli %s: %d (usunięcie albo"
+                    " przenumerowanie — zakaz z pkt 86, 3.2)" % (t, znikniete))
+        if t in STRUKTURA_TABELE:
+            with contextlib.suppress(sqlite3.DatabaseError):
+                nowe = pol.execute(
+                    'SELECT COUNT(*) FROM main."%s" m WHERE NOT EXISTS'
+                    ' (SELECT 1 FROM biez."%s" b WHERE %s)' % (t, t, warunek)).fetchone()[0]
+                if nowe:
+                    zarzuty.append(
+                        "bieg dołożył klucze wierszy do tabeli struktury %s: %d"
+                        " (bieg nie dodaje instytucji ani wydziałów — pkt 3.2)" % (t, nowe))
+    return zarzuty
+
+
+def zarzuty_tabel_zamknietych_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
+    """Tabele zamknięte w biegu mają odcisk równy bieżącej (R5).
+
+    Bieg zmienia wyłącznie kontakt, adres, identyfikatory i osoby funkcyjne (3.3).
+    Warstwa prawna, właściwość i powiązania stoją nietknięte — każda zmiana treści
+    albo liczby wierszy tych tabel jest zarzutem, także dopisany wiersz i podmiana
+    kolumny spoza kontaktu (np. `sciezki_odwolawcze.organ_id`, `wlasciwosc.teryt`).
+    """
+    if biezaca_p is None:
+        return []
+    zarzuty = []
+    kand = polacz(kandydat_p)
+    biez = polacz(biezaca_p)
+    try:
+        obecne = obiekty(kand) | obiekty(biez)
+        for t in BIEG_TABELE_ZAMKNIETE:
+            if t not in obecne:
+                continue
+            a, b = licz(biez, t), licz(kand, t)
+            if a >= 0 and b >= 0 and a != b:
+                zarzuty.append(
+                    "bieg zmienił liczbę wierszy tabeli zamkniętej %s: %d → %d"
+                    " (bieg nie rusza warstwy prawnej ani właściwości — pkt 3)" % (t, a, b))
+                continue
+            if odcisk_tabeli(kand, t) != odcisk_tabeli(biez, t):
+                zarzuty.append(
+                    "bieg zmienił treść tabeli zamkniętej %s — poza zakresem biegu"
+                    " (pkt 3: nie nazwy, nie struktura, nie warstwy prawne)" % t)
+    finally:
+        kand.close()
+        biez.close()
+    return zarzuty
+
+
+def zarzuty_nazw_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
+    """Bieg nie zmienia nazw w tabelach zastanych kontaktu (R5, 3.3).
+
+    Rdzeniowe siedem tabel pilnuje `zarzuty_zakresu_biegu` (lista pól dozwolonych);
+    tu — tabele kontaktowe spoza rdzenia (komornicy, notariusze, adwokaci, izby,
+    radcowie, rachunki, identyfikatory): kontakt i identyfikatory wolno, nazwy nie.
+    """
+    if biezaca_p is None:
+        return []
+    zarzuty = []
+    pol = _attach_ro(kandydat_p, biezaca_p)
+    try:
+        for t in KONTAKT_ZASTANE:
+            klucz = klucz_tabeli(pol, "main", t)
+            wspolne = set(_kolumny_schematu(pol, "main", t)) & set(_kolumny_schematu(pol, "biez", t))
+            if not klucz or not all(k in wspolne for k in klucz):
+                continue
+            warunek = _warunek_klucza(klucz)
+            for kol in sorted((wspolne & KOLUMNY_NAZW) - set(klucz)):
+                with contextlib.suppress(sqlite3.DatabaseError):
+                    ile = pol.execute(
+                        'SELECT COUNT(*) FROM main."%s" m JOIN biez."%s" b ON %s'
+                        ' WHERE COALESCE(CAST(m."%s" AS TEXT),\'\')'
+                        '    <> COALESCE(CAST(b."%s" AS TEXT),\'\')'
+                        % (t, t, warunek, kol, kol)).fetchone()[0]
+                    if ile:
+                        zarzuty.append(
+                            "bieg zmienił nazwę spoza zakresu: %s.%s (%d wierszy) —"
+                            " bieg nie rusza nazw (pkt 3)" % (t, kol, ile))
+    finally:
+        pol.close()
+    return zarzuty
+
+
+def zarzuty_schematu_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
+    """Zmiana schematu w biegu to zarzut (R4, pkt 86).
+
+    Bieg to podmiana wartości, nie przebudowa układu. Zdjęta kolumna (np.
+    `karty.edoreczenia`) i każda inna zmiana `sqlite_master` są zarzutem; zdjęte
+    kolumny wyliczamy z nazwy, resztę łapie różnica pełnego odcisku schematu.
+    """
+    if biezaca_p is None:
+        return []
+    zarzuty = []
+    pol = polacz(kandydat_p)
+    try:
+        pol.execute("ATTACH DATABASE ? AS biez", (f"file:{biezaca_p}?mode=ro",))
+    except sqlite3.Error:
+        pol.close()
+        return []
+    try:
+        wspolne = ({r[0] for r in pol.execute(
+            "SELECT name FROM main.sqlite_master WHERE type='table'")}
+            & {r[0] for r in pol.execute(
+                "SELECT name FROM biez.sqlite_master WHERE type='table'")})
+        znikniete_kol = []
+        for t in sorted(w for w in wspolne if not w.startswith("sqlite_")):
+            ubytek = set(_kolumny_schematu(pol, "biez", t)) - set(_kolumny_schematu(pol, "main", t))
+            for kol in sorted(ubytek):
+                znikniete_kol.append("%s.%s" % (t, kol))
+        if znikniete_kol:
+            zarzuty.append(
+                "bieg zdjął kolumny: %s — zmiana schematu poza biegiem (pkt 86)"
+                % ", ".join(znikniete_kol))
+    finally:
+        pol.close()
+    if odcisk_schematu(polacz(kandydat_p)) != odcisk_schematu(polacz(biezaca_p)) and not zarzuty:
+        zarzuty.append("bieg zmienił schemat bazy — poza zakresem biegu (pkt 35, 86)")
     return zarzuty
 
 
 # Katalog roboczy wewnątrz projektu (K4: ROBOCZE z kod/ustawienia.py; do czasu
 # jego scalenia — odpowiednik w projekcie). Baza ze źródła prawdy powstaje tu, nie
 # w systemowym /tmp (WYMAGANIA-STALE.md 2.3, K2.4, Z4d).
-ROBOCZE = KORZEN / "robocze"
+ROBOCZE = _polozenie("ROBOCZE", "DANACO_INSTYTUCJE_ROBOCZE", KORZEN / "robocze")
 
 # Katalog źródła prawdy (część 4, `kod/zrodlo/`). Warta pomija się tylko wtedy,
 # gdy tego katalogu jeszcze nie ma; każdy inny błąd modułu jest zarzutem (Z4c).
@@ -995,19 +1307,47 @@ def zarzuty_kolejnosci_korekt() -> list[str]:
     return zarzuty
 
 
-# Rejestr TERYT (pkt 29, Z5). Część 3 składa go w KATALOG_DANYCH/teryt/ z GUS,
-# w CSV (XML wyklucza .gitignore): TERC — jednostki podziału (gmina, powiat,
-# województwo), SIMC — miejscowości. Położenie nie jest wpisane na sztywno —
-# idzie za KATALOG_DANYCH z K4 (kod/ustawienia.py; do czasu jego scalenia:
-# zmienna DANACO_INSTYTUCJE_DANE albo KORZEN/dane). Brak rejestru to uwaga,
-# nie zarzut (automatyka zależna go pobierze).
-KATALOG_DANYCH = Path(os.environ.get("DANACO_INSTYTUCJE_DANE", str(KORZEN / "dane")))
+# Rejestr TERYT (pkt 29, Z5, R8). Część 3 składa go z GUS w CSV (XML wyklucza
+# .gitignore): TERC — jednostki podziału (gmina, powiat, województwo), SIMC —
+# miejscowości. Położenie idzie za K4: <pobrania>/_calosc/teryt/<data>/TERC.csv
+# i SIMC.csv (pkt 89), a KATALOG_POBRAN, KATALOG_DANYCH z kod/ustawienia.py; do
+# czasu ich scalenia — ze zmiennych środowiska albo z projektu. Brak rejestru to
+# uwaga, nie zarzut (automatyka zależna go pobierze).
+KATALOG_DANYCH = _polozenie("KATALOG_DANYCH", "DANACO_INSTYTUCJE_DANE", KORZEN / "dane")
+KATALOG_POBRAN = _polozenie("KATALOG_POBRAN", "DANACO_INSTYTUCJE_POBRANIA",
+                            KORZEN / "robocza" / "zrodla")
 TERYT_SIMC = KATALOG_DANYCH / "teryt" / "simc.csv"
 TERYT_TERC = KATALOG_DANYCH / "teryt" / "terc.csv"
 
 
+def _znajdz_plik_teryt(nazwa: str) -> Path | None:
+    """Najświeższy plik rejestru TERYT wedle układu K4 (pkt 89), po nazwie bez wielkości liter.
+
+    Kolejność: `<pobrania>/_calosc/teryt/<data>/<NAZWA>` (najnowsza data), potem
+    `KATALOG_DANYCH/teryt/<nazwa>` — zgodność z częścią 3 uzgodniona w raporcie.
+    """
+    kalendarz = KATALOG_POBRAN / "_calosc" / "teryt"
+    if kalendarz.is_dir():
+        for data in sorted((p for p in kalendarz.iterdir() if p.is_dir()), reverse=True):
+            for plik in data.iterdir():
+                if plik.is_file() and plik.name.lower() == nazwa.lower():
+                    return plik
+    plaski = KATALOG_DANYCH / "teryt" / nazwa.lower()
+    return plaski if plaski.exists() else None
+
+
+def _domyslny_terc() -> Path:
+    return _znajdz_plik_teryt("TERC.csv") or TERYT_TERC
+
+
+def _domyslny_simc() -> Path:
+    return _znajdz_plik_teryt("SIMC.csv") or TERYT_SIMC
+
+
 def _wczytaj_csv(sciezka: Path) -> tuple[list[str], list[dict]]:
-    with sciezka.open(encoding="utf-8", newline="") as plik:
+    # utf-8-sig — urzędowe pliki GUS zaczynają się od BOM; bez tego pierwszy
+    # nagłówek („WOJ") czytał się jako „﻿WOJ" i cała kolumna była nierozpoznana (R8).
+    with sciezka.open(encoding="utf-8-sig", newline="") as plik:
         proba = plik.read(4096)
         plik.seek(0)
         rozdzielnik = ";" if proba.count(";") >= proba.count(",") else ","
@@ -1071,8 +1411,8 @@ def zarzuty_teryt(kandydat: sqlite3.Connection, simc: Path | None = None,
     kod SIMC (SYM — Białogard `0949690`): sprawdzany wobec rejestru SIMC. Brak
     rejestru — uwaga, nie zarzut. Kolumny wedle urzędowych plików GUS.
     """
-    simc = simc or TERYT_SIMC
-    terc = terc or TERYT_TERC
+    simc = simc or _domyslny_simc()
+    terc = terc or _domyslny_terc()
     if not simc.exists() and not terc.exists():
         return [], "rejestr TERYT (TERC/SIMC) niewpięty: %s — warta pominięta" % terc.parent
 
@@ -1190,13 +1530,28 @@ def _nazwa_jednostki(plik: Path) -> str:
     return plik.name[:-5] if plik.name.endswith(".wzor") else plik.name
 
 
-def zarzuty_jednostek_systemd(cat=_systemctl_cat, pliki=None) -> tuple[list[str], str | None]:
-    """Warta: jednostki systemd w repozytorium zgodne z działającymi (pkt 61, Z6).
+def _dropiny_repo(plik: Path) -> list[Path]:
+    """Drop-iny jednostki w repozytorium: `<nazwa jednostki>.d/*.conf` obok pliku (R9).
+
+    `systemctl cat` skleja jednostkę główną z drop-inami, więc strona repozytorium
+    musi je doliczyć — inaczej działająca jednostka z drop-inem pamięci (pkt 59)
+    zawsze wygląda na rozjechaną.
+    """
+    katalog = plik.with_name(_nazwa_jednostki(plik) + ".d")
+    if not katalog.is_dir():
+        return []
+    return sorted(p for p in katalog.iterdir() if p.suffix == ".conf" and p.is_file())
+
+
+def zarzuty_jednostek_systemd(cat=_systemctl_cat, pliki=None,
+                              dropiny=_dropiny_repo) -> tuple[list[str], str | None]:
+    """Warta: jednostki systemd w repozytorium zgodne z działającymi (pkt 61, Z6, R9).
 
     Wyłącznie odczyt (`systemctl cat`), nic nie zmienia. Obejmuje każdą jednostkę
     w repozytorium (`git ls-files` po `*.service`, `*.timer`, `*.service.wzor`,
-    z odwzorowaniem nazwy). Jednostka niezainstalowana na serwerze — uwaga;
-    jednostka o innej treści — zarzut. `cat` i `pliki` wstrzykiwane w teście.
+    z odwzorowaniem nazwy) **wraz z jej drop-inami** (`*.service.d/*.conf`), bo
+    `systemctl cat` skleja je z jednostką główną. Jednostka niezainstalowana na
+    serwerze — uwaga; inna treść — zarzut. `cat`, `pliki` i `dropiny` wstrzykiwane w teście.
     """
     pliki = _jednostki_repo() if pliki is None else pliki
     if not pliki:
@@ -1208,48 +1563,120 @@ def zarzuty_jednostek_systemd(cat=_systemctl_cat, pliki=None) -> tuple[list[str]
         if systemowa is None:
             pominiete.append(nazwa)
             continue
-        if not porownaj_jednostke(plik.read_text(encoding="utf-8"), systemowa):
+        czesci = [plik.read_text(encoding="utf-8")]
+        czesci += [d.read_text(encoding="utf-8") for d in dropiny(plik)]
+        if istotne_wiersze("\n".join(czesci)) != istotne_wiersze(systemowa):
             zarzuty.append("jednostka systemd rozjechana z działającą: %s" % nazwa)
     uwaga = ("jednostki nieobecne na serwerze (bieg poza serwerem?): %s" % ", ".join(pominiete)
              if pominiete else None)
     return zarzuty, uwaga
 
 
-# Jeden format każdego pola (pkt 101, Z8). Wzory kanoniczne z KONTRAKTY.md K4.
-# Pole wielokrotne rozdzielone dokładnie „; " — wzór obejmuje cały wpis (`fullmatch`
-# przez ^…$), więc pilnuje separatora i nie obcina wartości: „a;b" (bez odstępu)
-# i „ a" (odstęp na brzegu) są zarzutem.
+# Jeden format każdego pola (pkt 101, Z8, R10). Wzory kanoniczne z KONTRAKTY.md K4.
+# Pole wielokrotne rozdzielone dokładnie „; " — wzór obejmuje cały wpis, więc pilnuje
+# separatora i nie obcina wartości: „a;b" (bez odstępu) i „ a" (odstęp na brzegu) są zarzutem.
 RE_NIP = re.compile(r"^\d{10}$")
 RE_REGON = re.compile(r"^(\d{9}|\d{14})$")
 RE_TERYT = re.compile(r"^\d{7}$")
-# Telefon/faks: `+48 22 270 70 69` (stacjonarny) albo `+48 660 558 097` (komórkowy).
-_TEL = r"\+48 (?:\d{2} \d{3} \d{2} \d{2}|\d{3} \d{3} \d{3})"
-RE_TELEFON = re.compile(r"^%s(?:; %s)*$" % (_TEL, _TEL))
+# TERYT jednostki (obszar właściwości) jest na poziomie TERC: województwo (2),
+# powiat (4) albo gmina (7). Warta nie może czerwienić 314 poprawnych 4-cyfrowych
+# kodów powiatów starostw (R10b); kilka po „; ".
+_TJ = r"(?:\d{2}|\d{4}|\d{7})"
+RE_TERYT_JEDN = re.compile(r"^%s(?:; %s)*$" % (_TJ, _TJ))
 # E-mail (pkt 39): jeden adres bez odstępów i średnika; kilka po „; ".
 _EMAIL = r"[^@\s;]+@[^@\s;]+\.[^@\s;]+"
 RE_EMAIL = re.compile(r"^%s(?:; %s)*$" % (_EMAIL, _EMAIL))
 
-_OPIS_TEL = "telefon — +48 z odstępami, kilka po „; ”"
-_OPIS_FAKS = "faks — +48 z odstępami, kilka po „; ”"
+# Dwucyfrowe strefy numeracyjne stacjonarne (plan numeracji krajowej). Numer
+# zaczynający się od strefy grupujemy 2-3-2-2, każdy inny (komórkowy) 3-3-3 (R10c).
+STREFY_STACJONARNE = frozenset({
+    "12", "13", "14", "15", "16", "17", "18", "22", "23", "24", "25", "29",
+    "32", "33", "34", "41", "42", "43", "44", "46", "48", "52", "54", "55",
+    "56", "58", "59", "61", "62", "63", "65", "67", "68", "71", "74", "75",
+    "76", "77", "81", "82", "83", "84", "85", "86", "87", "89", "91", "94", "95",
+})
+
+
+def _telefon_kanoniczny(cyfry: str) -> str | None:
+    """Kanoniczny zapis polskiego numeru z 9 cyfr wedle planu numeracji.
+
+    Strefowy (dwie pierwsze cyfry to strefa stacjonarna) → `+48 22 270 70 69`
+    (2-3-2-2); komórkowy → `+48 660 558 097` (3-3-3). Zwraca None dla wejścia,
+    które nie jest 9 cyframi.
+    """
+    if len(cyfry) != 9 or not cyfry.isdigit():
+        return None
+    if cyfry[:2] in STREFY_STACJONARNE:
+        return "+48 %s %s %s %s" % (cyfry[:2], cyfry[2:5], cyfry[5:7], cyfry[7:9])
+    return "+48 %s %s %s" % (cyfry[:3], cyfry[3:6], cyfry[6:9])
+
+
+def telefon_ok(wartosc: str) -> bool:
+    """Czy wartość telefonu/faksu jest w formacie kanonicznym, z grupowaniem wedle planu (R10c).
+
+    Każdy człon (rozdzielony dokładnie „; ") musi zaczynać się `+48 `, mieć 9 cyfr
+    i być zgrupowany tak, jak wynika z planu numeracji dla jego strefy — zapis
+    stacjonarny na numerze komórkowym (i odwrotnie) jest niezgodny.
+    """
+    tekst = str(wartosc)
+    for czesc in tekst.split("; "):
+        if not czesc.startswith("+48 "):
+            return False
+        cyfry = czesc[4:].replace(" ", "")
+        if _telefon_kanoniczny(cyfry) != czesc:
+            return False
+    return True
+
+
+def _re_ok(wzor):
+    return lambda w: wzor.match(str(w)) is not None
+
+
+_OPIS_TEL = "telefon — +48, strefowy 2-3-2-2 albo komórkowy 3-3-3, kilka po „; ”"
+_OPIS_FAKS = "faks — +48, strefowy 2-3-2-2 albo komórkowy 3-3-3, kilka po „; ”"
 _OPIS_MAIL = "e-mail — adres, kilka po „; ”"
-# Tabele niosące pola kontaktowe (telefon, faks, e-mail). `osoby` i
+# Tabele warstwy scalonej i zastanej niosące telefon/faks/e-mail. `osoby` i
 # `osoby_funkcyjne` nie mają kolumny faks — warta pomija kolumny nieobecne.
 _TABELE_KONTAKT = ("karty", "komorki", "wydzialy", "osoby",
                    "osoby_funkcyjne", "jednostki", "urzedy")
 
 
 def _formaty_pol() -> tuple:
-    """(tabela, kolumna, wzór, opis) dla każdego pola o formacie kanonicznym (Z8)."""
+    """(tabela, kolumna, predykat, opis) dla każdego pola o formacie kanonicznym (R10).
+
+    Predykat zwraca True dla wartości zgodnej. Objęte są też tabele zastane spoza
+    warstwy scalonej: telefony/e-maile komorników, notariuszy, adwokatów, izb,
+    a także identyfikatory JST urzędów i identyfikatory instytucji.
+    """
     wykaz = []
     for t in _TABELE_KONTAKT:
-        wykaz.append((t, "telefon", RE_TELEFON, _OPIS_TEL))
-        wykaz.append((t, "faks", RE_TELEFON, _OPIS_FAKS))
-        wykaz.append((t, "email", RE_EMAIL, _OPIS_MAIL))
+        wykaz.append((t, "telefon", telefon_ok, _OPIS_TEL))
+        wykaz.append((t, "faks", telefon_ok, _OPIS_FAKS))
+        wykaz.append((t, "email", _re_ok(RE_EMAIL), _OPIS_MAIL))
+    # Tabele zastane z polami kontaktowymi o własnych nazwach kolumn (R10a).
+    wykaz.append(("komornicy_dodatkowe", "telefony", telefon_ok, _OPIS_TEL))
+    wykaz.append(("komornicy_dodatkowe", "emaile", _re_ok(RE_EMAIL), _OPIS_MAIL))
+    for t in ("notariusze_izby", "notariusze_kin"):
+        wykaz.append((t, "telefon", telefon_ok, _OPIS_TEL))
+        wykaz.append((t, "faks", telefon_ok, _OPIS_FAKS))
+        wykaz.append((t, "email", _re_ok(RE_EMAIL), _OPIS_MAIL))
+    wykaz.append(("adwokaci", "email", _re_ok(RE_EMAIL), _OPIS_MAIL))
+    wykaz.append(("izby_komornicze", "telefon", telefon_ok, _OPIS_TEL))
+    wykaz.append(("izby_komornicze", "email", _re_ok(RE_EMAIL), _OPIS_MAIL))
+    # NIP i REGON — warstwa scalona i zastana (w tym identyfikatory JST urzędów).
     for t in ("karty", "jednostki", "urzedy"):
-        wykaz.append((t, "nip", RE_NIP, "NIP — 10 cyfr"))
-        wykaz.append((t, "regon", RE_REGON, "REGON — 9 albo 14 cyfr"))
-    for kol in ("teryt_siedziby", "teryt_jednostki", "teryt_miejscowosci"):
-        wykaz.append(("karty", kol, RE_TERYT, "TERYT — 7 cyfr"))
+        wykaz.append((t, "nip", _re_ok(RE_NIP), "NIP — 10 cyfr"))
+        wykaz.append((t, "regon", _re_ok(RE_REGON), "REGON — 9 albo 14 cyfr"))
+    wykaz.append(("urzedy", "nip_jst", _re_ok(RE_NIP), "NIP JST — 10 cyfr"))
+    wykaz.append(("urzedy", "regon_jst", _re_ok(RE_REGON), "REGON JST — 9 albo 14 cyfr"))
+    # TERYT — siedziba i miejscowość 7 cyfr; jednostka (obszar) na poziomie TERC.
+    for kol in ("teryt_siedziby", "teryt_miejscowosci"):
+        wykaz.append(("karty", kol, _re_ok(RE_TERYT), "TERYT — 7 cyfr"))
+    wykaz.append(("karty", "teryt_jednostki", _re_ok(RE_TERYT_JEDN),
+                  "TERYT jednostki — 2, 4 albo 7 cyfr wedle poziomu"))
+    for kol in ("teryt_siedziby", "teryt_jst"):
+        wykaz.append(("urzedy", kol, _re_ok(RE_TERYT), "TERYT — 7 cyfr"))
+    wykaz.append(("jednostki_identyfikatory", "teryt_siedziby", _re_ok(RE_TERYT), "TERYT — 7 cyfr"))
     return tuple(wykaz)
 
 
@@ -1257,14 +1684,14 @@ FORMATY_POL = _formaty_pol()
 
 
 def zarzuty_formatow(kandydat: sqlite3.Connection) -> list[str]:
-    """Warta jednego formatu pola (pkt 101, Z8).
+    """Warta jednego formatu pola (pkt 101, Z8, R10).
 
-    Wartość niepusta niezgodna ze wzorem kanonicznym jest zarzutem — to warunek
-    wymuszonego wzoru wpisu w wyszukiwarce (pkt 39). Wzór obejmuje cały wpis wraz
-    z separatorem „; ", więc wartość jest sprawdzana bez obcinania i bez dzielenia.
+    Wartość niepusta niezgodna z formatem kanonicznym jest zarzutem — to warunek
+    wymuszonego wzoru wpisu w wyszukiwarce (pkt 39). Predykat obejmuje cały wpis
+    wraz z separatorem „; ", więc wartość jest sprawdzana bez obcinania i dzielenia.
     """
     zarzuty = []
-    for tabela, kolumna, wzor, opis in FORMATY_POL:
+    for tabela, kolumna, sprawdz, opis in FORMATY_POL:
         if kolumna not in kolumny(kandydat, tabela):
             continue
         niezgodne = 0
@@ -1276,7 +1703,7 @@ def zarzuty_formatow(kandydat: sqlite3.Connection) -> list[str]:
         except sqlite3.DatabaseError:
             continue
         for (wartosc,) in wiersze:
-            if not wzor.match(str(wartosc)):
+            if not sprawdz(wartosc):
                 niezgodne += 1
                 if przyklad is None:
                     przyklad = str(wartosc)[:40]
@@ -1354,12 +1781,13 @@ def porownanie(kandydat: sqlite3.Connection,
     if biezaca is not None:
         odc_k = odciski_tabel(kandydat)
         odc_b = odciski_tabel(biezaca)
+        wszystkie = sorted(set(odc_k) | set(odc_b))
         liczby["odciski_tabel"] = {
             t: {"kandydat": odc_k.get(t, ""), "biezaca": odc_b.get(t, "")}
-            for t in TABELE_ODCISKU
+            for t in wszystkie
             if odc_k.get(t, "") or odc_b.get(t, "")
         }
-        for t in TABELE_ODCISKU:
+        for t in wszystkie:
             ok, ob = odc_k.get(t, ""), odc_b.get(t, "")
             if ok and ob and ok != ob:
                 bez_zmian = False
@@ -1492,10 +1920,19 @@ def main() -> int:
         zarzuty += zarzuty_t
     zarzuty += zarzuty_dokumentacji(kandydat_p)
 
-    zarzuty_zp, uwaga_zp = zarzuty_zrodla_prawdy(kandydat_p)
-    zarzuty += zarzuty_zp
-    if uwaga_zp:
-        uwagi.append(uwaga_zp)
+    # Warta źródła prawdy (pkt 91) porównuje kandydata z bazą zbudowaną ze źródła
+    # BEZ zestawu zmian. W biegu kandydat to źródło z naniesionym zestawem, więc
+    # różnica jest oczekiwana — warta czerwieniłaby poprawny bieg (R7). Uruchamiamy
+    # ją zatem wyłącznie w trybie wydanie; w biegu zgodność ze źródłem sprawdza
+    # część 2, składając kandydata jako źródło + zestaw (patrz raport, „Zmiany u innych").
+    if a.tryb == "wydanie":
+        zarzuty_zp, uwaga_zp = zarzuty_zrodla_prawdy(kandydat_p)
+        zarzuty += zarzuty_zp
+        if uwaga_zp:
+            uwagi.append(uwaga_zp)
+    else:
+        uwagi.append("warta źródła prawdy (pkt 91) pominięta w trybie bieg —"
+                     " kandydat = źródło + zestaw; zgodność sprawdza część 2 (R7)")
     zarzuty_t29, uwaga_t29 = zarzuty_teryt(pol_k)
     zarzuty += zarzuty_t29
     if uwaga_t29:
@@ -1509,9 +1946,13 @@ def main() -> int:
     zarzuty += zarzuty_p
 
     if a.tryb == "bieg":
-        # Bieg kwartalny: zakres pól wymuszony, zakaz usuwania (pkt 3, 86).
+        # Bieg kwartalny: zakres pól wymuszony, zakaz usuwania, tabele zamknięte,
+        # nazwy zastane i schemat (pkt 3, 35, 86; R2, R4, R5).
         zarzuty += zarzuty_zakresu_biegu(kandydat_p, biezaca_p)
         zarzuty += zarzuty_zakazu_usuwania(kandydat_p, biezaca_p)
+        zarzuty += zarzuty_tabel_zamknietych_biegu(kandydat_p, biezaca_p)
+        zarzuty += zarzuty_nazw_biegu(kandydat_p, biezaca_p)
+        zarzuty += zarzuty_schematu_biegu(kandydat_p, biezaca_p)
         zarzuty += spadki
     elif a.zmiana_skladu:
         plytkie, glebokie = rozdziel_spadki(spadki, pol_k, pol_b)
