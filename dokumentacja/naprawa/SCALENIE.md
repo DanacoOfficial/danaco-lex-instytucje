@@ -40,6 +40,11 @@ podmoduły `kod.zrodlo`, ten raport). Konflikty policzone ponownie poleceniem
 `git merge-tree --write-tree --name-only <rodzic1> <rodzic2>` dla każdej rewizji
 scalenia — jedyny plik to `pyproject.toml` przy części 1.
 
+Odstępstwo od formy opisu: w `c3f4c30` po wierszu `Co-Authored-By: …` stoi
+dopisana przez git nota `# Conflicts: pyproject.toml`. Poprawienie wymagałoby
+przepisania historii gałęzi w repozytorium głównym — zakazane (K2), więc zostaje
+odnotowane tutaj. Pozostałe rewizje scalenia kończą się tym wierszem.
+
 ### 2. Konflikty i rozstrzygnięcia
 
 **Tekstowe.** `pyproject.toml` (część 8: `[tool.*]`; część 1: `[project]`
