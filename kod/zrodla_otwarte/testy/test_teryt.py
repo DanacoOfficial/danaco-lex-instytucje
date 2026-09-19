@@ -1,0 +1,89 @@
+"""Rejestr TERYT: wczytanie TERC/SIMC i kontrola karty (pkt 29)."""
+
+import pytest
+import teryt
+
+TERC = "\n".join([
+    "WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA",
+    "06;;;;LUBELSKIE;województwo;2026-01-01",
+    "06;03;;;bialski;powiat;2026-01-01",
+    "06;03;02;2;Biała;gmina wiejska;2026-01-01",
+    "14;;;;MAZOWIECKIE;województwo;2026-01-01",
+    "14;65;;;Warszawa;powiat;2026-01-01",
+    "14;65;01;1;Warszawa;gmina miejska;2026-01-01",
+])
+
+SIMC = "\n".join([
+    "WOJ;POW;GMI;RODZ_GMI;RM;MZ;NAZWA;SYM;SYMPOD;STAN_NA",
+    "06;03;02;2;01;1;Biała;0912345;0912345;2026-01-01",
+])
+
+
+def pliki(tmp_path):
+    (tmp_path / "TERC.csv").write_text(TERC, encoding="utf-8")
+    (tmp_path / "SIMC.csv").write_text(SIMC, encoding="utf-8")
+    return tmp_path / "TERC.csv", tmp_path / "SIMC.csv"
+
+
+def test_wczytuje_trzy_poziomy(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    assert terc["wojewodztwa"]["06"] == "LUBELSKIE"
+    assert terc["powiaty"]["0603"] == "bialski"
+    assert terc["gminy"]["0603022"] == "Biała"
+    assert terc["stan_na"] == "2026-01-01"
+
+
+def test_simc_daje_symbol_miejscowosci(tmp_path):
+    simc = teryt.wczytaj_simc(pliki(tmp_path)[1])
+    assert simc["0912345"]["nazwa"] == "Biała"
+
+
+def test_karta_zgodna_nie_daje_zarzutu(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    karta = {"id": 1, "teryt_siedziby": "0603022", "gmina": "Biała",
+             "wojewodztwo": "lubelskie", "powiat": "bialski"}
+    assert teryt.sprawdz_karte(karta, terc) == []
+
+
+def test_kod_nieistniejacy_daje_zarzut(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    karta = {"id": 2, "teryt_siedziby": "9999999", "gmina": "X"}
+    zarzuty = teryt.sprawdz_karte(karta, terc)
+    assert zarzuty and "nie istnieje" in zarzuty[0]
+
+
+def test_zla_gmina_daje_zarzut(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    karta = {"id": 3, "teryt_siedziby": "0603022", "gmina": "Czarna",
+             "wojewodztwo": "LUBELSKIE", "powiat": "bialski"}
+    zarzuty = teryt.sprawdz_karte(karta, terc)
+    assert any("gmina" in z for z in zarzuty)
+
+
+def test_zle_wojewodztwo_daje_zarzut(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    karta = {"id": 4, "teryt_siedziby": "0603022", "gmina": "Biała",
+             "wojewodztwo": "mazowieckie", "powiat": "bialski"}
+    assert any("województwo" in z for z in teryt.sprawdz_karte(karta, terc))
+
+
+def test_karta_bez_kodu_nie_daje_zarzutu(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    assert teryt.sprawdz_karte({"id": 5, "teryt_siedziby": ""}, terc) == []
+
+
+def test_sprawdz_baze_zlicza_karty_i_zarzuty(tmp_path):
+    terc = teryt.wczytaj_terc(pliki(tmp_path)[0])
+    karty = [
+        {"id": 1, "teryt_siedziby": "0603022", "gmina": "Biała"},
+        {"id": 2, "teryt_siedziby": "9999999", "gmina": "X"},
+    ]
+    zbadanych, zarzuty = teryt.sprawdz_baze(karty, terc)
+    assert zbadanych == 2
+    assert len(zarzuty) == 1
+
+
+def test_pobierz_bez_adresu_zglasza_brak(tmp_path):
+    with pytest.raises(RuntimeError) as blad:
+        teryt.pobierz(tmp_path, "2026-01-01")
+    assert "TERYT" in str(blad.value)

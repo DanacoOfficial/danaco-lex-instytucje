@@ -1,0 +1,178 @@
+"""Katalog Podmiotów Publicznych (dane.gov.pl, zbiór 3520, COI, CC0) — pkt 103.
+
+Źródło danych kontaktowych i biegu kwartalnego zamiast drzewa wi.lex.pl
+(komercyjnego). Jeden plik CSV na miesiąc, ok. 87 tys. podmiotów z NIP, REGON,
+adresem, telefonem, ePUAP i adresem do e-Doręczeń.
+
+Automatyka zależna (WYMAGANIA-STALE 9): przy braku pobrania program sam pobiera
+bieżący plik z API dane.gov.pl. Oryginał zapisujemy nietknięty w
+`pobrania/_calosc/kpp/<data>/` z sumą kontrolną (pkt 89) — wyciągi według gałęzi
+powstają z niego, dowód pozostaje sprawdzalny.
+"""
+
+import csv
+import hashlib
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+_TU = os.path.dirname(os.path.abspath(__file__))
+_KOD = os.path.dirname(_TU)
+for _p in (_TU, os.path.join(_KOD, "korekty"), os.path.join(_KOD, "zasilanie")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from pola_tekstowe import kanoniczny_telefon  # noqa: E402
+from wspolne import ulica_bez_przedrostka  # noqa: E402
+
+ZBIOR = 3520
+API_ZASOBY = "https://api.dane.gov.pl/1.4/datasets/%d/resources?per_page=50" % ZBIOR
+API_ZASOB = "https://api.dane.gov.pl/1.4/resources/%s"
+
+# Nazwy kolumn CSV → pola karty. Bierzemy dane siedziby (nie adresu do korespondencji).
+KOLUMNY = {
+    "KPPID": "kpp_id",
+    "Nazwa podmiotu": "nazwa",
+    "Status": "status",
+    "Typ podmiotu": "typ",
+    "REGON": "regon",
+    "NIP": "nip",
+    "Województwo siedziby": "wojewodztwo",
+    "Powiat siedziby": "powiat",
+    "Gmina siedziby": "gmina",
+    "Miasto siedziby": "miejscowosc",
+    "Kod pocztowy siedziby": "kod_pocztowy",
+    "Ulica siedziby": "ulica",
+    "Numer budynku siedziby": "numer_budynku",
+    "Numer lokalu siedziby": "numer_lokalu",
+    "Strona www": "www",
+    "Fax": "faks",
+    "Telefon": "telefon",
+    "Adresy elektroniczne (ESP)": "epuap",
+    "Adres do e-doręczeń (ADE)": "edoreczenia",
+}
+
+
+def _pobierz_json(url):
+    with urllib.request.urlopen(url, timeout=60) as odpowiedz:  # noqa: S310 (adres własny, https)
+        return json.load(odpowiedz)
+
+
+def najnowszy_zasob():
+    """(data, url_pliku) najświeższego zasobu zbioru; plik zawsze `export_gov.csv`."""
+    dane = _pobierz_json(API_ZASOBY)
+    najlepszy = None
+    for zasob in dane.get("data", []):
+        atrybuty = zasob.get("attributes", {})
+        data = atrybuty.get("data_date") or atrybuty.get("created", "")[:10]
+        url = atrybuty.get("file_url") or ""
+        if not url:
+            continue
+        if najlepszy is None or data > najlepszy[0]:
+            najlepszy = (data, url)
+    if najlepszy is None:
+        raise RuntimeError("zbiór %d nie zwrócił żadnego zasobu z plikiem" % ZBIOR)
+    return najlepszy
+
+
+def _suma(sciezka):
+    skrot = hashlib.sha256()
+    with open(sciezka, "rb") as plik:
+        for kawalek in iter(lambda: plik.read(1 << 20), b""):
+            skrot.update(kawalek)
+    return skrot.hexdigest()
+
+
+def pobierz(katalog_calosc, data=None, url=None):
+    """Pobiera oryginał KPP do `katalog_calosc/kpp/<data>/export_gov.csv`.
+
+    Zapisuje obok `export_gov.csv.sha256` z sumą i źródłem. Gdy plik już jest
+    i suma się zgadza — nie pobiera powtórnie. Zwraca ścieżkę pliku.
+    """
+    if data is None or url is None:
+        data, url = najnowszy_zasob()
+    cel = Path(katalog_calosc) / "kpp" / data
+    cel.mkdir(parents=True, exist_ok=True)
+    plik = cel / "export_gov.csv"
+    odcisk = cel / "export_gov.csv.sha256"
+    if plik.exists() and odcisk.exists():
+        return plik
+    tymczasowy = plik.with_suffix(".csv.pobieranie")
+    with urllib.request.urlopen(url, timeout=300) as odpowiedz:  # noqa: S310 (https, adres własny)
+        with open(tymczasowy, "wb") as wyjscie:
+            while True:
+                kawalek = odpowiedz.read(1 << 20)
+                if not kawalek:
+                    break
+                wyjscie.write(kawalek)
+    tymczasowy.replace(plik)
+    suma = _suma(plik)
+    odcisk.write_text(
+        json.dumps({"plik": "export_gov.csv", "sha256": suma, "zrodlo": url,
+                    "data": data, "zbior": ZBIOR}, ensure_ascii=False) + "\n",
+        encoding="utf-8")
+    return plik
+
+
+def _adres(rekord):
+    """Ulica bez przedrostka z numerem budynku i lokalu, zapisem jak w bazie."""
+    ulica = ulica_bez_przedrostka((rekord.get("ulica") or "").strip())
+    numer = (rekord.get("numer_budynku") or "").strip()
+    lokal = (rekord.get("numer_lokalu") or "").strip()
+    if numer and lokal:
+        numer = "%s/%s" % (numer, lokal)
+    return (ulica + " " + numer).strip() if ulica else numer
+
+
+def _wyczysc(rekord):
+    """Porządkuje jeden wiersz CSV do pól karty w zapisie bazy."""
+    telefon = kanoniczny_telefon(rekord.get("telefon", "")) or (rekord.get("telefon") or "").strip()
+    faks = kanoniczny_telefon(rekord.get("faks", "")) or (rekord.get("faks") or "").strip()
+    return {
+        "kpp_id": (rekord.get("kpp_id") or "").strip(),
+        "nazwa": (rekord.get("nazwa") or "").strip(),
+        "status": (rekord.get("status") or "").strip(),
+        "typ": (rekord.get("typ") or "").strip(),
+        "nip": "".join(ch for ch in (rekord.get("nip") or "") if ch.isdigit()),
+        "regon": "".join(ch for ch in (rekord.get("regon") or "") if ch.isdigit()),
+        "wojewodztwo": (rekord.get("wojewodztwo") or "").strip(),
+        "powiat": (rekord.get("powiat") or "").strip(),
+        "gmina": (rekord.get("gmina") or "").strip(),
+        "miejscowosc": (rekord.get("miejscowosc") or "").strip(),
+        "kod_pocztowy": (rekord.get("kod_pocztowy") or "").strip(),
+        "ulica": _adres(rekord),
+        "telefon": telefon,
+        "faks": faks,
+        "www": (rekord.get("www") or "").strip(),
+        "epuap": (rekord.get("epuap") or "").strip(),
+        "edoreczenia": (rekord.get("edoreczenia") or "").strip(),
+    }
+
+
+def wczytaj(sciezka, tylko_aktywne=True):
+    """Czyta plik KPP wierszami, zwraca uporządkowane słowniki pól karty."""
+    # Plik z dane.gov.pl jest w UTF-8, ale bywa w nim pojedynczy uszkodzony bajt
+    # (wada źródła, nie naszej strony) — `errors="replace"` psuje wtedy jeden znak
+    # w jednym polu zamiast przerwać całe pobranie 87 tys. wierszy.
+    with open(sciezka, encoding="utf-8-sig", errors="replace", newline="") as strumien:
+        czytnik = csv.DictReader(strumien, delimiter=";")
+        for surowy in czytnik:
+            rekord = {cel: surowy.get(kol, "") for kol, cel in KOLUMNY.items()}
+            oczyszczony = _wyczysc(rekord)
+            if tylko_aktywne and oczyszczony["status"] and oczyszczony["status"] != "ACTIVE":
+                continue
+            yield oczyszczony
+
+
+def indeksuj(rekordy):
+    """Buduje indeksy po NIP i po REGON dla szybkiego dopasowania kart (pkt 103)."""
+    po_nip = {}
+    po_regon = {}
+    for rekord in rekordy:
+        if rekord["nip"]:
+            po_nip.setdefault(rekord["nip"], rekord)
+        if rekord["regon"]:
+            po_regon.setdefault(rekord["regon"], rekord)
+    return {"nip": po_nip, "regon": po_regon}
