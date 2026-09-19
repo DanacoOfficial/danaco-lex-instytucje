@@ -6,7 +6,7 @@ from telefon import kanoniczny, rozbierz, znormalizowane_pole
 def test_stacjonarny_do_postaci_3_2_2():
     assert kanoniczny("22 2707069") == "+48 22 270 70 69"
     assert kanoniczny("+48 (22) 270-70-69") == "+48 22 270 70 69"
-    assert kanoniczny("0048227270069") == "+48 22 270 70 69"
+    assert kanoniczny("0048222707069") == "+48 22 270 70 69"
 
 
 def test_komorkowy_do_postaci_3_3_3():
