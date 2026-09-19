@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import threading
+from urllib.parse import quote
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -188,6 +189,29 @@ def test_karta_nadal_ma_kontakty(usluga):
     tresc = usluga("/jednostka?id=" + SAD_REJONOWY)["tresc"]
     # Pełna karta pojedynczej instytucji wydaje kontakt (i liczy się do budżetu).
     assert any(k in tresc for k in ("telefon", "email", "www"))
+
+
+def test_wlasciwosc_wydaje_teleadres_sadu(usluga):
+    # Regresja po zarzucie 5: /wlasciwosc to trasa karty sądu właściwego dla
+    # miejsca — musi nieść adres, telefon i e-mail, nie sam skrót nawigacyjny.
+    tresc = usluga("/wlasciwosc?miejsce=" + quote("Kraków"))["tresc"]
+    karta = tresc["sady"]["rejonowy"][0]
+    assert karta.get("adres"), "brak adresu sądu właściwego"
+    assert karta.get("telefon"), "brak telefonu sądu właściwego"
+    assert karta.get("email"), "brak e-maila sądu właściwego"
+
+
+def test_wlasciwosc_liczy_sie_do_budzetu(usluga):
+    _reset_ochrony(usluga._tmp.mktemp("wlasc-bud"),
+                   limit_sekunda=100000, limit_godzina=100000, limit_doba=100000,
+                   budzet_doba=1, budzet_30dni=100000)
+    naglowki = {"X-Danaco-Uzytkownik": "zbieracz-wlasc"}
+    # Karty sądów i prokuratur z /wlasciwosc wchodzą do budżetu — przekroczenie
+    # dobowego sufitu 1 blokuje następne żądanie karty (pkt 58).
+    k1 = usluga("/wlasciwosc?miejsce=" + quote("Kraków"), naglowki)["kod"]
+    assert k1 == 200
+    k2 = usluga("/jednostka?id=" + SAD_REJONOWY, naglowki)["kod"]
+    assert k2 == 429
 
 
 def test_wykaz_liczy_sie_do_budzetu(usluga):

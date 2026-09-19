@@ -75,7 +75,7 @@ TRASY_KARTY = frozenset({"/jednostka", "/urzad"})
 # kart (pkt 58) — inaczej listami dałoby się obejść budżet. Wykaz nie niesie
 # kontaktów, ale każdy widziany identyfikator wchodzi do budżetu.
 TRASY_LISTY = frozenset({"/szukaj", "/przegladaj", "/urzedy", "/komornicy",
-                         "/wlasciwosc_urzedow"})
+                         "/wlasciwosc", "/wlasciwosc_urzedow"})
 
 # Płytkie stronicowanie (pkt 58): głębiej niż tyle nie da się przejść wykazem —
 # dalej tylko przez zawężenie filtrem. Zamyka pobieranie przez rosnący offset.
@@ -487,6 +487,11 @@ def _grupuj_wydzialy(lista: list[dict]) -> dict[str, list[dict]]:
 
 def _karta_wlasciwosci(r: sqlite3.Row, trafienia: list[dict], z_komornikami: bool) -> dict:
     d = skrot(r)
+    # /wlasciwosc to trasa karty (sąd właściwy dla miejsca), liczona do budżetu
+    # kart — niesie komplet teleadresu, nie sam skrót nawigacyjny (pkt 58).
+    d["adres"] = adres_jednej_linii(r)
+    d["telefon"] = r["telefon"]
+    d["email"] = r["email"]
     d["faks"] = r["faks"]
     d["epuap"] = r["epuap"]
     d["zrodlo_url"] = r["zrodlo_url"]
@@ -926,6 +931,14 @@ def _rekordy_listy(sciezka: str, tresc: dict):
     """(identyfikator, rekord) dla każdej pozycji wykazu — do budżetu kart."""
     if sciezka == "/komornicy":
         return [(r.get("jednostka_id"), r) for r in tresc.get("kancelarie", [])]
+    if sciezka == "/wlasciwosc":
+        # Odpowiedź niesie karty teleadresowe sądów i prokuratur pogrupowane
+        # po szczeblu; każda karta liczy się do budżetu, inaczej iterując nazwy
+        # miejscowości dałoby się zebrać kontakty poza budżetem (pkt 58).
+        return [(r.get("id"), r)
+                for grupa in ("sady", "prokuratury")
+                for karty in tresc.get(grupa, {}).values()
+                for r in karty]
     for klucz in ("wyniki", "urzedy"):
         if klucz in tresc:
             return [(r.get("id"), r) for r in tresc.get(klucz, [])]
