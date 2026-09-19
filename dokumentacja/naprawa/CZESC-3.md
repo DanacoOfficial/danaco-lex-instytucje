@@ -1016,3 +1016,55 @@ Uwaga do liczb (R2 ↔ R11): spadek podmian z 11 359 (proba-r1 sprzed rundy 2) d
 `proba-r1` regenerowano fixowanym kodem, żeby polecenia kontrolne R2 dawały 0 na
 zestawie `Z`. Raport podaje liczby regenerowanego pliku (wymóg R11: zgodność z
 `podsumowanie-probaR1.json`).
+
+## Weryfikacja zakresowa — runda 2
+
+**Werdykt: do poprawy.** Rewizja sprawdzona: `68983bf` (poprawki `bbda59d..68983bf`).
+Bieg próbny odtworzony niezależnie na HEAD (pełny KPP 2026-08-13, kopia produkcji wg K1,
+ROBOCZE i pobrania izolowane) — wynik identyczny z `biegi/proba-r1` (10 980 podmian,
+1 328 pól do wykazu, 149 konfliktów). Dla porównania ten sam bieg kodem `bbda59d`:
+11 359 podmian, 1 159 pól. Czytnik wydziałów uruchomiony na żywo
+(`pobierz_prezesow.py --wydzialy --tylko 8795,9807`). Testy: `pytest -q` → 393 passed,
+kod 0, bez pominięć; `ruff check` na zmienionych plikach czysty; skryptów powłoki
+w zmianach brak. Zakazy dotrzymane: `main` = a4ba596, status głównego katalogu pusty,
+suma bazy produkcji zgodna, usługi bez restartu, w zmianach brak danych instytucji
+i plików `lex-drzewo`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| R2 | usunięty | Polecenia (a)/(b)/(c) na `Z` → 0/0/0; karty 138 i 9147 bez podmiany ulicy, karta 9 („Nowy Świat 6.gru”) w wykazie; testy są — ale poprawka wprowadziła regresję (niżej). |
+| R3 | nieusunięty | Data dociera tylko do `scal()` wołanego wprost z trójką (wartość, False, data); w biegu `scal_ciagi` oznacza każdą wartość z `potwierdzone` jako chronioną, więc data nigdy nie wybiera zastępowanej, a bez `potwierdzone` ginie pierwsza w komórce. |
+| R4 | nieusunięty | Testy stoją na prawdziwych stronach dwóch sądów, 36 rekordów z danymi i 0 skażeń, VIII SO Katowice poza wykazem — ale wykaz nadal podaje jako „nieobecna na stronie” komórki 768–771 (XI–XIV Wydział SR dla m.st. Warszawy), które strona sądu wymienia; rekord 425 jest zdublowany. |
+| R5 | nieusunięty | Zdanie o KIRP poprawione, ale odświeżenia z rejestrów brak i brak zapisanej decyzji Operatora o odłożeniu — potrzebna decyzja Operatora. |
+| R6 | usunięty | `grep -n '^### 103'` → „— częściowo”. |
+| R11 | nieusunięty | Liczby bieżące zgodne z oboma podsumowaniami, zestawy, sekcja 94 i nagłówki 38/103 poprawne; sekcja 103 nadal podaje stan sprzed rundy 2 jako 11 361 podmian i 1 157 pól (bieg `bbda59d`: 11 359 i 1 159, tak też „Uwaga do liczb”), a rozbicie 204 + 10 + 155 nie tłumaczy spadku o 379. |
+
+### Do poprawy (sprawdzalnie)
+
+- **Regresja R2 — diakrytyki w `_ulica_klucz`** (`kod/aktualizacja/przygotuj_podmiany.py`).
+  Zdejmowanie znaków diakrytycznych gasi prawdziwe poprawki pisowni: 11 kart, które kod
+  `bbda59d` poprawiał, dziś nie ma ani w zestawie, ani w wykazie — 1115, 2559, 5720, 5726,
+  7014, 7861, 8223, 10114, 10188, 10197, 10289 (np. „Plac Wolnosci 1” → „Plac Wolności 1”,
+  „Głowna 67” → „Główna 67”, „Skolyszyn 12” → „Skołyszyn 12”).
+  - `jq -r 'select(.pole=="ulica")|.klucz' Z | grep -cxE '1115|2559|5720|5726|7014|7861|8223|10114|10188|10197|10289'`
+    → oczekiwane 11 (dziś 0); polecenia (a)/(b)/(c) nadal 0.
+  - Test `test_ulica_diakrytyki_nie_sa_pozorna_zmiana` utrwala błąd — do odwrócenia.
+- **R3** (`pola_wielokrotne.scal_ciagi`, `przygotuj_podmiany._potwierdzone_pola`).
+  Karta `www` = „https://a.pl; https://b.pl”, `potwierdzone` = {a.pl: 2025-01-01,
+  b.pl: 2019-01-01}, KPP „https://nowa-strona.gov.pl”: `podmiany_karty` → oczekiwane
+  zastąpienie b.pl (potwierdzonej najdawniej), dziś dopisanie trzeciego adresu.
+  Test przez `podmiany_karty` albo `scal_ciagi`, z datami w odwrotnej kolejności
+  niż pozycje; `test_potwierdzone_z_datami_wybiera_najdawniej` sprawdza dziś
+  dopisanie, wbrew swojemu opisowi.
+- **R4** (`kod/pobieranie/pobierz_prezesow.py`). Po
+  `pobierz_prezesow.py --baza <kopia> --wyjscie <kat>/komorki-wydzialow.jsonl --wydzialy --tylko 8795,9807`:
+  - `jq -r 'select(.stan=="w bazie, nieobecna na stronie")|.id' <kat>/wykaz-wydzialow.jsonl`
+    → oczekiwane tylko 446 i 447 (dziś także 768, 769, 770, 771 — pusty numer, a numer
+    rzymski stoi w nazwie).
+  - `jq -r .id <kat>/komorki-wydzialow.jsonl | sort | uniq -d` → oczekiwane pusto (dziś
+    425: spis SO Katowice wymienia I Wydział dwukrotnie, a w biegu z `--komorki-zrodlo`
+    powstaje powtórzony `id_zmiany`).
+- **R5** — decyzja Operatora: bieg odświeżenia z rejestrów albo zapisana w tym raporcie
+  decyzja o odłożeniu (wtedy poza zasięgiem).
+- **R11** — sekcja 103: stan sprzed rundy 2 = 11 359 podmian i 1 159 pól; rozbicie
+  spadku zgodne z biegiem (po poprawce regresji liczby trzeba odświeżyć).
