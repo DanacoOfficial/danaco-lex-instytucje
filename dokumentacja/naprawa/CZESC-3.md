@@ -875,3 +875,61 @@ zakresowe — runda 1".
 | `wytwor/` → ROBOCZE | zgodne | — |
 
 `STAN-PRAC.md` — bez zmian do czasu zatwierdzenia.
+
+## Weryfikacja zakresowa — runda 1
+
+**Werdykt: do poprawy.** Rewizja sprawdzona: `bbda59d` (poprawki `ecf87f0..bbda59d`).
+Bieg próbny odtworzony niezależnie na HEAD: pełny KPP 2026-08-13, kopia produkcji
+wg K1, ROBOCZE, DANE i lista odrzuceń izolowane. Wynik treściowo identyczny z
+`proba-r1`: 11 359 podmian, 1 159 pól do wykazu, 149 konfliktów. `Z` = ten zestaw.
+Testy: `pytest -q` → 381 passed, kod 0, bez pominięć; `ruff check` na zmienionych
+plikach czysty; skryptów powłoki w zmianach brak. Zakazy dotrzymane: `main` = a4ba596,
+status pusty, suma bazy produkcji zgodna, usługi bez restartu, w zmianach brak danych
+instytucji i plików `lex-drzewo`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| R1 | usunięty | Oba polecenia na `Z` → 0; numery spoza K4 idą do wykazu (1 159), karty 162/1618/12156/6165 bez podmiany telefonu. |
+| R2 | nieusunięty | Trzy polecenia z zarzutu → 0, ale 204 wiersze „ulica” to ten sam adres z innym przedrostkiem (karta 138: „Plac Niepodległości 1” → „pl. Niepodległości 1”), 10 podwojeń „al. Aleje …” (karta 9147), 155 numerów zepsutych przez arkusz do daty (karta 9: „Nowy Świat 6/12” → „Nowy Świat 6.gru”). |
+| R3 | nieusunięty | Dopisań www/ePUAP 0, data `potwierdzono` nie chroni wartości, ale `potwierdzone` nie niesie daty, a „najdłużej niepotwierdzoną” wybiera pozycja w komórce (`_wybierz_do_zastapienia`); plan (pkt 87) i sekcja 87 raportu mówią o najdłużej niepotwierdzonej. |
+| R4 | nieusunięty | `sad-so-katowice.html` i `sad-bez-numeru.html` są wymyślone, nie zapisane: fikcyjny sąd i nazwiska, „VI Wydział Karny”, a na stronie SO Katowice jest „VI Wydział Karny Odwoławczy”. Bieg na żywo czyta tylko zajawkę strony głównej: 14 rekordów bez żadnego pola, więc „0 błędnych” niczego nie dowodzi. 38 komórek idzie do wykazu jako „nieobecna na stronie”, choć sąd je wymienia (Katowice: „VIII…”, podstrona `wydzialy,m,m1,395,240`). |
+| R5 | nieusunięty (odświeżenie) | `uniq -d` 0, filii 0, telefony w K4, pomiar w raporcie. Odtworzony rząd wielkości: 99 000 kart, przebudowa 8 s, zapytania 2,5–88 ms, 205 MB przy węższych kartach. Odświeżenia z rejestrów brak, a kolumny tabeli nie dowodzą, że rejestr danych nie wydaje — wykonawca sam wskazuje profil KIRP. |
+| R6 | nieusunięty | Tabela rodzaj → źródło zgodna z biegiem (9 373 karty, 96 rodzajów, liczby sprawdzone), ale nagłówek 103 nadal „— wykonane”. |
+| R7 | usunięty | `kod/zrodlo/__init__.py` z importem nieistniejącego modułu, bez PYTHONPATH → kod 1; bez modułu `zrodlo` → kod 0; test jest. |
+| R8 | usunięty | 149/149 konfliktów z KPPID i numerem wiersza; 174 pary KPPID–wiersz zgodne z oryginałem CSV. |
+| R9 | usunięty | Położenie domyślne `katalog_danych()/aktualizacja/odrzucone-podmian.jsonl`; test biegu bez `--odrzucone` przy izolowanych ROBOCZE/DANE jest i przechodzi. |
+| R10 | usunięty | Docstringi `przygotuj_podmiany` i `teryt.py` sprostowane; opis dla części 1 podaje źródło daty (`STAN_NA` z TERC). |
+| R11 | nieusunięty | Raport podaje 11 361 podmian i 1 157 pól (bieg: 11 359 i 1 159); „Wytworzone zestawy zmian” wskazuje stare zestawy (konflikty „140”, `proba-wydzialy`, `kancelarie/` 71 419 z powtórzonymi id). Sekcja 38 podaje 71 419/27 072 zamiast 71 585/27 238. Sekcja 94 twierdzi, że czytnik daje „pozostałe osoby”, a `pozostali` jest zawsze puste. Nagłówki 38 i 103 brzmią „wykonane”. |
+
+### Do poprawy (sprawdzalnie)
+
+- **R2** (`kod/aktualizacja/przygotuj_podmiany.py` `_ulica_klucz`, `kod/zasilanie/wspolne.py`,
+  `kod/zrodla_otwarte/kpp.py` `_adres`). Każde polecenie na `Z` ma dać 0; wartości
+  nie do sprowadzenia idą do wykazu; potrzebne testy.
+  - Ten sam adres z innym przedrostkiem:
+    `jq -r 'def k: ascii_downcase|sub("^(ul\\.|al\\.|pl\\.|os\\.|ulica|aleja|aleje|plac|osiedle)\\s*";"")|sub(",\\s*(aleja|aleje|plac|osiedle|ulica)\\s+";" ")|gsub("\\s+";" "); select(.pole=="ulica" and .przed!="" and (.przed|k)==(.po|k))|.klucz' Z | wc -l`
+    (dziś 204).
+  - Podwojony przedrostek:
+    `jq -r 'select(.pole=="ulica" and (.po|test("^(pl|al|ul|os)\\. (Plac|Aleja|Aleje|Ulica|Osiedle)\\b";"i")))|.klucz' Z | wc -l`
+    (dziś 10).
+  - Numer zepsuty do daty:
+    `jq -r 'select(.pole=="ulica" and (.po|test("\\d\\.(sty|lut|mar|kwi|maj|cze|lip|sie|wrz|paź|lis|gru)\\b|\\d\\.\\d\\d\\.\\d{4}")))|.klucz' Z | wc -l`
+    (dziś 155).
+- **R3** (`_potwierdzone_pola`, `pola_wielokrotne._wybierz_do_zastapienia`):
+  `potwierdzone` niesie datę potwierdzenia każdej wartości. Przy braku podobieństwa
+  zastępowana jest wartość potwierdzona najdawniej, nie pierwsza w komórce; potrzebny
+  test z datami w odwrotnej kolejności niż pozycje.
+- **R4** (`kod/pobieranie/testy/strony/`, `pobierz_prezesow.py`):
+  - Testy stoją na zapisanych prawdziwych stronach wydziałów co najmniej dwóch sądów,
+    np. podstronie `wydzialy,m,m1,395,240` SO Katowice.
+  - `pobierz_prezesow.py --wydzialy --tylko 8795,9807` daje rekordy z danymi
+    kontaktowymi i 0 skażeń.
+  - Wykaz nie podaje jako „nieobecna na stronie” wydziałów, które strona sądu wymienia.
+- **R5**: odświeżenie adwokatów i radców z rejestrów (profile rejestradwokatow.pl i
+  KIRP) przed wytworzeniem zestawu albo zapisana w raporcie decyzja Operatora o
+  odłożeniu odświeżenia. Zdanie „KIRP adresu nie wydaje” poprawić.
+- **R6**: `grep -n '^### 103' dokumentacja/naprawa/CZESC-3.md` ma pokazać „częściowo”.
+- **R11**: liczby zgodne z `podsumowanie-probaR1.json` i `kancelarie-r5/podsumowanie.json`.
+  Sekcja „Wytworzone zestawy zmian” wskazuje `proba-r1`, `proba-wydzialy-r4` i
+  `kancelarie-r5`. Sekcja 94 nie może twierdzić, że czytnik czyta pozostałe osoby.
+  Nagłówki 38 i 103 mają brzmieć „częściowo”, dopóki R5 i R6 są otwarte.
