@@ -22,9 +22,11 @@ import io
 import os
 import sys
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
+_KOD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(_KOD, "szukaj"))
+sys.path.insert(0, os.path.join(_KOD, "rodzaje"))
 from normalizacja import bez_znakow
+from rejestr import TYP_KPP as RODZAJ_NA_TYP  # noqa: E402
 
 # Wykaz jest pobierany, nie trzymany w repozytorium — 40 MB materiału
 # odtwarzalnego poleceniem z `kod/aktualizacja/zrodla.tsv`.
@@ -37,20 +39,11 @@ def _cyfry(tekst):
     return "".join(znak for znak in (tekst or "") if znak.isdigit())
 
 
-# Odwzorowanie rodzaju karty na typ podmiotu w wykazie. Tam, gdzie oba wykazy
-# nazywają tę samą klasę jednostek, wolno wiązać po samym terytorium — nazwy
-# różnią się formą („Urząd Gminy Gromadka" u nas, „URZĄD GMINY W GROMADCE"
-# w wykazie), a gmina i powiat są w obu wykazach ustalone tak samo.
-RODZAJ_NA_TYP = {
-    "Urzędy gmin": "urzędy miast i gmin",
-    "Urzędy miast na prawach powiatu": "urzędy miast i gmin",
-    "Urzędy miast": "urzędy miast i gmin",
-    "Ośrodki pomocy społecznej": "ośrodki pomocy społecznej",
-    "Domy pomocy społecznej": "domy pomocy społecznej",
-    "Placówki opiekuńczo-wychowawcze": "placówki opiekuńczo-wychowawcze",
-    "Środowiskowe domy samopomocy": "ośrodki wsparcia",
-    "Straże gminne i miejskie": "straże gminne i miejskie",
-}
+# Odwzorowanie rodzaju karty na typ podmiotu w wykazie mieszka w rejestrze
+# rodzajów (`kod/rodzaje`, jako TYP_KPP). Tam, gdzie oba wykazy nazywają tę samą
+# klasę jednostek, wolno wiązać po samym terytorium — nazwy różnią się formą
+# („Urząd Gminy Gromadka" u nas, „URZĄD GMINY W GROMADCE" w wykazie), a gmina
+# i powiat są w obu wykazach ustalone tak samo.
 
 
 def _wykaz_po_terytorium(tekst):
