@@ -1,3 +1,13 @@
+# Ta sekcja istnieje wyłącznie po to, żeby zapisać wymóg wersji Pythona (pkt 4):
+# bez niego `uv lock --check` na serwerze (domyślny python 3.14) uznaje lock za
+# nieaktualny, bo uv przyjmuje wtedy `>=3.14`, a lock zamrożono z `>=3.13`.
+# Brak `[build-system]` sprawia, że uv traktuje projekt jako wirtualny (source =
+# virtual) i niczego nie buduje — to nie jest pakiet do instalacji.
+[project]
+name = "danaco-lex-instytucje"
+version = "0"
+requires-python = ">=3.13"
+
 # Ustawienia narzędzi projektu. Nie jest to pakiet do instalacji — projekt
 # uruchamia się z katalogu, a ten plik istnieje po to, żeby kontrola kodu
 # miała jeden zapisany wzorzec zamiast wykazu przełączników w poleceniu.
