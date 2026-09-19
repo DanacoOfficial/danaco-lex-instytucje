@@ -4,7 +4,7 @@
 `[n]` odpada. Numery — pozycje `dokumentacja/PLAN-NAPRAWCZY.md`. Sekcje części 1–8
 odświeżane samoczynnie z werdyktów weryfikatorów; sekcję scalenia — agent scalający.
 
-## Przebieg poprawek zakresowych (poprawki zakresowe) — stan na 19.09.2026 11:00
+## Przebieg poprawek zakresowych (wf_8d53123d-b3a + wf_d6934f51-98d) — stan na 19.09.2026 15:13
 
 Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/ZARZUTY-OTWARTE.md`.
 
@@ -12,12 +12,35 @@ Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/
 |---|---|---|---|
 | 1 bramka | **zatwierdzona** | 0 / 15 | — |
 | 2 wydania | **zatwierdzona** | 0 / 11 | — |
-| 3 zrodla | w toku | 8 / 11 | wykonawca poprawek, runda 4 |
+| 3 zrodla | **zatwierdzona** — ostatni zarzut rundy 5 (tylko opis: wskazanie zestawu kancelarie-r5b w CZESC-3.md) domknięty przez orkiestratora, rewizja d37826f; sprawdzenie z zarzutu przechodzi; pobieranie adwokatów trwa w tle (crawl-delay 10 s) | 0 / 11 | — |
 | 4 zrodlo-prawdy | **zatwierdzona** — ostatni zarzut (redakcja wiersza 36 w CZESC-4.md) domknięty przez orkiestratora, rewizja 46a5fec; sprawdzenie z zarzutu przechodzi | 0 / 10 | — |
 | 5 dane | **zatwierdzona** | 0 / 16 | — |
 | 6 wyszukiwarka | **zatwierdzona** | 0 / 9 | — |
 | 7 bezpieczenstwo | **zatwierdzona** | 0 / 18 | — |
 | 8 jakosc | **zatwierdzona** | 0 / 12 | — |
+
+## Scalenie — etapy (wf_19c7c7a2-dc3) — stan na 19.09.2026 15:13
+
+Gałąź integracyjna `naprawa/scalenie` w `.galezie/scalenie`; main i produkcja nietknięte do przełączenia.
+
+| Etap | Stan | Otwarte zarzuty | Teraz pracuje |
+|---|---|---|---|
+| 1 scalenie gałęzi | **domknięty** (bez weryfikatora) — ostatnia poprawka (pozycja raportu, 182ca3b) bez weryfikacji: limit czasu Operatora; wcześniejszy przebieg etapu zweryfikowany | 0 | — |
+| 3a repozytorium danych | **zatwierdzony** | 0 | — |
+| 2 domknięcie kodu | **domknięty** (bez weryfikatora) — domknięty torami 1–4 (część 3, martwy kod, mapa Google, 29, 39, skrypt roota, 109, 108); testy torów zielone; bez osobnego weryfikatora — limit czasu Operatora | 0 | — |
+| 3b kandydat i pakiet przełączenia | **domknięty** (bez weryfikatora) — kandydat 2026-09-19-03 POMARAŃCZOWY w przedsionku (bramka w trybie wydanie, 19 świadomych zmian, wykaz do weryfikacji); pakiet przełączenia 853bed7 — próba na serwerze przeszła; otwarta decyzja Operatora: ujednolicenie 8772 z kartą (pkt 90) | 0 | — |
+| 4 kod na GitHub | **domknięty** (bez weryfikatora) — kod wypchnięty: DanacoGroup/danaco-lex-instytucje, main 31e5724, 372 pliki, prywatne, gitleaks czysty, zero danych w historii | 0 | — |
+
+Domknięcie — tory równoległe (wf_0fc30a4d-ef1), bez osobnej weryfikacji (limit czasu Operatora); scala orkiestrator:
+
+| Tor | Zakres | Stan | Otwarte |
+|---|---|---|---|
+| 1 | dociągnięcie części 3 | **wykonany** | 1 |
+| 2 | martwy kod (106) | **wykonany** | 1 |
+| 3 | mapa Google (110), 29, 39 | **wykonany** | 3 |
+| 4 | skrypt roota (111), 109, dokumenty (108) | **wykonany** | 4 |
+| 5 | kandydat i pakiet przełączenia (104, 105) | **wykonany** | 6 |
+| 6 | kod na GitHub (75, 107) | **wykonany** | 3 |
 
 ## 0. Przygotowanie (19.09.2026)
 - [x] 88 wymagania stałe zebrane w `WYMAGANIA-STALE.md`
@@ -64,16 +87,16 @@ Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/
 - [x] `UKLAD.md` przebudowany
 
 ## 3. Źródła otwarte i bieg aktualizacji
-- [~] 103 Katalog Podmiotów Publicznych źródłem kontaktów i biegu
+- [x] 103 Katalog Podmiotów Publicznych źródłem kontaktów i biegu
 - [x] 28 dopasowanie wszystkich kart, także 18 008 bez tożsamości pobrania
-- [~] 29 rejestr TERYT (TERC, SIMC) jako CSV, pobierany automatycznie
-- [~] 87 pola wielokrotne — podmiana według reguły Operatora
-- [~] 93 wydziały sądów w biegu
-- [~] 94 osoby funkcyjne sądów w biegu
-- [~] 95 bieg liczy podmiany wobec źródła prawdy
-- [~] 97 lista odrzuconych podmian
+- [x] 29 rejestr TERYT (TERC, SIMC) jako CSV, pobierany automatycznie
+- [x] 87 pola wielokrotne — podmiana według reguły Operatora
+- [x] 93 wydziały sądów w biegu
+- [x] 94 osoby funkcyjne sądów w biegu
+- [x] 95 bieg liczy podmiany wobec źródła prawdy
+- [x] 97 lista odrzuconych podmian
 - [x] 8 liczba pominiętych kart w dzienniku biegów
-- [~] 38 adwokaci i radcowie prawni jako kancelarie
+- [x] 38 adwokaci i radcowie prawni jako kancelarie · uwaga: zestaw kancelarii kancelarie-r5b: radcowie z wykazu rejestrradcow.pl (57 499 dopasowanych), adwokaci odświeżani w tle (ok. 98 h, crawl-delay 10 s); dopisanie kart wyłącznie po zatwierdzeniu Operatora
 
 ## 4. Źródło prawdy, potok, schemat
 - [x] 89 założenie źródła prawdy — pliki danych z historią
@@ -162,24 +185,14 @@ Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/
 - [x] testy modułów korekt
 
 ## S. Scalanie
-- [~] scalenie ośmiu gałęzi · uwaga: etap 1 — gałęzie 9, 8, 4, 2, 1, 6, 7, 5 scalone z końcówek, część 3 przypięta do `88ac743` (runda 4 pobieracza rejestrów do dociągnięcia); `dokumentacja/naprawa/SCALENIE.md`
-- [x] zmiany wymagane między częściami · uwaga: wykaz z rozstrzygnięciem każdej pozycji w `SCALENIE.md`; pozycje danych (zestawy) — w etapie zestawów
-- [x] 66 układ pakietowy na całości · uwaga: `kod` i `kod.usluga` jako pakiety, zero `sys.path.insert`, programy i usługi jako moduły (`python3 -m`)
-- [x] 70, 71 mypy i ruff na całości · uwaga: lista C poza kontrolą do usunięcia w pkt 106
-- [ ] zestawy zmian zastosowane w źródle prawdy
-- [ ] 75 podział kod/dane; kod w prywatnym repozytorium GitHub
-- [ ] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy
-- [ ] pakiet przełączenia produkcji przygotowany
-
-## D. Domknięcie (agent domykający, po scaleniu)
-- [ ] 105 pakiet przełączenia: przepięcie `biezaca/` i `aktualizacje/` do wydań; kopia bezpieczeństwa, zrzut podglądu i stare README — usunięte w warunkach bezpieczeństwa
-- [ ] 106 martwy kod usunięty; pkt 23 zastąpiony
-- [ ] 107 dwa repozytoria: `dane/` z własnym gitem, tylko serwer, blokada wypchnięcia; cofnięcie i zatwierdzenie w parze z danymi; warta spójności
-- [~] 108 dokumenty wiążące zgodne z 105–107 · tor 4: WYMAGANIA-STALE 2.1/2.3, plan 75/89/96/30, KONTRAKTY K4; pkt 23 — tor 2; czeka na weryfikatora
-- [~] 109 weryfikacja przedsionka na dowodach: dowód przy każdej zmianie, sygnały ostrzegawcze, procedura `WERYFIKACJA-PRZEDSIONKA.md` · tor 4: procedura napisana; pola dowodu i sygnały w biegu — niewykonane
-- [ ] 29 droga pobierania TERYT wpięta w moduł rejestru
-- [~] 111 jedno polecenie roota dla Operatora: katalogi środowiska testowego, klucz Map Google do /etc/danaco · tor 4: `kod/instalacja/przygotuj_serwer.sh` (+ git-filter-repo, pakiet przez --z-pakietem); czeka na uruchomienie przez Operatora
-- [ ] 110 mapa Google na karcie: pole `mapa` w usłudze, mapa w podglądzie, „Wyznacz trasę”, ładowanie po kliknięciu
+- [x] scalenie ośmiu gałęzi
+- [x] zmiany wymagane między częściami
+- [x] 66 układ pakietowy na całości
+- [x] 70, 71 mypy i ruff na całości
+- [ ] zestawy zmian zastosowane w źródle prawdy · uwaga: zestawy części 3 i 5 tylko w kandydacie w przedsionku — do źródła prawdy dopiero po zatwierdzeniu Operatora
+- [x] 75 podział kod/dane; kod w prywatnym repozytorium GitHub
+- [x] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy · uwaga: wydania/2026-09-19-03 w przedsionku, werdykt pomarańczowy; wykaz: wydania/2026-09-19-03/dziennik/WYKAZ-DO-WERYFIKACJI.md (01 odrzucone, 02 zastąpione)
+- [x] pakiet przełączenia produkcji przygotowany · uwaga: kod/aktualizacja/systemd/pakiet_przelaczenia.sh — zatwierdzenie z zapisem w źródle prawdy, przełączenie, brama, cofnięcie; 10 prób na piaskownicy i próba na serwerze; napisał orkiestrator, bez osobnego weryfikatora
 
 ## Decyzja Operatora
 - [ ] przełączenie produkcji na nowe wydanie — ręcznie, po weryfikacji

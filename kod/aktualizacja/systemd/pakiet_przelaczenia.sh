@@ -434,6 +434,14 @@ przelacz() {
   wykonaj "$SYSTEMCTL" stop "${USLUGI[@]}"
 
   krok "Kod: main → $GALAZ (fast-forward)"
+  # Pliki ukryte przed gitem (skip-worktree, np. STAN-PRAC odświeżany w trakcie
+  # orkiestracji) — ich aktualna treść jest na gałęzi; bez tego fast-forward odmówi.
+  local ukryty
+  while read -r ukryty; do
+    [[ -n "$ukryty" ]] || continue
+    jako_wlasciciel git -C "$KORZEN" update-index --no-skip-worktree -- "$ukryty"
+    jako_wlasciciel git -C "$KORZEN" checkout -q -- "$ukryty"
+  done < <(git -C "$KORZEN" ls-files -v | sed -n 's/^S //p')
   jako_wlasciciel git -C "$KORZEN" merge -q --ff-only "$GALAZ"
 
   krok "Pozostałości robocza/ (śledzone pliki zdjął fast-forward; pobrania z budowy są w historii dane/)"

@@ -293,3 +293,23 @@ def test_odmowa_gdy_kandydat_z_innej_rewizji_zrodla(piaskownica):
     assert wynik.returncode == 1
     assert "zbuduj kandydata ponownie" in wynik.stderr
     _stan_poczatkowy(p)
+
+
+def test_plik_ukryty_przed_gitem_nie_blokuje_przelaczenia(piaskownica):
+    p, k = piaskownica, piaskownica["k"]
+    (k / "README.md").write_text("stan\n", encoding="utf-8")
+    _git(k, "add", "README.md")
+    _git(k, "commit", "-q", "-m", "stan prac")
+    p["stary"] = _git(k, "rev-parse", "HEAD")
+    _git(k, "checkout", "-q", "naprawa/scalenie")
+    _git(k, "merge", "-q", "--no-edit", "main")
+    (k / "README.md").write_text("stan aktualny\n", encoding="utf-8")
+    _git(k, "commit", "-q", "-am", "stan prac aktualny")
+    p["nowy"] = _git(k, "rev-parse", "HEAD")
+    _git(k, "checkout", "-q", "main")
+    (k / "README.md").write_text("stan aktualny\n", encoding="utf-8")
+    _git(k, "update-index", "--skip-worktree", "README.md")
+    wynik = _uruchom(p, "--wydanie", WYDANIE, "--zatwierdzajacy", "operator")
+    assert wynik.returncode == 0, wynik.stdout + wynik.stderr
+    assert _git(k, "rev-parse", "main") == p["nowy"]
+    assert (k / "README.md").read_text() == "stan aktualny\n"
