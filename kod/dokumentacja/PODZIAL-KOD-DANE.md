@@ -1,15 +1,16 @@
-# Podział kod / dane — procedura i próba (pkt 75)
+# Podział kod / dane — procedura i próba (pkt 75, 78)
 
-Cel (Operator 19.09.2026, `WYMAGANIA-STALE.md` 2.3, pkt 75): repozytorium na
-GitHubie jest **wyłącznie prywatną kopią kodu**, bez żadnych danych instytucji.
-Dane, kopie i punkty cofnięcia zostają na serwerze, w osobnym repozytorium
-danych `dane/` z własną historią. Podział wyłącznie środkami gita, wszystko
-wewnątrz katalogu projektu.
+Cel (Operator 19.09.2026, `WYMAGANIA-STALE.md` 2.3, `[[kod-i-dane-osobno]]`,
+pkt 75): repozytorium na GitHubie jest **wyłącznie prywatną kopią kodu**, bez
+żadnych danych instytucji. Dane, kopie i punkty cofnięcia zostają na serwerze,
+w osobnym **repozytorium danych** `dane/` z własną historią, bez zdalnego, z
+blokadą wypchnięcia. Podział wyłącznie środkami gita, wszystko wewnątrz katalogu
+projektu.
 
-**Ta procedura była w całości przećwiczona na klonie** w
-`/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-8/proba/` — nie na
-głównym repozytorium. Wyniki próby są w sekcji „Dowód z próby". Sam podział
-głównego repozytorium **wykonuje agent scalający** po scaleniu ośmiu gałęzi;
+**Procedura przećwiczona w całości na klonie** w
+`/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-8/proba2/` — nie na
+głównym repozytorium. Wyniki w sekcji „Dowód z próby". Sam podział głównego
+repozytorium (`main` po scaleniu ośmiu gałęzi) wykonuje **agent scalający**;
 wypchnięcia na GitHub nie wykonuje część 8.
 
 ## Zakazy (KONTRAKTY K2)
@@ -17,27 +18,45 @@ wypchnięcia na GitHub nie wykonuje część 8.
 - Żadnego przepisywania historii `main`, żadnego `push`, żadnego `git lfs prune`
   ani `gc --prune` **przed** potwierdzeniem, że repozytorium danych ma pełną
   historię i wszystkie obiekty LFS.
-- Kolejność obowiązkowa: (1) repozytorium danych przejmuje pełną historię z
-  **wszystkimi** obiektami LFS i to jest sprawdzone liczbą i sumami; (2) dopiero
+- Kolejność obowiązkowa: (1) repozytorium danych przejmuje pełną historię danych
+  z **wszystkimi** obiektami LFS i to jest sprawdzone liczbą i sumami; (2) dopiero
   potem przepisanie historii kodu; (3) `prune`/`gc --prune` dopiero po kroku 1
   i tylko w repozytorium danych, i tylko gdy istnieje kopia obiektów poza
-  serwerem.
+  serwerem (`sprzatanie.sh --repo dane/ --rozumiem-ryzyko-kopia-jest`, pkt 82).
 
 ## Narzędzie: git-filter-repo
 
-Wymagane `git-filter-repo` (pojedynczy skrypt Pythona, bez zależności). Wersja
-użyta w próbie: **v2.47.0**.
+Wymagane `git-filter-repo` — **pojedynczy skrypt Pythona bez zależności**.
+Wersja w próbie: v2.47.0. SHA-256 pobranego pliku:
+`67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94`.
 
-**Instalacja do `/danaco/programy` wymaga uprawnień administratora** — katalog
-jest własnością `root`, a część 8 nie ma prawa zapisu i nie wolno jej użyć
-`sudo` (K2). To krok dla Operatora:
+**Instalacja do `/danaco/programy` — dla Operatora, z konta root.** Katalog jest
+własnością `root`. Konto `danaco-root` ma wprawdzie `sudo NOPASSWD`, ale polityka
+serwera **celowo blokuje** m.in. `chmod`, `chown`, `cp`, `mv`, `install`
+(`[[sudo-polityka-serwera]]`) — dlatego instalacji **nie da się** wykonać spod
+`sudo` z tego konta i **nie używa się `sudo chmod`**. Skrypt jest wywoływany
+przez `python3`, więc **bit wykonywalny nie jest potrzebny** (żaden `chmod`).
+Polecenia do wykonania z **konta root** (prawdziwy root, nie `sudo` danaco-root):
 
 ```
-sudo mkdir -p /danaco/programy/git-filter-repo
-sudo curl -sSL -o /danaco/programy/git-filter-repo/git-filter-repo \
+install -d -o danaco-root -g danaco-user -m 2775 /danaco/programy/git-filter-repo
+curl -fsSL -o /danaco/programy/git-filter-repo/git-filter-repo \
   https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo
-sudo chmod +x /danaco/programy/git-filter-repo/git-filter-repo
-# wpis do /context/rejestr: git-filter-repo, wersja v2.47.0, do przepisania historii
+sha256sum /danaco/programy/git-filter-repo/git-filter-repo
+#  ma dać: 67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94
+```
+
+Wywołanie (bez bitu +x): `python3 /danaco/programy/git-filter-repo/git-filter-repo …`.
+
+Wpis do `/context/rejestr` (np. `analiza-kodu.yaml` albo osobny plik):
+
+```yaml
+git-filter-repo:
+  polecenie: "python3 /danaco/programy/git-filter-repo/git-filter-repo"
+  wersja: "v2.47.0"
+  sha256: "67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94"
+  do_czego: "przepisanie historii repozytorium — podział kod/dane (pkt 75)"
+  uwaga: "skrypt Pythona bez zależności; wołać przez python3, bez bitu +x"
 ```
 
 Na czas próby skrypt leży w `.dane-robocze/czesc-8/narzedzia/git-filter-repo`.
@@ -47,59 +66,122 @@ Na czas próby skrypt leży w `.dane-robocze/czesc-8/narzedzia/git-filter-repo`.
 ## Procedura
 
 Oznaczenia: `KORZEN` = główny katalog projektu. Praca w katalogu roboczym poza
-gitem kodu, np. `KORZEN/.dane-robocze/czesc-8/proba/`.
+gitem kodu, np. `KORZEN/.dane-robocze/czesc-8/proba2/`.
 
-### Krok 1 — repozytorium danych z pełną historią i wszystkimi obiektami LFS
+### Krok 1 — repozytorium danych: pełna historia, wszystkie obiekty LFS
 
-Klon musi objąć **wszystkie gałęzie** (na czas orkiestracji także `naprawa/*`),
-więc klonuje się lustrzanie, żeby żadna gałąź nie została z historią pierwotną,
-a stare obiekty nie zostały przypięte przez zdalne referencje:
+Klon musi mieć **drzewo robocze** (krok 2 wykona w nim `git add --renormalize`
+i `git commit`), więc **nie** `--mirror` — klon lustrzany jest gołym
+repozytorium i te polecenia padają z „fatal: this operation must be run in a
+work tree". Klonuje się zwykłym `git clone`; przy scalaniu, gdy w grę wchodzi
+kilka gałęzi, pobiera się je **jako lokalne** (`git fetch origin
+'+refs/heads/*:refs/heads/*'`), żeby migracja i `filter-repo` objęły całą
+historię, nie tylko `main`.
 
 ```
-git clone --mirror file://KORZEN  dane.git      # albo zwykły klon + fetch wszystkich gałęzi lokalnie
-cd dane.git
-git lfs fetch --all                              # pobiera KOMPLET obiektów LFS
+git clone --branch main --single-branch file://KORZEN  dane   # zwykły klon z drzewem roboczym
+cd dane
+git lfs fetch --all                                            # KOMPLET obiektów LFS
 ```
 
 Sprawdzenie kompletu (obowiązkowe przed krokiem 2):
 
 ```
-# liczba obiektów LFS w źródle i w klonie musi być równa
-find KORZEN/.git/lfs/objects -type f | wc -l
-find dane.git/lfs/objects -type f | wc -l
-# zbiory nazw obiektów (nazwa = suma SHA-256 treści) muszą być identyczne
-comm -3 <(find KORZEN/.git/lfs/objects -type f -exec basename {} \; | sort) \
-        <(find dane.git/lfs/objects -type f -exec basename {} \; | sort)   # pusto = zgoda
+# liczba obiektów LFS
+find .git/lfs/objects -type f | wc -l                         # main: 467
+
+# treść każdego obiektu zgodna z jego nazwą (OID = SHA-256 treści)
+for f in $(find .git/lfs/objects -type f); do
+  [ "$(basename "$f")" = "$(sha256sum "$f" | cut -d' ' -f1)" ] || echo "ROZJAZD $f"
+done                                                          # brak wypisu = zgoda
+
+# zbiór OID na dysku == zbiór OID wskazywanych w całej historii
+comm -3 <(find .git/lfs/objects -type f -exec basename {} \; | sort -u) \
+        <(git lfs ls-files --all --long | awk '{print $1}' | sed 's/^sha256://' | sort -u)
 git lfs fsck
 ```
 
-### Krok 2 — pięć plików w gicie jako zwykłe, wbrew regule LFS
+### Krok 2 — pięć plików JSON i XML historii do LFS (pkt 78)
 
 `robocza/zrodla/2026-09-16-lex-drzewo/{113gs_59.wykaz.json, 317_41.wykaz.json,
-katalog.json, rk_7.wykaz.json, ug_29.wykaz.json}` są w historii zwykłymi blobami,
-choć `.gitattributes` obejmuje je regułą LFS (`git lfs fsck` zgłasza
-„should have been a pointer"). Wraz z nimi 28 MB surowego XML w historii
-(`robocza/zrodla/2026-09-17-teryt/SIMC_…xml`, `TERC_…xml`, pkt 78). W repozytorium
-danych sprowadza się je do LFS:
+katalog.json, rk_7.wykaz.json, ug_29.wykaz.json}` są w gicie zwykłymi blobami,
+choć `.gitattributes` obejmuje je regułą LFS. Wraz z nimi 28 MB surowego XML
+w historii (`SIMC_…xml` 28 588 307 B, `TERC_…xml` 960 750 B, pkt 78).
 
 ```
 git add --renormalize robocza/zrodla/2026-09-16-lex-drzewo/*.json
 git commit -m "Normalizacja plików robocza/zrodla do LFS"
 git lfs migrate import --everything \
   --include="robocza/zrodla/2026-09-16-lex-drzewo/*.json,robocza/zrodla/**/*.xml"
-git lfs fsck        # ma być OK
+git lfs fsck
 ```
 
-Sprawdzenie braku utraty treści: suma SHA-256 treści pliku **przed** migracją
-równa się identyfikatorowi OID wskaźnika LFS **po** migracji (OID to z definicji
-SHA-256 treści). Dla XML tak samo, w commitach historii.
+Brak utraty treści: SHA-256 treści pliku **przed** migracją równa się OID
+wskaźnika LFS **po** migracji (OID to z definicji SHA-256 treści) — sprawdzane
+dla 5 plików JSON i obu XML.
 
-### Krok 3 — repozytorium kodu bez danych
+### Krok 3 — repozytorium danych zawiera wyłącznie dane, w układzie drzewa (pkt 89)
+
+Najpierw usunięcie kodu z historii danych (zostają wyłącznie ścieżki danych,
+z pełnymi obiektami LFS), potem ułożenie pobrań w drzewo do klikania.
+
+```
+python3 <git-filter-repo> --path robocza --path dane          # zostają tylko dane
+```
+
+**Reguły LFS na docelowe ścieżki — przed przeniesieniem.** `.gitattributes`
+źródła obejmuje LFS tylko `robocza/zrodla/**`; przeniesienie poza tę ścieżkę
+zdjęłoby filtr i `git mv` zapisałby treść **surowo** (próba to potwierdziła).
+Dlatego najpierw reguła na wszystkie dane, potem dopiero przenoszenie:
+
+```
+cat > .gitattributes <<'GA'
+**/*.jsonl filter=lfs diff=lfs merge=lfs -text
+**/*.json  filter=lfs diff=lfs merge=lfs -text
+**/*.xml   filter=lfs diff=lfs merge=lfs -text
+**/*.csv   filter=lfs diff=lfs merge=lfs -text
+**/*.tsv   filter=lfs diff=lfs merge=lfs -text
+**/*.pdf   filter=lfs diff=lfs merge=lfs -text
+**/*.zip   filter=lfs diff=lfs merge=lfs -text
+GA
+git add .gitattributes && git commit -m "Reguły LFS repozytorium danych"
+```
+
+Układ drzewa (pkt 89, `KONTRAKTY.md` K4): pobrania z płaskiego
+`robocza/zrodla/<data>-<źródło>/` do
+`dane/pobrania/<grupa>/[<podgrupa>/]<rodzaj>/<źródło>/<data>/`. Rodzaj i grupę
+bierze się z `katalog.json` (tree → grupa, rodzaj). Plik ogólnokrajowy albo
+indeks, którego nie da się przypisać do gałęzi, idzie do
+`dane/pobrania/_calosc/<źródło>/<data>/` (oryginał nietknięty). Rejestr TERYT
+i Katalog Podmiotów Publicznych mają własne katalogi `dane/teryt/`, `dane/kpp/`
+(dziś oba wykluczone z gita — wchodzą przy pierwszym pobraniu, pkt 29, 103).
+Nazwy katalogów bez polskich znaków i spacji.
+
+```
+python3 uklad_drzewa.py dane            # wypisuje git mv <płaskie> <drzewo>; patrz próba
+git commit -m "Układ drzewa pobrań (pkt 89)"
+```
+
+Sprawdzenie:
+
+```
+# repozytorium danych niesie wyłącznie dane
+git ls-files | grep -vE '^(pobrania|zrodlo-prawdy|teryt|kpp)/' | wc -l     # 0
+
+# we wszystkich gałęziach 0 surowych blobów JSON/XML (wszystko w LFS)
+git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectname) %(rest)' \
+ | awk '$1=="blob" && ($3 ~ /\.jsonl?$/ || $3 ~ /\.xml$/)' \
+ | while read -r _ oid path; do
+     [ "$(git cat-file -p "$oid" | head -c 20)" = "version https://git" ] || echo "SUROWY $path";
+   done | sort -u | wc -l                                                   # 0
+```
+
+### Krok 4 — repozytorium kodu bez danych
 
 Osobny klon, przepisanie historii z usunięciem wszystkich ścieżek danych:
 
 ```
-git clone file://KORZEN  kod
+git clone --branch main --single-branch file://KORZEN  kod
 cd kod
 python3 <git-filter-repo> --invert-paths --path robocza --path dane
 ```
@@ -108,47 +190,83 @@ Sprawdzenie:
 
 ```
 git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(rest)' \
-  | awk '$1=="blob" && ($2 ~ /^robocza\// || $2 ~ /^dane\//)' | wc -l   # ma być 0
-git lfs ls-files --all | wc -l                                          # ma być 0
-gitleaks git . --no-banner                                              # 0 trafień
+  | awk '$1=="blob" && ($2 ~ /^robocza\// || $2 ~ /^dane\//)' | wc -l       # 0
+git lfs ls-files --all | wc -l                                             # 0
+/danaco/programy/bezpieczenstwo/gitleaks git . --no-banner                 # no leaks found
 ```
 
-Po przepisaniu z repozytorium kodu należy zdjąć reguły LFS `robocza/…`
-z `.gitattributes` (są martwe) oraz upewnić się, że `.gitignore` wyklucza `dane/`.
-Numery rewizji kodu się zmieniają — pełna dawna historia zostaje w repozytorium
-danych.
+Po przepisaniu: z `.gitattributes` repozytorium kodu zdjąć martwe reguły LFS
+`robocza/…`; upewnić się, że `.gitignore` wyklucza `dane/`, `robocze/`,
+`wydania/` (`git check-ignore dane/x robocze/x wydania/x` — wszystkie trzy).
+Numery rewizji kodu się zmieniają; pełna dawna historia danych zostaje w `dane/`.
 
-### Krok 4 — dopiero teraz sprzątanie (opcjonalne, tylko repo danych)
+### Krok 5 — docelowe ułożenie i blokada wypchnięcia danych
 
-Gdy krok 1 potwierdzony i istnieje kopia obiektów poza serwerem:
-`kod/warty/sprzatanie.sh --rozumiem-ryzyko-kopia-jest` w repozytorium danych.
-Nigdy na `main`, nigdy przed potwierdzeniem kopii (pkt 82).
+Repozytorium danych staje się `KORZEN/dane` (z drzewem roboczym), repozytorium
+kodu wchodzi w miejsce `KORZEN/.git` (przy nim katalogi pracy `.galezie/*` i,
+docelowo, `robocze/`, `wydania/`). Repozytorium danych **nie ma zdalnego** i ma
+blokadę wypchnięcia:
 
-## Dowód z próby (2026-09-19, na klonie)
+```
+cd KORZEN/dane
+git remote remove origin                       # dane nigdy nie mają zdalnego
+cat > .git/hooks/pre-push <<'HOOK'
+#!/bin/sh
+echo "Repozytorium danych nie jest wypychane (pkt 75)." >&2
+exit 1
+HOOK
+chmod +x .git/hooks/pre-push
+```
 
-Próba wykonana w `.dane-robocze/czesc-8/proba/` na rewizji `a4ba596`.
+**Uwaga o `zsynchronizuj_zdalne.sh` (zmiana u innych).** Główne repozytorium ma
+dziś `origin = git@github.com:DanacoGroup/DanacoLexInstytucje.git`, a
+`kod/aktualizacja/zsynchronizuj_zdalne.sh` wykonuje `git lfs push --all origin`
+oraz `git push -u origin main`. **Po podziale to wypchnęłoby wszystkie dane.**
+Skrypt musi:
+- działać wyłącznie na **repozytorium kodu** (bez danych, bez LFS),
+- **usunąć** `git lfs push --all origin` (w repozytorium kodu nie ma obiektów LFS),
+- zostawić `git push origin main` (kod).
 
-- **Obiekty LFS**: źródło 471, klon danych 471; zbiory nazw (sum SHA-256)
-  identyczne, różnica pusta. `git lfs fsck` OK.
-- **Pięć plików**: przed migracją zwykłe bloby (`fsck`: „should have been a
-  pointer"); po `add --renormalize` + `migrate import` są wskaźnikami LFS, a ich
-  OID równa się sumie SHA-256 treści sprzed migracji (np. `katalog.json`
-  `fc9ff4a2…`, `rk_7.wykaz.json` `fe7694fe…`). `git lfs fsck` OK.
-- **XML (pkt 78)**: `SIMC` 28 588 307 B → OID `6e4e9aee…`, `TERC` 960 750 B →
-  OID `84d4419a…`; oba obiekty obecne w `.git/lfs/objects`, OID = suma treści
-  sprzed migracji. Uwaga: w klonie z referencjami `refs/remotes/origin/*`
-  migracja obejmuje tylko gałęzie lokalne — stąd w kroku 1 klon **lustrzany**
-  albo pobranie wszystkich gałęzi jako lokalnych.
-- **Repozytorium kodu**: po `git filter-repo --invert-paths --path robocza
-  --path dane` — 0 blobów danych w całej historii, 0 wskaźników LFS,
-  `gitleaks` 143 commity, 0 trafień. `.git` z 377 MB (pełne) do 1,4 MB.
-- **Kod nietknięty**: drzewa `kod/`, `produkcja/usluga`, `dokumentacja`,
-  `pyproject.toml` mają po podziale identyczne skróty jak w `origin/main`.
+Plik `kod/aktualizacja/zsynchronizuj_zdalne.sh` należy do części 2/3 (K3) — to
+zmiana dla właściciela albo agenta scalającego; część 8 jej nie wykonuje.
 
-## Stan i kroki dla Operatora
+## Dowód z próby (2026-09-19, proba2, na klonie main a4ba596)
+
+Próba w `.dane-robocze/czesc-8/proba2/` wykonana **dokładnie tą procedurą**
+(skrypt kroków i `kod/dokumentacja/uklad_drzewa.py`).
+
+- **Krok 1 — komplet LFS:** zwykły klon `main` z drzewem roboczym, `git lfs
+  fetch --all` → **467 obiektów** w `.git/lfs/objects`. Treść każdego obiektu
+  zgodna z jego nazwą (OID = SHA-256): **0 rozjazdów**. Zbiór OID na dysku ==
+  zbiór OID wskazywanych w historii (`git lfs ls-files --all --long`): 467 = 467,
+  różnica pusta. `git lfs fsck` OK.
+- **Krok 2 — pięć plików i XML do LFS:** OID wskaźnika po migracji równy SHA-256
+  treści sprzed: `113gs_59.wykaz.json`/`317_41.wykaz.json` `4f53cda1…` (identyczna
+  treść), `katalog.json` `fc9ff4a2…`, `rk_7.wykaz.json` `fe7694fe…`,
+  `ug_29.wykaz.json` `ba9bb2d8…`. XML (pkt 78): `SIMC` OID `6e4e9aee…`,
+  `TERC` OID `84d4419a…`. `git lfs fsck` OK. (To te same cztery OID-y JSON, które
+  na tej gałęzi zapisała przypadkowo rewizja `a0a6c98` — patrz raport.)
+- **Krok 3 — dane tylko danymi, układ drzewa:** po `filter-repo --path robocza
+  --path dane` i przeniesieniu **196 plików** do
+  `pobrania/<grupa>/<rodzaj>/wi-lex-drzewo/2026-09-16/` (indeks `katalog.json` do
+  `pobrania/_calosc/…`): `git ls-files` poza `(pobrania|zrodlo-prawdy|teryt|kpp)/`
+  = **0**; surowych blobów JSON/XML we wszystkich gałęziach = **0** (jedyny blob
+  spoza LFS to **pusty** `317_41.jsonl`, 0 B — LFS pustego pliku nie owija, i nie
+  jest to dane surowe). `teryt/` i `kpp/` dziś nie są śledzone (wykluczone,
+  wchodzą przy pobraniu, pkt 29, 103).
+- **Krok 4 — repozytorium kodu:** po `filter-repo --invert-paths --path robocza
+  --path dane` — **0** blobów danych w całej historii, **0** wskaźników LFS,
+  `gitleaks git .` „no leaks found". Drzewa `kod/`, `produkcja/usluga`,
+  `dokumentacja` mają identyczne skróty jak `a4ba596` (kod nietknięty). `.git`
+  z 380 MB → **1,2 MB**.
+- **Krok 5 — blokada danych:** z repozytorium danych zdjęty `origin` (0 zdalnych),
+  założony hook `pre-push` odmawiający wypchnięcia.
+
+## Stan i kroki dla Operatora / scalającego
 
 - Repozytorium `DanacoGroup/DanacoLexInstytucje` założyć jako **prywatne**
   (klucz SSH i token w `/etc/danaco/github.env` działają, pkt 75).
-- Zainstalować `git-filter-repo` do `/danaco/programy` (krok wymagający root),
-  wpis do `/context/rejestr`.
-- Wypchnięcie kodu na GitHub wykonuje agent scalający po podziale, nie część 8.
+- Zainstalować `git-filter-repo` do `/danaco/programy` z konta root (polecenia
+  wyżej, bez `sudo chmod`), wpis do `/context/rejestr`.
+- Podział `main` po scaleniu: kroki 1–5. Wypchnięcie **samego kodu** na GitHub
+  po podziale — po poprawieniu `zsynchronizuj_zdalne.sh`; część 8 nie wypycha.
