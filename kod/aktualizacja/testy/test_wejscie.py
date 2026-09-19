@@ -143,3 +143,24 @@ def test_wykaz_swiadomych_zmian_do_bramki_i_dziennika(srodowisko, tmp_path, monk
     manifest = wydania.czytaj_manifest(wc)
     assert manifest["swiadome_zmiany"] == "swiadome-zmiany.json"
     assert manifest["swiadome"][0]["tabela"] == "karty"
+
+
+def test_wydanie_bez_flagi_podgladu_ma_podglad(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Bez --podglad wejście bierze podgląd z położenia domyślnego — wydanie to kod, baza
+    i podgląd razem (pkt 21, 104); dawniej przekazywało None i podgląd przepadał."""
+    podglad = tmp_path / "podglad"
+    podglad.mkdir()
+    (podglad / "index.html").write_text("<html></html>\n", encoding="utf-8")
+    zapisane = {}
+    oryginal = wp.wydania.zbuduj_wydanie
+
+    def zbuduj(*a, **k):
+        zapisane.update(k)
+        k.setdefault("podglad_zrodlo", podglad)
+        return oryginal(*a, **k)
+
+    monkeypatch.setattr(wp.wydania, "zbuduj_wydanie", zbuduj)
+    assert _uruchom(monkeypatch, tmp_path, "zielony") == 0
+    assert "podglad_zrodlo" not in zapisane
+    wc = wydania.wskazywane(srodowisko.PRZEDSIONEK)
+    assert (wc / "podglad" / "index.html").exists()

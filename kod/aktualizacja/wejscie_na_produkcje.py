@@ -148,7 +148,9 @@ def main() -> int:
     ap.add_argument("--tryb", default="bieg", choices=("bieg", "wydanie"),
                     help="tryb bramki wedle K4")
     ap.add_argument("--kod-zrodlo", default=None, help="katalog kodu do migawki wydania")
-    ap.add_argument("--podglad", default=None, help="katalog podglądu do migawki wydania")
+    ap.add_argument("--podglad", default=None,
+                    help="katalog podglądu do migawki wydania; bez niego — położenie domyślne"
+                         " zbuduj_wydanie (produkcja/podglad), nigdy wydanie bez podglądu (pkt 104)")
     ap.add_argument("--zestaw", default=None,
                     help="zestaw-zmian.jsonl biegu — trafia do dziennika wydania (do zatwierdzenia)")
     ap.add_argument("--podsumowanie", default=None,
@@ -223,7 +225,7 @@ def main() -> int:
     kandydat_wydanie = wydania.zbuduj_wydanie(
         kandydat, werdykt="pomaranczowy", bieg=bieg,
         kod_zrodlo=Path(a.kod_zrodlo) if a.kod_zrodlo else None,
-        podglad_zrodlo=Path(a.podglad) if a.podglad else None,
+        **({"podglad_zrodlo": Path(a.podglad)} if a.podglad else {}),
         wpisy_dziennika=_wpisy_dziennika(a, wynik_json),
         # Zgoda na zmianę składu zapisana w manifeście kandydata (zarzut 5c): ponowna
         # bramka przy zatwierdzeniu musi dostać tę samą zgodę, inaczej zgłosiłaby
