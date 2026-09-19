@@ -158,6 +158,54 @@ def test_warszawa_pusty_numer_dopasowany_po_nazwie_nie_do_wykazu(tmp_path, monke
     assert 762 not in nieobecne  # „II Wydział Cywilny" (pusty numer) jest na stronie po nazwie
 
 
+def test_katowice_wydzial_dwa_razy_bez_dubla_id(tmp_path):
+    """Spis SO Katowice wymienia I Wydział dwa razy — komórka z bazy o numerze „I"
+    daje **jeden** rekord, nie dwa o tym samym `id` (dublet id_zmiany, zarzut R4)."""
+    from collections import Counter
+    wydzialy = pp.czytaj_wydzialy(pp.na_tekst(KAT_SPIS))
+    assert Counter(w["numer"] for w in wydzialy)["I"] == 2  # dowód: spis ma „I" dwa razy
+    baza = sqlite3.connect(tmp_path / "b.db")
+    baza.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+                 " numer TEXT, nazwa TEXT)")
+    baza.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER, funkcja TEXT)")
+    baza.execute("INSERT INTO komorki VALUES (425, 8795, 'I', 'I Wydział Cywilny')")
+    baza.commit()
+    rk, _, _ = pp.rekordy_wydzialow(
+        8795, wydzialy, pp._komorki_sadu(baza, 8795), pp._osoby_sadu(baza, 8795),
+        "katowice.so.gov.pl", "https://katowice.so.gov.pl/wydzialy")
+    ids = [r["id"] for r in rk]
+    assert [k for k, c in Counter(ids).items() if c > 1] == []  # bez dubli id
+    assert ids.count(425) == 1
+
+
+def test_warszawa_pusty_numer_z_rzymskim_w_nazwie_nie_do_wykazu(tmp_path):
+    """Komórki z pustym numerem, ale numerem rzymskim w nazwie (XI–XIV Wydział SR
+    dla m.st. Warszawy) są na stronie po numerze — nie trafiają do wykazu jako
+    „w bazie, nieobecna na stronie"; wydział spoza spisu (XXI) trafia (zarzut R4)."""
+    wydzialy = pp.czytaj_wydzialy(pp.na_tekst(WAR_SPIS))
+    numery_strony = {w["numer"] for w in wydzialy}
+    assert {"XI", "XII", "XIII", "XIV"} <= numery_strony  # dowód: spis niesie te numery
+    baza = sqlite3.connect(tmp_path / "b.db")
+    baza.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+                 " numer TEXT, nazwa TEXT)")
+    baza.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER, funkcja TEXT)")
+    for kid, numer, nazwa in [
+        (768, "", "XI Wydział Cywilny"),
+        (769, "", "XII Wydział Cywilny"),
+        (770, "", "XIII Wydział Cywilny"),
+        (771, "", "XIV Wydział Cywilny"),
+        (446, "XXI", "XXI Wydział Cywilny"),   # strona go nie wymienia
+        (447, "XXII", "XXII Wydział Cywilny"),  # strona go nie wymienia
+    ]:
+        baza.execute("INSERT INTO komorki VALUES (?,9807,?,?)", (kid, numer, nazwa))
+    baza.commit()
+    _, _, wykaz = pp.rekordy_wydzialow(
+        9807, wydzialy, pp._komorki_sadu(baza, 9807), pp._osoby_sadu(baza, 9807),
+        "warszawa.sr.gov.pl", "https://warszawa.sr.gov.pl/wydzialy")
+    nieobecne = {w["id"] for w in wykaz if w.get("stan") == "w bazie, nieobecna na stronie"}
+    assert nieobecne == {446, 447}  # tylko te dwa, nie 768–771
+
+
 # --- Dopasowanie do bazy po numerze/nazwie i wykaz (mechanika, strona kontrolna) ---
 
 def _baza(tmp_path):

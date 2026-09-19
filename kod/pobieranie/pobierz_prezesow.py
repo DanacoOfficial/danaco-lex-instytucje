@@ -437,6 +437,17 @@ def _norm_nazwa(nazwa):
     return " ".join(bez_znakow((nazwa or "").strip().lower()).split())
 
 
+def _numer_z_nazwy(nazwa):
+    """Numer rzymski z początku nazwy wydziału („XI Wydział…").
+
+    Komórka z pustym numerem w bazie, ale numerem rzymskim w nazwie (np. wydziały
+    XI–XIV SR dla m.st. Warszawy) jest wtedy rozpoznawana jako obecna na stronie po
+    numerze, a nie zgłaszana jako „w bazie, nieobecna na stronie" (zarzut R4).
+    """
+    dop = WYDZIAL_NAGLOWEK.match(nazwa or "")
+    return dop.group(1).upper() if dop else ""
+
+
 def _oczysc_adres(adres):
     """Ulica wydziału w zapisie bazy: bez przedrostka i bez doklejonego kodu i miasta."""
     adres = _KOD_MIASTO.sub("", adres or "").strip(" ,;")
@@ -610,12 +621,18 @@ def _komorki_sadu(baza, instytucja_id):
         "SELECT id, numer, nazwa FROM komorki WHERE instytucja_id = ?", (instytucja_id,)
     ):
         numer_n = (numer or "").strip().upper()
+        nazwa_raw = (nazwa or "").strip()
         nazwa_n = _norm_nazwa(nazwa)
+        # Pusty numer w bazie, ale numer rzymski w nazwie — używamy go do dopasowania
+        # i do sprawdzenia obecności na stronie (zarzut R4). Numer jawny ma pierwszeństwo.
+        numer_efekt = numer_n or _numer_z_nazwy(nazwa_raw)
         if numer_n:
             po_numerze[numer_n] = kid
+        elif numer_efekt:
+            po_numerze.setdefault(numer_efekt, kid)
         if nazwa_n:
             po_nazwie.setdefault(nazwa_n, kid)
-        wszystkie[kid] = {"numer": numer_n, "nazwa": (nazwa or "").strip()}
+        wszystkie[kid] = {"numer": numer_efekt, "nazwa": nazwa_raw}
     return {"po_numerze": po_numerze, "po_nazwie": po_nazwie, "wszystkie": wszystkie}
 
 
@@ -644,6 +661,7 @@ def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowo
     """
     rek_kom, rek_os, wykaz = [], [], []
     dopasowane = set()
+    rek_po_kid = {}
     # Numery i nazwy wydziałów wymienionych na stronie — komórka z bazy o tym numerze
     # albo tej nazwie jest na stronie obecna, choćby dopasowanie po numerze przypadło
     # jej duplikatowi (komórka z pustym numerem i jej odpowiednik z numerem). Bez tego
@@ -660,15 +678,27 @@ def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowo
                           "instytucja_id": instytucja_id, "numer": wydzial["numer"],
                           "nazwa": wydzial["nazwa"], "zrodlo_domena": domena})
             continue
-        dopasowane.add(kid)
-        rek_kom.append({
+        nowy = {
             "id": kid, "instytucja_id": instytucja_id, "numer": wydzial["numer"],
             "telefon": _telefon_k4(wydzial["telefon"]),
             "faks": _telefon_k4(wydzial["faks"]),
             "email": wydzial["email"], "ulica": wydzial["adres"],
             "przewodniczacy": wydzial["przewodniczacy"],
             "zrodlo_domena": domena, "dowod": dowod,
-        })
+        }
+        if kid in dopasowane:
+            # Ten sam wydział wymieniony na spisie dwukrotnie (np. I Wydział SO
+            # Katowice) dawał dwa rekordy o tym samym `id` → dublet id_zmiany
+            # (zarzut R4). Nie tworzymy drugiego rekordu; uzupełniamy tylko brakujące
+            # pola z bogatszego wystąpienia, osób z duplikatu nie dublujemy.
+            istniejacy = rek_po_kid[kid]
+            for pole in ("telefon", "faks", "email", "ulica", "przewodniczacy"):
+                if not istniejacy.get(pole) and nowy.get(pole):
+                    istniejacy[pole] = nowy[pole]
+            continue
+        dopasowane.add(kid)
+        rek_po_kid[kid] = nowy
+        rek_kom.append(nowy)
         # Kierownik sekretariatu i pozostałe osoby: dopasowanie do funkcji istniejącej
         # w bazie, a gdy jej nie ma — do wykazu z opisem (nie fałszywa funkcja).
         osoby_wydzialu = [("Kierownik sekretariatu", wydzial["kierownik_sekretariatu"])]
