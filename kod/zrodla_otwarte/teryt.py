@@ -12,18 +12,33 @@ pliku z eteryt.stat.gov.pl wymaga wskazania adresu (zmienne środowiskowe albo
 """
 
 import csv
+import hashlib
+import http.cookiejar
+import io
 import os
+import re
 import sys
+import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
-for _p in (os.path.join(_KOD, "szukaj"),):
+for _p in (os.path.join(_KOD, "szukaj"), _TU):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
 from normalizacja import bez_znakow  # noqa: E402
+
+# Pełne pliki TERYT wydaje formularz ASP.NET eTeryt (bez logowania). Pobranie to
+# odtworzenie postbacku: GET po pola ukryte, POST z przyciskiem pobrania → zip
+# z plikami XML i CSV (sprawdzona droga, pamięć projektu „teryt-pobieranie").
+ETERYT_URL = ("https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/"
+              "baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx")
+PRZYCISKI = {"TERC": "ctl00$body$BTERCUrzedowyPobierz",
+             "SIMC": "ctl00$body$BSIMCUrzedowyPobierz"}
+NAGLOWKI = {"User-Agent": "danaco-lex-instytucje/1.0 (+kontakt przez Operatora)"}
 
 
 def _norm(tekst):
@@ -122,28 +137,79 @@ def sprawdz_baze(karty, terc):
     return zbadanych, zarzuty
 
 
-def pobierz(katalog_calosc, data, url_terc=None, url_simc=None):
-    """Pobiera pełne pliki TERC/SIMC do `katalog_calosc/teryt/<data>/`.
+def _pola_ukryte(tekst):
+    """Wyłuskuje pola ukryte formularza ASP.NET (__VIEWSTATE itp.) z treści strony."""
+    pola = {}
+    for nazwa in ("__VIEWSTATE", "__VIEWSTATEGENERATOR", "__EVENTVALIDATION",
+                  "ctl00$body$TBData"):
+        dop = re.search(
+            r'(?is)<input[^>]*name="%s"[^>]*value="([^"]*)"' % re.escape(nazwa), tekst)
+        if dop is None:
+            dop = re.search(
+                r'(?is)<input[^>]*value="([^"]*)"[^>]*name="%s"' % re.escape(nazwa), tekst)
+        if dop is not None:
+            pola[nazwa] = dop.group(1)
+    return pola
 
-    Adresy z argumentów albo ze zmiennych DANACO_TERYT_TERC_URL /
-    DANACO_TERYT_SIMC_URL. Pełne pliki GUS z eteryt.stat.gov.pl wymagają
-    wskazania adresu — bez niego program nie zgaduje, tylko zgłasza brak.
+
+def _csv_z_zip(bajty):
+    """Zwraca zawartość pierwszego pliku .csv z archiwum zip (bajty)."""
+    with zipfile.ZipFile(io.BytesIO(bajty)) as archiwum:
+        nazwy = [n for n in archiwum.namelist() if n.lower().endswith(".csv")]
+        if not nazwy:
+            raise RuntimeError("archiwum eTeryt nie zawiera pliku CSV")
+        return nazwy[0], archiwum.read(nazwy[0])
+
+
+def _domyslny_otwieracz():
+    ciasteczka = http.cookiejar.CookieJar()
+    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(ciasteczka))
+
+
+def pobierz(katalog_calosc, data, url_aspx=None, otwieracz=None):
+    """Pobiera pełne pliki TERC/SIMC z formularza eTeryt do `katalog_calosc/teryt/<data>/`.
+
+    Odtwarza postback ASP.NET: GET po pola ukryte, POST z `__EVENTTARGET` przycisku
+    pobrania (`ctl00$body$BTERCUrzedowyPobierz`, `BSIMCUrzedowyPobierz`) → archiwum
+    zip z plikiem CSV. CSV zapisujemy z sumą kontrolną (pkt 89). Bez wskazanego
+    adresu używamy publicznej strony eTeryt (zmienna DANACO_TERYT_ETERYT_URL nadpisuje).
     Zwraca (ścieżka_terc, ścieżka_simc).
     """
-    url_terc = url_terc or os.environ.get("DANACO_TERYT_TERC_URL")
-    url_simc = url_simc or os.environ.get("DANACO_TERYT_SIMC_URL")
-    brakujace = [n for n, u in (("TERC", url_terc), ("SIMC", url_simc)) if not u]
-    if brakujace:
-        raise RuntimeError(
-            "brak adresu pobrania rejestru TERYT (%s). Wskaż DANACO_TERYT_TERC_URL "
-            "i DANACO_TERYT_SIMC_URL albo złóż pliki CSV ręcznie w %s/teryt/%s/"
-            % (", ".join(brakujace), katalog_calosc, data))
+    url_aspx = url_aspx or os.environ.get("DANACO_TERYT_ETERYT_URL") or ETERYT_URL
+    otwieracz = otwieracz or _domyslny_otwieracz()
     cel = Path(katalog_calosc) / "teryt" / data
     cel.mkdir(parents=True, exist_ok=True)
     wyniki = []
-    for nazwa, url in (("TERC.csv", url_terc), ("SIMC.csv", url_simc)):
+    for nazwa, przycisk in (("TERC.csv", PRZYCISKI["TERC"]),
+                            ("SIMC.csv", PRZYCISKI["SIMC"])):
+        with otwieracz.open(urllib.request.Request(url_aspx, headers=NAGLOWKI),
+                            timeout=300) as odp:  # noqa: S310 (adres publiczny GUS, https)
+            strona = odp.read().decode("utf-8", "replace")
+        pola = _pola_ukryte(strona)
+        pola["__EVENTTARGET"] = przycisk
+        pola["__EVENTARGUMENT"] = ""
+        dane = urllib.parse.urlencode(pola).encode("ascii")
+        zadanie = urllib.request.Request(url_aspx, data=dane, headers=NAGLOWKI)
+        with otwieracz.open(zadanie, timeout=300) as odp:  # noqa: S310
+            archiwum = odp.read()
+        _, csv_bajty = _csv_z_zip(archiwum)
         plik = cel / nazwa
-        with urllib.request.urlopen(url, timeout=300) as odpowiedz:  # noqa: S310
-            plik.write_bytes(odpowiedz.read())
+        plik.write_bytes(csv_bajty)
+        (cel / (nazwa + ".sha256")).write_text(
+            hashlib.sha256(csv_bajty).hexdigest() + "\n", encoding="utf-8")
         wyniki.append(plik)
     return tuple(wyniki)
+
+
+def zapewnij_rejestr(katalog_calosc, data, otwieracz=None):
+    """Zwraca (terc, simc) — pobiera je, gdy brak (automatyka zależna, WYMAGANIA 9).
+
+    Bieg woła to przed kontrolą kart: rejestr TERYT ma leżeć w repozytorium danych
+    (`.dane-robocze/czesc-3` w orkiestracji), a gdy go nie ma — pobiera się sam
+    z eTeryt (zarzut Z13). Awarię pobrania podnosi jako wyjątek — werdykt czerwony.
+    """
+    cel = Path(katalog_calosc) / "teryt" / data
+    terc, simc = cel / "TERC.csv", cel / "SIMC.csv"
+    if terc.exists() and simc.exists():
+        return terc, simc
+    return pobierz(katalog_calosc, data, otwieracz=otwieracz)

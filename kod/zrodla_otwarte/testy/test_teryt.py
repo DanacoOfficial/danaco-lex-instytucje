@@ -1,6 +1,8 @@
 """Rejestr TERYT: wczytanie TERC/SIMC i kontrola karty (pkt 29)."""
 
-import pytest
+import io
+import zipfile
+
 import teryt
 
 TERC = "\n".join([
@@ -83,7 +85,72 @@ def test_sprawdz_baze_zlicza_karty_i_zarzuty(tmp_path):
     assert len(zarzuty) == 1
 
 
-def test_pobierz_bez_adresu_zglasza_brak(tmp_path):
-    with pytest.raises(RuntimeError) as blad:
-        teryt.pobierz(tmp_path, "2026-01-01")
-    assert "TERYT" in str(blad.value)
+# --- Pobranie postbackiem eTeryt (zarzut Z13) ---
+
+FORMULARZ = (
+    '<form method="post">'
+    '<input type="hidden" name="__VIEWSTATE" value="VS123" />'
+    '<input type="hidden" name="__VIEWSTATEGENERATOR" value="G1" />'
+    '<input type="hidden" name="__EVENTVALIDATION" value="EV9" />'
+    '<input type="hidden" name="ctl00$body$TBData" value="2026-01-01" />'
+    '</form>'
+)
+
+
+def _zip_z_csv(nazwa, tresc):
+    bufor = io.BytesIO()
+    with zipfile.ZipFile(bufor, "w") as z:
+        z.writestr(nazwa.replace(".csv", ".xml"), "<xml/>")
+        z.writestr(nazwa, tresc)
+    return bufor.getvalue()
+
+
+class _Odpowiedz:
+    def __init__(self, dane):
+        self._dane = dane
+
+    def read(self):
+        return self._dane
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class _Otwieracz:
+    """Udaje eTeryt: GET zwraca formularz, POST zwraca zip zależny od przycisku."""
+
+    def __init__(self):
+        self.zadania = []
+
+    def open(self, zadanie, timeout=None):
+        self.zadania.append(zadanie)
+        if zadanie.data is None:
+            return _Odpowiedz(FORMULARZ.encode("utf-8"))
+        tresc = zadanie.data.decode("ascii")
+        assert "__VIEWSTATE=VS123" in tresc
+        if "BTERCUrzedowyPobierz" in tresc:
+            return _Odpowiedz(_zip_z_csv("TERC_Urzedowy.csv", TERC))
+        return _Odpowiedz(_zip_z_csv("SIMC_Urzedowy.csv", SIMC))
+
+
+def test_pobierz_postbackiem_zapisuje_csv_i_sume(tmp_path):
+    terc, simc = teryt.pobierz(tmp_path, "2026-01-01", otwieracz=_Otwieracz())
+    assert terc.read_text(encoding="utf-8").startswith("WOJ;POW")
+    assert (tmp_path / "teryt" / "2026-01-01" / "TERC.csv.sha256").exists()
+    assert (tmp_path / "teryt" / "2026-01-01" / "SIMC.csv.sha256").exists()
+    # Wczytanie pobranego pliku daje poprawny rejestr.
+    assert teryt.wczytaj_terc(terc)["gminy"]["0603022"] == "Biała"
+    assert teryt.wczytaj_simc(simc)["0912345"]["nazwa"] == "Biała"
+
+
+def test_zapewnij_rejestr_pobiera_gdy_brak_i_nie_pobiera_gdy_jest(tmp_path):
+    otw = _Otwieracz()
+    teryt.zapewnij_rejestr(tmp_path, "2026-01-01", otwieracz=otw)
+    liczba_po_pierwszym = len(otw.zadania)
+    assert liczba_po_pierwszym > 0
+    # Drugie wywołanie nie sięga już do sieci — pliki są.
+    teryt.zapewnij_rejestr(tmp_path, "2026-01-01", otwieracz=otw)
+    assert len(otw.zadania) == liczba_po_pierwszym
