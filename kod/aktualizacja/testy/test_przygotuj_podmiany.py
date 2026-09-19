@@ -1,0 +1,234 @@
+"""Bieg liczący podmiany wobec źródła prawdy (kontrakt K4, pkt 95, 87, 97, 8).
+
+Sprawdzamy rdzeń bez sieci: gotowy plik KPP i baza-pomost jako źródło stanu „przed".
+Zestaw zmian ma format K4, respektuje regułę pól wielokrotnych i listę odrzuconych.
+"""
+
+import json
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+KORZEN = Path(__file__).resolve().parents[3]
+PROGRAM = KORZEN / "kod" / "aktualizacja" / "przygotuj_podmiany.py"
+
+sys.path.insert(0, str(KORZEN / "kod" / "zrodla_otwarte"))
+sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
+
+import przygotuj_podmiany as pp  # noqa: E402
+
+NAGLOWEK = ("KPPID;Nazwa podmiotu;Status;Kategoria podmiotu;Typ podmiotu;"
+            "Podtyp podmiotu;REGON;NIP;KRS;Kod PKD;Dodatkowe kody PKD;Forma prawna;"
+            "Forma własności;Forma finansowania;Data rozpoczęcia działalności;"
+            "Data zakończenia działalności;Kraj siedziby;Województwo siedziby;"
+            "Powiat siedziby;Gmina siedziby;Miasto siedziby;Kod pocztowy siedziby;"
+            "Poczta siedziby;Skrytka pocztowa siedziby;Ulica siedziby;"
+            "Numer budynku siedziby;Numer lokalu siedziby;Dodatkowe informacje dot. siedziby;"
+            "Kraj do koresp.;Województwo do koresp.;Powiat do koresp.;Gmina do koresp.;"
+            "Miasto do koresp.;Kod pocztowy do koresp.;Poczta do koresp.;"
+            "Skrytka pocztowa do koresp.;Ulica do koresp.;Numer budynku do koresp.;"
+            "Numer lokalu do koresp.;Dodatkowe informacje dot. adresu koresp.;"
+            "Zagraniczny kod pocztowy;Zagraniczna nazwa ulicy;Zagraniczny numer budynku;"
+            "Zagraniczny numer lokalu;Adres;Strona www;Fax;Telefon;"
+            "Adresy elektroniczne (ESP);Adres do e-doręczeń (ADE)")
+
+
+def _wiersz_kpp(kppid, nazwa, regon, nip, ulica, budynek, www="", telefon="", esp=""):
+    p = [""] * 50
+    p[0], p[1], p[2], p[6], p[7] = kppid, nazwa, "ACTIVE", regon, nip
+    p[17], p[18], p[19], p[20], p[21] = "LUBELSKIE", "bialski", "Biała", "Biała", "21-500"
+    p[24], p[25] = ulica, budynek
+    p[45], p[47], p[48] = www, telefon, esp
+    return ";".join(p)
+
+
+def _baza_pomost(sciezka):
+    polaczenie = sqlite3.connect(sciezka)
+    polaczenie.execute(
+        "CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT, nazwa_norm TEXT,"
+        " nip TEXT, regon TEXT, teryt_siedziby TEXT, wojewodztwo TEXT, powiat TEXT,"
+        " gmina TEXT, miejscowosc TEXT, kod_pocztowy TEXT, ulica TEXT, telefon TEXT,"
+        " faks TEXT, email TEXT, www TEXT, epuap TEXT, edoreczenia TEXT)")
+    polaczenie.execute(
+        "INSERT INTO karty (id, nazwa, nip, regon, gmina, miejscowosc, telefon,"
+        " ulica, www, epuap) VALUES (1,'Urząd Gminy Biała','5213199092','000111222',"
+        "'Biała','Biała','94 111 11 11','Rynek 1','https://stara.example',"
+        "'/ug/StaraSkrytka')")
+    polaczenie.commit()
+    polaczenie.close()
+
+
+def _uruchom(tmp_path, extra=None):
+    plik_kpp = tmp_path / "export_gov.csv"
+    plik_kpp.write_text("\n".join([
+        NAGLOWEK,
+        _wiersz_kpp("KPP1", "Urząd Gminy Biała", "000111222", "5213199092",
+                    "ul. Nowa", "5", www="https://nowa.example",
+                    telefon="(22) 270-70-69", esp="/ug/NowaSkrytka"),
+    ]), encoding="utf-8")
+    baza = tmp_path / "zrodlo.db"
+    _baza_pomost(baza)
+    wyjscie = tmp_path / "wyj"
+    polecenie = [sys.executable, str(PROGRAM), "--bieg", "TEST1",
+                 "--wyjscie", str(wyjscie), "--kpp", str(plik_kpp),
+                 "--baza", str(baza), "--bez-pobierania"]
+    if extra:
+        polecenie += extra
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
+    assert proces.returncode == 0, proces.stderr
+    return wyjscie, json.loads(proces.stdout)
+
+
+def _zestaw(wyjscie):
+    plik = wyjscie / "zestaw-zmian-TEST1.jsonl"
+    return [json.loads(w) for w in plik.read_text(encoding="utf-8").splitlines() if w.strip()]
+
+
+def test_zestaw_ma_format_kontraktu(tmp_path):
+    wyjscie, _ = _uruchom(tmp_path)
+    wiersze = _zestaw(wyjscie)
+    assert wiersze
+    pola = {"id_zmiany", "tabela", "klucz", "pole", "przed", "po",
+            "zrodlo_domena", "dowod", "ustalono", "autor", "uwagi"}
+    for wiersz in wiersze:
+        assert pola <= set(wiersz)
+        assert wiersz["zrodlo_domena"] == "dane.gov.pl"
+
+
+def test_pole_pojedyncze_zastapione(tmp_path):
+    wyjscie, _ = _uruchom(tmp_path)
+    ulica = [w for w in _zestaw(wyjscie) if w["pole"] == "ulica"]
+    assert ulica and ulica[0]["przed"] == "Rynek 1" and ulica[0]["po"] == "Nowa 5"
+
+
+def test_telefon_w_zapisie_kanonicznym(tmp_path):
+    wyjscie, _ = _uruchom(tmp_path)
+    telefon = [w for w in _zestaw(wyjscie) if w["pole"] == "telefon"]
+    assert telefon and telefon[0]["po"] == "+48 22 270 70 69"
+
+
+def test_pole_wielokrotne_laczone_wedle_pkt87(tmp_path):
+    wyjscie, _ = _uruchom(tmp_path)
+    www = [w for w in _zestaw(wyjscie) if w["pole"] == "www"]
+    # Stara wartość niepotwierdzona zastąpiona nową, liczba wartości nie rośnie.
+    assert www and www[0]["po"] == "https://nowa.example"
+
+
+def test_odrzucona_podmiana_jest_pomijana(tmp_path):
+    lista = tmp_path / "odrzucone.jsonl"
+    lista.write_text(json.dumps(
+        {"tabela": "karty", "klucz": "1", "pole": "ulica", "po": "Nowa 5"},
+        ensure_ascii=False) + "\n", encoding="utf-8")
+    wyjscie, podsumowanie = _uruchom(tmp_path, ["--odrzucone", str(lista)])
+    ulica = [w for w in _zestaw(wyjscie) if w["pole"] == "ulica"]
+    assert ulica == []
+    assert podsumowanie["podmian_pominietych_odrzuconych"] >= 1
+
+
+def test_podsumowanie_liczy_pominiete_bez_dopasowania(tmp_path):
+    wyjscie, podsumowanie = _uruchom(tmp_path)
+    assert "kart_pominietych_bez_dopasowania" in podsumowanie
+    assert podsumowanie["kart_dopasowanych"] == 1
+    assert (wyjscie / "podsumowanie-TEST1.json").exists()
+
+
+def test_telefon_nie_gubi_numeru():
+    """Podmiana na jeden numer ze źródła nie może skasować drugiego (pkt 87)."""
+    przed = {"id": 1, "telefon": "+48 22 111 11 11, +48 800 000 000"}
+    kpp = {"telefon": "+48 22 222 22 22"}
+    wiersze = pp.podmiany_karty(przed, kpp, "B", "d")
+    tel = [w for w in wiersze if w["pole"] == "telefon"][0]
+    assert "+48 800 000 000" in tel["po"]
+    assert "+48 22 222 22 22" in tel["po"]
+
+
+def test_regon_niepoprawny_nie_jest_proponowany():
+    przed = {"id": 1, "regon": ""}
+    assert pp.podmiany_karty(przed, {"regon": "12345"}, "B", "d") == []
+    wiersze = pp.podmiany_karty(przed, {"regon": "123456789"}, "B", "d")
+    assert wiersze and wiersze[0]["pole"] == "regon"
+
+
+def test_wojewodztwo_tylko_wielkosc_liter_bez_podmiany():
+    przed = {"id": 1, "wojewodztwo": "mazowieckie"}
+    assert pp.podmiany_karty(przed, {"wojewodztwo": "MAZOWIECKIE"}, "B", "d") == []
+
+
+def test_podmiany_komorki_nie_rusza_nazwy():
+    przed = {"instytucja_id": 5, "numer": "I", "nazwa": "I Wydział Cywilny",
+             "telefon": "22 000 00 00", "email": ""}
+    ze_strony = {"nazwa": "Inna nazwa", "telefon": "22 999 99 99",
+                 "email": "wydzial@sad.gov.pl"}
+    wiersze = pp.podmiany_komorki(przed, ze_strony, "B", "d", "sad.gov.pl")
+    pola = {w["pole"] for w in wiersze}
+    assert "nazwa" not in pola
+    assert "telefon" in pola and "email" in pola
+    assert all(w["klucz"] == "5/I" for w in wiersze)
+    assert all(w["zrodlo_domena"] == "sad.gov.pl" for w in wiersze)
+
+
+def test_podmiany_osoby_zmienia_obsade():
+    przed = {"instytucja_id": 5, "funkcja": "Przewodniczący Wydziału",
+             "imie": "Jan", "nazwisko": "Kowalski", "telefon": ""}
+    ze_strony = {"imie": "Ewa", "nazwisko": "Nowak", "telefon": "22 1"}
+    wiersze = pp.podmiany_osoby(przed, ze_strony, "B", "d", "sad.gov.pl")
+    pola = {w["pole"]: w for w in wiersze}
+    assert pola["imie"]["po"] == "Ewa" and pola["nazwisko"]["po"] == "Nowak"
+    assert pola["telefon"]["po"] == "22 1"
+
+
+def test_podmiany_osoby_ta_sama_obsada_bez_zmian():
+    przed = {"instytucja_id": 5, "funkcja": "Prezes", "imie": "Jan",
+             "nazwisko": "Kowalski"}
+    ze_strony = {"imie": "Jan", "nazwisko": "Kowalski"}
+    assert pp.podmiany_osoby(przed, ze_strony, "B", "d", "sad.gov.pl") == []
+
+
+def test_wejscie_wciaga_komorki_i_osoby(tmp_path):
+    """Wejście K4 z opcjonalnym źródłem stron: podmiany wydziałów i osób trafiają
+
+    do tego samego zestawu, z domeną instytucji (nie dane.gov.pl).
+    """
+    baza = tmp_path / "z.db"
+    polaczenie = sqlite3.connect(baza)
+    polaczenie.execute("CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT,"
+                       " nazwa_norm TEXT, nip TEXT, regon TEXT, teryt_siedziby TEXT,"
+                       " wojewodztwo TEXT, powiat TEXT, gmina TEXT, miejscowosc TEXT,"
+                       " kod_pocztowy TEXT, ulica TEXT, telefon TEXT, faks TEXT,"
+                       " email TEXT, www TEXT, epuap TEXT, edoreczenia TEXT)")
+    polaczenie.execute("INSERT INTO karty (id, nazwa) VALUES (5,'Sąd Rejonowy X')")
+    polaczenie.execute("CREATE TABLE komorki (instytucja_id INTEGER, numer TEXT,"
+                       " nazwa TEXT, telefon TEXT, faks TEXT, email TEXT, www TEXT,"
+                       " przewodniczacy TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT)")
+    polaczenie.execute("INSERT INTO komorki (instytucja_id, numer, nazwa, telefon)"
+                       " VALUES (5,'I','I Wydział Cywilny','22 000 00 00')")
+    polaczenie.execute("CREATE TABLE osoby (instytucja_id INTEGER, funkcja TEXT,"
+                       " imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
+    polaczenie.execute("INSERT INTO osoby (instytucja_id, funkcja, imie, nazwisko)"
+                       " VALUES (5,'Przewodniczący Wydziału','Jan','Kowalski')")
+    polaczenie.commit()
+    polaczenie.close()
+
+    kom = tmp_path / "kom.jsonl"
+    kom.write_text(json.dumps({"instytucja_id": 5, "numer": "I",
+                               "telefon": "22 999 99 99", "zrodlo_domena": "sr.gov.pl",
+                               "dowod": "https://sr.gov.pl/wydzialy"}, ensure_ascii=False) + "\n",
+                   encoding="utf-8")
+    os_ = tmp_path / "os.jsonl"
+    os_.write_text(json.dumps({"instytucja_id": 5, "funkcja": "Przewodniczący Wydziału",
+                               "imie": "Ewa", "nazwisko": "Nowak", "zrodlo_domena": "sr.gov.pl"},
+                              ensure_ascii=False) + "\n", encoding="utf-8")
+    plik_kpp = tmp_path / "export_gov.csv"
+    plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
+    wyjscie = tmp_path / "w"
+    proces = subprocess.run(
+        [sys.executable, str(PROGRAM), "--bieg", "TEST1", "--wyjscie", str(wyjscie),
+         "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania",
+         "--komorki-zrodlo", str(kom), "--osoby-zrodlo", str(os_)],
+        capture_output=True, text=True, check=False)
+    assert proces.returncode == 0, proces.stderr
+    wiersze = _zestaw(wyjscie)
+    tabele = {w["tabela"] for w in wiersze}
+    assert "komorki" in tabele and "osoby" in tabele
+    assert all(w["zrodlo_domena"] == "sr.gov.pl" for w in wiersze)

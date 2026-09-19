@@ -26,9 +26,11 @@ from scal_bazy import klucz_nazwy, rozbierz_skrzynki, wersja_regul, zindeksuj  #
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "korekty"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zasilanie"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zrodla_otwarte"))
 from pola_tekstowe import kanoniczny_telefon  # noqa: E402
 from higiena_pol import _telefon_z_objasnieniem as telefon_z_objasnieniem  # noqa: E402
 from wspolne import ulica_bez_przedrostka  # noqa: E402
+from pola_wielokrotne import scal_ciagi  # noqa: E402
 
 POLA_ODSWIEZANE = (
     "ulica",
@@ -43,21 +45,21 @@ POLA_ODSWIEZANE = (
 )
 FUNKCJE_KIERUJACE = ("Prezes Sądu", "Wiceprezes Sądu", "Dyrektor Sądu")
 POLA_WIELOKROTNE = ("email", "www", "epuap", "edoreczenia")
+# Rodzaj podobieństwa przy wyborze wartości do zastąpienia (pkt 87): e-mail po
+# członie przed @ albo domenie, strona po hoście, reszta bez podobieństwa.
+RODZAJ_WIELOKROTNEGO = {"email": "email", "www": "url", "epuap": "tekst", "edoreczenia": "tekst"}
 
 
-def zlacz_wartosci(stara, nowa):
-    """Łączy wartości wielokrotne — odświeżenie dokłada, nigdy nie odbiera.
+def zlacz_wartosci(stara, nowa, rodzaj="tekst"):
+    """Nakłada wartości wielokrotne wedle reguły pkt 87 (WYMAGANIA-STALE 3.5).
 
-    Karta bywa złożona z dwóch źródeł i pobranie kwartalne widzi tylko jedno
-    z nich; nadpisanie skasowałoby adres pochodzący z drugiego.
+    Liczba wartości nigdy nie maleje; nowa wartość ze strony najpierw zastępuje
+    wartość niepotwierdzoną (najbardziej podobną), a dopiero gdy takiej nie ma —
+    jest dopisywana. Reguła mieszka w `kod/zrodla_otwarte/pola_wielokrotne.py`
+    i jest wspólna z biegiem wobec źródła prawdy (`przygotuj_podmiany.py`).
     """
-    czlony = [c.strip() for c in (stara or "").split(";") if c.strip()]
-    znane = {c.lower() for c in czlony}
-    for czlon in (c.strip() for c in (nowa or "").split(";")):
-        if czlon and czlon.lower() not in znane:
-            czlony.append(czlon)
-            znane.add(czlon.lower())
-    return "; ".join(czlony)
+    scalona, _ = scal_ciagi(stara, nowa, rodzaj=rodzaj)
+    return scalona
 
 
 def zbierz(rekord, pole):
@@ -143,7 +145,10 @@ def odswiez_karty(baza, katalog_zrodel, dziennik):
                 if not nowe[pole]:
                     continue
                 przed = stare[pole] or ""
-                po = zlacz_wartosci(przed, nowe[pole]) if pole in POLA_WIELOKROTNE else nowe[pole]
+                po = (
+                    zlacz_wartosci(przed, nowe[pole], RODZAJ_WIELOKROTNEGO[pole])
+                    if pole in POLA_WIELOKROTNE else nowe[pole]
+                )
                 if po != przed:
                     zmiany[pole] = (przed, po)
             if not zmiany:
