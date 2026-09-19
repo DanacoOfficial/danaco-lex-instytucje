@@ -96,3 +96,88 @@ def test_znacznik_wydania_w_repozytorium(srodowisko, tmp_path):  # noqa: F811
     znaczniki = subprocess.run(["git", "-C", str(repo), "tag"],
                                capture_output=True, text=True, check=True).stdout
     assert "wydanie-2026-12-27-01" in znaczniki
+
+
+def _repo_z_dwoma_rewizjami(tmp_path):
+    import subprocess
+    repo = tmp_path / "repo-danych"
+    repo.mkdir()
+    for polecenie in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        subprocess.run(["git", "-C", str(repo), *polecenie], check=True)
+    (repo / "a").write_text("1", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "pierwsza"], check=True)
+    pierwsza = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                              capture_output=True, text=True, check=True).stdout.strip()
+    (repo / "b").write_text("2", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "druga"], check=True)
+    return repo, pierwsza
+
+
+def test_migawka_ma_kod_uslug(srodowisko, tmp_path):  # noqa: F811
+    """Domyślne zbuduj_wydanie bierze kod usług do migawki — usługę da się z niego podnieść (Z10, pkt 21)."""
+    baza = mala_baza(tmp_path / "b.db")
+    w = wydania.zbuduj_wydanie(baza, werdykt="zielony", data="2026-09-18",
+                               zatwierdzajacy="op")
+    assert (w / "kod" / "usluga" / "api_instytucje.py").exists()
+    assert (w / "kod" / "usluga" / "api_szukaj.py").exists()
+
+
+def test_znacznik_na_rewizji_z_manifestu(srodowisko, tmp_path):  # noqa: F811
+    """Znacznik siada na podanej rewizji (z manifestu), nie na bieżącym HEAD (Z11, Z76, pkt 76)."""
+    import subprocess
+    repo, pierwsza = _repo_z_dwoma_rewizjami(tmp_path)
+    nazwa = wydania.znacznik_wydania("2026-09-27-01", rewizja=pierwsza, korzen=repo)
+    wskazywana = subprocess.run(
+        ["git", "-C", str(repo), "rev-list", "-n", "1", nazwa],
+        capture_output=True, text=True, check=True).stdout.strip()
+    assert wskazywana == pierwsza  # znacznik na rewizji z manifestu, nie na HEAD
+
+
+def test_drzewo_brudne_i_rewizja_danych(srodowisko, tmp_path):  # noqa: F811
+    """drzewo_brudne wykrywa zmiany niezatwierdzone; rewizja_danych czyta HEAD repo danych (Z11)."""
+    repo, _ = _repo_z_dwoma_rewizjami(tmp_path)
+    assert wydania.drzewo_brudne(repo) is False
+    (repo / "a").write_text("zmiana", encoding="utf-8")
+    assert wydania.drzewo_brudne(repo) is True
+    assert wydania.rewizja_danych(repo) is not None
+    assert wydania.rewizja_danych(tmp_path / "nie-repo") is None
+
+
+def test_sprzatanie_zostawia_odrzucone_i_zastapione(srodowisko, tmp_path):  # noqa: F811
+    """Świeżo odrzucony i zastąpiony kandydat zachowuje bazę (Z9, pkt 33, 83)."""
+    baza = mala_baza(tmp_path / "b.db")
+    czerwony = wydania.zbuduj_wydanie(baza, werdykt="czerwony", data="2026-09-10")
+    zastapiony = wydania.zbuduj_wydanie(baza, werdykt="zastapiony", data="2026-09-11")
+    wydania.sprzataj_ciezkie_bazy(zachowanych=3)
+    assert wydania.ust.baza_wydania(czerwony).exists()
+    assert wydania.ust.baza_wydania(zastapiony).exists()
+
+
+def test_sprzataj_robocze_trzyma_trzy_ostatnie(srodowisko, tmp_path):  # noqa: F811
+    """robocze/kandydat-* i podmiany-* poza trójką ostatnich schodzą (Z9, pkt 7)."""
+    for i in range(5):
+        (srodowisko.ROBOCZE / f"kandydat-2026092{i}").mkdir(parents=True)
+        (srodowisko.ROBOCZE / f"podmiany-2026092{i}").mkdir(parents=True)
+    usuniete = wydania.sprzataj_robocze(zachowanych=3)
+    zostale = sorted(k.name for k in srodowisko.ROBOCZE.iterdir())
+    assert len([k for k in zostale if k.startswith("kandydat-")]) == 3
+    assert len(usuniete) == 4  # po dwa najstarsze z dwóch rodzajów
+
+
+def test_przenies_slad_do_dziennika_wydania(srodowisko, tmp_path):  # noqa: F811
+    """Log i list biegu, który zbudował wydanie, wędrują do jego dziennika (Z14, pkt 104)."""
+    baza = mala_baza(tmp_path / "b.db")
+    w = wydania.zbuduj_wydanie(baza, werdykt="pomaranczowy", bieg="B77", data="2026-09-27")
+    log = srodowisko.DZIENNIKI / "bieg-B77.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("log biegu\n", encoding="utf-8")
+    poczta = srodowisko.DZIENNIKI / "poczta-B77.txt"
+    poczta.write_text("list\n", encoding="utf-8")
+    nazwa = wydania.przenies_slad("B77", [log, poczta])
+    assert nazwa == w.name
+    assert (wydania.ust.dziennik_wydania(w) / "bieg-B77.log").exists()
+    assert not log.exists()  # przeniesione, nie skopiowane
+    # Bieg bez wydania — ślad zostaje w dzienniki/.
+    assert wydania.przenies_slad("nie-ma-takiego", [poczta]) is None

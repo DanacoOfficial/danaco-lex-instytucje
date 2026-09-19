@@ -55,6 +55,16 @@ def test_czerwony_odrzucony_bez_przedsionka(srodowisko, tmp_path, monkeypatch): 
     assert len(odrzucone) == 1
 
 
+def test_czerwony_zachowuje_baze(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Po wejściu czerwonym baza wydania odrzuconego zostaje do wglądu (Z9, pkt 33, 83)."""
+    _uruchom(monkeypatch, tmp_path, "czerwony")
+    odrzucone = [w for w in wydania.lista_wydan()
+                 if wydania.czytaj_manifest(w)["werdykt"] == "czerwony"]
+    assert len(odrzucone) == 1
+    # Sprzątanie nie zdejmuje bazy świeżo odrzuconego kandydata.
+    assert wydania.ust.baza_wydania(odrzucone[0]).exists()
+
+
 def test_bez_zmian_nie_tworzy_wydania(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     # Najpierw produkcja, żeby „bez zmian” miało odniesienie.
     baza = mala_baza(tmp_path / "prod.db")

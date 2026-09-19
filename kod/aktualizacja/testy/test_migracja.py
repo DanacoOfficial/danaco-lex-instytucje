@@ -9,6 +9,8 @@ import wydania
 
 
 def _stary_uklad(tmp_path):
+    """Kopia żywego układu: baza, kod, usługi (api_instytucje i api_szukaj) oraz
+    aktualizacje z podkatalogami cofniete/ (POWOD.json) i dodane/ (WYNIK-TESTU.json)."""
     proj = tmp_path / "kopia-projektu"
     (proj / "kod").mkdir(parents=True)
     (proj / "kod" / "api.py").write_text("print('x')\n", encoding="utf-8")
@@ -16,8 +18,14 @@ def _stary_uklad(tmp_path):
     mala_baza(proj / "produkcja" / "biezaca" / "instytucje.db")
     (proj / "produkcja" / "usluga").mkdir(parents=True)
     (proj / "produkcja" / "usluga" / "api_instytucje.py").write_text("x\n", encoding="utf-8")
-    (proj / "produkcja" / "aktualizacje").mkdir(parents=True)
-    (proj / "produkcja" / "aktualizacje" / "bieg-dawny.log").write_text("log\n", encoding="utf-8")
+    (proj / "produkcja" / "usluga" / "api_szukaj.py").write_text("y\n", encoding="utf-8")
+    akt = proj / "produkcja" / "aktualizacje"
+    akt.mkdir(parents=True)
+    (akt / "bieg-dawny.log").write_text("log\n", encoding="utf-8")
+    (akt / "cofniete" / "20260916T210500").mkdir(parents=True)
+    (akt / "cofniete" / "20260916T210500" / "POWOD.json").write_text("{}\n", encoding="utf-8")
+    (akt / "dodane" / "20260917T083719Z").mkdir(parents=True)
+    (akt / "dodane" / "20260917T083719Z" / "WYNIK-TESTU.json").write_text("{}\n", encoding="utf-8")
     return proj
 
 
@@ -29,9 +37,15 @@ def test_migracja_na_kopii_daje_uklad_wydan(tmp_path):
     assert (wyd / "baza" / "instytucje.db").exists()
     assert (wyd / "kod" / "api.py").exists()
     assert (wyd / "kod" / "usluga" / "api_instytucje.py").exists()
+    assert (wyd / "kod" / "usluga" / "api_szukaj.py").exists()
     assert wydania.czytaj_manifest(wyd)["werdykt"] == "zielony"
-    # Luźne pliki aktualizacji przeniesione do dziennika wydania (pkt 104).
-    assert (wyd / "dziennik" / "aktualizacje-dawne" / "bieg-dawny.log").exists()
+    # Migracyjne wydanie ma zapis zatwierdzenia — inaczej cofnięcie by go odmówiło.
+    assert wydania.czytaj_manifest(wyd)["zatwierdzajacy"] == "migracja układu"
+    # Całe drzewo aktualizacji (w tym cofniete/ i dodane/) w dzienniku wydania (Z15, pkt 104).
+    dawne = wyd / "dziennik" / "aktualizacje-dawne"
+    assert (dawne / "bieg-dawny.log").exists()
+    assert (dawne / "cofniete" / "20260916T210500" / "POWOD.json").exists()
+    assert (dawne / "dodane" / "20260917T083719Z" / "WYNIK-TESTU.json").exists()
     # Wskaźnik produkcji i archiwum dawnej produkcji.
     assert (proj / "produkcja").is_symlink()
     assert (proj / "stan-dawny-produkcja").is_dir()
@@ -57,5 +71,23 @@ def test_wykonaj_odmawia_na_glownym_katalogu(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv",
                         ["migracja", "--korzen", str(m.GLOWNY_KATALOG), "--wykonaj",
                          "--rozumiem-ze-to-kopia"])
-    # Główny katalog istnieje; skrypt ma odmówić mimo potwierdzenia.
+    # Główny katalog bez --zywy-uklad: odmowa mimo potwierdzenia kopii.
+    assert m.main() == 2
+
+
+def test_zywy_uklad_otwiera_droge_po_decyzji(tmp_path, monkeypatch):
+    """Przełącznik --zywy-uklad zdejmuje bezwarunkową odmowę na głównym katalogu (Z15)."""
+    proj = _stary_uklad(tmp_path)
+    # Udajemy, że kopia jest „głównym katalogiem”, żeby przejść ścieżką żywego układu
+    # bez dotykania prawdziwej produkcji.
+    monkeypatch.setattr(m, "GLOWNY_KATALOG", proj.resolve())
+    monkeypatch.setattr("sys.argv",
+                        ["migracja", "--korzen", str(proj), "--wykonaj", "--zywy-uklad"])
+    assert m.main() == 0
+    assert (proj / "produkcja").is_symlink()
+    # Bez --zywy-uklad ta sama ścieżka nadal odmawia.
+    proj2 = _stary_uklad(tmp_path / "druga")
+    monkeypatch.setattr(m, "GLOWNY_KATALOG", proj2.resolve())
+    monkeypatch.setattr("sys.argv",
+                        ["migracja", "--korzen", str(proj2), "--wykonaj", "--rozumiem-ze-to-kopia"])
     assert m.main() == 2
