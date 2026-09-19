@@ -72,3 +72,40 @@ def test_blad_nie_wypuszcza_sladu_stosu(usluga):
 def test_kompresja_dopiero_powyzej_progu(usluga):
     mala = usluga("/zdrowie", {"Accept-Encoding": "gzip"})
     assert mala["naglowki"].get("content-encoding") is None
+
+
+def test_uzytkownik_przyjmuje_naglowek_tozsamosci_tylko_z_tokenem(monkeypatch):
+    """Zarzut 6: `X-Danaco-Uzytkownik` liczy się tylko przy ustawionym tokenie.
+
+    Bez tokenu platformy dowolny klient mógłby podmieniać tożsamość i zerować
+    budżet kart, więc wtedy tożsamością jest adres klienta.
+    """
+    import api_szukaj as api
+
+    class Fake:
+        headers = {"X-Danaco-Uzytkownik": "kancelaria-7"}
+
+        def address_string(self):
+            return "203.0.113.9"
+
+    monkeypatch.setattr(api, "TOKEN", "")
+    assert api.Obsluga._uzytkownik(Fake()) == "203.0.113.9"
+    monkeypatch.setattr(api, "TOKEN", "sekret-platformy")
+    assert api.Obsluga._uzytkownik(Fake()) == "kancelaria-7"
+
+
+def test_odpowiedz_ochrony_przekazuje_naglowki_przy_tresci_dict():
+    """Zarzut 6: nagłówki ochrony (Retry-After) idą też przy treści dict/list."""
+    import api_szukaj as api
+
+    zapamietane = {}
+
+    class Fake:
+        def odpowiedz(self, kod, tresc, naglowki_dodatkowe=None):
+            zapamietane.update(kod=kod, tresc=tresc, naglowki=naglowki_dodatkowe)
+
+    api.Obsluga._odpowiedz_ochrony(
+        Fake(), 429, {"Retry-After": "5"}, {"blad": "za dużo żądań"})
+    assert zapamietane["kod"] == 429
+    assert zapamietane["naglowki"] == {"Retry-After": "5"}
+    assert zapamietane["tresc"] == {"blad": "za dużo żądań"}
