@@ -56,7 +56,8 @@ def liczby(sciezka_bazy):
 
 
 def nanies(sciezka, wartosci, na_sucho):
-    tresc = open(sciezka, encoding="utf-8").read()
+    with open(sciezka, encoding="utf-8") as plik:
+        tresc = plik.read()
     nieznane = []
 
     def podmien(dopasowanie):
@@ -70,7 +71,8 @@ def nanies(sciezka, wartosci, na_sucho):
     if nieznane:
         raise SystemExit("nieznany znacznik w %s: %s" % (sciezka, ", ".join(nieznane)))
     if nowa != tresc and not na_sucho:
-        open(sciezka, "w", encoding="utf-8").write(nowa)
+        with open(sciezka, "w", encoding="utf-8") as plik:
+            plik.write(nowa)
     return nowa != tresc
 
 

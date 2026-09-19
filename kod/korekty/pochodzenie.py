@@ -15,6 +15,7 @@ pozyskaniem z wykazów otwartych, nie korektą pola.
 """
 
 import re
+import sqlite3
 
 NOTA = re.compile(r"\n*\s*Copyright\s*©[^\n]*\n?", re.I)
 LICZNIK = re.compile(r"\(function\(i,s,o,g,r,a,m\).*", re.S)
@@ -102,7 +103,8 @@ def zastosuj(baza):
             wiersze = baza.execute(
                 "SELECT DISTINCT %s FROM %s WHERE %s LIKE '%%http%%'" % (kolumna, tabela, kolumna)
             ).fetchall()
-        except Exception:  # noqa: BLE001
+        except sqlite3.OperationalError:
+            # Tabela lub kolumna spoza tego wydania bazy — pomijamy kontrolę.
             continue
         for (adres,) in wiersze:
             baza.execute(
@@ -142,7 +144,8 @@ def sprawdz(baza):
     for opis, zapytanie in kontrole:
         try:
             ile = baza.execute(zapytanie).fetchone()[0]
-        except Exception:  # noqa: BLE001
+        except sqlite3.OperationalError:
+            # Tabela lub kolumna spoza tego wydania bazy — pomijamy kontrolę.
             continue
         if ile:
             zastrzezenia.append("%s: %d" % (opis, ile))

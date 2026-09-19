@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import wlasciwosc_wlasnego_obszaru as ww  # noqa: E402
+import wlasciwosc_wlasnego_obszaru as ww
 
 
 def _baza(tmp_path):

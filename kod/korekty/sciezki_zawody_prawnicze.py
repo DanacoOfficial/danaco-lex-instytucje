@@ -91,8 +91,8 @@ def _sady_wedle_siedziby(baza, rodzaj):
         z_nazwy = SIEDZIBA_SADU.search(nazwa or "")
         if z_nazwy:
             klucze.append(z_nazwy.group(1).strip())
-        for klucz in klucze:
-            klucz = klucz.casefold()
+        for klucz_surowy in klucze:
+            klucz = klucz_surowy.casefold()
             if klucz and klucz not in wynik:
                 wynik[klucz] = (kartoteka, nazwa)
     return wynik

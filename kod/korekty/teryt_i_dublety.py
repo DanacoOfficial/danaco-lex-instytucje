@@ -430,8 +430,8 @@ def zastosuj(baza):
 
     wszystkie = list(baza.execute("SELECT * FROM karty"))
     zniknely = set()
-    for podstawa, _, gniazdo in _gniazda_do_scalenia(wszystkie):
-        gniazdo = [k for k in gniazdo if k["id"] not in zniknely]
+    for podstawa, _, gniazdo_pelne in _gniazda_do_scalenia(wszystkie):
+        gniazdo = [k for k in gniazdo_pelne if k["id"] not in zniknely]
         if len(gniazdo) < 2:
             continue
         if not _wolno_scalic(podstawa, gniazdo):

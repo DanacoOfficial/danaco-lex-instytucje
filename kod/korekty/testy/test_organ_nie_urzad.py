@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import organ_nie_urzad as k  # noqa: E402
+import organ_nie_urzad as k
 
 
 def test_urzad_wojewodzki_daje_wojewode():

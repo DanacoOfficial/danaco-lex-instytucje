@@ -17,7 +17,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
+from normalizacja import bez_znakow
 
 NAZWA_ESAD = "VI Wydział Cywilny (e-Sąd)"
 SIEDZIBA_ESAD = "Sąd Rejonowy Lublin-Zachód w Lublinie"
@@ -181,13 +181,14 @@ def zastosuj(baza):
 
         if wolne:
             do_uwag.append("miejscowości zamiejscowe bez przypisanego adresu: " + ", ".join(wolne))
+        uwagi_do_zapisu = uwagi
         if do_uwag:
             wpis = "Adresy zamiejscowe z karty wydawcy: " + "; ".join(do_uwag)
-            uwagi = f"{uwagi.strip()} {wpis}".strip() if (uwagi or "").strip() else wpis
+            uwagi_do_zapisu = f"{uwagi.strip()} {wpis}".strip() if (uwagi or "").strip() else wpis
             liczby["adresy_do_uwag"] += len(do_uwag)
         baza.execute(
             "UPDATE karty SET ulica = ?, miejscowosc = ?, miejscowosc_norm = ?, uwagi = ? WHERE id = ?",
-            (siedziba, miasto_siedziby, bez_znakow(miasto_siedziby), uwagi or "", karta_id),
+            (siedziba, miasto_siedziby, bez_znakow(miasto_siedziby), uwagi_do_zapisu or "", karta_id),
         )
         liczby["karty_rozdzielone"] += 1
 

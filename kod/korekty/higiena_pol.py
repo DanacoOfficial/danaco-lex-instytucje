@@ -116,7 +116,8 @@ def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
     if not czlony:
         return ""
     wyniki, nierozebrane = [], []
-    for czlon in czlony:
+    for czlon_zrodlo in czlony:
+        czlon = czlon_zrodlo
         if ZAKRES.match(czlon):
             if not wyniki:
                 return ""

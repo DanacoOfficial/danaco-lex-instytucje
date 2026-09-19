@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "szukaj"))
 
-from slownik_rodzajow import OPISY  # noqa: E402
+from slownik_rodzajow import OPISY
 
 SCHEMAT = """
 CREATE TABLE IF NOT EXISTS opisy_rodzajow (
@@ -47,7 +47,7 @@ def sprawdz(baza):
     uwagi = []
     try:
         opisane = {w[0] for w in baza.execute("SELECT rodzaj FROM opisy_rodzajow")}
-    except Exception:  # noqa: BLE001
+    except Exception:
         return ["brak tablicy opisy_rodzajow"]
     rodzaje = {w[0] for w in baza.execute("SELECT DISTINCT rodzaj FROM katalog")}
     brakujace = sorted(rodzaje - opisane)

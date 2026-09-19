@@ -638,7 +638,7 @@ def _organy_wojewodzkie(baza, rodzaj):
     o rodzaju „województwo" jest jednoznaczny i pochodzi od wydawcy danych.
     """
     wynik = {}
-    for kod, kartoteka, nazwa in baza.execute(
+    for kod_surowy, kartoteka, nazwa in baza.execute(
         """
         SELECT w.teryt, k.id, k.nazwa
           FROM wlasciwosc AS w JOIN karty AS k ON k.id = w.instytucja_id
@@ -646,7 +646,7 @@ def _organy_wojewodzkie(baza, rodzaj):
         """,
         (rodzaj,),
     ):
-        kod = (kod or "").strip()[:2]
+        kod = (kod_surowy or "").strip()[:2]
         if len(kod) == 2 and kod not in wynik:
             wynik[kod] = (kartoteka, nazwa)
     return wynik

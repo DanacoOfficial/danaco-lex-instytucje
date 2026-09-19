@@ -40,7 +40,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
+from normalizacja import bez_znakow
 
 LITERA = re.compile(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]")
 CYFRA = re.compile(r"[0-9]")
@@ -229,11 +229,12 @@ def _popraw_adresy(baza, liczby):
 
         if nowa_ulica == ulica and nowa_miejscowosc == miejscowosc:
             continue
+        uwagi_do_zapisu = uwagi
         if slady:
-            uwagi = _dopisz_uwage(uwagi, "Pola adresowe zajęte przez numer telefonu: " + "; ".join(slady))
+            uwagi_do_zapisu = _dopisz_uwage(uwagi, "Pola adresowe zajęte przez numer telefonu: " + "; ".join(slady))
         baza.execute(
             "UPDATE karty SET ulica = ?, miejscowosc = ?, miejscowosc_norm = ?, uwagi = ? WHERE id = ?",
-            (nowa_ulica or "", nowa_miejscowosc or "", bez_znakow(nowa_miejscowosc or ""), uwagi or "", karta_id),
+            (nowa_ulica or "", nowa_miejscowosc or "", bez_znakow(nowa_miejscowosc or ""), uwagi_do_zapisu or "", karta_id),
         )
 
 

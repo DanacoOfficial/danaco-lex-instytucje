@@ -24,7 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
+from normalizacja import bez_znakow
 
 # Wykaz jest pobierany, nie trzymany w repozytorium — 40 MB materiału
 # odtwarzalnego poleceniem z `kod/aktualizacja/zrodla.tsv`.
@@ -89,7 +89,8 @@ def _wczytaj_wykaz(sciezka):
         return None
     # Wykaz bywa zapisany z pojedynczymi bajtami spoza UTF-8; jeden zepsuty
     # znak w nazwie nie może przerwać odczytu pięćdziesięciu tysięcy wierszy.
-    tekst = open(sciezka, "rb").read().decode("utf-8", errors="replace")
+    with open(sciezka, "rb") as plik:
+        tekst = plik.read().decode("utf-8", errors="replace")
     po_gminie, po_miescie = {}, {}
     dwuznaczne_gmina, dwuznaczne_miasto = set(), set()
     for wiersz in csv.DictReader(io.StringIO(tekst), delimiter=";"):
@@ -101,7 +102,7 @@ def _wczytaj_wykaz(sciezka):
         if not nazwa:
             continue
         wartosc = (nip if len(nip) == 10 else "", regon)
-        klucz_gminy = (nazwa, bez_znakow(wiersz.get("Gmina siedziby") or "").strip())  # noqa: E501
+        klucz_gminy = (nazwa, bez_znakow(wiersz.get("Gmina siedziby") or "").strip())
         klucz_miasta = (nazwa, bez_znakow(wiersz.get("Miasto siedziby") or "").strip())
         for klucz, wykaz, dwuznaczne in (
             (klucz_gminy, po_gminie, dwuznaczne_gmina),

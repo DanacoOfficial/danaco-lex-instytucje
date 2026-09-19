@@ -21,12 +21,6 @@ exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco", "dane"]
 # są włączone, więc te dyrektywy albo znaczą, albo padają pod RUF100.
 select = ["F", "E9", "B", "E402", "N802", "SIM115", "S110", "S112", "PLW2901", "RUF100"]
 
-[tool.ruff.lint.per-file-ignores]
-# Testy sięgają do modułu badanego przez `sys.path` i asercje — S101 i tak
-# poza wyborem, ale trzymamy próg czytelny.
-"kod/**/testy/*" = ["E402"]
-"produkcja/**/testy/*" = ["E402"]
-
 [tool.mypy]
 # Kontrola typów włączona (pkt 70). `check_untyped_defs` jest tu konieczny:
 # kod nie ma adnotacji, więc bez niego mypy nie zaglądałby do wnętrza funkcji

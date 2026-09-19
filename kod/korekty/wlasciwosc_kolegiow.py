@@ -36,7 +36,7 @@ def zastosuj(baza):
             "   AND LENGTH(IFNULL(k.teryt_siedziby, '')) >= 4"
             " GROUP BY s.organ_id, powiat"
         ).fetchall()
-    except Exception:  # noqa: BLE001
+    except Exception:
         # Bez tablicy ścieżek nie ma z czego odtworzyć obszarów — moduł milknie,
         # zamiast wywracać łańcuch korekt.
         return {"pominiety": 1, "powod": "brak tablicy ścieżek odwoławczych"}

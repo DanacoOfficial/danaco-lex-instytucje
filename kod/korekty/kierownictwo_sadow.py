@@ -63,8 +63,8 @@ def wczytaj_odczyt(katalog=None):
         if not nazwa.endswith(".jsonl"):
             continue
         with open(os.path.join(katalog, nazwa), encoding="utf-8") as plik:
-            for wiersz in plik:
-                wiersz = wiersz.strip()
+            for wiersz_surowy in plik:
+                wiersz = wiersz_surowy.strip()
                 if not wiersz:
                     continue
                 zapis = json.loads(wiersz)
@@ -199,8 +199,8 @@ def sprawdz(baza):
 
     zastrzezenia = []
     obsadzone = {}
-    for ident, instytucja, funkcja, imie, nazwisko, zrodlo in wiersze:
-        nazwisko = nazwisko or ""
+    for ident, instytucja, funkcja, imie, nazwisko_zrodlo, zrodlo in wiersze:
+        nazwisko = nazwisko_zrodlo or ""
         if len(nazwisko.split("-")[0]) < 3 or len(nazwisko) < 3:
             zastrzezenia.append(
                 "osoba %d (karta %d): nazwisko krótsze niż trzy znaki — %r" % (ident, instytucja, nazwisko)
