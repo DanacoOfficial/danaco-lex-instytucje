@@ -23,8 +23,8 @@ Odtworzenie wszystkich zestawów i walidacja (K4 + bramka kolizji między zestaw
 python3 kod/poprawki/uruchom.py
 ```
 
-Kontrola: `ruff check kod produkcja` — czysto; `pytest -q kod/poprawki` — 54 zielone;
-pełny `pytest -q` — 323 zielone. Kopia bazy do testów wg K1 w
+Kontrola: `ruff check kod produkcja` — czysto; `pytest -q kod/poprawki` — zielone;
+pełny `pytest -q` — 325 zielone. Kopia bazy do testów wg K1 w
 `produkcja/biezaca/instytucje.db` (odczyt źródła w trybie ro).
 
 ## Zbiorczo (stan po rundzie 2)
@@ -35,10 +35,10 @@ pełny `pytest -q` — 323 zielone. Kopia bazy do testów wg K1 w
 | 10 | 56 | 0 | wykonane | przepięcie 22 kart, dowód z TERC |
 | 11 | 6 | 144 | wykonane | obie warstwy: skrzynka, www, e-mail |
 | 12 | 13 | 6 | wykonane (SR nazwane) | 9 obszarów + 2 Śródmieścia + 2 warstwa zastana |
-| 13 | 754 | 378 | częściowo | 377 zdań i 2608 pustych opisane w wykazie |
+| 13 | 754 | 1 | wykonane | 377 zdań uzupełnionych z t.j. Dz.U. 2026 poz. 492; 2608 pustych opisane |
 | 15 | 55 | 0 | wykonane | adres aktu + dosłowny cytat |
-| 16 | 245 | 4687 | częściowo | telefon + SN; e-maile/osoby → wykaz |
-| 17 | 1 | 1 | wykonane | 8949 poprawione, 14334 do wykazu |
+| 16 | 246 | 3729 | częściowo | telefon+SN+e-mail (3 US); właściwość i reszta → wykaz |
+| 17 | 1 | 1 | częściowo | 8949 poprawione; 14334 (REGON nieustalony) w wykazie |
 | 18 | 417 (+37 dedup) | 46 | wykonane | rozróżnienie, nie scalanie |
 | 100 | 9290 | 2127 | częściowo | oba kierunki z TERC/SIMC |
 | 101 | 5524 | 1267 | częściowo | dopiski bez utraty treści; osoby.telefon |
@@ -80,18 +80,19 @@ Kraków-Śródmieście 1261059 i Łódź-Śródmieście 1061059, oraz **warstwa 
 (`wlasciwosc_miejscowa` jednostek 2618 i 2689). Klucz zmiany jednoznaczny (JSON).
 6 wierszy na wyższych instancjach (SO/SA) w wykazie — obszar per sąd z rozporządzenia.
 
-### pkt 13 — pole zakres właściwości — CZĘŚCIOWO
-Tablica JSON przeniesiona do `zakres_kategorie`, `zakres` oczyszczony (754 zmiany).
+### pkt 13 — pole zakres właściwości — WYKONANE
+Tablica JSON przeniesiona do `zakres_kategorie`, `zakres` uzupełniony (754 zmiany).
 **Klucz jednoznaczny** {instytucja_id, rodzaj_obszaru, obszar} (zarzut 2).
 - **2608 pustych `zakres` sądów rejonowych:** to wiersze **terytorialne**
   (2155 gmin, 407 miejscowości, 46 dzielnic). Puste `zakres` jest tu poprawne —
   zakres przedmiotowy niesie osobny wiersz `zakres spraw`, obecny dla wszystkich
   319 sądów rejonowych. Nie uzupełniamy (podmiana na treść byłaby błędna). Opis
   w wykazie z rozbiciem — nie twierdzimy „0 pustych”.
-- **377 urwanych zdań** (zaczynają się od „oraz…”): pełne brzmienie członu głównego
-  daje rozporządzenie MS z 28.12.2018 (Dz.U. 2018 poz. 2548 ze zm.). Człon
-  terytorialny jest już w wierszach terytorialnych sądu; brzmienia nie zgadujemy —
-  wykaz z adresem aktu.
+- **377 urwanych zdań** (zaczynały się od „oraz…”): uzupełnione pełnym brzmieniem
+  z jednolitego tekstu rozporządzenia (t.j. Dz.U. 2026 poz. 492, ELI DU/2026/492).
+  Brzmienia wydobyte z tekstu aktu do `wejscie/pkt13-zakres.jsonl` (id, obszar, `po`,
+  URL, cytat) — nie zgadywane. Po zmianie żadne pole `zakres` nie zaczyna się od
+  „oraz” (`grep -c '^oraz'` → 0). Szczegóły w sekcji „Poprawki zakresowe — runda 2”.
 
 ### pkt 15 — brakujące tryby terminy_zaskarzenia — WYKONANE
 11 trybów w `wejscie/pkt15-terminy.jsonl`, każdy z **adresem aktu (Dz.U. t.j.) i
@@ -112,15 +113,19 @@ błędy (zarzut 9):
   obie warstwy: `osoby` 10044 (karta 5415, była nieaktualna J. Misztal-Konecka) i
   zniekształcony rekord `osoby_funkcyjne` 3972 (imię „Najwyższego”). Pozostałe
   różnice nazwisk tej samej funkcji → wykaz (10) z opisem, co sprawdzono.
-- **E-mail:** KPP nie zawiera pola e-mail (sprawdzone); 731 różnic → wykaz ze
-  wskazaniem strony instytucji do odczytu adresu.
-- **Rachunki:** sprawdzone — 0 rozjazdów (1977 rachunków warstwy zastanej ma
-  odpowiednik na karcie). **Właściwość:** kod TERYT obszaru prostuje pkt 12.
+- **E-mail:** adres ustalany ze strony kontaktowej instytucji
+  (`wejscie/pkt16-email.jsonl`: kid, adres, URL, cytat) — zmiana warstwy różniącej
+  się, z URL i cytatem (urzędy skarbowe/celne 8439, 8513, 2169). Rozjazdy bez
+  ustalonego adresu (728: komornicy, urzędy gmin, PUP, PCPR…) → wykaz ze wskazaniem
+  strony kontaktowej; pełne pobranie wymaga osobnego biegu (runda 2).
+- **Rachunki:** sprawdzone — 0 rozjazdów. **Właściwość:** porównanie zbiorów TERYT
+  `wlasciwosc` ↔ `wlasciwosc_miejscowa`/`urzedy_wlasciwosc_miejscowa` (różnica →
+  wykaz z wypisem kodów: 35 jednostek + 11 urzędów); kod obszaru prostuje pkt 12.
 - W 6 polach karty.telefon (1148,1151,1156,1159,1161,2091) **nie ma już kolizji**
   z pkt 101: numery są już kanoniczne, więc pkt 101 ich nie zmienia; bramka w
   `uruchom.py` odrzuca kolizje między zestawami.
 
-### pkt 17 — błędne REGON-y — WYKONANE
+### pkt 17 — błędne REGON-y — CZĘŚCIOWO
 `wejscie/pkt17-regon.jsonl`. Karta 8949 (SR w Kole) → **31161505700046** ze strony
 `kolo.sr.gov.pl` („REGON 311615057-00046”), cyfra kontrolna poprawna. Karta 14334
 (PSSE Zgierz II) → **wykaz**: w KPP (KPPP093359) pole REGON uszkodzone eksportem do
@@ -385,3 +390,51 @@ także regresja w `telefon.py`). Pozostałe usunięte, zakazy nienaruszone.
 - `wykaz-p12` (6 wierszy) to wiersze sądów rejonowych właściwych dla danego kodu
   (8839, 8863, 8881, 9015, 9064, 9101; kody zgodne z TERC), nie „obszary SO/SA”,
   jak piszą raport i docstring `gen_sady_teryt.py`.
+
+## Poprawki zakresowe — runda 2
+
+Zakres: siedem zarzutów weryfikacji runda 1 (2, 3+regresja, 5, 7, 11, 15, 13).
+Dane ustalone ze źródeł trzymane poza kodem (K2.4) w `.dane-robocze/czesc-5/wejscie`.
+
+- **Zarzut 2 (pkt 13, `gen_zakres.py`).** 377 urwanych zdań pola `zakres`
+  uzupełnionych pełnym brzmieniem z jednolitego tekstu rozporządzenia
+  (t.j. Dz.U. 2026 poz. 492, ELI DU/2026/492). Brzmienia wydobyte z tekstu aktu do
+  `wejscie/pkt13-zakres.jsonl` (id, obszar, `po`, URL, cytat); generator wpisuje je
+  do `zakres`, tablicę kategorii nadal wydziela do `zakres_kategorie`. Polecenie:
+  `jq -r 'select(.pole=="zakres")|.po' zestaw-p13.jsonl | grep -c '^oraz'` → `0`
+  (377 zmian `zakres`, żadna nie zaczyna się od „oraz”).
+
+- **Zarzut 3 i regresja (pkt 101, `telefon.py`).** Skrót „już kanoniczne” dla
+  postaci stacjonarnej działa teraz tylko, gdy dwucyfrowa strefa jest w
+  `KIERUNKOWE_STACJONARNE`. Testy: `+48 53 605 53 11 → +48 536 055 311`,
+  `+48 03 262 32 40 → None`. Sprawdzenie: pól `osoby.telefon`/`karty.telefon`/
+  `karty.faks` ze strefą spoza tabeli jest `736 + 15 + 19`, a poza `zestaw-p101` i
+  `wykaz-p101` nie ma już żadnego (0 nieujętych).
+
+- **Zarzut 5 (pkt 16, `gen_rozjazdy.py`).** E-maile ustalane ze stron kontaktowych
+  instytucji (`wejscie/pkt16-email.jsonl`: kid, adres, URL, cytat); rozjazd z
+  ustalonym adresem → zmiana warstwy różniącej się (URL i cytat w dowodzie), bez
+  adresu → wykaz ze wskazaniem strony. Dodano porównanie zbiorów TERYT
+  `wlasciwosc` ↔ `wlasciwosc_miejscowa`/`urzedy_wlasciwosc_miejscowa` (różnica →
+  wykaz z wypisem kodów). Wykaz osób opisuje, co sprawdzono. Sprawdzenie:
+  `zestaw-p16` ma zmiany `pole=email` (karty 8439, 8513, 2169); `wykaz-p16` ma
+  wiersze właściwości (m.in. karta 8815; 35 jednostek + 11 urzędów).
+
+- **Zarzut 7 (pkt 9, `gen_gminy.py`).** Warstwa zastana poprawiana także dla wiersza
+  docelowego przepięcia z pkt 10. W `zestaw-p9`: `urzedy/101590` nip `6370114302`,
+  regon `270532526`, kpp_id `KPPP047065`; `urzedy/102117` nip `6891097670`, regon
+  `000541517`, kpp_id `KPPP028481`.
+
+- **Zarzuty 11 i 15 (pkt 10, `gen_wiazanie.py`).** Ustalona wartość
+  `urzedy/103364 → 3213062` wraz z dowodem przeniesiona do
+  `wejscie/pkt10-zastane.jsonl`; generator czyta warstwę zastaną z pliku.
+  Sprawdzenie: `grep -nE '[0-9]{7}' kod/poprawki/gen_wiazanie.py` → pusto.
+
+- **Zarzut 13 (raport).** Stan pkt 17 zmieniony na „częściowo” w tabeli zbiorczej
+  i w nagłówku sekcji (REGON karty 14334 nieustalony, leży w `wykaz-p17`).
+
+Kontrola: `pytest -q` (kopia bazy wg K1) — zielone; `ruff check kod produkcja` oraz
+na plikach zmienionych — „All checks passed!”; skryptów powłoki w diffie brak.
+E-maile poza trzema urzędami skarbowo-celnymi (728 rozjazdów: komornicy, urzędy
+gmin, PUP, PCPR…) wymagają osobnego biegu pobrania stron kontaktowych — na razie w
+wykazie ze wskazaniem strony do odczytu.
