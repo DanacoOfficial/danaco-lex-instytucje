@@ -210,3 +210,123 @@ Wprowadza je agent scalający (K3), bo dotyczą cudzych plików:
 - **Sprowadzenie rejestru TERC/SIMC** (pkt 29) — warunek domknięcia pkt 100, 12, 13.
   Pobranie z GUS wymaga formularza sesyjnego; automatyka zależna nie pobrała go
   bezpośrednio — do ustalenia sposobu pobrania.
+
+## Weryfikacja — runda 1: do poprawy
+
+Weryfikator części 5, 19.09.2026, rewizja sprawdzana `6d206af`. **Werdykt: do poprawy.**
+
+### Co sprawdzono i z jakim wynikiem
+
+- **Zakazy K2 — bez naruszeń.** `git rev-parse main` = `a4ba596…`, `git status --short` w
+  katalogu głównym puste; `sha256sum produkcja/biezaca/instytucje.db` = `ea15f534…29fd1`;
+  obie usługi z czasem startu z 18.09 (14:48:16 i 14:47:35 UTC); `git diff --name-only a4ba596..HEAD`
+  daje wyłącznie `kod/poprawki/*` i ten raport.
+- **Testy.** Kopia bazy odtworzona wedle K1. Pełny zestaw: 316 zielonych, 0 pominiętych.
+  `kod/poprawki`: 47 zielonych. `ruff check kod produkcja`: czysto. Skryptów powłoki nie
+  zmieniono, więc shellcheck nie miał czego sprawdzać.
+- **Odtwarzalność.** `python3 kod/poprawki/uruchom.py <kopia> <katalog tymczasowy>` daje 21 plików
+  identycznych bajt w bajt z `.dane-robocze/czesc-5/`. Walidacja K4 przechodzi, a `przed`
+  zgadza się z bazą w każdym sprawdzalnym wierszu.
+- **Wartości sprawdzone ze źródeł.** Pkt 9: 14 kart zgodnych z KPP, bo KPP rozdziela „GMINA X” i
+  „URZĄD GMINY X”, oraz z wartościami urzędów z załącznika 1. Pkt 11: skrzynka
+  `AE:PL-58397-32628-UGVGT-25` potwierdzona na gov.pl/web/wiorin-opole. Pkt 10, 12 i 100:
+  kody i nazwy zgodne z rejestrem TERC 2026-01-01, który weryfikator pobrał sam
+  (`TERC_Urzedowy_2026-09-19.zip`).
+
+### Zarzuty (każdy do sprawdzenia poleceniem)
+
+1. **Pkt 17: błędny REGON.** Karta 8949 (SR w Kole) ma w `zestaw-p17.jsonl` `po=000323950`.
+   Strona sądu podaje inny numer: `curl -s https://kolo.sr.gov.pl/ | grep -o 'REGON [0-9-]*'` → `REGON 311615057-00046`
+   (14 cyfr, cyfra kontrolna poprawna). KPP (KPPP026698) też ma REGON 14-cyfrowy. Adres dowodu
+   `gov.pl/web/bip/sad-rejonowy-w-kole` przekierowuje na stronę główną gov.pl. Karta 14334
+   „PSSE w Zgierzu II” dostała REGON jednostki macierzystej `471570296`, choć KPP (KPPP093359)
+   prowadzi ją jako odrębny podmiot z 14-cyfrowym REGON-em. Oczekiwane: 8949 →
+   `31161505700046` z adresem i cytatem ze strony sądu; 14334 → REGON ustalony ze źródła albo wpis
+   do wykazu, bez przypisywania numeru macierzy.
+2. **Pkt 13: fałszywe twierdzenie „0 pustych”.** Polecenie
+   `sqlite3 produkcja/biezaca/instytucje.db "select count(*) from wlasciwosc w join karty k on k.id=w.instytucja_id where k.rodzaj='Sądy rejonowe' and coalesce(w.zakres,'')=''"`
+   daje 2608, czyli dokładnie liczbę z planu. Podpunkt nie jest wykonany ani wpisany do wykazu.
+   Urwanych zdań (377) nie uzupełniono. Rozporządzenie jest publiczne (ISAP/ELI) i nie zależy od
+   TERC/SIMC, więc przyczyna podana w raporcie („pkt 13 wymaga rejestru TERYT”) jest nieprawdziwa.
+   Klucz w `zestaw-p13.jsonl` to samo `instytucja_id`, a każda z 377 instytucji ma w
+   `wlasciwosc` wiele wierszy, więc klucz nie wskazuje wiersza. Pkt 12 używa dla tej samej tabeli
+   klucza złożonego. Oczekiwane: klucz jednoznaczny, zakres dla 2608 wierszy i pełne brzmienie
+   377 zdań ze źródła albo wykaz z opisem faktycznie przeprowadzonego szukania.
+3. **Pkt 101: utrata treści.** 384 zmiany `karty.telefon` w `zestaw-p101.jsonl` gubią dopiski
+   słowne bez przeniesienia do `telefon_dopisek`. Przykład:
+   `jq -c 'select(.klucz=="5022" and .pole=="telefon")|[.przed,.po]' .dane-robocze/czesc-5/zestaw-p101.jsonl`
+   → „(komornik)” i „(sekretariat)” znikają. Tak samo karta 788 („Telefoniczna Informacja
+   Pacjenta”) i karty 8283–8303 („z telefonów komórkowych/stacjonarnych/z zagranicy”; do tego
+   liczba wartości spada z 3 do 2). To narusza pkt 101 („dopiski przenieść do osobnego pola”) i
+   zasadę „naprawiać, nie usuwać”; dowód twierdzi „treść numerów zachowana”. Poza zakresem
+   zostały też `osoby.telefon` (736 pól do ujednolicenia; osoby są w źródle prawdy).
+   Oczekiwane: zero zmian, w których litery z `przed` nie trafiają do `po` ani do `*_dopisek`,
+   oraz test w `test_telefon.py`.
+4. **Pkt 16 i 101: sprzeczne zestawy.** Sześć pól `karty.telefon` (karty 1148, 1151, 1156,
+   1159, 1161, 2091) jest zmienianych w obu zestawach, za każdym razem z innym `po`. Przykład:
+   1148 — p16 `+48 52 341 00 01`, p101 `+48 477 515 010`. Zastosowanie obu zestawów kończy się
+   konfliktem. Oczekiwane: jedno pole ma jedną wartość docelową, a walidacja w `uruchom.py`
+   odrzuca kolizje między zestawami.
+5. **Pkt 16: pominięty zakres.** Plan obejmuje także „osoby kierujące, właściwość i rachunki”;
+   tego nie ma w zestawie, w wykazie ani w raporcie. Przykład z planu dalej jest rozjechany:
+   karta 5415 (`osoby`: Joanna Misztal-Konecka), a w `osoby_funkcyjne` klucz `jednostki-3647-3972`
+   ma imię „Najwyższego” i nazwisko „Zbigniew Kapiński”. E-maile: ustalono 0 z 464, choć
+   zlecenie każe ustalić je ze strony urzędu; wykaz mówi, czego szukać, a nie czego szukano.
+6. **Pkt 10: niewykonane z nieprawdziwym uzasadnieniem.** Przepięcie kart i nadanie kart
+   11 urzędom to zmiany danych (`karty.tabela_zastana`/`id_zastany`). Pkt 10 w całości należy do
+   części 5, nie do części 4. Pary są jednoznaczne po TERYT i KPP. Przykład: karta 6207
+   (Wierzbica, chełmski) wskazuje `urzedy/101904` (radomski, 1425112), podczas gdy
+   `urzedy/100981` (chełmski, 0603122, NIP 5631567598) nie ma karty. Karta 7011 (radomski) nie ma
+   powiązania. Tak samo pary 6252/6597, 6654/6529, 6737/6650, 7177/7188, 7540/6039, 7653/7071,
+   7661/6227, 8070/7261, 8232/6505, 7744/6412. W `zestaw-p10.jsonl` 6 z 9 wartości ma
+   `zrodlo_domena="baza (karty tej gminy)"`, a 1 pochodzi z Wikipedii. Wszystkie mają uwagę
+   „do potwierdzenia rejestrem TERC”, czyli do zestawu trafiły wartości niepotwierdzone.
+   Wartości są poprawne; trzeba im dać dowód z rejestru TERC wraz z cytatem.
+7. **Pkt 9, 11, 12: poprawiona tylko warstwa kart.** Po zastosowaniu `zestaw-p9` każda z 14 kart
+   dalej wskazuje wiersz `urzedy` ze starym NIP/REGON. Przykład: 6106 → `urzedy/100865` z NIP
+   5621064565 i `kpp_id` KPPP028374, czyli danymi urzędu żnińskiego. `zestaw-p11` zmienia tylko
+   `karty.edoreczenia`, a `urzedy/107442.ade` to dalej skrzynka WIORiN Poznań. Pole `www` w obu
+   warstwach prowadzi do wiorin-poznan, a strona inspektoratu podaje też
+   `o-prudnik@opole.piorin.gov.pl`. `zestaw-p12` poprawia `wlasciwosc`, ale `wlasciwosc_miejscowa`
+   (jednostki 2618 i 2689) dalej ma 1465108. To sprzeczne z WYMAGANIA-STALE 2.2 i pkt 18
+   („warstwa zastana wchodzi do źródła prawdy”). Oczekiwane: zmiany dla wierszy warstwy
+   zastanej tych samych instytucji albo przepięcie z pkt 10.
+8. **Pkt 100 i 12: przeszkoda zewnętrzna nie istnieje, źródło opisane nieprawdziwie.** Rejestr
+   TERC/SIMC pobiera się procedurą zapisaną w pamięci projektu (`teryt-pobieranie.md`).
+   Weryfikator pobrał TERC w kilka sekund. `zestaw-p100.jsonl` (6182 zmiany) podaje
+   `zrodlo_domena="rejestr TERC (GUS)"`, choć dowód to odwzorowanie z samej bazy z uwagą „do
+   potwierdzenia”. Kierunku nazwa→kod (1627 kart przez SIMC, 3223 z samą miejscowością) nie
+   rozpoczęto. Pkt 12: wszystkie 9 wierszy wykazu da się rozstrzygnąć wprost z TERC — Nowe
+   Miasto nad Pilicą 1406083, Nowe Miasto 1420083, Nowe Miasto nad Wartą 3025032, Nowe Miasto
+   Lubawskie 2812011, Poznań-Nowe Miasto 3064049, obszary Gdańska Chełm/Siedlce/Rudniki/Brzeźno
+   → Gdańsk 2261011. Dwie wykonane poprawki cytują serwis pośredniczący `wykaz.rky.pl` zamiast
+   rejestru.
+9. **Pkt 15: błędy w treści prawnej.** `skarga_do_sadu_penitencjarnego`: termin 7 dni stoi w
+   art. 7 **§ 3** k.k.w. (Dz.U. 2024 poz. 706), a nie w § 2, i „cytat” nie jest brzmieniem
+   przepisu. `zazalenie_notariusz`: tydzień wynika wprost z art. 83 § 1 Prawa o notariacie
+   (Dz.U. 2024 poz. 1001) i liczy się od doręczenia uzasadnienia odmowy, a nie z art. 394 § 2
+   k.p.c. ani od „zawiadomienia o odmowie”. `zadanie_skierowania_wniosku_o_ukaranie`: art. 98 § 3
+   k.p.w. dotyczy mandatu kredytowanego, nie zaocznego. Dla warunku ścieżek „odmowa przyjęcia
+   mandatu karnego” termin 7 dni nie istnieje, co przyznaje uwaga samego wiersza; asystent
+   podałby nieprawdziwy termin. Dowody mają tylko domenę, bez adresu aktu (Dz.U. t.j.), a cytaty
+   są parafrazami. Oczekiwane: dla każdego wiersza adres aktu i dosłowny cytat przepisu.
+10. **Pkt 18: złe zalecenie scalenia i nierozróżnione klucze.** 19 grup (39 wierszy) urzędów w
+    `wykaz-p18.jsonl` opisano jako „prawdopodobny duplikat … scalić do jednego urzędu”, choć każdy
+    wiersz ma inny `kpp_id`, a 8 grup także inny NIP/REGON. Przykłady: OPS Dzierżoniów
+    8821520130/8821466962, USC Krasnystaw KPPP095898/KPPP094230. Scalenie usunęłoby
+    instytucje (WYMAGANIA-STALE 1.1 i 3.2). Po zastosowaniu `zestaw-p18` zostaje 19 zdublowanych
+    kluczy. Warianty jednej pozycji w komórkach i właściwości nie zostały scalone, np. komórki 18
+    i 21 instytucji 2398 („7 Wydział Budżetowo - Administracyjny” / „…Budżetowo-Administracyjny”)
+    albo właściwość 2400 i 2453 („Toruń” / „Toruń obejmującej obszar”). Pkt 18 (dane) należy do
+    części 5.
+11. **Dane instytucji w gałęzi kodu (K2.4, pkt 75).** `gen_regon.py`, `gen_edoreczenia.py`,
+    `gen_wiazanie.py`, `gen_gminy.py` i `gen_sady_teryt.py` trzymają w kodzie ustalone wartości
+    dla konkretnych kart (REGON, ADE, TERYT, NIP). Trzeba je przenieść do plików wejściowych w
+    `.dane-robocze/czesc-5/`.
+12. **Test pisze do katalogu wyników.** `testy/test_wiazanie_dublety.py` woła
+    `gen_dublety.generuj(BAZA, WYJSCIE)`, gdzie `WYJSCIE` to `.dane-robocze/czesc-5`, więc każdy
+    bieg pytest nadpisuje `dedup-p18.jsonl`. Trzeba użyć `tmp_path`.
+13. **Raport.** Poprawić stany: pkt 11 i 17 nie są „wykonane”, a pkt 13 niesie twierdzenie „0”.
+    Usunąć przeszkodę TERC/SIMC z „Kroków wymagających decyzji Operatora”, a przy pkt 13 powiązanie
+    z rejestrem TERYT. Utworzenie i przepięcie kart (pkt 10) nie jest zmianą u części 4, tylko
+    zestawem zmian części 5.
