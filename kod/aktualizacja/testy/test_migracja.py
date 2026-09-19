@@ -68,11 +68,18 @@ def test_plan_niczego_nie_zmienia(tmp_path, monkeypatch, capsys):
 
 
 def test_wykonaj_odmawia_na_glownym_katalogu(tmp_path, monkeypatch):
+    # Podstawiamy katalog tymczasowy pod GLOWNY_KATALOG (zarzut 9c): test nie podaje
+    # prawdziwego głównego katalogu produkcyjnego z --wykonaj. Odmowa zapada przed
+    # jakąkolwiek zmianą układu, więc katalog może pozostać pusty.
+    glowny = tmp_path / "niby-glowny"
+    glowny.mkdir()
+    monkeypatch.setattr(m, "GLOWNY_KATALOG", glowny.resolve())
     monkeypatch.setattr("sys.argv",
-                        ["migracja", "--korzen", str(m.GLOWNY_KATALOG), "--wykonaj",
+                        ["migracja", "--korzen", str(glowny), "--wykonaj",
                          "--rozumiem-ze-to-kopia"])
     # Główny katalog bez --zywy-uklad: odmowa mimo potwierdzenia kopii.
     assert m.main() == 2
+    assert not (glowny / "wydania").exists()  # odmowa przed jakąkolwiek zmianą
 
 
 def test_zywy_uklad_otwiera_droge_po_decyzji(tmp_path, monkeypatch):
@@ -91,3 +98,39 @@ def test_zywy_uklad_otwiera_droge_po_decyzji(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv",
                         ["migracja", "--korzen", str(proj2), "--wykonaj", "--rozumiem-ze-to-kopia"])
     assert m.main() == 2
+
+
+def _stary_uklad_git(tmp_path):
+    """Kopia żywego układu w repozytorium gita: kod, usługi (api_*), baza — wszystko
+    śledzone i zatwierdzone, żeby sprawdzić, że migracja nie usuwa plików śledzonych."""
+    import subprocess
+    proj = _stary_uklad(tmp_path)
+    for polecenie in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        subprocess.run(["git", "-C", str(proj), *polecenie], check=True)
+    subprocess.run(["git", "-C", str(proj), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(proj), "commit", "-qm", "stan przed migracją"], check=True)
+    return proj
+
+
+def test_migracja_git_bez_usunietych_plikow_sledzonych(tmp_path):
+    """Migracja kopii z gita: git status nie pokazuje usuniętych plików śledzonych
+    (git mv = RENAME, nie DELETE), a kod usług trafia do kod/usluga (zarzut 3)."""
+    import subprocess
+    proj = _stary_uklad_git(tmp_path)
+    m.wykonaj(proj, "2026-09-18")
+    porcelain = subprocess.run(["git", "-C", str(proj), "status", "--porcelain"],
+                               capture_output=True, text=True, check=True).stdout
+    usuniete = [w for w in porcelain.splitlines()
+                if w[:2] in (" D", "D ") or w.startswith("D")]
+    assert usuniete == [], f"migracja zostawiła usunięte pliki śledzone: {usuniete}"
+    # Kod usług jest w repozytorium kodu (kod/usluga), poza wskaźnikiem produkcji.
+    assert (proj / "kod" / "usluga" / "api_instytucje.py").exists()
+    assert (proj / "kod" / "usluga" / "api_szukaj.py").exists()
+    # Następne wydanie zbudowane z migawki kod/ niesie kod usług (nie „po cichu” bez usług).
+    baza = mala_baza(tmp_path / "nowa.db")
+    nowe = wydania.zbuduj_wydanie(
+        baza, werdykt="pomaranczowy", data="2026-09-19",
+        kod_zrodlo=proj / "kod", uslugi_zrodlo=proj / "kod" / "usluga",
+        korzen_wydan=proj / "wydania")
+    assert (nowe / "kod" / "usluga" / "api_instytucje.py").exists()
+    assert (nowe / "kod" / "usluga" / "api_szukaj.py").exists()

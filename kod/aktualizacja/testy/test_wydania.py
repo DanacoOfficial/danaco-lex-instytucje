@@ -181,3 +181,22 @@ def test_przenies_slad_do_dziennika_wydania(srodowisko, tmp_path):  # noqa: F811
     assert not log.exists()  # przeniesione, nie skopiowane
     # Bieg bez wydania — ślad zostaje w dzienniki/.
     assert wydania.przenies_slad("nie-ma-takiego", [poczta]) is None
+
+
+def test_rewizja_danych_odmawia_podkatalogu_repo(srodowisko, tmp_path):  # noqa: F811
+    """Gdy dane/ jest zwykłym PODKATALOGIEM repozytorium kodu (a nie korzeniem
+    własnego repo), rewizja_danych zwraca None — nie HEAD kodu (zarzut 7, WYM 4.1)."""
+    import subprocess
+    repo = tmp_path / "repo-kodu"
+    repo.mkdir()
+    for polecenie in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        subprocess.run(["git", "-C", str(repo), *polecenie], check=True)
+    dane = repo / "dane"  # dane/ to podkatalog repo KODU, nie własne repo danych
+    dane.mkdir()
+    (dane / "x").write_text("1", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "start"], check=True)
+    # git rev-parse HEAD w dane/ zwróciłby HEAD kodu; rewizja_danych musi to odrzucić.
+    assert wydania.rewizja_danych(dane) is None
+    # Dla korzenia własnego repozytorium — zwraca rewizję.
+    assert wydania.rewizja_danych(repo) is not None

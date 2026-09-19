@@ -89,3 +89,28 @@ def test_na_sucho_nie_buduje(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     kod = _uruchom(monkeypatch, tmp_path, "zielony", "--na-sucho")
     assert kod == 0
     assert wydania.lista_wydan() == []
+
+
+def test_stary_uklad_porownuje_z_biezaca(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Stary układ (produkcja/ to zwykły katalog): bramka porównuje kandydata z
+    produkcja/biezaca/instytucje.db, a nie z samym sobą (zarzut 8, pkt 83, 104)."""
+    # Produkcja jako zwykły katalog stanu ze starą bazą (przed migracją).
+    stara = srodowisko.PRODUKCJA / "biezaca" / srodowisko.NAZWA_BAZY
+    stara.parent.mkdir(parents=True, exist_ok=True)
+    mala_baza(stara, kart=5)
+    widziane = {}
+
+    def przechwyc(kandydat, odniesienie, *a, **k):
+        widziane["kandydat"] = kandydat
+        widziane["odniesienie"] = odniesienie
+        return ("zielony", {"zarzuty": [], "liczby": {"karty": 5}})
+
+    monkeypatch.setattr(wp.bramka, "uruchom", przechwyc)
+    kandydat = mala_baza(tmp_path / "kandydat.db", user_version=1, kart=5)
+    monkeypatch.setattr("sys.argv",
+                        ["wejscie", "--kandydat", str(kandydat), "--bieg", "20260927",
+                         "--na-sucho"])
+    assert wp.main() == 0
+    # Odniesienie to stara baza produkcyjna, nie kandydat.
+    assert wp.Path(widziane["odniesienie"]).resolve() == stara.resolve()
+    assert wp.Path(widziane["odniesienie"]).resolve() != wp.Path(widziane["kandydat"]).resolve()
