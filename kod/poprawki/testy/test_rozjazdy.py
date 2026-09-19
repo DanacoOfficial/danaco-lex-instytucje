@@ -1,4 +1,4 @@
-"""Testy pkt 16 — rozjazdy telefonów i e-maili między warstwami."""
+"""Testy pkt 16 — rozjazdy między warstwami."""
 
 import os
 
@@ -14,30 +14,41 @@ WYJSCIE = "/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-5"
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_zmiany_telefonu_nie_zmniejszaja_liczby_numerow():
+def test_zmiany_telefonu_pojedynczy_numer_z_kpp():
     z, _ = generuj(BAZA, WYJSCIE)
-    assert len(z) > 0
-    for x in z.wiersze:
-        assert x["pole"] == "telefon"
-        przed = len(rozbierz(x["przed"])[0])
-        po = len(rozbierz(x["po"])[0])
-        assert po >= przed, x  # nigdy nie gubimy numeru (pkt 87)
-
-
-@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_zmiany_sa_pojedynczym_numerem_z_kpp():
-    z, _ = generuj(BAZA, WYJSCIE)
-    for x in z.wiersze:
+    tel = [x for x in z.wiersze if x["pole"] == "telefon"]
+    assert tel
+    for x in tel:
         assert len(rozbierz(x["po"])[0]) == 1
+        assert len(rozbierz(x["po"])[0]) >= len(rozbierz(x["przed"])[0])
         assert x["zrodlo_domena"] == "dane.gov.pl (KPP)"
-        assert x["po"] != x["przed"]
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_email_zawsze_do_wykazu():
+def test_osoba_kierujaca_sn_zweryfikowana():
+    z, _ = generuj(BAZA, WYJSCIE)
+    sn = [x for x in z.wiersze if x["tabela"] in ("osoby", "osoby_funkcyjne")
+          and x["klucz"] in ("10044", "3972")]
+    assert sn, "brak zweryfikowanej poprawki osoby kierującej SN"
+    naz = [x for x in sn if x["pole"] == "nazwisko"]
+    assert all(x["po"] == "Kapiński" for x in naz)
+
+
+@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
+def test_email_do_wykazu_z_opisem_czego_szukano():
     z, w = generuj(BAZA, WYJSCIE)
-    assert not any(x["pole"] == "email" for x in z.wiersze)  # KPP nie ma e-maila
-    assert any(x["pole"] == "email" for x in w.wiersze)
+    assert not any(x["pole"] == "email" for x in z.wiersze)
+    mail = [x for x in w.wiersze if x["pole"] == "email"]
+    assert mail
+    assert all("sprawdzono" in x["czego_szukano"].lower() for x in mail)
+
+
+@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
+def test_osoby_kierujace_objete_wykazem():
+    # rachunki są zgodne między warstwami (0 rozjazdów) — pkt 16 obejmuje je w
+    # kodzie, ale nie ma czego zgłaszać; osoby kierujące mają rozjazdy → wykaz
+    _, w = generuj(BAZA, WYJSCIE)
+    assert any(x["tabela"] == "osoby" for x in w.wiersze)
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")

@@ -1,4 +1,4 @@
-"""Testy pkt 13 — wydzielenie tablicy JSON z pola zakres."""
+"""Testy pkt 13 — pole zakres właściwości (tablica, urwane zdania, puste)."""
 
 import json
 import os
@@ -20,22 +20,30 @@ def test_rozdziela_zdanie_i_tablice():
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_kazdy_wiersz_daje_pole_kategorie_i_oczyszczony_zakres():
-    z, w = generuj(BAZA, WYJSCIE)
+def test_klucz_jednoznaczny_i_kategorie():
+    z, _ = generuj(BAZA, WYJSCIE)
     kategorie = [x for x in z.wiersze if x["pole"] == "zakres_kategorie"]
     zakres = [x for x in z.wiersze if x["pole"] == "zakres"]
     assert len(kategorie) == len(zakres) > 0
-    for x in kategorie:
-        assert json.loads(x["po"])  # poprawna lista JSON
-        assert x["przed"] == ""
+    for x in z.wiersze:
+        klucz = json.loads(x["klucz"])  # klucz to JSON wskazujący wiersz
+        assert {"instytucja_id", "rodzaj_obszaru", "obszar"} <= set(klucz)
     for x in zakres:
-        assert "[" not in x["po"]  # tablica usunięta
-        assert x["po"].strip()
+        assert "[" not in x["po"] and x["po"].strip()
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_urwane_zdania_ida_do_wykazu():
+def test_urwane_zdania_z_rozporzadzeniem():
     _, w = generuj(BAZA, WYJSCIE)
-    assert len(w) > 0
-    for x in w.wiersze:
-        assert "rozporząd" in x["czego_szukano"].lower() or "sprawdzić" in x["czego_szukano"]
+    urwane = [x for x in w.wiersze if "377" in x["uwagi"]]
+    assert urwane
+    for x in urwane:
+        assert "2018 poz. 2548" in x["czego_szukano"]
+
+
+@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
+def test_2608_pustych_opisane_bez_falszywego_zera():
+    _, w = generuj(BAZA, WYJSCIE)
+    puste = [x for x in w.wiersze if "2608" in x["uwagi"] or "terytorialne" in x["uwagi"]]
+    assert puste, "brak opisu 2608 pustych zakresów w wykazie"
+    assert any("terytorialne" in x["klucz"] for x in puste)

@@ -1,59 +1,46 @@
-"""Testy pkt 100 — uzupełnienie TERYT (kod→nazwa bezpieczne, nazwa→kod do wykazu)."""
+"""Testy pkt 100 — uzupełnienie TERYT z rejestru TERC/SIMC (oba kierunki)."""
 
 import os
-import sqlite3
 
 import pytest
 
-from gen_teryt import _mapy, generuj
+import rejestry
+from gen_teryt import generuj
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
 BAZA = os.path.join(KORZEN, "produkcja", "biezaca", "instytucje.db")
 WYJSCIE = "/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-5"
+MA_REJESTRY = os.path.isdir(rejestry.KATALOG) and any(
+    n.startswith("TERC_") for n in os.listdir(rejestry.KATALOG)) if \
+    os.path.isdir(rejestry.KATALOG) else False
 
 
-def _syntetyczna():
-    c = sqlite3.connect(":memory:")
-    c.execute("create table karty(id integer, teryt_siedziby text, wojewodztwo "
-              "text, powiat text, gmina text, miejscowosc text)")
-    c.executemany("insert into karty values(?,?,?,?,?,?)", [
-        (1, "0264011", "dolnośląskie", "Wrocław", "Wrocław", "Wrocław"),
-        (2, "0264011", "dolnośląskie", "Wrocław", "Wrocław", "Wrocław"),
-        (3, "0264011", "", "", "", "Wrocław"),          # do uzupełnienia z kodu
-        (4, "", "", "", "", "Nietuszkowo"),             # brak kodu -> wykaz
-    ])
-    c.commit()
-    return c
+@pytest.mark.skipif(not MA_REJESTRY, reason="brak rejestrów TERC/SIMC")
+def test_terc_daje_nazwy_z_kodu():
+    woj, powiat, gmina = rejestry.wczytaj_terc()
+    assert woj["14"].lower() == "mazowieckie"
+    assert gmina["0603122"] == "Wierzbica"        # chełmski
+    assert powiat["1425"] == "radomski"
 
 
-def test_mapa_jednoznaczna():
-    c = _syntetyczna()
-    gmina1, _ = _mapy(c)
-    assert gmina1["0264011"] == ("dolnośląskie", "Wrocław", "Wrocław")
-
-
-def test_fill_z_kodu_i_wykaz_dla_braku_kodu():
-    c = _syntetyczna()
-    import gen_teryt
-    # generuj czyta z pliku bazy; tu sprawdzamy logikę na mapach bezpośrednio
-    gmina1, powiat1 = gen_teryt._mapy(c)
-    assert "0264011" in gmina1
-
-
-@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_zmiany_kod_na_nazwe_sa_niepuste_i_spojne():
+@pytest.mark.skipif(not (MA_REJESTRY and os.path.exists(BAZA)), reason="brak danych")
+def test_kod_na_nazwe_i_nazwa_na_kod():
     z, w = generuj(BAZA, WYJSCIE)
-    assert len(z) > 0 and len(w) > 0
-    for wiersz in z.wiersze:
-        assert wiersz["pole"] in ("wojewodztwo", "powiat", "gmina")
-        assert wiersz["po"].strip()
-        assert wiersz["przed"] == ""  # tylko uzupełnianie braków
-        assert "TERC" in wiersz["dowod"]
+    kod_nazwa = [x for x in z.wiersze if x["pole"] in ("wojewodztwo", "powiat", "gmina")]
+    nazwa_kod = [x for x in z.wiersze if x["pole"] == "teryt_siedziby"]
+    assert kod_nazwa, "brak kierunku kod→nazwa"
+    assert nazwa_kod, "brak kierunku nazwa→kod (SIMC)"
+    for x in z.wiersze:
+        assert x["po"].strip()
+        assert x["przed"] == ""          # tylko uzupełnianie braków
+        assert "TERC" in x["dowod"] or "SIMC" in x["dowod"]
+    for x in nazwa_kod:
+        assert len(x["po"]) == 7 and x["po"].isdigit()
 
 
-@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_nie_ma_podmian_na_pustke():
+@pytest.mark.skipif(not (MA_REJESTRY and os.path.exists(BAZA)), reason="brak danych")
+def test_zrodlo_nie_klamie():
     z, _ = generuj(BAZA, WYJSCIE)
-    for wiersz in z.wiersze:
-        assert wiersz["po"] != ""
+    for x in z.wiersze:
+        assert x["zrodlo_domena"].startswith("stat.gov.pl")

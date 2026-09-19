@@ -106,7 +106,8 @@ def main():
     zapisz(100, *gen_teryt.generuj(baza, katalog))
     zapisz(101, *gen_telefon.generuj(baza, katalog, wyklucz=wyklucz))
     zapisz(15, gen_terminy.generuj(katalog))
-    zz, ww, _dedup, _ = gen_dublety.generuj(baza, katalog)
+    zz, ww, dedup = gen_dublety.generuj(baza)
+    gen_dublety.zapisz_dedup(dedup, katalog)
     zapisz(18, zz, ww)
 
     bledy = _waliduj(katalog)

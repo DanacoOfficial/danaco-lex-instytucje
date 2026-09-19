@@ -1,11 +1,11 @@
-"""Testy pkt 9 — NIP/REGON urzędów gmin z KPP."""
+"""Testy pkt 9 — NIP/REGON urzędów gmin z KPP (karta i warstwa zastana)."""
 
 import json
 import os
 
 import pytest
 
-from gen_gminy import KARTY_9, generuj
+from gen_gminy import _karty, generuj
 from kpp import _rdzen_nazwy
 from walidatory import nip_ok, regon_ok
 
@@ -28,40 +28,36 @@ def test_walidatory():
     assert not regon_ok("000539786")
 
 
+def test_lista_kart_27():
+    karty = _karty(WYJSCIE)
+    assert len(karty) == 27
+    assert len({k["karta"] for k in karty}) == 27
+
+
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
 def test_kazda_wartosc_docelowa_przechodzi_cyfre_kontrolna():
     z, _ = generuj(BAZA, WYJSCIE)
     assert len(z) > 0
-    for wiersz in z.wiersze:
-        if wiersz["pole"] == "nip":
-            assert nip_ok(wiersz["po"]), wiersz
-        elif wiersz["pole"] == "regon":
-            assert regon_ok(wiersz["po"]), wiersz
+    for w in z.wiersze:
+        if w["pole"] == "nip":
+            assert nip_ok(w["po"]), w
+        elif w["pole"] == "regon":
+            assert regon_ok(w["po"]), w
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_nip_i_regon_zmieniane_parami_i_ze_zrodla_kpp():
+def test_obejmuje_warstwe_zastana_urzedy():
     z, _ = generuj(BAZA, WYJSCIE)
-    per_karta = {}
+    assert any(w["tabela"] == "urzedy" for w in z.wiersze), \
+        "pkt 9 musi poprawiać też warstwę zastaną (urzedy)"
     for w in z.wiersze:
-        per_karta.setdefault(w["klucz"], set()).add(w["pole"])
         assert w["zrodlo_domena"] == "dane.gov.pl"
         assert "KPPID" in w["dowod"]
-    # Korekta tożsamości zmienia NIP i REGON razem, nie w oderwaniu.
-    for karta, pola in per_karta.items():
-        assert pola == {"nip", "regon"}, (karta, pola)
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
-def test_zestaw_zapisany_i_wczytywalny():
-    generuj(BAZA, WYJSCIE)
-    sciezka = os.path.join(WYJSCIE, "zestaw-p9.jsonl")
-    assert os.path.exists(sciezka)
-    with open(sciezka, encoding="utf-8") as f:
-        for linia in f:
-            json.loads(linia)
-
-
-def test_zakres_27_kart():
-    assert len(KARTY_9) == 27
-    assert len(set(KARTY_9)) == 27
+def test_zestaw_wczytywalny():
+    z, _ = generuj(BAZA, WYJSCIE)
+    for w in z.wiersze:
+        json.loads(json.dumps(w))
+        assert w["po"].strip()

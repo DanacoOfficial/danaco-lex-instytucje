@@ -31,3 +31,28 @@ def test_walidator_przepuszcza_poprawny(tmp_path):
     with open(dobry, "w", encoding="utf-8") as f:
         f.write(json.dumps(w, ensure_ascii=False) + "\n")
     assert _waliduj(str(tmp_path)) == []
+
+
+def _wiersz(poz, klucz, pole, po):
+    return {"id_zmiany": f"{poz}-1", "tabela": "karty", "klucz": klucz,
+            "pole": pole, "przed": "", "po": po, "zrodlo_domena": "d",
+            "dowod": "cyt", "ustalono": "2026-09-19", "autor": "czesc-5",
+            "uwagi": ""}
+
+
+def test_walidator_wykrywa_kolizje_miedzy_zestawami(tmp_path):
+    # to samo pole tej samej pozycji w dwóch zestawach z różnym `po` = kolizja
+    for poz, po in (("p16", "+48 52 341 00 01"), ("p101", "+48 477 515 010")):
+        with open(tmp_path / f"zestaw-{poz}.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps(_wiersz(poz, "1148", "telefon", po),
+                               ensure_ascii=False) + "\n")
+    bledy = _waliduj(str(tmp_path))
+    assert any("KOLIZJA" in b for b in bledy)
+
+
+def test_walidator_dopuszcza_te_sama_wartosc_w_dwoch_zestawach(tmp_path):
+    for poz in ("p16", "p101"):
+        with open(tmp_path / f"zestaw-{poz}.jsonl", "w", encoding="utf-8") as f:
+            f.write(json.dumps(_wiersz(poz, "1148", "telefon", "+48 52 341 00 01"),
+                               ensure_ascii=False) + "\n")
+    assert not any("KOLIZJA" in b for b in _waliduj(str(tmp_path)))
