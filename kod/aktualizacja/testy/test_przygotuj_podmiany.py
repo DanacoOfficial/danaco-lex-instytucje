@@ -352,3 +352,52 @@ def test_dowod_niesie_kppid_i_wiersz(tmp_path):
     wiersze = pp.podmiany_karty(przed, rekord, "B", "Katalog Podmiotów Publicznych")
     assert "KPPID KPPP1" in wiersze[0]["dowod"]
     assert "wiersz oryginału 42" in wiersze[0]["dowod"]
+
+
+# --- Źródło prawdy w sys.path, bez cichego przełączenia na bazę (zarzut Z7) ---
+
+def _zrodlo_symulowane(tmp_path, tresc):
+    kat = tmp_path / "symulowane_zrodlo"
+    kat.mkdir()
+    (kat / "zrodlo.py").write_text(tresc, encoding="utf-8")
+    return kat
+
+
+def test_wejscie_z_symulowanym_zrodlem_konczy_sie_kodem_0(tmp_path):
+    """Z symulowanym kod/zrodlo bieg czyta karty przez zrodlo.wczytaj i daje kod 0."""
+    kat = _zrodlo_symulowane(tmp_path, (
+        "def wczytaj(tabela):\n"
+        "    if tabela == 'karty':\n"
+        "        return [{'id': 1, 'nazwa': 'X', 'www': 'https://stara.example'}]\n"
+        "    return []\n"))
+    plik_kpp = tmp_path / "export_gov.csv"
+    plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
+    wyjscie = tmp_path / "w"
+    import os
+    srodowisko = dict(os.environ, PYTHONPATH=str(kat),
+                      DANACO_INSTYTUCJE_ROBOCZE=str(tmp_path / "rob"))
+    proces = subprocess.run(
+        [sys.executable, str(PROGRAM), "--bieg", "T", "--wyjscie", str(wyjscie),
+         "--kpp", str(plik_kpp), "--bez-pobierania"],
+        capture_output=True, text=True, check=False, env=srodowisko)
+    assert proces.returncode == 0, proces.stderr
+    assert '"kart_w_zrodle": 1' in proces.stdout
+
+
+def test_blad_zrodla_nie_przelacza_po_cichu_na_baze(tmp_path):
+    """Błąd wnętrza źródła prawdy przerywa bieg, a nie przełącza go na bazę (Z7)."""
+    kat = _zrodlo_symulowane(tmp_path, (
+        "def wczytaj(tabela):\n"
+        "    raise RuntimeError('źródło prawdy niesprawne')\n"))
+    plik_kpp = tmp_path / "export_gov.csv"
+    plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
+    baza = tmp_path / "zrodlo.db"
+    _baza_pomost(baza)
+    import os
+    srodowisko = dict(os.environ, PYTHONPATH=str(kat),
+                      DANACO_INSTYTUCJE_ROBOCZE=str(tmp_path / "rob"))
+    proces = subprocess.run(
+        [sys.executable, str(PROGRAM), "--bieg", "T", "--wyjscie", str(tmp_path / "w"),
+         "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania"],
+        capture_output=True, text=True, check=False, env=srodowisko)
+    assert proces.returncode != 0
