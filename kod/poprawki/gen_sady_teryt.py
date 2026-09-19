@@ -21,7 +21,6 @@ Uruchomienie:
     python3 kod/poprawki/gen_sady_teryt.py <baza> <katalog_wyjscia>
 """
 
-import collections
 import json
 import sqlite3
 import sys
