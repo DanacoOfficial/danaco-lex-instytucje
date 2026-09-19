@@ -79,7 +79,18 @@ class Roznice:
 
 
 def _otworz_ro(sciezka: str) -> sqlite3.Connection:
-    c = sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True)
+    """Otwarcie tylko do odczytu, odporne na tryb WAL.
+
+    `mode=ro` na bazie w trybie WAL wymaga dostępnego pliku `-shm`; gdy go nie ma
+    (albo jest niespójny), otwarcie kończy się „unable to open database file", co
+    dawniej dawało wynik „bez produkcji" i różnice 0/0/0. Wtedy sięgamy po odczyt
+    `immutable=1` — migawkowy, bez dotykania `-wal`/`-shm`; dla porównania stanów
+    to wystarcza.
+    """
+    try:
+        c = sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True)
+    except sqlite3.OperationalError:
+        c = sqlite3.connect(f"file:{sciezka}?immutable=1", uri=True)
     c.row_factory = sqlite3.Row
     return c
 
