@@ -238,9 +238,33 @@ class Obsluga(BaseHTTPRequestHandler):
 
         Platforma łączy się tokenem i przekazuje identyfikator zalogowanego
         człowieka nagłówkiem `X-Danaco-Uzytkownik` — limity liczone per człowiek
-        (pkt 58). Bez nagłówka spada na adres klienta.
+        (pkt 58). Nagłówek przyjmujemy wyłącznie od klienta z poprawnym tokenem
+        platformy: bez tokenu (`DANACO_SZUKAJ_TOKEN` pusty) dowolny klient mógłby
+        podmieniać identyfikator przy każdym żądaniu i zerować budżet, więc
+        wtedy liczymy po adresie. Gdy token jest ustawiony, żądanie dociera tu
+        dopiero po jego sprawdzeniu w `do_GET`, więc nagłówek jest wiarygodny.
         """
-        return (self.headers.get("X-Danaco-Uzytkownik") or "").strip() or self.address_string()
+        if TOKEN:
+            uzytkownik = (self.headers.get("X-Danaco-Uzytkownik") or "").strip()
+            if uzytkownik:
+                return uzytkownik
+        return self.address_string()
+
+    def _odnotuj_karty(self, publiczne_id):
+        """Wlicza wydane karty do budżetu użytkownika po kanonicznym id publicznym.
+
+        Wynik `/szukaj` i `/najblizej` niesie dane kontaktowe kart, więc karty
+        muszą liczyć się do budżetu — inaczej zasób da się pobrać filtrami
+        rodzaj × obszar bez dotknięcia limitu (pkt 58). `odnotuj_karte` dostaje
+        identyfikator publiczny, ten sam, który wyszedł w odpowiedzi.
+        """
+        if ochrona is None:
+            return
+        with contextlib.suppress(Exception):
+            uzytkownik = self._uzytkownik()
+            for pid in publiczne_id:
+                if pid:
+                    ochrona.odnotuj_karte(uzytkownik, pid)
 
     def _zadanie_ochrony(self, sciezka, parametry):
         """Opis żądania dla `ochrona.sprawdz` — kształt uzgodniony w K4."""
@@ -253,9 +277,13 @@ class Obsluga(BaseHTTPRequestHandler):
         }
 
     def _odpowiedz_ochrony(self, kod, naglowki, tresc):
-        """Odpowiedź podana wprost przez ochronę (np. 429 z czasem ponowienia)."""
+        """Odpowiedź podana wprost przez ochronę (np. 429 z czasem ponowienia).
+
+        Nagłówki z ochrony (np. `Retry-After`) przekazujemy także dla treści
+        `dict`/`list` — bez tego 429 wychodziło bez czasu ponowienia (pkt 58).
+        """
         if isinstance(tresc, (dict, list)):
-            self.odpowiedz(kod, tresc)
+            self.odpowiedz(kod, tresc, naglowki_dodatkowe=naglowki)
             return
         dane = tresc if isinstance(tresc, bytes) else str(tresc).encode("utf-8")
         self.send_response(kod)
@@ -268,7 +296,7 @@ class Obsluga(BaseHTTPRequestHandler):
         if not getattr(self, "tylko_naglowki", False):
             self.wfile.write(dane)
 
-    def odpowiedz(self, kod, tresc, trwala=False):
+    def odpowiedz(self, kod, tresc, trwala=False, naglowki_dodatkowe=None):
         if isinstance(tresc, dict) and "wydawca" not in tresc:
             tresc = {**tresc, "wydawca": self._wydawca()}
         dane = json.dumps(tresc, ensure_ascii=False).encode("utf-8")
@@ -283,6 +311,9 @@ class Obsluga(BaseHTTPRequestHandler):
             return
 
         naglowki = [("Content-Type", "application/json; charset=utf-8"), ("ETag", znacznik)]
+        # Nagłówki z ochrony (np. Retry-After przy 429) idą razem z treścią JSON.
+        for nazwa, wartosc in (naglowki_dodatkowe or {}).items():
+            naglowki.append((nazwa, wartosc))
         naglowki.append(
             ("Cache-Control", "public, max-age=%d" % OKRES_PAMIECI if trwala else "no-cache")
         )
@@ -378,7 +409,7 @@ class Obsluga(BaseHTTPRequestHandler):
                 bliskie = (silnik.podpowiedzi(baza(), fraza, 5)
                            if pole == "nazwa" and fraza.strip() else [])
                 odpowiedz.update(asystent.wyjasnij_puste(
-                    baza(), dict(filtry, q=fraza), wydawane.wyniki(bliskie)))
+                    baza(), dict(filtry, q=fraza), wydawane.podpowiedzi(bliskie)))
         return odpowiedz
 
     def obsluz_najblizej(self, parametry):
@@ -405,12 +436,15 @@ class Obsluga(BaseHTTPRequestHandler):
             rodzaj=parametry.get("rodzaj") or None,
             ile=liczba(pierwszy(parametry, "ile"), "ile", 10, silnik.MAKS_NAJBLIZSZYCH),
         )
+        # Białą listą i publicznym id; karty wliczone do budżetu (pkt 58).
+        wydane = wydawane.wyniki(wyniki)
+        self._odnotuj_karty(w.get("id") for w in wydane)
         return {
             "punkt": {"szerokosc": szerokosc, "dlugosc": dlugosc},
             "odniesienie": odniesienie,
             "zastrzezenie": ZASTRZEZENIE_ODLEGLOSCI,
-            "liczba": len(wyniki),
-            "wyniki": wyniki,
+            "liczba": len(wydane),
+            "wyniki": wydane,
         }
 
     def obsluz_wlasciwe(self, parametry):
@@ -580,11 +614,14 @@ class Obsluga(BaseHTTPRequestHandler):
         elif sciezka == "/katalog":
             self.odpowiedz(
                 200,
-                z_pamieci("katalog", lambda: {"katalog": silnik.katalog(baza())}),
+                z_pamieci("katalog",
+                          lambda: {"katalog": wydawane.katalog(silnik.katalog(baza()))}),
                 trwala=True,
             )
         elif sciezka == "/szukaj":
             tresc = self.obsluz_szukaj(parametry)
+            # Karty wydane w wyniku niosą dane kontaktowe — liczą się do budżetu (pkt 58).
+            self._odnotuj_karty(w.get("id") for w in tresc.get("wyniki", []))
             self.zapisz_bieg(sciezka, parametry, tresc.get("liczba", 0),
                              (time.time() - getattr(self, "poczatek_zadania",
                                                     time.time())) * 1000)

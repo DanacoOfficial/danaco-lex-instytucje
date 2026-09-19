@@ -26,19 +26,50 @@ class BladWzoru(ValueError):
 WZOR_NIP = re.compile(r"^\d{10}$")
 WZOR_REGON = re.compile(r"^(\d{9}|\d{14})$")
 WZOR_TERYT = re.compile(r"^\d{7}$")
-# Telefon w formacie zapisu bazy: kraj + numer z odstępami wedle planu
-# numeracji. Stacjonarny „+48 22 270 70 69", komórkowy „+48 660 558 097".
-WZOR_TELEFON = re.compile(r"^\+48 (\d{2} \d{3} \d{2} \d{2}|\d{3} \d{3} \d{3})$")
+# Telefon w formacie zapisu bazy: „+48 " i dziewięć cyfr pogrupowanych wedle
+# planu numeracji. Numer komórkowy oraz niegeograficzny (infolinia 80/70) idzie
+# w układzie 3-3-3 („+48 660 558 097"); numer geograficzny (stacjonarny) —
+# 2-3-2-2 z dwucyfrowym numerem kierunkowym („+48 22 270 70 69"). Sam kształt
+# odstępów nie wystarcza: „+48 66 055 80 97" ma poprawny układ stacjonarny, ale
+# 66 to zakres komórkowy, więc numer jest błędny (pkt 39).
+WZOR_TELEFON_STACJONARNY = re.compile(r"^\+48 \d{2} \d{3} \d{2} \d{2}$")
+WZOR_TELEFON_KOMORKOWY = re.compile(r"^\+48 \d{3} \d{3} \d{3}$")
+# Zakresy dwucyfrowe numeru krajowego, które w planie numeracji nie są
+# geograficzne: komórki oraz numery niegeograficzne (70, 80). Wszystkie
+# zapisywane w układzie 3-3-3. Pozostałe zakresy są geograficzne (2-3-2-2).
+PREFIKSY_3_3_3 = frozenset({
+    "45", "50", "51", "53", "57", "60", "66", "69",
+    "72", "73", "78", "79", "88", "70", "80",
+})
 WZOR_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 OPIS_WZORU = {
     "nip": "NIP to 10 cyfr bez odstępów, np. 5213199092",
     "regon": "REGON to 9 albo 14 cyfr z zerami na początku",
     "teryt": "TERYT to 7 cyfr z zerem na początku, np. 0201011",
-    "telefon": "telefon w formacie zapisu bazy, np. +48 22 270 70 69 albo +48 660 558 097",
+    "telefon": ("telefon w formacie zapisu bazy: komórkowy i niegeograficzny"
+                " w układzie +48 DDD DDD DDD (np. +48 660 558 097), geograficzny"
+                " w układzie +48 DD DDD DD DD z numerem kierunkowym"
+                " (np. +48 22 270 70 69)"),
     "email": "adres poczty z @ i domeną, np. urzad@example.pl",
     "imie_nazwisko": "imię i nazwisko albo samo nazwisko, np. Kowalski",
 }
+
+
+def telefon_poprawny(wpis):
+    """Czy numer zgadza się z planem numeracji: układ pasuje do zakresu numeru.
+
+    Zwraca `True` tylko, gdy grupowanie odstępów odpowiada klasie numeru wedle
+    dwóch pierwszych cyfr — komórka i numer niegeograficzny w 3-3-3, geograficzny
+    w 2-3-2-2. Dzięki temu poprawny kształt odstępów przy złym zakresie (66 jako
+    stacjonarny) jest odrzucany jak błędny zapis.
+    """
+    cyfry = wpis[4:].replace(" ", "")
+    if len(cyfry) != 9 or not cyfry.isdigit():
+        return False
+    if cyfry[:2] in PREFIKSY_3_3_3:
+        return WZOR_TELEFON_KOMORKOWY.match(wpis) is not None
+    return WZOR_TELEFON_STACJONARNY.match(wpis) is not None
 
 
 def _cyfry(wartosc):
@@ -101,11 +132,17 @@ def sprawdz(pole, wartosc):
             raise BladWzoru(OPIS_WZORU["teryt"])
         return wpis
     if pole == "telefon":
-        if not WZOR_TELEFON.match(wpis):
+        if not (WZOR_TELEFON_STACJONARNY.match(wpis) or WZOR_TELEFON_KOMORKOWY.match(wpis)):
+            raise BladWzoru(OPIS_WZORU["telefon"])
+        if not telefon_poprawny(wpis):
             raise BladWzoru(OPIS_WZORU["telefon"])
         return wpis
     if pole == "email":
         if not WZOR_EMAIL.match(wpis):
             raise BladWzoru(OPIS_WZORU["email"])
-        return wpis.lower()
+        # Bez przekształcania wpisu (WYMAGANIA 5.3): zwracamy adres tak, jak go
+        # podano. Zestawienie z bazą prowadzi silnik bez rozróżniania wielkości
+        # liter, więc format zapisu w bazie (małe litery) nie wymusza na
+        # użytkowniku ręcznego zmniejszania — a sam wpis nie jest zmieniany.
+        return wpis
     raise BladWzoru("nieznane pole filtru: %s" % pole)

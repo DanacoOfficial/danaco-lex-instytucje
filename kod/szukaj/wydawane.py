@@ -45,18 +45,50 @@ POLA_KARTY = POLA_WYNIKU | frozenset({
 # Znak wydawcy — wymaganie stałe, zostaje na karcie mimo zakazu pochodzenia.
 POLA_WYDAWCY = frozenset({"wydawca", "prawa", "witryna", "produkt", "stan_na"})
 
-# Struktury zagnieżdżone pełnej karty — przepuszczane w całości, z zamianą
-# identyfikatorów wewnątrz nich.
-STRUKTURY_KARTY = (
-    "komorki", "osoby", "kierownictwo", "wlasciwosc", "podstawy_prawne",
-    "sciezka_odwolawcza", "powiazania", "jednostki_podlegle",
-    "jednostka_nadrzedna", "rachunki_wykaz",
-)
+# Biała lista pól każdej struktury zagnieżdżonej i wykaz kluczy, które są
+# odnośnikami do KART (zamieniane na identyfikator publiczny). Identyfikatory
+# komórek i wierszy (`komorki[].id`, `instytucja_id`, `komorka_odwolawcza_id`)
+# nie są kartami: nie wychodzą i nie są przeliczane permutacją kart (pkt 58).
+# Pola pochodzenia (`zrodl*`, `pobrano`) i wewnętrzne (`*_norm`) nie są na
+# żadnej z list, więc się nie przedostają (pkt 54).
+POLA_KOMORKI = frozenset({
+    "numer", "nazwa", "rodzaj_spraw", "rodzaj_spraw_nazwa", "ulica",
+    "kod_pocztowy", "miejscowosc", "telefon", "faks", "email", "www",
+    "przewodniczacy", "uwagi", "jednostka_odwolawcza", "komorka_odwolawcza",
+})
+POLA_OSOBY = frozenset({
+    "funkcja", "kieruje", "tytul", "imie", "nazwisko", "od_kiedy", "telefon", "email",
+})
+POLA_WLASCIWOSC = frozenset({"obszar", "rodzaj_obszaru", "teryt", "zakres"})
+POLA_PODSTAWY = frozenset({
+    "eli", "jednostka_redakcyjna", "tytul", "adres_publikacyjny", "rocznik",
+    "pozycja", "data_ogloszenia", "data_wejscia_w_zycie", "status", "w_mocy",
+    "tekst_jednolity_dla", "zakres", "nazwa_w_akcie",
+})
+POLA_POWIAZANIA = frozenset({"rola", "cel_nazwa"})
+POLA_JEDNOSTKA = frozenset({"nazwa", "rodzaj", "miejscowosc"})
+POLA_RACHUNKI = frozenset({"rodzaj_rachunku", "numer", "opis"})
+POLA_KROK = frozenset({
+    "krok", "warunek", "tryb", "organ_nazwa", "podstawa_prawna", "pewnosc", "uwaga",
+})
+POLA_TERMIN = frozenset({"nazwa", "termin", "liczony_od", "podstawa_prawna", "uwaga"})
+POLA_KATALOG = frozenset({"tree", "grupa", "podgrupa", "rodzaj", "kolejnosc", "liczba"})
 
-# Klucze niosące identyfikator karty — zamieniane na publiczny przy wyjściu
-# i odczytywane jako publiczne przy wejściu.
-KLUCZE_ID = ("id", "cel_id", "organ_id", "jednostka_nadrzedna_id",
-             "jednostka_odwolawcza_id", "komorka_odwolawcza_id")
+# (biała lista pól, klucze będące odnośnikami do kart) dla struktur prostych.
+STRUKTURY_PROSTE = {
+    "komorki": (POLA_KOMORKI, frozenset({"jednostka_odwolawcza_id"})),
+    "osoby": (POLA_OSOBY, frozenset()),
+    "kierownictwo": (POLA_OSOBY, frozenset()),
+    "wlasciwosc": (POLA_WLASCIWOSC, frozenset()),
+    "podstawy_prawne": (POLA_PODSTAWY, frozenset()),
+    "powiazania": (POLA_POWIAZANIA, frozenset({"cel_id"})),
+    "jednostki_podlegle": (POLA_JEDNOSTKA, frozenset({"id"})),
+    "rachunki_wykaz": (POLA_RACHUNKI, frozenset()),
+}
+
+# Klucze niosące identyfikator karty na poziomie głównym — zamieniane na
+# publiczny przy wyjściu i odczytywane jako publiczne przy wejściu.
+KLUCZE_ID = ("id", "jednostka_nadrzedna_id")
 
 
 def domena(url):
@@ -104,20 +136,92 @@ def wyniki(wiersze):
     return [wynik(w) for w in wiersze]
 
 
+# Pola podpowiedzi: nazwa, miejscowość, rodzaj i publiczne id — bez danych
+# kontaktowych. Podpowiedź to autouzupełnianie pola, nie karta; dzięki temu
+# nie wydaje telefonów ani adresów i nie musi liczyć się do budżetu (pkt 58).
+POLA_PODPOWIEDZI = frozenset({"nazwa", "miejscowosc", "rodzaj", "id"})
+
+
+def podpowiedzi(wiersze):
+    """Podpowiedzi oczyszczone do nazwy, miejscowości i rodzaju — bez kontaktów."""
+    oczyszczone = []
+    for wiersz in wiersze:
+        wpis = {k: w for k, w in wiersz.items() if k in POLA_PODPOWIEDZI}
+        if "id" in wpis:
+            wpis["id"] = _publiczny(wpis["id"])
+        oczyszczone.append(wpis)
+    return oczyszczone
+
+
+def _oczysc_wpis(wpis, dozwolone, id_kart):
+    """Jeden wiersz struktury: tylko pola z białej listy; odnośniki kart → publiczne."""
+    if not isinstance(wpis, dict):
+        return {}
+    out = {}
+    for klucz, wartosc in wpis.items():
+        if klucz in id_kart:
+            out[klucz] = _publiczny(wartosc) if isinstance(wartosc, int) else None
+        elif klucz in dozwolone:
+            out[klucz] = wartosc
+    return out
+
+
+def _oczysc_sciezke(warianty):
+    """Ścieżka odwoławcza: warianty, kroki i zagnieżdżony termin — białą listą."""
+    oczyszczone = []
+    for wariant in warianty or ():
+        if not isinstance(wariant, dict):
+            continue
+        kroki = []
+        for krok in wariant.get("kroki") or ():
+            wpis = _oczysc_wpis(krok, POLA_KROK, frozenset({"organ_id"}))
+            termin = krok.get("termin_zaskarzenia") if isinstance(krok, dict) else None
+            wpis["termin_zaskarzenia"] = (
+                _oczysc_wpis(termin, POLA_TERMIN, frozenset())
+                if isinstance(termin, dict) else termin)
+            kroki.append(wpis)
+        oczyszczone.append({
+            "wariant": wariant.get("wariant"),
+            "warunek": wariant.get("warunek"),
+            "kroki": kroki,
+        })
+    return oczyszczone
+
+
 def karta(rekord):
     """Pełna karta oczyszczona do białej listy, ze stopką źródła i publicznymi id.
 
-    Znak wydawcy i struktury zagnieżdżone przechodzą; pola wewnętrzne i opisy
-    pochodzenia (poza domeną stopki) są odcięte.
+    Biała lista działa też na strukturach zagnieżdżonych (pkt 54): każdą
+    przepuszczamy wpis po wpisie, zostawiając wyłącznie pola użytkowe. Pola
+    pochodzenia (`zrodl*`, `pobrano`) i wewnętrzne (`*_norm`, wewnętrzne `*_id`)
+    nie mają wstępu; odnośniki do kart wychodzą jako identyfikator publiczny,
+    a identyfikatory komórek i wierszy nie wychodzą wcale (pkt 58).
     """
     wydawane = {k: w for k, w in rekord.items() if k in POLA_KARTY or k in POLA_WYDAWCY}
-    for nazwa in STRUKTURY_KARTY:
-        if nazwa in rekord:
-            wydawane[nazwa] = rekord[nazwa]
+    if "id" in wydawane:
+        wydawane["id"] = _publiczny(wydawane["id"])
+    if "jednostka_nadrzedna_id" in rekord and isinstance(rekord["jednostka_nadrzedna_id"], int):
+        wydawane["jednostka_nadrzedna_id"] = _publiczny(rekord["jednostka_nadrzedna_id"])
+    for nazwa, (dozwolone, id_kart) in STRUKTURY_PROSTE.items():
+        if nazwa in rekord and isinstance(rekord[nazwa], list):
+            wydawane[nazwa] = [_oczysc_wpis(w, dozwolone, id_kart) for w in rekord[nazwa]]
+    nadrzedna = rekord.get("jednostka_nadrzedna")
+    if isinstance(nadrzedna, dict):
+        wydawane["jednostka_nadrzedna"] = _oczysc_wpis(
+            nadrzedna, POLA_JEDNOSTKA, frozenset({"id"}))
+    elif "jednostka_nadrzedna" in rekord:
+        wydawane["jednostka_nadrzedna"] = None
+    if "sciezka_odwolawcza" in rekord:
+        wydawane["sciezka_odwolawcza"] = _oczysc_sciezke(rekord["sciezka_odwolawcza"])
     # Stopka źródła: domena źródła instytucjonalnego, gdy bieg ją zapisał.
     # `zrodlo_url` to dziś serwis pośredniczący — nie wolno go pokazać (pkt 102).
     wydawane["zrodlo_domena"] = domena(rekord.get("zrodlo_domena"))
-    return _zewnetrznie(wydawane)
+    return wydawane
+
+
+def katalog(wiersze):
+    """Drzewo katalogowe oczyszczone do białej listy — bez opisu źródła (pkt 54)."""
+    return [{k: w for k, w in wiersz.items() if k in POLA_KATALOG} for wiersz in wiersze]
 
 
 def eksport(wiersze):
