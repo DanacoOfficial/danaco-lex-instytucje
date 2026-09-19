@@ -45,10 +45,13 @@ R3, R4) i naprawie regresji R2 rundy 3: 17 938 dopasowanych, 149 konfliktów,
 **10 991 podmian, 1 328 pól KPP spoza formatu K4** odłożonych do wykazu;
 regenerowany zestaw w `.dane-robocze/czesc-3/biegi/proba-r1/`
 (`podsumowanie-probaR1.json`). Spadek podmian z 11 359 do 10 991 (−368) i wzrost pól
-z 1 159 do 1 328 (+169): 199 pozornych zmian ulicy (inny przedrostek tej samej
-ulicy, sama wielkość liter, zapis przecinkowy, podwojone „al. Aleje…”) przestało być
-podmianami, a 169 adresów zniekształconych przez arkusz do daty przeszło z podmian do
-wykazu — to te same 169 pól, o które urósł wykaz. Diakrytyków nie zdejmujemy już przy
+z 1 159 do 1 328 (+169) (rozbicie sprostowane w rundzie 4, zarzut R11): **213**
+pozornych zmian ulicy (ten sam `_ulica_klucz` — inny przedrostek tej samej ulicy,
+sama wielkość liter, zapis przecinkowy, podwojone „al. Aleje…”) przestało być
+podmianami, a **155** adresów zniekształconych przez arkusz do daty przeszło z podmian
+do wykazu (213 + 155 = 368). Wykaz rośnie o 169 = te 155 + **14** kart, których baza
+ma adres zniekształcony tak samo jak KPP (np. 25450, 25554, 27759), więc wcześniej
+nie było między nimi podmiany. Diakrytyków nie zdejmujemy już przy
 porównaniu ulicy, więc 11 poprawek pisowni ze źródła (karta 8223 „Plac Wolnosci 1” →
 „Plac Wolności 1”, 10114 „Głowna 67” → „Główna 67” i dziewięć dalszych) znów jest
 podmianami — regresja R2 rundy 2 usunięta.
@@ -114,7 +117,7 @@ bieg pomija podmiany wcześniej odrzucone. `przygotuj_podmiany` przyjmuje
 Podsumowanie biegu podaje `pominietych_kart`. **Zapis do `biegi_aktualizacji`
 robi część 2** (`wejscie_na_produkcje.ostempluj`) — patrz „Zmiany wymagane u innych”.
 
-### 38 — adwokaci i radcowie jako kancelarie — częściowo (projekt karty i zestaw dopisania gotowe; odświeżenie adresów z rejestrów — R5 — Operator zdecydował 19.09.2026 odświeżyć: pobieracz i pełne pobranie w toku, zestaw wytwarzany po jego zakończeniu); poprawki runda 1 (R5), runda 2 (R5) i runda 3 (R5) w sekcjach „Poprawki zakresowe”
+### 38 — adwokaci i radcowie jako kancelarie — częściowo (projekt karty i zestaw dopisania gotowe; odświeżenie adresów z rejestrów — R5 — Operator zdecydował 19.09.2026 odświeżyć: pobieracz i pełne pobranie w toku, zestaw wytwarzany po jego zakończeniu); poprawki runda 1 (R5), runda 2 (R5), runda 3 (R5), runda 4 (R5a–R5g) i runda 5 (Z14, R5d, R5e, R5f) w sekcjach „Poprawki zakresowe”
 `kod/zrodla_otwarte/kancelarie.py` + `przygotuj_kancelarie.py`: karta kancelarii
 z miejscem wykonywania zawodu; adwokaci grupowani w kancelarie **bez izby w kluczu**
 (spółka spod jednego adresu łączy członków z różnych izb — Z14). Radca nie dostaje
@@ -122,7 +125,7 @@ miasta siedziby izby jako miejscowości (pola adresowe puste, nie zgadujemy — 
 grupowanie spółek radców tą samą regułą adresu. Wiersz dopisania w formacie K4
 (id_zmiany, klucz, ustalono). Wytworzono **zestaw dopisania 71 585 kart**
 (27 238 adwokackie, 44 347 radcowskie — tylko wykonujący zawód; 0 powtórzonych
-`id_zmiany`) w `.dane-robocze/czesc-3/kancelarie-r5/` (`podsumowanie.json`).
+`id_zmiany`) w `.dane-robocze/czesc-3/kancelarie-r5b/` (`podsumowanie.json`).
 **Kart nie dopisano** — dopisanie wyłącznie
 ręcznie po zatwierdzeniu. **Pomiar wydajności silnika przy ok. 99 tys. kart**
 (kopia produkcji rozszerzona próbnie, obecny silnik) — liczby w „Poprawki
@@ -139,17 +142,23 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
 
 ## Wytworzone zestawy zmian (w `.dane-robocze/czesc-3/`)
 - `pobrania/_calosc/kpp/2026-08-13/export_gov.csv` (+ `.sha256`) — oryginał KPP.
-- `biegi/proba-r1/zestaw-zmian-probaR1.jsonl` — **10 980 podmian** (K4, po poprawkach
-  R2/R3 rundy 2), obok `konflikty-probaR1.jsonl` (149), `niedopasowane-probaR1.jsonl`,
+- `biegi/proba-r1/zestaw-zmian-probaR1.jsonl` — **10 991 podmian** (K4, po poprawkach
+  R2/R3 rundy 2 i naprawie regresji R2 rundy 3; zarzut R11), obok
+  `konflikty-probaR1.jsonl` (149), `niedopasowane-probaR1.jsonl`,
   `wykaz-probaR1.jsonl` (1 328 pól spoza formatu K4); `podsumowanie-probaR1.json`.
 - `pobrania/<grupa>/…/kpp/2026-08-13/wyciag.jsonl` (+ `.zrodlo` z sumą) — 144 wyciągi
   KPP według gałęzi drzewa (Z6).
 - `pobrania/_calosc/teryt/2026-01-01/` — TERC/SIMC z sumą (Z13).
 - `biegi/proba-wydzialy-r4/` — odczyt wydziałów sądów po poprawce R4 (SO Katowice,
-  SR dla m.st. Warszawy): 36 komórek z danymi kontaktowymi, `wykaz-wydzialow.jsonl` (42).
-- `kancelarie-r5/kancelarie-adwokackie.jsonl`, `kancelarie-radcowskie.jsonl` — **71 585**
+  SR dla m.st. Warszawy), **wytworzony bieżącym kodem w rundzie 4** (zarzut R11):
+  35 komórek z danymi kontaktowymi, `wykaz-wydzialow.jsonl` (37).
+- `kancelarie-r5b/kancelarie-adwokackie.jsonl`, `kancelarie-radcowskie.jsonl` — **71 585**
   wierszy dopisania kart (27 238 adwokackich, 44 347 radcowskich; pkt 38, format K4),
-  do ręcznego zatwierdzenia; `podsumowanie.json`.
+  do ręcznego zatwierdzenia; `podsumowanie.json`. W rundzie 5 odtworzone z danymi
+  wykazu rejestrradcow.pl odświeżonymi po poprawce encji (0 `&#`); radca dostaje
+  z wykazu **potwierdzenie wpisu, izby i stanu**, nie miejscowość (Z14); adres z profili
+  rejestradwokatow.pl uzupełniany w miarę biegu w tle. Obok zestawu — `radcowie-wykaz.jsonl`
+  z wpisami do decyzji człowieka (numery niejednoznaczne R5d, rozbieżności stanu R5f).
 
 ## Zmiany wymagane u innych
 1. **Część 1 (bramka).** Wpiąć wartę TERYT (pkt 29, zarzut R10): w `bramka_bazy.py`
@@ -205,18 +214,17 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
   `ROBOCZE` z `polozenia.robocze()` (nie z samej zmiennej środowiskowej).
 
 ## Kroki wymagające decyzji Operatora
-- **Adres kancelarii radców (pkt 38, Z14, R5).** Adresu nie brak w KIRP — brak go
-  w **masowym wykazie**, którym dysponujemy: ten niesie tylko nazwisko, numer wpisu,
-  izbę i miasto siedziby izby (kolumna `strona` = „1", znacznik posiadania profilu,
-  nie adres). Publiczna wyszukiwarka KIRP (rejestrradcow.pl) na profilu każdego radcy
-  **podaje adres wykonywania zawodu** — tyle że profil po profilu, nie zbiorczo.
-  Dlatego karty radcowskie mają dziś puste pola adresowe (miasta izby nie wpisujemy —
-  to byłoby zgadywanie), a odświeżenie realnego miejsca wymaga wejścia na profil
-  każdego radcy w rejestrradcow.pl (ok. 44 tys. wejść) i analogicznie na profile
-  adwokatów w rejestradwokatow.pl. To osobny bieg pobrania (koszt, tempo, obciążenie
-  rejestrów) — **do decyzji Operatora**, czy uruchomić go przed wytworzeniem zestawu
-  kancelarii. Do czasu tej decyzji zestaw `kancelarie-r5` powstaje z danych już
-  w bazie, bez odświeżenia (zarzut R5 pozostaje otwarty — patrz nagłówek 38).
+- **Adres kancelarii radców (pkt 38, Z14, R5; sprostowane w rundzie 4).** Wykaz
+  zbiorczy rejestrradcow.pl (`POST /Home/GetDataW`) niesie nazwisko, imiona, numer
+  wpisu, izbę (OIRP), miejscowość (**siedzibę izby**, 19 wartości na 19 izb) i stan —
+  **nie adres ulicy ani miejsce wykonywania zawodu**. Adres wykonywania zawodu radcy jest
+  wyłącznie na profilu w katalogu szukajradcy.pl, którego wyszukiwarka `/search` jest
+  zabroniona przez robots.txt tamtego hosta — dlatego adresu radcy nie pobieramy. Karty
+  radcowskie mają więc **wszystkie pola adresowe puste, także miejscowość** — miejscowości
+  z wykazu (siedziby izby) do karty nie wpisujemy (regresja Z14, WYMAGANIA-STALE 1.2, „w
+  żadnym razie siedziba izby jako miejscowość kancelarii”). Pełny, autorytatywny adres każdego
+  radcy pozostaje **do decyzji Operatora** (zgoda/klucz API od KIRP albo pismo o zbiorczy
+  wykaz z adresami; wyszukiwarki szukajradcy.pl nie obchodzimy).
 - **Dopisanie kart kancelarii (pkt 38).** Karty adwokackie i radcowskie wchodzą
   wyłącznie ręcznie, po zatwierdzeniu (WYMAGANIA-STALE 2.1) — zestaw K4 gotowy,
   nie wprowadzam ich sam.
@@ -563,7 +571,7 @@ regułą adresu (`test_spolka_radcow_grupuje_po_adresie`). Wiersz dopisania w
 formacie K4 (id_zmiany, klucz, ustalono — `test_zestaw_ma_format_k4`).
 Wydajność: `przygotuj_kancelarie` na pełnej bazie — **71 585 kart (27 238 adwokackich,
 44 347 radcowskich)**, sub-sekundowo; z 27 460 kartami bazy daje ok. 99 tys. kart.
-Zestaw kanoniczny: `.dane-robocze/czesc-3/kancelarie-r5/`. Brak adresu radców dotyczy
+Zestaw kanoniczny: `.dane-robocze/czesc-3/kancelarie-r5b/` (katalog `kancelarie-r5/` to stan sprzed poprawki Z14 — nie używać). Brak adresu radców dotyczy
 **masowego wykazu**, nie KIRP — patrz „Kroki wymagające decyzji Operatora" (R5).
 
 ### Z15 (103) — źródła rodzaj po rodzaju w raporcie
@@ -1119,12 +1127,19 @@ Kopia bazy wedle K1: `.dane-robocze/czesc-3/kopia/instytucje.db` (tryb ro).
 
 - **Zarzut 5 — R11** (sekcja 103). Stan sprzed rundy 2 poprawiony na **11 359 podmian
   i 1 159 pól** (było błędnie 11 361 i 1 157). Rozbicie spadku do stanu po rundzie 2
-  z naprawioną regresją: 11 359 → 10 991 (−368) = 199 pozornych zmian ulicy + 169
-  adresów zniekształconych do daty przeniesionych do wykazu; pól 1 159 → 1 328 (+169)
-  = te same 169 adresów. Liczby w raporcie = wynik biegu (`podsumowanie-probaR1.json`:
-  podmian 10 991, pól 1 328), odświeżony razem z zestawem.
+  z naprawioną regresją (rozbicie sprostowane w rundzie 4): 11 359 → 10 991 (−368) =
+  **213** pozornych zmian ulicy (ten sam `_ulica_klucz`) + **155** adresów
+  zniekształconych do daty przeniesionych do wykazu (213 + 155 = 368); pól 1 159 →
+  1 328 (+169) = te 155 + **14** kart, których baza ma adres zniekształcony tak samo
+  jak KPP (np. 25450, 25554, 27759). Liczby w raporcie = wynik biegu
+  (`podsumowanie-probaR1.json`: podmian 10 991, pól 1 328), odświeżony razem z zestawem.
 
 - **Zarzut 4 — R5** (`kod/pobieranie/pobierz_rejestry.py`, `przygotuj_kancelarie.py`).
+
+  > **SPROSTOWANE W RUNDZIE 4 (zarzuty R5a–R5g).** Ustalenia poniżej z rundy 3 są
+  > częściowo błędne (rejestrradcow.pl **nie** przekierowuje do szukajradcy.pl; radców
+  > pobieramy z wykazu zbiorczego `POST /Home/GetDataW`, nie ze stron miast; droga,
+  > oszacowanie, PID i polecenia wznowienia — patrz „Poprawki zakresowe — runda 4”).
 
   **Decyzja Operatora 19.09.2026:** przed wytworzeniem zestawu kancelarii (pkt 38)
   odświeżyć dane adwokatów i radców z rejestrów (rejestradwokatow.pl, rejestrradcow.pl).
@@ -1256,3 +1271,275 @@ W zmianach nie ma danych instytucji ani plików `lex-drzewo`.
   - „Wytworzone zestawy zmian”: 10 991 podmian (nie 10 980). Zestaw
     `proba-wydzialy-r4` trzeba wytworzyć bieżącym kodem albo opisać jako sprzed rundy 3.
     Bieżący kod daje 35 komórek i wykaz 37, raport podaje 36 i 42.
+
+## Poprawki zakresowe — runda 4
+
+Zakres: wyłącznie zarzuty weryfikatora rundy 3 (R5a–R5g, R11). Ulice, pola wielokrotne
+i wydziały są zatwierdzone — nietknięte. Kopia bazy wedle K1:
+`/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kopia/instytucje.db` (ro).
+Katalog nowego pobrania (kod po poprawkach a–f):
+`/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b/`.
+
+- **R5a — numer wpisu adwokata** (`kod/pobieranie/pobierz_rejestry.py`, `_NUMER_WPISU`).
+  Wyrażenie rozpoznaje numer bez względu na wielkość liter (`re.IGNORECASE`), więc
+  „(WAW/ADW/12106)” daje numer i nazwisko. Profil, którego nie udało się pobrać,
+  **nie trafia do pliku postępu** (`bieg_adwokaci`: `if not profil: continue`) — zostanie
+  pobrany ponownie przy wznowieniu. Profile z poprzedniego, wadliwego biegu pobierane
+  są od nowa (nowy katalog `…/2026-09-19b/`, surowych stron nie zapisywaliśmy).
+  - Test `test_numer_wpisu_bez_wzgledu_na_wielkosc_liter`, `test_profil_niepobrany_nie_trafia_do_postepu`.
+  - `jq -r 'select(.numer_wpisu=="" and (.miejsca_wykonywania|length)>0)|.url' …/2026-09-19b/adwokaci.jsonl | wc -l` → 0 (patrz sekcja „Weryfikacja” niżej).
+
+- **R5b — wszystkie strony wykazu radców** (`bieg_radcowie`, `liczba_stron_radcow`).
+  Radcowie pobierani są z **wykazu zbiorczego** rejestrradcow.pl (`POST /Home/GetDataW`,
+  parametr `page`), a bieg przechodzi wszystkie strony (`liczba_stron_radcow` czyta
+  „Ostatnia” = 3836 z pierwszej strony). Nie stronujemy już stron miast szukajradcy.pl.
+  - Test `test_wykaz_radcow_liczy_wszystkie_strony` (== 3836) na zapisanej stronie.
+  - Oszacowanie policzone od nowa (niżej).
+
+- **R5c — miejscowość radcy to nazwa, nie slug** (`przygotuj_kancelarie._nazwa_miejscowosci`,
+  `_radcowie_scaleni`). Miejscowość bierzemy z kolumny wykazu (np. „WROCŁAW”), do karty
+  wchodzi jako nazwa własna (`str.title()` → „Wrocław”), nigdy slug z adresu strony.
+  - Test `test_radca_miejscowosc_jest_nazwa_nie_slug`.
+  - `jq -r 'select(.dowod|test("odświeżony z rejestru"))|.karta.miejscowosc' …/kancelarie-radcowskie.jsonl | grep -c '^[a-z-]*$'` → 0 (patrz „Weryfikacja”).
+
+- **R5d — dopasowanie radcy po numerze wpisu z kontrolą izby**
+  (`przygotuj_kancelarie._indeks_radcow`, `_radcowie_scaleni`, `_dowod_rad`,
+  `_norm_numer`, `_norm_izba`). Rekord odświeżenia trafia najwyżej do jednego wpisu
+  bazy: klucz to numer wpisu (znormalizowany), z wymogiem zgodnej izby; numer sporny
+  (dwa rekordy, różna izba) wypada z indeksu i idzie do wykazu. „Agnieszka Duda” z
+  różnych izb nie mieszają się — każda po swoim numerze (WA-11395 ↔ KT3991).
+  - Test `test_radcy_imiennicy_nie_mieszaja_sie`.
+
+- **R5e — cytat.** Każdy rekord z adresem/miejscowością niesie pole `cytat` z dosłownym
+  fragmentem strony rejestru, a w cytacie jest adres (adwokaci — blok „MIEJSCE
+  WYKONYWANIA ZAWODU” z ulicą i kodem; radcowie — wiersz wykazu z miejscowością).
+  - Test `test_rekord_adwokata_ma_cytat_z_adresem`, `test_rekord_radcy_ma_url_cytat_i_bez_zmyslonego_adresu`.
+
+- **R5f — sprostowanie o rejestrradcow.pl.** Docstring `pobierz_rejestry.py` i moduł
+  `kancelarie.py` sprostowane: serwis **nie przekierowuje** (HTTP 200), **nie ma
+  robots.txt** (404), ma wykaz `POST /Home/GetDataW` (3 836 stron, ~57,5 tys. wpisów;
+  nazwisko, imiona, numer, OIRP, miejscowość, stan — **bez adresu ulicy**). Stan radców
+  odświeżamy z tego wykazu. Adres ulicy radcy jest wyłącznie na profilu szukajradcy.pl,
+  którego wyszukiwarka `/search` jest zabroniona przez robots.txt tamtego hosta — nie
+  ruszamy jej. `zrodlo_domena` kart radcowskich = `rejestrradcow.pl` (faktyczne źródło
+  miejscowości i stanu); kart adwokackich = `rejestradwokatow.pl` (źródło adresu).
+
+- **R5g — polecenia i ponowny bieg.** Bieg z rundy 3 (PID 3753295, 3753296) działał na
+  wadliwym kodzie a–c i został zatrzymany przez orkiestratora; jego dane w
+  `…/rejestry/2026-09-19/` są wadliwe i porzucone. Po poprawce uruchomiono bieg od nowa
+  do `…/rejestry/2026-09-19b/` (`setsid nohup`), start 2026-09-19T09:02:14Z.
+  **Nowe PID** (w `…/2026-09-19b/PID.txt`): radcowie **3797398**, adwokaci **3797399**.
+
+  **Oszacowanie (policzone od nowa, R5b):**
+  - radcowie — wykaz zbiorczy 3 836 stron po 15 wpisów, do 4 połączeń naraz:
+    ~200 stron / ~23 s w pomiarze → **~8 min** na całość (~57,5 tys. wpisów).
+  - adwokaci — 352 strony wykazu + ~35 tys. profili × 10 s crawl-delay (jeden strumień,
+    bez obchodzenia crawl-delay innymi serwerami): **~98 h (~4 dni)**. Weryfikacja nie
+    czeka na koniec pobierania adwokatów.
+
+  **Wznowienie** (ścieżki bezwzględne — działa z dowolnego katalogu; pomija już pobrane):
+  ```
+  python3 /danaco/projekty/danaco-lex-instytucje/.galezie/czesc-3/kod/pobieranie/pobierz_rejestry.py \
+    --rejestr adwokaci \
+    --wyjscie /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b
+  ```
+  (analogicznie `--rejestr radcowie`).
+
+  **Ponowne wytworzenie zestawu kancelarii** (adres/miejscowość odświeżone tam, gdzie są,
+  reszta z bazy z oznaczeniem w dowodzie):
+  ```
+  python3 /danaco/projekty/danaco-lex-instytucje/.galezie/czesc-3/kod/zrodla_otwarte/przygotuj_kancelarie.py \
+    --baza /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kopia/instytucje.db \
+    --wyjscie /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kancelarie-r5 \
+    --rejestry /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b
+  ```
+
+- **R11 — liczby** (`dokumentacja/naprawa/CZESC-3.md`). Sekcja 103 i „Poprawki zakresowe
+  — runda 3”: −368 = **213** pozornych zmian ulicy + **155** adresów z datą do wykazu;
+  wykaz +169 = 155 + **14** kart z adresem zniekształconym już w bazie (25450, 25554,
+  27759). „Wytworzone zestawy zmian”: **10 991** podmian; `proba-wydzialy-r4` wytworzony
+  bieżącym kodem — **35 komórek, wykaz 37**.
+  - `wc -l …/biegi/proba-wydzialy-r4/komorki-wydzialow.jsonl` → 35;
+    `wc -l …/biegi/proba-wydzialy-r4/wykaz-wydzialow.jsonl` → 37.
+
+### Weryfikacja rundy 4 (polecenia i wyniki)
+
+Bieg radców zakończony: 3 836/3 836 stron, **57 531 wpisów w ~8,5 min** (start
+09:02:14Z, koniec 09:10:44Z) — oszacowanie ~8 min potwierdzone. Bieg adwokatów trwa
+w tle (crawl-delay 10 s, ~98 h); weryfikacja na nim nie czeka.
+
+- R5a: `jq -r 'select(.numer_wpisu=="" and (.miejsca_wykonywania|length)>0)|.url`
+  `.../2026-09-19b/adwokaci.jsonl | wc -l` → **0** (33 rekordów, wszystkie z numerem;
+  pierwszy „KAT/ADW/2381” — numer wersalikami rozpoznany).
+- R5c: `jq -r 'select(.dowod|test("odświeżony z rejestru"))|.karta.miejscowosc`
+  `.../kancelarie-r5/kancelarie-radcowskie.jsonl | grep -c '^[a-z-]*$'` → **0**
+  (miejscowości: Warszawa, Poznań, Katowice, Wrocław… — nazwy własne).
+- R5d: bazowe numery radców bez duplikatu (0), dopasowanie po numerze z kontrolą izby
+  jest jeden-do-jednego; pięcioro imienników „Agnieszka Duda” (WA-11395, WA-3725,
+  TR-1470, KT3991, KR-2354) trafia każde do swojego numeru, bez krzyżowania.
+- R5e: rekordy niosą `cytat` (adwokaci 33/33; radcowie — wiersz wykazu).
+- Zestaw `kancelarie-r5` odtworzony bieżącym kodem: 71 585 kart (27 238 adwokackich,
+  44 347 radcowskich); radców odświeżonych z wykazu 57 516, adwokatów 39 (bieg trwa).
+- Testy: `pytest -q` → **411 passed** (0:01:28); `ruff check` zmienionych plików czysty;
+  skryptów powłoki w zmianach brak.
+
+## Weryfikacja zakresowa — runda 4
+
+**Werdykt: do poprawy.** Sprawdzona rewizja: `9c80958` (poprawki `88ac743..9c80958`).
+Dane sprawdzone niezależnie: `…/rejestry/2026-09-19b/` (radcowie 57 531 wpisów, 3 836
+stron; adwokaci w toku, PID 3797399 żyje) oraz zestaw kancelarii wytworzony przeze mnie
+kodem z HEAD z kopii bazy K1 (radcowski identyczny z `kancelarie-r5`). Na żywo sprawdziłem
+rejestrradcow.pl (4 żądania): `/` → 200 bez przekierowania, `/robots.txt` → 404,
+`POST /Home/GetDataW page=13` zawiera PZ-6057, a `GET /Home/Index?page=13` zwraca stronę 1.
+Do rejestradwokatow.pl nie wysłałem żadnego żądania, bo trwa bieg w tle. Jeden strumień
+z odstępem 10 s jest tu właściwy: rozłożenie na inne serwery lub przeglądarki byłoby
+obejściem Crawl-delay. Testy: `pytest -q` → 411 passed, kod 0, bez pominięć (świeża
+kopia bazy wg K1). `ruff check` na zmienionych plikach jest czysty, skryptów powłoki
+w zmianach brak. Zakazy dotrzymane: `main` = a4ba596, status głównego katalogu pusty,
+suma bazy produkcji zgodna, obie usługi bez restartu (te same PID i czas startu).
+W zmianach nie ma danych instytucji ani plików `lex-drzewo`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| R5a | usunięty | Zapytanie z zarzutu na `2026-09-19b/adwokaci.jsonl` daje 0 (86 rekordów, 67 z adresem, każdy z numerem, także „…/ADW/…”), a profil niepobrany nie trafia do postępu (kod i test). |
+| R5b | usunięty | Postęp radców obejmuje strony 1–3 836 bez luk (57 531 wpisów), test na zapisanej stronie jest, oszacowanie policzono od nowa (~8 min; adwokaci 352 × 100 × 10 s ≈ 98 h, zgodne z tempem biegu ~10,2 s na profil). |
+| R5c | usunięty | Zapytanie z zarzutu daje 0, bo slugów już nie ma, ale wpisywana wartość to siedziba izby (patrz regresja Z14). |
+| R5d | nieusunięty | Żaden rekord nie trafia do dwóch wpisów, jest też test imienników, ale numer, który w wykazie ma dwie różne osoby tej samej izby, rozstrzyga ostatni wiersz: wpis SŁ-167 (KACZMAREK JOLANTA) dostaje za dowód wiersz ROMAN ANTONI („Nie wykonuje zawodu”), podobnie BŁ/S/176, ZG/G/353 i ZG/G/216. Pliku wykazu dla przypadków niejednoznacznych nie ma. |
+| R5e | nieusunięty | U adwokatów 67 z 67 rekordów ma URL i cytat z adresem. U radców URL `…/Home/Index?page=N` nie prowadzi do cytowanego wiersza (zawsze strona 1), a 11 859 cytatów ma nierozwinięte encje („KRAK&#211;W”). |
+| R5f | nieusunięty | Sprostowania są prawdziwe, ale stanu radców nie odświeżono. Encje HTML w izbie odcinają 10 110 radców z 4 izb (7 380 kart oznaczonych „niepotwierdzony”). Pole `stan` jest pomijane: 18 niewykonujących dostaje kartę z dowodem „potwierdza … stan”. Raport podaje 57 516 odświeżonych, a dopasowanych jest 47 394. |
+| R5g | usunięty | Polecenia mają ścieżki bezwzględne i ruszają spoza katalogu pracy (`--help` z `/`, wytworzenie zestawu z `/tmp`); nowe PID i oszacowanie są zapisane w `PID.txt` i w raporcie. |
+| R11 | usunięty | Rozbicie 213 + 155 = 368 i 155 + 14 = 169 jest w sekcji 103 i w rundzie 3, w zestawach zmian stoi 10 991 (zgodnie z `podsumowanie-probaR1.json`), a `proba-wydzialy-r4` (08:52Z) ma 35 komórek i wykaz 37. |
+| regresja Z14 | nowa | `_radcowie_scaleni` wpisuje miejscowość z wykazu, czyli siedzibę izby (19 wartości na 19 izb), jako miejsce wykonywania zawodu. W zestawie jest 36 966 takich kart, choć w rundzie 2 było ich 0 („w żadnym razie siedziba izby jako miejscowość kancelarii”, WYMAGANIA-STALE 1.2). |
+
+### Do poprawy (sprawdzalnie)
+
+- **Regresja Z14** (`kod/zrodla_otwarte/przygotuj_kancelarie.py`, `_radcowie_scaleni`).
+  Nie wpisywać siedziby izby z wykazu jako miejscowości karty.
+  - `jq -r 'select(.karta.miejscowosc!="")|1' <wy>/kancelarie-radcowskie.jsonl | wc -l` → 0 (dziś 36 966).
+  - Kontrolę R5c liczyć na wartościach niepustych: `… | grep -c '^[a-z-]\+$'` → 0.
+  - Test `test_radca_wykonujacy_daje_karte_bez_miasta_izby` ma obejmować przebieg z `--rejestry`.
+  - Sekcje 38 i „Kroki wymagające decyzji” mają mówić to samo.
+- **R5d** (`_indeks_radcow`). Numer występujący w wykazie w więcej niż jednym wierszu
+  jest niejednoznaczny. Taki numer nie trafia do indeksu i idzie do pliku wykazu
+  w katalogu wyjścia.
+  - `grep -F '"SŁ-167"' <wy>/kancelarie-radcowskie.jsonl | jq -r .dowod | grep -c 'odświeżony z rejestru'` → 0.
+  - SŁ-167, BŁ/S/176, ZG/G/353 i ZG/G/216 są w pliku wykazu.
+  - Potrzebny test: dwa wiersze z tym samym numerem i izbą, dwie różne osoby.
+- **R5f, encje** (`kod/pobieranie/pobierz_rejestry.py`, `_tekst_komorki`). Rozwijać
+  encje HTML (`html.unescape`).
+  - `grep -c '&#' <kat>/radcowie.jsonl` → 0.
+  - `jq -r 'select(.dowod|test("niepotwierdzony"))|.karta.izby[0]' <wy>/kancelarie-radcowskie.jsonl | sort | uniq -c`
+    zawiera tylko wpisy nieobecne w wykazie (dziś 7 380 kart z izb Kraków, Łódź,
+    Rzeszów i Zielona Góra).
+  - Test na zapisanym wierszu ŁD-M-1420: izba „OIRP ŁÓDŹ”.
+- **R5f, stan** (`_radcowie_scaleni`, `_dowod_rad`). Użyć pola `stan` z wykazu.
+  - `grep -F '"PZ-6057"' <wy>/kancelarie-radcowskie.jsonl | grep -c 'potwierdza'` → 0.
+  - 18 wpisów „wykonuje” w bazie i „nie wykonuje” w wykazie oraz 13 odwrotnych idzie
+    do wykazu.
+  - `podsumowanie.json` i raport podają liczbę dopasowanych wpisów, a nie rozmiar
+    indeksu (dziś „57 516” zamiast 47 394).
+- **R5e, radcowie** (`_rekord_radcy`). URL albo opis żądania ma odtwarzać cytat,
+  np. `POST https://rejestrradcow.pl/Home/GetDataW` z parametrem `page=N`, a cytat ma
+  być po rozwinięciu encji.
+  - Dziś `curl -s 'https://rejestrradcow.pl/Home/Index?page=13' | grep -c PZ-6057` → 0,
+    choć rekord PZ-6057 wskazuje ten adres.
+
+## Poprawki zakresowe — runda 5
+
+Zakres: regresja Z14 oraz R5d, R5e, R5f (encje i stan). Dane odświeżono od nowa po
+poprawce encji do `/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c/`
+(radcowie 3 836 stron, 57 531 wpisów, 0 `&#`; poprzedni katalog `2026-09-19b` miał 11 859
+cytatów z encjami — wadliwy). Zestaw wytworzony bieżącym kodem z kopii bazy K1 do
+`/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kancelarie-r5b/`.
+
+- **Regresja Z14** (`kod/zrodla_otwarte/przygotuj_kancelarie.py`, `_radcowie_scaleni`).
+  Usunięto wpisywanie miejscowości z wykazu (siedziby izby) na kartę radcy; funkcja
+  przepuszcza wiersz bez zmian adresu, karta radcy ma wszystkie pola adresowe puste.
+  - `jq -r 'select(.karta.miejscowosc!="")|1' kancelarie-r5b/kancelarie-radcowskie.jsonl | wc -l` → **0** (było 36 966).
+  - R5c na wartościach niepustych: `jq -r .karta.miejscowosc … | grep -v '^$' | grep -c '^[a-z-]\+$'` → **0**.
+  - Test `test_radca_wykonujacy_daje_karte_bez_miasta_izby` obejmuje przebieg z `--rejestry`.
+  - Sekcja 38 i „Kroki wymagające decyzji Operatora” zgodne: miejscowości z wykazu do karty nie wpisujemy.
+- **R5d** (`_indeks_radcow`). Numer występujący w wykazie w więcej niż jednym wierszu
+  jest niejednoznaczny: wypada z indeksu i trafia do `radcowie-wykaz.jsonl` w katalogu wyjścia.
+  - `grep -F '"SŁ-167"' kancelarie-r5b/kancelarie-radcowskie.jsonl | jq -r .dowod | grep -c 'odświeżony z rejestru'` → **0**.
+  - `SŁ-167`, `BŁ/S/176`, `ZG/G/353`, `ZG/G/216` obecne w `kancelarie-r5b/radcowie-wykaz.jsonl` (po 1).
+  - Test `test_numer_niejednoznaczny_wypada_z_indeksu_i_idzie_do_wykazu`: dwa wiersze z tym samym numerem i izbą, dwie osoby.
+- **R5f, encje** (`kod/pobieranie/pobierz_rejestry.py`, `_tekst_komorki`). Dodano `html.unescape`.
+  - `grep -c '&#' rejestry/2026-09-19c/radcowie.jsonl` → **0**.
+  - Karty „niepotwierdzony” tylko dla wpisów nieobecnych w wykazie: `jq -r 'select(.dowod|test("niepotwierdzony"))|.karta.izby[0]' … | sort | uniq -c` → 5 kart (BIAŁYSTOK, KOSZALIN, WARSZAWA, ZIELONA GÓRA), izby Kraków/Łódź/Rzeszów już się dopasowały (było 7 380).
+  - Test `test_tekst_komorki_rozwija_encje_html` i `test_wykaz_radcow_ld_m_1420_izba_oirp_lodz` (izba „OIRP ŁÓDŹ”).
+- **R5f, stan** (`_dopasowanie_radcow`, `_dowod_rad`). Stan wykazu porównywany ze statusem
+  bazy; rozbieżności idą do `radcowie-wykaz.jsonl`, dowód takiego wpisu nie mówi „potwierdza”.
+  - `grep -F '"PZ-6057"' kancelarie-r5b/kancelarie-radcowskie.jsonl | grep -c potwierdza` → **0** (PZ-6057 w wykazie, dowód „stan rozbieżny — do rozstrzygnięcia”).
+  - `podsumowanie.json` podaje `radcow_dopasowanych` (57 499), obok `radcow_w_wykazie_zbiorczym` (57 511); rozmiaru indeksu jako liczby odświeżonych już nie podaje. Liczba dopasowanych jest wyższa niż w rundzie 4 (47 394), bo poprawka encji przywróciła dopasowanie 4 izb.
+  - Rozbieżności stanu: 28 wpisów (`radcow_stan_rozny`), numery niejednoznaczne: 5.
+  - Test `test_stan_rozbiezny_idzie_do_wykazu_bez_potwierdza`.
+- **R5e, radcowie** (`_rekord_radcy`). URL to teraz `POST https://rejestrradcow.pl/Home/GetDataW`
+  (pole `zadanie` niesie `page=N`), zamiast `GET /Home/Index?page=N` (zawsze strona 1).
+  - Na żywo: `POST /Home/GetDataW page=13` zawiera PZ-6057 (2 trafienia), `GET /Home/Index?page=13` → 0.
+  - Test `test_rekord_radcy_ma_url_cytat_i_bez_zmyslonego_adresu` sprawdza `zadanie` i `page=13`.
+
+Kontrole końcowe: `pytest -q` → **415 passed** (0:01:19, kopia bazy wg K1); `ruff check`
+zmienionych plików czysty; skryptów powłoki w zmianach brak.
+
+### Biegi pobrania i wznowienie (runda 5, ścieżki bezwzględne)
+
+- **Radcowie — zakończone.** PID 3836735 (nowy, runda 5), katalog
+  `/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c/`;
+  3 836 stron, 57 531 wpisów, 0 encji; czas ~9,5 min (4 połączenia równolegle).
+- **Adwokaci — bieg w tle.** PID 3797399 (uruchomiony w rundzie 4, kod poprawiony,
+  parsowanie adwokatów encje R5f nie dotyczą), katalog
+  `/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b/`;
+  jeden strumień, crawl-delay 10 s (robots.txt wiążący; nie rozkładamy na inne serwery
+  ani przeglądarki). Oszacowanie: ~35 200 profili × ~10,2 s ≈ **~100 h**. Weryfikacja
+  na koniec biegu adwokatów nie czeka.
+- **Wznowienie radców** (gdyby potrzeba powtórzyć; wznawialne po stronach):
+  `python3 /danaco/projekty/danaco-lex-instytucje/.galezie/czesc-3/kod/pobieranie/pobierz_rejestry.py --rejestr radcowie --wyjscie /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c`
+- **Wznowienie adwokatów** (po ewentualnym zatrzymaniu; pomija już pobrane slugi):
+  `setsid nohup python3 /danaco/projekty/danaco-lex-instytucje/.galezie/czesc-3/kod/pobieranie/pobierz_rejestry.py --rejestr adwokaci --wyjscie /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b > /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b/adwokaci-pelny.out 2>&1 &`
+- **Ponowne wytworzenie zestawu** (radcowie z 2026-09-19c, adwokaci odświeżeni w miarę
+  biegu 2026-09-19b, reszta z bazy z oznaczeniem w dowodzie):
+  `cp -f /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b/adwokaci.jsonl /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c/adwokaci.jsonl && python3 /danaco/projekty/danaco-lex-instytucje/.galezie/czesc-3/kod/zrodla_otwarte/przygotuj_kancelarie.py --baza /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kopia/instytucje.db --wyjscie /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kancelarie-r5b --rejestry /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c`
+
+## Weryfikacja zakresowa — runda 5
+
+**Werdykt: do poprawy** (wyłącznie opis w tym dokumencie; kod wszystkich zarzutów jest
+dobry). Sprawdzona rewizja: `2dbf903` (poprawki `3250a25..2dbf903`: `0162357`, `00f06b7`,
+`2dbf903`). Zestaw kancelarii odtworzyłem kodem z HEAD z kopii bazy K1 i danych
+`…/rejestry/2026-09-19c/` do własnego katalogu roboczego. Wszystkie trzy pliki są
+bajt w bajt identyczne z `kancelarie-r5b/`. Na żywo sprawdziłem rejestrradcow.pl
+(7 żądań POST i 1 GET). Do rejestradwokatow.pl nie wysłałem żadnego żądania. Bieg adwokatów
+w tle (PID 3797399) żyje w osobnej sesji, w jednym strumieniu, z odstępem co najmniej
+10,0 s (ostatnie 60 rekordów), więc Crawl-delay jest dotrzymany. Weryfikacja nie czeka
+na jego koniec. Testy: `pytest -q` → **415 passed**, kod 0, bez pominięć (świeża kopia
+bazy wg K1). `ruff check` na zmienionych plikach jest czysty, a skryptów powłoki
+w zmianach nie ma. Zakazy dotrzymane: `main` = a4ba596, status głównego katalogu pusty,
+suma bazy produkcji zgodna, obie usługi bez restartu (te same PID i czas startu).
+W zmianach nie ma danych instytucji ani plików `lex-drzewo`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| Z14 (regresja) | nieusunięty (tylko opis) | Kod i test są dobre: w `kancelarie-r5b` i w moim zestawie 0 kart z miejscowością i 0 slugów wśród wartości niepustych, test biegnie z `--rejestry`, sekcja 38 i „Kroki wymagające decyzji” mówią to samo. Sekcja 38 (wiersz 128), „Wytworzone zestawy zmian” (wiersz 155, zmieniony w tej rundzie: „W rundzie 5 odtworzone”) i „Z14 (38)” (wiersz 574, „Zestaw kanoniczny”) wskazują jednak `kancelarie-r5/`. Ten katalog pochodzi z 09:11Z, ma 36 966 kart z miejscowością izby i nie ma `radcowie-wykaz.jsonl`. |
+| R5d | usunięty | Karta SŁ-167 nie ma „odświeżony z rejestru”. SŁ-167, BŁ/S/176, ZG/G/353 i ZG/G/216 (oraz BŁ/1678) są w `radcowie-wykaz.jsonl`. Indeks liczy 57 511 numerów, czyli 57 516 bez 5 niejednoznacznych. Jest test z dwoma wierszami tej samej izby. |
+| R5f, encje | usunięty | `grep -c '&#'` → 0, encji nazwanych też brak. „Niepotwierdzony” ma 5 kart: 2 wpisy nieobecne w wykazie (ZG/ZG/288, WA-18035) i 3 numery niejednoznaczne z R5d. Test na zapisanym wierszu ŁD-M-1420 (w stronie „OIRP Ł&#211;DŹ”) daje „OIRP ŁÓDŹ”. |
+| R5f, stan | usunięty | PZ-6057 ma 0 „potwierdza” i jest w pliku wykazu. Moje porównanie bazy z wykazem daje 57 499 dopasowanych (= `radcow_dopasowanych`) i 16 + 12 = 28 rozbieżności stanu, tym samym zbiorem co plik wykazu. Różnica wobec 18 + 13 z rundy 4 to trzy numery niejednoznaczne (SŁ-167, BŁ/S/176, ZG/G/216), które teraz trafiają do wykazu jako przypadki R5d. |
+| R5e, radcowie | usunięty | Wszystkie 57 531 rekordów mają `url` `…/Home/GetDataW` i `zadanie` „POST … page=N”. Na żywo `POST page=13` zawiera PZ-6057 (2 trafienia), a `GET /Home/Index?page=13` → 0. Na stronach 1, 939, 1402, 2963 i 3834 jest cytowany numer. Cytat PZ-6057 zgadza się ze stroną po rozwinięciu encji. |
+
+### Do poprawy (sprawdzalnie)
+
+- **Z14, opis** (`dokumentacja/naprawa/CZESC-3.md`: sekcja 38, wiersz 128; „Wytworzone
+  zestawy zmian”, wiersz 155; „Z14 (38)”, wiersz 574). Wskazać zestaw rundy 5
+  (`kancelarie-r5b/`) albo odtworzyć `kancelarie-r5/` bieżącym kodem. Kodu nie ruszać.
+  - Dla katalogu wskazanego w tych trzech miejscach:
+    `jq -r 'select(.karta.miejscowosc!="")|1' <kat>/kancelarie-radcowskie.jsonl | wc -l` → 0
+    oraz `test -f <kat>/radcowie-wykaz.jsonl` → kod 0.
+
+
+## Weryfikacja zakresowa — runda 5: domknięcie przez orkiestratora — zatwierdzone
+
+Jedyny zarzut rundy 5 (Z14, tylko opis) dotyczył trzech odwołań do nieaktualnego katalogu
+`kancelarie-r5/`. Orkiestrator 19.09.2026 wskazał w nich zestaw rundy 5 `kancelarie-r5b/`
+(w. 128, 155, 574); kod i dane bez zmian. Sprawdzenie z zarzutu dla wskazanego katalogu:
+`jq -r 'select(.karta.miejscowosc!="")|1' .dane-robocze/czesc-3/kancelarie-r5b/kancelarie-radcowskie.jsonl | wc -l` → **0**;
+`test -f .dane-robocze/czesc-3/kancelarie-r5b/radcowie-wykaz.jsonl` → kod **0**. Pozostałe zarzuty rundy 5
+weryfikator ocenił jako usunięte (rewizja c091356). Werdykt: **zatwierdzone**.
