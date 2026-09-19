@@ -24,16 +24,52 @@ gdy tylko pojawi się adres (dziś, przy pustych adresach, każdy radca to osobn
 """
 
 import json
+import os
 import re
+import sys
 import time
+
+_TU = os.path.dirname(os.path.abspath(__file__))
+_KOD = os.path.dirname(_TU)
+for _p in (os.path.join(_KOD, "korekty"), os.path.join(_KOD, "zasilanie")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from pola_tekstowe import kanoniczny_telefon  # noqa: E402
+from wspolne import ulica_bez_przedrostka  # noqa: E402
 
 # Formy zbiorowe: kilku prawników pod jednym adresem to jedna kancelaria.
 FORMY_ZBIOROWE = {"Spółka", "Oddział spółki", "Zespół adwokacki"}
 STATUS_ADWOKAT = "Wykonujący zawód"
 STATUS_RADCA = "Wykonuje zawód"
-NAZWY_GENERYCZNE = {"", "kancelaria", "kancelaria adwokacka", "kancelaria radcy prawnego"}
+# Nazwy generyczne (bez imienia i nazwiska) — karta dostaje wtedy nazwę z osoby,
+# żeby była wyszukiwalna po nazwisku i nie zlewała różnych adwokatów (zarzut R5).
+# Filia to druga placówka tej samej praktyki, nie odrębna kancelaria — jej nazwa
+# także jest generyczna.
+NAZWY_GENERYCZNE = {"", "kancelaria", "kancelaria adwokacka", "kancelaria radcy prawnego",
+                    "filia", "filia kancelarii", "filia kancelarii adwokackiej",
+                    "filia kancelarii radcy prawnego"}
 
 _RE_KOD = re.compile(r"\b(\d{2}-\d{3})\b")
+# Ścisły format telefonu K4 (pkt 101) — jak w kpp.py.
+_TELEFON_K4 = re.compile(r"^\+48 (?:\d{2} \d{3} \d{2} \d{2}|\d{3} \d{3} \d{3})$")
+
+
+def _telefony_k4(numery):
+    """Numery sprowadzone do formatu K4, bez powtórzeń; śmieć i adres e-mail w polu
+
+    telefonu (zdarza się w wykazie) odpada — nie wpisujemy go do karty (zarzut R5).
+    """
+    wynik = []
+    for surowy in numery or []:
+        kanoniczny = kanoniczny_telefon(surowy or "")
+        if not kanoniczny:
+            continue
+        for czlon in kanoniczny.split(","):
+            czlon = czlon.strip()
+            if _TELEFON_K4.match(czlon) and czlon not in wynik:
+                wynik.append(czlon)
+    return wynik
 
 
 def kod_i_miejscowosc(tekst):
@@ -91,6 +127,7 @@ def _grupuj(wiersze, status_wykonujacy, miejsca_wiersza):
         for miejsce in miejsca_wiersza(wiersz):
             klucz = _klucz_kancelarii(miejsce, czlonek["numer_wpisu"])
             kancelaria = kancelarie.setdefault(klucz, {
+                "klucz": "|".join(str(c) for c in klucz),
                 "forma": (miejsce.get("forma") or "Kancelaria").strip(),
                 "nazwa": (miejsce.get("nazwa") or "").strip(),
                 "ulica": (miejsce.get("ulica") or "").strip(),
@@ -154,13 +191,36 @@ def grupuj_radcow(wiersze):
     return _grupuj(wiersze, STATUS_RADCA, _miejsca_radcy)
 
 
+def _etykieta_czlonkow(czlonkowie):
+    """Nazwiska członków do nazwy kancelarii zbiorowej: „Kowalski", „Kowalski i
+
+    Nowak", „Kowalski i inni" — po nazwisku ma się dać ją znaleźć (zarzut R5).
+    """
+    nazwiska = []
+    for czlonek in czlonkowie:
+        imie_nazwisko = (czlonek.get("imie_nazwisko") or "").split()
+        nazwisko = imie_nazwisko[-1] if imie_nazwisko else ""
+        if nazwisko and nazwisko not in nazwiska:
+            nazwiska.append(nazwisko)
+    if not nazwiska:
+        return ""
+    if len(nazwiska) == 1:
+        return nazwiska[0]
+    if len(nazwiska) == 2:
+        return " i ".join(nazwiska)
+    return "%s i inni" % nazwiska[0]
+
+
 def _karta(kancelaria, rodzaj_solo, rodzaj_zbior, przedrostek_solo):
     kod, miejscowosc = kod_i_miejscowosc(kancelaria["kod_miejscowosc"])
     zbiorowa = kancelaria["forma"] in FORMY_ZBIOROWE or len(kancelaria["czlonkowie"]) > 1
     nazwa = kancelaria["nazwa"]
     if not nazwa or nazwa.lower() in NAZWY_GENERYCZNE:
         if zbiorowa:
-            nazwa = kancelaria["nazwa"] or rodzaj_zbior
+            # Nazwa generyczna („Filia…", puste) zbiorowej kancelarii → z nazwisk
+            # członków, żeby karta była wyszukiwalna, nie „Filia Kancelarii" (R5).
+            nazwa = "%s %s" % (przedrostek_solo, _etykieta_czlonkow(kancelaria["czlonkowie"]))
+            nazwa = nazwa.strip() if nazwa.strip() != przedrostek_solo else rodzaj_zbior
         else:
             nazwa = "%s %s" % (przedrostek_solo, kancelaria["czlonkowie"][0]["imie_nazwisko"])
     return {
@@ -168,14 +228,15 @@ def _karta(kancelaria, rodzaj_solo, rodzaj_zbior, przedrostek_solo):
         "grupa": "Zawody prawnicze",
         "rodzaj": rodzaj_zbior if zbiorowa else rodzaj_solo,
         "forma": kancelaria["forma"],
-        "ulica": kancelaria["ulica"],
+        "ulica": ulica_bez_przedrostka(kancelaria["ulica"]),
         "kod_pocztowy": kod,
         "miejscowosc": miejscowosc,
         "izby": kancelaria.get("izby", []),
-        "telefon": "; ".join(kancelaria["telefony"]),
+        "telefon": "; ".join(_telefony_k4(kancelaria["telefony"])),
         "email": "; ".join(sorted({c["email"] for c in kancelaria["czlonkowie"] if c["email"]})),
         "czlonkowie": kancelaria["czlonkowie"],
         "numery_wpisu": [c["numer_wpisu"] for c in kancelaria["czlonkowie"] if c["numer_wpisu"]],
+        "klucz_grupy": kancelaria.get("klucz", ""),
     }
 
 
@@ -196,7 +257,16 @@ def karta_radcowska(kancelaria):
 
 
 def _klucz_zestawu(karta):
-    """Prowizoryczny, stały klucz karty do zestawu (izba+numery wpisu)."""
+    """Stały, **jednoznaczny** klucz karty do zestawu.
+
+    Bierzemy klucz grupowania kancelarii (nazwa|ulica|kod|numer) — jest różny dla
+    każdej kancelarii, więc `id_zmiany` nie powtarza się (zarzut R5): adwokat z filią
+    daje dwie kancelarie o różnych adresach, a karta bez numeru wpisu różni się
+    adresem, nie zlewa się w „izba:nazwa". Zapasowo (starsze wywołania bez klucza
+    grupy) — izba i numery wpisu.
+    """
+    if karta.get("klucz_grupy"):
+        return karta["klucz_grupy"]
     izba = "/".join(karta.get("izby") or []) or "?"
     numery = ",".join(sorted(karta.get("numery_wpisu") or [])) or karta["nazwa"]
     return "%s:%s" % (izba, numery)

@@ -85,12 +85,17 @@ _PODWOJONY_PRZEDROSTEK = _re.compile(
 def ulica_bez_przedrostka(wartosc):
     tekst = (wartosc or "").strip()
     tekst = _PODWOJONY_PRZEDROSTEK.sub("", tekst).strip()
-    for przedrostek in PRZEDROSTKI_ULICY:
-        if tekst.lower().startswith(przedrostek):
-            # „al." i „pl." zostają: to część nazwy własnej („Aleja Solidarności",
-            # „Plac Krasińskich"), a nie oznaczenie rodzaju drogi jak „ul.".
-            if przedrostek.startswith("ul"):
-                return tekst[len(przedrostek):].strip()
+    # Przedrostek „ul." bywa w źródle podwojony („ul. ul. Kolejowa"), więc zdejmujemy
+    # go tyle razy, ile stoi. „al." i „pl." zostają: to część nazwy własnej („Aleja
+    # Solidarności", „Plac Krasińskich"), a nie oznaczenie rodzaju drogi jak „ul.".
+    zmieniono = True
+    while zmieniono:
+        zmieniono = False
+        for przedrostek in PRZEDROSTKI_ULICY:
+            if przedrostek.startswith("ul") and tekst.lower().startswith(przedrostek):
+                tekst = tekst[len(przedrostek):].strip()
+                zmieniono = True
+                break
     return tekst
 
 

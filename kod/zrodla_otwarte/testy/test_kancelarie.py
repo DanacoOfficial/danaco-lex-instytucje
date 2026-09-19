@@ -114,3 +114,58 @@ def test_zestaw_ma_format_k4():
     assert "KR/Adw/1" in zestaw[0]["dowod"]
     for pole in ("id_zmiany", "klucz", "ustalono", "tabela", "po"):
         assert zestaw[0][pole]
+
+
+# --- Format pól i jednoznaczność id_zmiany (zarzut R5) ---
+
+def test_filia_ma_nazwe_z_osoby_nie_etykiete():
+    """Filia to placówka tej samej praktyki — karta nosi imię i nazwisko, nie
+
+    „Filia Kancelarii Adwokackiej" (niewyszukiwalne, zlewa różnych adwokatów).
+    """
+    miejsca = json.dumps([
+        {"forma": "Kancelaria", "nazwa": "Kancelaria Adwokacka",
+         "ulica": "Lipowa 3", "kod_miejscowosc": "00-001 Warszawa", "telefony": []},
+        {"forma": "Kancelaria", "nazwa": "Filia Kancelarii Adwokackiej",
+         "ulica": "Polna 7", "kod_miejscowosc": "20-001 Lublin", "telefony": []},
+    ], ensure_ascii=False)
+    wiersze = [{"imie": "Anna", "nazwisko": "Wiśniewska", "izba": "Warszawa",
+                "status": "Wykonujący zawód", "numer_wpisu": "WAW/Adw/9",
+                "miejsca_wykonywania": miejsca, "email": "a@w.pl"}]
+    zestaw = list(kancelarie.zestaw_adwokacki(wiersze))
+    assert len(zestaw) == 2
+    nazwy = {w["karta"]["nazwa"] for w in zestaw}
+    assert nazwy == {"Kancelaria adwokacka Anna Wiśniewska"}
+    assert not any("Filia" in w["karta"]["nazwa"] for w in zestaw)
+    # id_zmiany dwóch placówek różne — zestaw zatwierdzalny pozycjami (pkt 97).
+    assert len({w["id_zmiany"] for w in zestaw}) == 2
+
+
+def test_id_zmiany_jest_jednoznaczne_dla_wielu_kart():
+    """Zarzut R5: `id_zmiany` nie powtarza się między kartami zestawu."""
+    def wiersz(nr, ulica):
+        return {"imie": "Jan", "nazwisko": "Kowalski", "izba": "Warszawa",
+                "status": "Wykonujący zawód", "numer_wpisu": nr,
+                "miejsca_wykonywania": json.dumps(
+                    [{"forma": "Kancelaria", "nazwa": "Kancelaria Adwokacka",
+                      "ulica": ulica, "kod_miejscowosc": "00-001 Warszawa",
+                      "telefony": []}], ensure_ascii=False)}
+    wiersze = [wiersz("WAW/1", "Lipowa 3"), wiersz("WAW/2", "Polna 7"),
+               wiersz("WAW/3", "Lipowa 3")]
+    zestaw = list(kancelarie.zestaw_adwokacki(wiersze))
+    identy = [w["id_zmiany"] for w in zestaw]
+    assert len(identy) == len(set(identy))
+
+
+def test_telefon_karty_w_formacie_k4():
+    """Zarzut R5: telefon karty sprowadzony do K4; adres e-mail w polu odpada."""
+    miejsca = json.dumps([{"forma": "Kancelaria", "nazwa": "Kancelaria Adwokacka",
+                           "ulica": "ul. Lipowa 3", "kod_miejscowosc": "00-001 Warszawa",
+                           "telefony": ["600356933", "biuro@x.pl", "0048 12 111 22 33"]}],
+                         ensure_ascii=False)
+    karta = kancelarie.karta_adwokacka(kancelarie.grupuj_adwokatow([
+        {"imie": "Jan", "nazwisko": "Kowalski", "izba": "Warszawa",
+         "status": "Wykonujący zawód", "numer_wpisu": "WAW/1",
+         "miejsca_wykonywania": miejsca}])[0])
+    assert karta["telefon"] == "+48 600 356 933; +48 12 111 22 33"
+    assert karta["ulica"] == "Lipowa 3"  # przedrostek „ul." zdjęty
