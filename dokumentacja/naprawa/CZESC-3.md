@@ -1500,3 +1500,36 @@ zmienionych plików czysty; skryptów powłoki w zmianach brak.
 - **Ponowne wytworzenie zestawu** (radcowie z 2026-09-19c, adwokaci odświeżeni w miarę
   biegu 2026-09-19b, reszta z bazy z oznaczeniem w dowodzie):
   `cp -f /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19b/adwokaci.jsonl /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c/adwokaci.jsonl && python3 /danaco/projekty/danaco-lex-instytucje/.galezie/czesc-3/kod/zrodla_otwarte/przygotuj_kancelarie.py --baza /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kopia/instytucje.db --wyjscie /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/kancelarie-r5b --rejestry /danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-3/rejestry/2026-09-19c`
+
+## Weryfikacja zakresowa — runda 5
+
+**Werdykt: do poprawy** (wyłącznie opis w tym dokumencie; kod wszystkich zarzutów jest
+dobry). Sprawdzona rewizja: `2dbf903` (poprawki `3250a25..2dbf903`: `0162357`, `00f06b7`,
+`2dbf903`). Zestaw kancelarii odtworzyłem kodem z HEAD z kopii bazy K1 i danych
+`…/rejestry/2026-09-19c/` do własnego katalogu roboczego. Wszystkie trzy pliki są
+bajt w bajt identyczne z `kancelarie-r5b/`. Na żywo sprawdziłem rejestrradcow.pl
+(7 żądań POST i 1 GET). Do rejestradwokatow.pl nie wysłałem żadnego żądania. Bieg adwokatów
+w tle (PID 3797399) żyje w osobnej sesji, w jednym strumieniu, z odstępem co najmniej
+10,0 s (ostatnie 60 rekordów), więc Crawl-delay jest dotrzymany. Weryfikacja nie czeka
+na jego koniec. Testy: `pytest -q` → **415 passed**, kod 0, bez pominięć (świeża kopia
+bazy wg K1). `ruff check` na zmienionych plikach jest czysty, a skryptów powłoki
+w zmianach nie ma. Zakazy dotrzymane: `main` = a4ba596, status głównego katalogu pusty,
+suma bazy produkcji zgodna, obie usługi bez restartu (te same PID i czas startu).
+W zmianach nie ma danych instytucji ani plików `lex-drzewo`.
+
+| zarzut | ocena | uzasadnienie |
+|---|---|---|
+| Z14 (regresja) | nieusunięty (tylko opis) | Kod i test są dobre: w `kancelarie-r5b` i w moim zestawie 0 kart z miejscowością i 0 slugów wśród wartości niepustych, test biegnie z `--rejestry`, sekcja 38 i „Kroki wymagające decyzji” mówią to samo. Sekcja 38 (wiersz 128), „Wytworzone zestawy zmian” (wiersz 155, zmieniony w tej rundzie: „W rundzie 5 odtworzone”) i „Z14 (38)” (wiersz 574, „Zestaw kanoniczny”) wskazują jednak `kancelarie-r5/`. Ten katalog pochodzi z 09:11Z, ma 36 966 kart z miejscowością izby i nie ma `radcowie-wykaz.jsonl`. |
+| R5d | usunięty | Karta SŁ-167 nie ma „odświeżony z rejestru”. SŁ-167, BŁ/S/176, ZG/G/353 i ZG/G/216 (oraz BŁ/1678) są w `radcowie-wykaz.jsonl`. Indeks liczy 57 511 numerów, czyli 57 516 bez 5 niejednoznacznych. Jest test z dwoma wierszami tej samej izby. |
+| R5f, encje | usunięty | `grep -c '&#'` → 0, encji nazwanych też brak. „Niepotwierdzony” ma 5 kart: 2 wpisy nieobecne w wykazie (ZG/ZG/288, WA-18035) i 3 numery niejednoznaczne z R5d. Test na zapisanym wierszu ŁD-M-1420 (w stronie „OIRP Ł&#211;DŹ”) daje „OIRP ŁÓDŹ”. |
+| R5f, stan | usunięty | PZ-6057 ma 0 „potwierdza” i jest w pliku wykazu. Moje porównanie bazy z wykazem daje 57 499 dopasowanych (= `radcow_dopasowanych`) i 16 + 12 = 28 rozbieżności stanu, tym samym zbiorem co plik wykazu. Różnica wobec 18 + 13 z rundy 4 to trzy numery niejednoznaczne (SŁ-167, BŁ/S/176, ZG/G/216), które teraz trafiają do wykazu jako przypadki R5d. |
+| R5e, radcowie | usunięty | Wszystkie 57 531 rekordów mają `url` `…/Home/GetDataW` i `zadanie` „POST … page=N”. Na żywo `POST page=13` zawiera PZ-6057 (2 trafienia), a `GET /Home/Index?page=13` → 0. Na stronach 1, 939, 1402, 2963 i 3834 jest cytowany numer. Cytat PZ-6057 zgadza się ze stroną po rozwinięciu encji. |
+
+### Do poprawy (sprawdzalnie)
+
+- **Z14, opis** (`dokumentacja/naprawa/CZESC-3.md`: sekcja 38, wiersz 128; „Wytworzone
+  zestawy zmian”, wiersz 155; „Z14 (38)”, wiersz 574). Wskazać zestaw rundy 5
+  (`kancelarie-r5b/`) albo odtworzyć `kancelarie-r5/` bieżącym kodem. Kodu nie ruszać.
+  - Dla katalogu wskazanego w tych trzech miejscach:
+    `jq -r 'select(.karta.miejscowosc!="")|1' <kat>/kancelarie-radcowskie.jsonl | wc -l` → 0
+    oraz `test -f <kat>/radcowie-wykaz.jsonl` → kod 0.
