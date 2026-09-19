@@ -201,6 +201,72 @@ Dla każdego zarzutu: co zmieniono i dowód.
 13. **Raport.** Stany pkt 11/13/17 poprawione; przeszkoda TERC/SIMC usunięta;
     tworzenie/przepięcie kart z pkt 10 w zestawach części 5.
 
+## Poprawki zakresowe — runda 1
+
+Runda zakresowa nad 16 zarzutami weryfikatora r1 (lista `ZARYTY-OTWARTE.md`,
+sekcja „## Część 5”). Praca poprzedniej rundy (rewizje `0d6d128`, `5d76ed5`,
+`e703e67`) była na gałęzi, lecz runda została przerwana — tu potwierdzono każdy
+zarzut poleceniem z zarzutu i dokończono weryfikację końcową. Zarzut → stan →
+polecenie i wynik:
+
+1. **Pkt 17 (8949/14334)** — usunięty. `zestaw-p17`: 8949 → `31161505700046`;
+   `curl -s https://kolo.sr.gov.pl/ | grep -o 'REGON [0-9-]*'` → `REGON 311615057-00046`
+   (zgadza się z `po`); 14334 w `wykaz-p17` bez numeru macierzy.
+2. **Pkt 13 (2608 + 377, klucz)** — usunięty. `sqlite3 …instytucje.db "select
+   count(*) … Sądy rejonowe … zakres=''"` → `2608`; `wykaz-p13` = 378 wierszy
+   (377 urwanych zdań + opis 2608 pustych terytorialnych); klucz zmiany to JSON
+   {instytucja_id, rodzaj_obszaru, obszar}.
+3. **Pkt 101 (dopiski, osoby, jq 5022)** — usunięty. `grep '"klucz": "5022"'
+   zestaw-p101 | jq …` → `telefon` traci `(komornik)/(sekretariat)`, a `telefon_dopisek`
+   niesie pełną treść źródła; pola `telefon_dopisek` (516) i `faks_dopisek` (182);
+   `osoby` w zakresie `gen_telefon.py` (wiersz `("osoby","id",("telefon",))`), z bazy
+   0 wartości `osoby.telefon` z literą/nawiasem → 0 zmian to stan poprawny.
+4. **Pkt 16/101 (6 pól, kolizje)** — usunięty. Dla 1148/1151/1156/1159/1161/2091
+   `zestaw-p101` nie ma wiersza `tabela=karty, pole=telefon` (dopasowania po kluczu
+   dotyczą `komorki`), więc brak sprzeczności z `zestaw-p16`; `uruchom.py` ma bramkę
+   kolizji po (tabela, klucz, pole) → „bez kolizji między zestawami”.
+5. **Pkt 16 (osoby, właściwość, rachunki, SN)** — usunięty. `zestaw-p16`: karta 5415 →
+   `osoby` 10044 i `osoby_funkcyjne` 3972 (jedn. 3647) poprawione; `wykaz-p16` e-maile
+   (731) z `czego_szukano` wskazującym stronę urzędu; rachunki 0 rozjazdów, właściwość
+   prostuje pkt 12.
+6. **Pkt 10 (11 par, TERC)** — usunięty. `zestaw-p10` = 56 zmian (22 `id_zastany`,
+   11 `tabela_zastana`, 23 `teryt_siedziby`), dowód każdego kodu zawiera „TERC”;
+   przepięcie w zestawach części 5.
+7. **Pkt 9/11/12 (warstwa zastana)** — usunięty. `zestaw-p9` 21 wierszy `urzedy`;
+   `zestaw-p11` `urzedy/107442` pola `ade/www/email`; `zestaw-p12`
+   `wlasciwosc_miejscowa` (jedn. 2618/2689).
+8. **Pkt 100/12 (TERC/SIMC)** — usunięty. `rejestry/TERC_Urzedowy_2026-09-19.*` i
+   `SIMC_Urzedowy_2026-09-19.*` obecne; `zestaw-p100` `zrodlo_domena` = `stat.gov.pl
+   (TERC)` (6567) i `stat.gov.pl (SIMC/TERC)` (2723, kierunek nazwa→kod); pkt 12 9 wierszy.
+9. **Pkt 15 (art. 7 § 3 k.k.w., art. 83 § 1 Pr. not., mandat)** — usunięty.
+   `zestaw-p15`: `skarga_do_sadu_penitencjarnego.podstawa_prawna` = „art. 7 § 3
+   k.k.w.”, `zazalenie_notariusz` na art. 83 § 1, `zadanie_skierowania_wniosku_o_ukaranie`
+   termin „nie dotyczy” z wyjaśnieniem art. 97 § 2/99/98 § 3 k.p.w.; cytaty z t.j.
+10. **Pkt 18 (rozróżnienie, warianty)** — usunięty. `zestaw-p18` rozróżnia po `kpp_id`
+    (uwaga w 909 dopasowaniach), nie scala; `dedup-p18` = 37 „scal — treść identyczna”
+    (komorki/wlasciwosc/rachunki/powiazania) bez utraty treści; `wykaz-p18` stawia
+    wybór człowiekowi, nie zaleca scalenia różnych urzędów.
+11. **Dane poza kodem (K2.4)** — usunięty. `gen_regon/edoreczenia/wiazanie/gminy/
+    sady_teryt.py` czytają z `wejscie/pkt{17,11,10,9,12}-*.jsonl`; brak wartości kart
+    wkompilowanych w kod (grep na cyfrach/AE:PL/@ pusty).
+12. **Test do tmp_path** — usunięty. `test_pkt18_dedup_do_tmp_nie_do_dane_roboczych`
+    pisze przez `zapisz_dedup(str(tmp_path))` i asertuje `not sciezka.startswith(WYJSCIE)`;
+    `generuj` nie zapisuje.
+13. **Raport** — usunięty. Stany pkt 11/13/17 i usunięcie przeszkody TERC/SIMC oraz
+    przeniesienie pkt 10 do zestawów części 5 obecne (sekcja „Poprawki — runda 2”).
+14. **K2.1–K2.3** — brak naruszeń. `main` = `a4ba596`; diff `969f5e7..HEAD` tylko
+    `kod/poprawki/*` i `dokumentacja/naprawa/CZESC-5.md`; `produkcja/` bez zmian
+    śledzonych; drzewo robocze tylko artefakty LFS (nie dodawane do rewizji).
+15. **K2.4 (dane w kodzie)** — usunięty. Jak pkt 11 powyżej.
+16. **Naprawiać, nie usuwać** — usunięty. Dopiski telefonu do `*_dopisek` (pkt 3),
+    `wykaz-p18` nie zaleca scalania różnych instytucji (pkt 10 powyżej).
+
+Weryfikacja końcowa rundy: `pytest -q kod/poprawki` → 54 zielone; pełny `pytest -q`
+→ 323 zielone (150 s); `ruff check kod` → „All checks passed!”; `python3
+kod/poprawki/uruchom.py` → „walidacja: zestawy zgodne z K4, bez kolizji między
+zestawami”. Skryptów powłoki nie zmieniano (shellcheck bez zakresu). Kopia bazy do
+testów wg K1 w `produkcja/biezaca/instytucje.db` (źródło w trybie `ro`).
+
 ## Zmiany wymagane u innych
 
 Wprowadza je agent scalający (K3):
