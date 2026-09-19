@@ -421,7 +421,12 @@ KONIEC_WYDZIALOW = re.compile(
     r"(?i)(biuro\s+obs[lł]ugi\s+interesant|^\s*boi\b|punkt\s+informacyjn"
     r"|deklaracja\s+dost[eę]pno|mapa\s+strony|rejestr\s+zmian|polityka\s+(prywatno|cookie)"
     r"|wszelkie\s+prawa|copyright|created\s+by|wykonanie\s*:|wytworzy[lł]"
-    r"|redaktor|kontakt\s+z\s+s[aą]dem|dane\s+teleadresowe\s+s[aą]du)")
+    r"|redaktor|kontakt\s+z\s+s[aą]dem|dane\s+teleadresowe\s+s[aą]du"
+    # Nawigacja BIP kończąca listę wydziałów: „więcej o…", „na skróty", odnośniki
+    # do jednostek i sekcji ogólnych — po nich idzie kontakt całego sądu, nie wydziału.
+    r"|wi[eę]cej\s+o\b|na\s+skr[oó]ty|^\s*informacje\s*$|jednostk[ai]\s+(nadrz[eę]dn|podleg)"
+    r"|godziny\s+urz[eę]dowania|numery\s+rachunk[oó]w|e[\-\s]?wokanda|portal\s+(orzecze|informacyjn)"
+    r"|formularz\s+kontaktowy|praca\s+w\s+s[aą]dzie)")
 # Kod pocztowy i miasto doklejone do ulicy — obcinamy, bo pole ulicy ma nieść
 # samą ulicę z numerem, nie cały adres (zarzut R4).
 _KOD_MIASTO = re.compile(r",?\s*\d{2}-\d{3}\b.*$")
@@ -464,10 +469,16 @@ def czytaj_wydzialy(wiersze):
     nagłówka wydziału.
     """
     granice = [i for i, w in enumerate(wiersze) if WYDZIAL_NAGLOWEK.match(w)]
-    # Pierwszy wiersz stopki/BOI/metryki — granica, poza którą blok wydziału nie
-    # sięga (inaczej ostatni wydział brałby adres i e-mail całego sądu, zarzut R4).
-    stopka = next((i for i, w in enumerate(wiersze) if KONIEC_WYDZIALOW.search(w)),
-                  len(wiersze))
+    # Pierwszy wiersz stopki/BOI/nawigacji PO pierwszym wydziale — granica, poza
+    # którą blok wydziału nie sięga (inaczej ostatni wydział brałby adres i e-mail
+    # całego sądu, zarzut R4). Marker sprzed pierwszego wydziału (okruszki, menu)
+    # nie ucina listy.
+    stopka = len(wiersze)
+    if granice:
+        for i in range(granice[0] + 1, len(wiersze)):
+            if KONIEC_WYDZIALOW.search(wiersze[i]):
+                stopka = i
+                break
     wydzialy = []
     for poz, poczatek in enumerate(granice):
         if poczatek >= stopka:
