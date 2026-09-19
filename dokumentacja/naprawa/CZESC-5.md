@@ -517,3 +517,36 @@ postanowił, że 728 adresów e-mail o rozjeździe między warstwami pozostaje w
 stron instytucji. Nie jest to zarzut otwarty — sprawę zamyka decyzja Operatora, nie
 runda poprawek. `gen_rozjazdy.py` i `wejscie/pkt16-email.jsonl` zostają bez zmian
 w tym zakresie.
+
+## Weryfikacja zakresowa — runda 3
+
+Weryfikator poprawek części 5, 19.09.2026, rewizja sprawdzona `0e67ee8` (zakres
+`b9f6c53..0e67ee8`, dwie rewizje: `114d548`, `0e67ee8`). Sprawdzenie własnymi
+poleceniami. `python3 kod/poprawki/uruchom.py` → walidacja bez kolizji między
+zestawami, a zestawy i wykazy są bajtowo zgodne ze stanem sprzed ponownego
+uruchomienia (`sha256sum -c`), więc wynik jest powtarzalny.
+
+**Werdykt: zatwierdzone.** Oba zarzuty usunięte, testy zielone, zakazy nienaruszone.
+
+| nr | ocena | uzasadnienie |
+|---:|---|---|
+| 1 (zarzut 2) | usunięty | Na `zestaw-p13.jsonl`: wzorzec obcych fragmentów → `0` (było `63`), `grep -c '^oraz'` → `0`, zmian `zakres` jest `377`, każde `po` zaczyna się nazwą swojej karty (`karty.nazwa`, 0 niezgodnych), cytat w dowodzie jest równy `po` (377/377), a adres `…/eli/acts/DU/2026/492/text.pdf` jest w dowodzie wszystkich 377 zmian i w polu `url` wszystkich 377 rekordów `pkt13-zakres.jsonl`; 9076, 8772, 8779, 8869 i 9144 (274 znaki zamiast 4582) kończą się na brzmieniu sądu, szerszy wzorzec (`Minister`, `obwieszcz`, `Załącznik`, `Dz.U`, `poz.`, `uchylon`, `N)`) też nic nie znajduje. |
+| 2 (regresja raportu) | usunięty | Wszystkie 11 wierszy tabeli „Zbiorczo” są równe wynikowi `uruchom.py` (pkt 9 `56 \| 0`, pkt 101 `6268 \| 1293`); sekcje pkt 9 (56) i pkt 101 (6268, 1293; dopiski 516 i 182 zgodne z `zestaw-p101`) też. Decyzja Operatora z 19.09.2026 o 728 adresach e-mail jest zapisana jako decyzja zamknięta, nie jako otwarty zarzut. |
+
+### Regresja i zakazy
+
+- `pytest -q` (kopia bazy wg K1 w `produkcja/biezaca/instytucje.db`) → 327 zielonych,
+  bez pominiętych, w 83 s. `ruff check` na plikach `.py` z diff → „All checks passed!”.
+  W diff nie ma skryptów powłoki, więc shellcheck nie miał czego sprawdzać.
+  `_przytnij` na oczyszczonym `pkt13-zakres.jsonl` nic nie zmienia (0/377).
+- Zakazy: `main` = `a4ba596`; `git status --short` projektu pusty; `sha256sum` bazy
+  produkcyjnej = `ea15f534…029fd1`; usługi: szukaj Fri 2026-09-18 14:48:16 UTC /
+  PID 2160441, api Fri 2026-09-18 14:47:35 UTC / PID 2159397. Diff `b9f6c53..0e67ee8`
+  obejmuje tylko `kod/poprawki/gen_zakres.py`, `kod/poprawki/testy/test_zakres.py`
+  i raport: bez danych instytucji i bez pięciu plików `robocza/zrodla/2026-09-16-lex-drzewo`.
+
+### Uwagi bez wagi zarzutu
+
+- Wstęp raportu (w. 27) nadal podaje „pełny `pytest -q` — 325 zielone”; dziś jest 327.
+- Sekcja pkt 16 podaje 239 zmian telefonu. `zestaw-p16` ma 237 zmian `karty.telefon`.
+  Ta sekcja i `gen_rozjazdy.py` nie zmieniły się w tej rundzie, więc to nie jest regresja.
