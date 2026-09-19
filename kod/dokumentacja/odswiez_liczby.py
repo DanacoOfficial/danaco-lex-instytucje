@@ -6,7 +6,13 @@ podawały wolumen sprzed scalenia duplikatów — 24 637 kart zamiast 23 913,
 7 067 osób zamiast 10 021. Liczba wpisana ręcznie rozjeżdża się przy pierwszej
 korekcie, więc dokumentacja bierze je teraz z bazy, a nie z pamięci.
 
+Liczby biorą się z dwóch źródeł. Wolumen zasobu — z bazy. Liczby kodu (moduły
+korekt, testy) — z drzewa plików, bo i one bywały w dokumentacji nieaktualne
+(pkt 81): README podawał „20 modułów korekt", gdy było ich trzydzieści.
+
 Znaczniki w pliku:  <!--liczba:karty-->23 913<!--/liczba-->
+Marker z zakresu bazy pobiera bazę; marker kodu (moduly-korekt, testy,
+testy-korekt) liczy się z plików i nie wymaga bazy.
 """
 
 import argparse
@@ -15,10 +21,9 @@ import re
 import sqlite3
 import sys
 
-DOMYSLNA_BAZA = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    "produkcja", "biezaca", "instytucje.db",
-)
+KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+DOMYSLNA_BAZA = os.path.join(KORZEN, "produkcja", "biezaca", "instytucje.db")
 
 ZAPYTANIA = {
     "karty": "SELECT COUNT(*) FROM karty",
@@ -55,6 +60,36 @@ def liczby(sciezka_bazy):
         baza.close()
 
 
+def _policz_def_test(katalog):
+    """Liczba funkcji testowych (`def test_`) w drzewie katalogu."""
+    ile = 0
+    for korzen, _, pliki in os.walk(katalog):
+        for nazwa in pliki:
+            if not (nazwa.startswith("test_") and nazwa.endswith(".py")):
+                continue
+            with open(os.path.join(korzen, nazwa), encoding="utf-8") as plik:
+                ile += sum(1 for w in plik if w.lstrip().startswith("def test_"))
+    return ile
+
+
+def liczby_kodu(korzen):
+    """Liczby wyliczane z drzewa plików, bez bazy: moduły korekt i testy."""
+    katalog_korekt = os.path.join(korzen, "kod", "korekty")
+    moduly = 0
+    for nazwa in os.listdir(katalog_korekt):
+        if not nazwa.endswith(".py") or nazwa in ("__init__.py", "nanies.py"):
+            continue
+        with open(os.path.join(katalog_korekt, nazwa), encoding="utf-8") as plik:
+            if any(w.startswith("def zastosuj(") for w in plik):
+                moduly += 1
+    return {
+        "moduly-korekt": moduly,
+        "testy-korekt": _policz_def_test(os.path.join(katalog_korekt, "testy")),
+        "testy": (_policz_def_test(os.path.join(korzen, "kod"))
+                  + _policz_def_test(os.path.join(korzen, "produkcja"))),
+    }
+
+
 def nanies(sciezka, wartosci, na_sucho):
     with open(sciezka, encoding="utf-8") as plik:
         tresc = plik.read()
@@ -84,7 +119,15 @@ def main():
                         help="nic nie zapisuje; kod 1, gdy coś jest nieaktualne")
     argumenty = parser.parse_args()
 
-    wartosci = liczby(argumenty.baza)
+    wartosci = liczby_kodu(KORZEN)
+    # Bazę pobieramy tylko wtedy, gdy któryś plik używa markera z jej zakresu —
+    # dokumentacja samych liczb kodu odświeża się bez bazy.
+    uzyte = set()
+    for sciezka in argumenty.pliki:
+        with open(sciezka, encoding="utf-8") as plik:
+            uzyte.update(ZNACZNIK.findall(plik.read()))
+    if uzyte & set(ZAPYTANIA):
+        wartosci.update(liczby(argumenty.baza))
     rozjazd = [p for p in argumenty.pliki if nanies(p, wartosci, argumenty.na_sucho)]
     for nazwa, wartosc in sorted(wartosci.items()):
         print("%-16s %s" % (nazwa, spacjami(wartosc)))
