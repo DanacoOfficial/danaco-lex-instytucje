@@ -314,3 +314,74 @@ Wprowadza je agent scalający (K3):
 werdykt „do poprawy”: 13 zarzutów merytorycznych, uchybienie K2.4 (dane w kodzie),
 naruszenie „naprawiać, nie usuwać” (gubione dopiski, zalecane scalanie różnych
 instytucji). Wszystkie usunięte w rewizjach `0d6d128` i `5d76ed5`.
+
+## Weryfikacja zakresowa — runda 1
+
+Weryfikator poprawek części 5, 19.09.2026, rewizja sprawdzona `e9e5405` (zakres
+`969f5e7..HEAD`). Sprawdzenie własnymi poleceniami na świeżej kopii bazy wg K1;
+zestawy odtworzone `uruchom.py <kopia> <katalog tymczasowy>` — 22 pliki bajtowo
+zgodne z `.dane-robocze/czesc-5`, walidacja „bez kolizji między zestawami”.
+
+**Werdykt: do poprawy** — nieusunięte zarzuty 2, 3, 5, 7, 11, 13 i 15 (w zarzucie 3
+także regresja w `telefon.py`). Pozostałe usunięte, zakazy nienaruszone.
+
+| nr | ocena | uzasadnienie |
+|---:|---|---|
+| 1 | usunięty | 8949 → `31161505700046`, `curl -s https://kolo.sr.gov.pl/ \| grep -o 'REGON [0-9-]*'` → `REGON 311615057-00046`; 14334 tylko w `wykaz-p17`, bez numeru macierzy. |
+| 2 | nieusunięty | 2608 pustych to wyłącznie wiersze terytorialne (każdy z 319 SR ma niepusty wiersz „zakres spraw”), klucz JSON jednoznaczny (377 kluczy na 377 wierszy), ale 377 urwanych zdań nie uzupełniono — `po` wszystkich 377 zmian `zakres` nadal zaczyna się od „oraz”, choć pełne brzmienie daje t.j. Dz.U. 2026 poz. 492 (ELI, PDF), np. dla karty 8783 „Sąd Okręgowy w Białymstoku – obejmujący obszar właściwości sądów rejonowych w: Białymstoku, Bielsku Podlaskim i Sokółce oraz rozpoznający sprawy…”. |
+| 3 | nieusunięty | Dopiski i kontrola liter działają (0 pól z ginącą treścią, klucz 5022 poprawny, test jest), ale skrót „już kanoniczne” (`_STAC_RE` w `telefon.py`, dodany w tej rundzie) przepuszcza 736 wartości `osoby.telefon` z nieistniejącą strefą (np. osoby/1 `+48 53 605 53 11` = komórkowy `+48 536 055 311`) — brak ich w zestawie i w wykazie; ten sam skrót to regresja wobec `969f5e7` dla 15 pól `karty.telefon` i 19 `karty.faks` (np. karta 14372 `+48 03 262 32 40`), które wcześniej szły do wykazu. |
+| 4 | usunięty | `zestaw-p101` nie ma wierszy `karty/telefon` dla 1148, 1151, 1156, 1159, 1161, 2091; `uruchom.py` odrzuca kolizje (tabela, klucz, pole), test zielony. |
+| 5 | nieusunięty | SN poprawiony w obu warstwach (potwierdzony niezależnie na sn.pl), rachunki porównane, ale 731 e-maili trafiło do wykazu bez sięgnięcia do stron urzędów, choć strony kontaktowe podają adres zwykłym `curl` (karta 8439 → `us.kamien-pomorski@mf.gov.pl`, 8513 → `sekretariat.us.nowy-sacz@mf.gov.pl`); właściwości `gen_rozjazdy.py` nie porównuje wcale (35 kart z różnym zbiorem TERYT `wlasciwosc`/`wlasciwosc_miejscowa`, np. 8815; 0 wierszy właściwości w `wykaz-p16`); wykaz osób opisuje, czego szukać, a nie czego szukano. |
+| 6 | usunięty | 22 karty z 11 par przepięte, 23 kody `teryt_siedziby` obecne w rejestrze TERC z nazwą i powiatem zgodnymi z parą, wiersze `urzedy` docelowe istnieją. |
+| 7 | nieusunięty | `urzedy/107442` i `wlasciwosc_miejscowa` 880/14736 objęte, ale po zastosowaniu `zestaw-p9` i `zestaw-p10` wiersze `urzedy/101590` (Bolesław olkuski, cel karty 6737) i `urzedy/102117` (Czarna bieszczadzki, cel karty 7177) nadal niosą NIP/REGON/kpp_id imienniczek z powiatu dąbrowskiego i dębickiego. |
+| 8 | usunięty | Rejestry TERC/SIMC GUS w `rejestry/`; wszystkie 6567 zmian kod→nazwa i 2723 nazwa→kod zgodne z rejestrem (3 różnice to diakrytyki nazwy w bazie); 9 obszarów pkt 12 rozstrzygniętych kodami zgodnymi z TERC. |
+| 9 | usunięty | Art. 7 § 3 k.k.w., art. 83 § 1 Pr. not. i wiersz mandatu poprawione; 11 trybów ma adres t.j. Dz.U., cytaty zgodne dosłownie z tekstami z API ELI. |
+| 10 | usunięty | Po `zestaw-p18` `urzedy.klucz`: 0 pustych (z 82), 0 zdublowanych (z 162 grup); `dedup-p18` scala tylko wiersze identyczne i warianty zapisu bez utraty treści; `wykaz-p18` nie zaleca scalania. |
+| 11 | nieusunięty | Pięć generatorów czyta `wejscie/*.jsonl`, lecz `gen_wiazanie.py` (w. 67–76) nadal trzyma w kodzie ustaloną wartość `urzedy/103364.teryt_siedziby = 3213062` z dowodem (grep wykonawcy na `[0-9]{8,}` pomija 7-cyfrowy TERYT). |
+| 12 | usunięty | Test dedup pisze do `tmp_path`; pełny `pytest` nie zmienił żadnego z 35 plików w `.dane-robocze/czesc-5`. |
+| 13 | nieusunięty | Przeszkoda TERC/SIMC i powiązanie pkt 13 z TERYT usunięte, pkt 10 w zestawach części 5, stany pkt 11 i 13 trafne, ale pkt 17 nadal „WYKONANE” (tabela i nagłówek), choć REGON karty 14334 nie jest ustalony i leży w wykazie. |
+| 14 | brak naruszeń | `main` = `a4ba596`, status projektu pusty, suma bazy produkcyjnej zgodna, czasy startu i PID usług zgodne, diff tylko `kod/poprawki/*` i raport, gałąź bez wypchnięcia. |
+| 15 | nieusunięty | Jak zarzut 11 — `gen_wiazanie.py` nadal zawiera ustalony TERYT konkretnego wiersza `urzedy`. |
+| 16 | usunięty | 0 pól telefonu/faksu z ginącą treścią słowną (698 dopisków); `wykaz-p18` nie zaleca scalania różnych urzędów, klucze rozróżnione. |
+
+### Do poprawy — wyłącznie te pozycje
+
+1. **Zarzut 2** — `kod/poprawki/gen_zakres.py`: 377 zmian `zakres` z pełnym brzmieniem
+   z t.j. Dz.U. 2026 poz. 492 (adres i cytat w dowodzie). Sprawdzenie:
+   `jq -r 'select(.pole=="zakres")|.po' zestaw-p13.jsonl | grep -c '^oraz'` → `0`.
+2. **Zarzut 3 i regresja** — `kod/poprawki/telefon.py`, `kanoniczny()`: skrót „już
+   kanoniczne” tylko dla strefy z `KIERUNKOWE_STACJONARNE`; testy
+   `+48 53 605 53 11` → `+48 536 055 311` i `+48 03 262 32 40` → `None`. Sprawdzenie:
+   0 pól `osoby.telefon`, `karty.telefon`, `karty.faks` ze strefą spoza tabeli, których
+   nie ma ani w `zestaw-p101`, ani w `wykaz-p101` (dziś 736 + 15 + 19).
+3. **Zarzut 5** — `kod/poprawki/gen_rozjazdy.py`: e-maile ustalać ze stron kontaktowych
+   instytucji (zmiana z URL i cytatem; w wykazie tylko adresy nieznalezione, z URL i
+   wynikiem pobrania); dodać porównanie `wlasciwosc` ↔ `wlasciwosc_miejscowa`;
+   w wykazie osób opisać, co sprawdzono. Sprawdzenie: w `zestaw-p16` są zmiany
+   `email` (m.in. 8439, 8513); w `zestaw-p16`/`wykaz-p16` są wiersze właściwości (m.in. 8815).
+4. **Zarzut 7** — `kod/poprawki/gen_gminy.py`: warstwa zastana także dla wiersza
+   docelowego przepięcia z pkt 10. Oczekiwane w `zestaw-p9`: `urzedy/101590` nip
+   `6370114302`, regon `270532526`, kpp_id `KPPP047065`; `urzedy/102117` nip
+   `6891097670`, regon `000541517`, kpp_id `KPPP028481`.
+5. **Zarzuty 11 i 15** — `kod/poprawki/gen_wiazanie.py` w. 67–76: wartość
+   `urzedy/103364 → 3213062` z dowodem do pliku w `wejscie/`. Sprawdzenie:
+   `grep -nE '[0-9]{7}' kod/poprawki/gen_wiazanie.py` → pusto.
+6. **Zarzut 13** — ten raport: pkt 17 → „częściowo” w tabeli i nagłówku.
+
+### Regresja i zakazy
+
+- `pytest -q` (kopia bazy wg K1) → 323 zielone w 113 s, bez pominięć; `ruff check kod
+  produkcja` i `ruff check` na plikach z diff → „All checks passed!”; skryptów powłoki
+  w diff brak (shellcheck bez zakresu).
+- Zakazy: `main` = `a4ba596`; `git status --short` projektu pusty; `sha256sum` bazy
+  produkcyjnej = `ea15f534…029fd1`; usługi: szukaj Fri 2026-09-18 14:48:16 UTC /
+  PID 2160441, api Fri 2026-09-18 14:47:35 UTC / PID 2159397; diff bez danych
+  instytucji i bez pięciu plików `robocza/zrodla/2026-09-16-lex-drzewo`.
+
+### Uwagi bez wagi zarzutu
+
+- Pierwszy Prezes SN potwierdzony niezależnie: strona główna sn.pl zawiera
+  „Pierwszy Prezes Sądu Najwyższego Zbigniew Kapiński” — otwarta kwestia z meldunku odpada.
+- `wykaz-p12` (6 wierszy) to wiersze sądów rejonowych właściwych dla danego kodu
+  (8839, 8863, 8881, 9015, 9064, 9101; kody zgodne z TERC), nie „obszary SO/SA”,
+  jak piszą raport i docstring `gen_sady_teryt.py`.
