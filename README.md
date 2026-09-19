@@ -49,7 +49,10 @@ ze wskaźnikami `przedsionek`/`produkcja` wzorem Vercela — jest w przebudowie:
 <!--liczba:powiazania-->136 394<!--/liczba--> powiązań, 0 zerwanych.
 Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
-Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.
+Podgląd jest **oknem Operatora na pracę w toku** — pokazuje stan roboczy bazy na
+żywo, kartę po karcie, wyłącznie Operatorowi; nie wydaje zrzutu całości (Operator
+19.09.2026, `WYMAGANIA-STALE.md` 5.5 i 6, pkt 49, 58). Indeks pełnotekstowy bez
+znaków diakrytycznych.
 
 Liczby powyżej pochodzą wprost z bazy — odświeża je
 `kod/dokumentacja/odswiez_liczby.py`, a bramka wdrożeniowa sprawdza je biegiem
@@ -60,13 +63,17 @@ Pokrycie pól liczy `kod/kontrola/` przy składaniu bazy do `robocze/`.
 
 ### Warstwa katalogowa i wyszukiwarka
 
-Jedna baza, dwie warstwy w jednym pliku. Warstwa zastana (`jednostki`, `urzedy`,
-`wydzialy`, …) zostaje nietknięta — API repozytorium na porcie 8772 pracuje na niej
-jak dotąd. Warstwa scalona (`karty`, `komorki`, `osoby`, `wlasciwosc`, `katalog`)
-układa instytucje wedle drzewa katalogowego (10 grup głównych, 119 rodzajów, plus
-grupa na rodzaje spoza drzewa) i dokłada wszystko, co niesie warstwa zastana:
+Jedna baza, dwie warstwy w jednym pliku. Warstwa scalona (`karty`, `komorki`,
+`osoby`, `wlasciwosc`, `katalog`) układa instytucje wedle drzewa katalogowego
+(10 grup głównych, 119 rodzajów, plus grupa na rodzaje spoza drzewa) i niesie
 identyfikatory, właściwość miejscową, wydziały, osoby funkcyjne, jednostkę
 nadrzędną i wydział odwoławczy.
+
+*Stan dotychczasowy — do zmiany wg `WYMAGANIA-STALE.md` 2.2 i pkt 90:* dziś API
+repozytorium na porcie 8772 czyta warstwę zastaną (`jednostki`, `urzedy`,
+`wydzialy`, …) **niezależnie** od warstwy scalonej, więc te same instytucje są
+opisane w bazie dwa razy. Docelowo obie usługi są pochodną **tych samych wierszy
+źródła prawdy** — żadna tabela nie jest niezależną kopią danych innej (pkt 89–91).
 
 Nad warstwą scaloną stoi **osobny silnik wyszukiwania** — własny indeks słowny
 i własna usługa na porcie 8773. Okno bez filtrów szuka **wyłącznie po nazwie**
@@ -94,14 +101,19 @@ każdego źródła stoi w kolumnie `licencja` wykazu `kod/aktualizacja/zrodla.ts
 Narzędzia uruchamiane ręcznie, poza potokiem (pobrania, geokodowanie, kontrola
 dubletów), oraz moduły czekające na wpięcie: `kod/dokumentacja/NARZEDZIA-RECZNE.md`.
 
+Baza jest zawsze budowana **ze źródła prawdy** (`dane/zrodlo-prawdy/…`) do
+warstwy roboczej `robocze/`, a wydanie powstaje z niej (pkt 89–91, 104). Nic nie
+jest cofnięciem w czasie: przebudowa daje dzisiejszy stan źródła prawdy.
+
 ```
-python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
-kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
+kod/scalanie/zloz_baze.sh          # buduje robocze/ ze źródła prawdy (pkt 90)
 ```
 
-Baza jest zawsze budowana ze źródła prawdy do warstwy roboczej `robocze/`,
-a wydanie powstaje z niej (pkt 89–91, 104). Nic nie jest cofnięciem w czasie:
-przebudowa daje dzisiejszy stan źródła prawdy.
+*Stan dotychczasowy — do zdjęcia po założeniu źródła prawdy (pkt 89):* pierwsze
+złożenie bazy powstało z drzewa wi.lex.pl (`pobierz_drzewo.py`); to źródło jest
+komercyjne i **porzucone** (Operator 19.09.2026, pkt 103 — Katalog Podmiotów
+Publicznych i strony instytucji w jego miejsce). `pobierz_drzewo.py` i pokrewne
+to martwy kod do usunięcia po scaleniu (`NARZEDZIA-RECZNE.md`, lista C).
 
 ## Produkcja i automatyka
 
@@ -126,34 +138,49 @@ września i grudnia, 04:00**, `Persistent=true`, więc bieg pominięty przy wył
 serwerze wykonuje się po starcie. Okno nocne jest wspólne z bazą prawa, dlatego
 instytucje stoją w jego drugiej połowie.
 
-**Bieg odświeża wyłącznie treść pól**: adres, telefon, faks, pocztę elektroniczną,
-stronę, skrytkę ePUAP, adres do e-Doręczeń oraz obsadę stanowisk kierowniczych.
-**Nie zakłada kart i nie kasuje kart** — jednostki dodaje i wykreśla człowiek.
-Kandydat powstaje z kopii bazy serwowanej, nie z pustego miejsca, więc bieg nie
-może zgubić niczego, czego nie dotknął. Pola wielokrotne (poczta, strony, skrytki)
-są łączone, nie nadpisywane.
+**Bieg odświeża wyłącznie dane kontaktowe, adresowe i identyfikacyjne** instytucji
+i wydziałów oraz wszystkie osoby funkcyjne: adres, telefon, faks, pocztę
+elektroniczną, stronę, skrytkę ePUAP, adres do e-Doręczeń, **NIP i REGON**
+(Operator 19.09.2026, `WYMAGANIA-STALE.md` 3.3) oraz obsadę stanowisk. Nie nazwy,
+nie strukturę, nie warstwy prawne. **Nie zakłada kart i nie kasuje kart** —
+jednostki dodaje i wykreśla człowiek.
 
-Łańcuch: pobranie źródeł → odczyt kierownictwa → kopia bazy do przedsionka →
-odświeżenie pól → przebudowa indeksu → wejście przez przedsionek → powiadomienie.
+**Pola wielokrotne** (kilka e-maili, telefonów, stron, skrytek): liczba wartości
+nigdy nie maleje; nowa wartość ze strony instytucji najpierw **zastępuje** wartość
+przez stronę niepotwierdzoną (najbardziej podobną), a dopiero gdy takiej nie ma —
+jest **dopisywana** (`WYMAGANIA-STALE.md` 3.5, pkt 87). Nieaktualny adres nie
+zostaje obok nowego na zawsze.
+
+Bieg liczy podmiany **wobec źródła prawdy**, nie wobec kopii produkcji (pkt 95).
+Łańcuch: pobranie źródeł → odczyt → liczenie podmian wobec źródła prawdy →
+kandydat w przedsionku (werdykt pomarańczowy) → ręczna weryfikacja → zatwierdzenie
+zapisuje do źródła prawdy i wydaje bazę na produkcję (pkt 83–84, 95–97).
 
 ### Raport zmian w wykazie
 
 `danaco-instytucje-raport.timer` — ta sama ostatnia niedziela kwartału, 06:00.
 Osobny bieg, który **niczego nie zapisuje do bazy**: zestawia wykaz wydawcy
 z kartami i wypisuje, co u wydawcy przybyło, czego już nie ma i komu zmieniono
-nazwę. Wynik w `wytwor/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał do decyzji
-człowieka o założeniu albo wykreśleniu karty.
+nazwę. Wynik w `robocze/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał do decyzji
+człowieka o założeniu albo wykreśleniu karty (`wytwor/` usunięty, pkt 104).
 
 **Wyłącznik awaryjny:** plik `produkcja/STOP` wstrzymuje bieg przed pobraniem.
 
 ### Wejście przez przedsionek
 
-`kod/aktualizacja/wejscie_na_produkcje.py` — kolejność twarda i w środku
-nieodwracalna:
+Docelowo (`WYMAGANIA-STALE.md` 3.6 i 4.2, pkt 83–84): **bieg z zegara kończy się
+najwyżej werdyktem pomarańczowym** — kandydat czeka w przedsionku, produkcja bez
+zmian. Werdykt zielony i wydanie na produkcję nadaje **wyłącznie człowiek**,
+ręcznie, po weryfikacji pozycja po pozycji (`zatwierdz_bieg.sh <nr>`). Automat
+nie przestawia produkcji nigdy.
+
+*Stan dotychczasowy — narusza 3.6 i 4.2, do zmiany w części 2 (pkt 83–84):*
+`kod/aktualizacja/wejscie_na_produkcje.py` przy werdykcie **zielonym** sam
+podmienia produkcję:
 
 1. kandydat do `produkcja/przedsionek/`, produkcja jeszcze nietknięta;
 2. `test_bazy.py` — werdykt **zielony**, **pusty** albo **czerwony**;
-3. kopia bezpieczeństwa — **tylko przy zielonym**, tuż przed podmianą;
+3. kopia bezpieczeństwa — tylko przy zielonym, tuż przed podmianą;
 4. podmiana bazy pod zatrzymaną usługą;
 5. potwierdzenie na bazie już serwowanej; niepowodzenie cofa z kopii;
 6. źródło do `aktualizacje/dodane/<bieg>` albo `cofniete/<bieg>` i wiersz
