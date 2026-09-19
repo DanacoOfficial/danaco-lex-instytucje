@@ -83,19 +83,18 @@ _ULICA_PRZEDROSTEK = re.compile(
 # Zapis przecinkowy („Wolności, plac 12A", „Jana Pawła II, aleja 36") — ten sam
 # adres co „Plac Wolności 12A", „Aleje Jana Pawła II 36" (zarzut R2).
 _ULICA_PRZECINEK = re.compile(r"(?i),\s*(?:aleja|aleje|plac|osiedle|ulica)\s+")
-_ULICA_DIAKRYTYKI = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 
 
 def _ulica_klucz(wartosc):
-    """Postać porównawcza ulicy: bez przedrostka rodzaju drogi, wielkości liter
-    i znaków diakrytycznych.
+    """Postać porównawcza ulicy: bez przedrostka rodzaju drogi i wielkości liter.
 
     „pl. Plac Wolności 6", „Plac Wolności 6", „PLAC WOLNOŚCI 6" i „Wolności, plac 6"
     to jeden adres — inny zapis (sam przedrostek albo jego położenie) nie jest
-    podmianą (zarzut R2). Diakrytyki zdejmujemy, żeby „pl. Świętego Jana" wobec
-    „Plac Swietego Jana" też nie było pozorną zmianą.
+    podmianą (zarzut R2). Diakrytyków NIE zdejmujemy: „Plac Wolnosci 1" → „Plac
+    Wolności 1", „Głowna 67" → „Główna 67" to prawdziwe poprawki pisowni ze źródła,
+    a nie pozorna zmiana — zdejmowanie diakrytyków gasiło je (regresja R2).
     """
-    tekst = " ".join((wartosc or "").split()).translate(_ULICA_DIAKRYTYKI).lower()
+    tekst = " ".join((wartosc or "").split()).lower()
     # Przedrostek zdejmujemy tyle razy, ile stoi — „pl. Plac Wolności" niesie skrót
     # i jego rozwinięcie, oba są rodzajem drogi, nie nazwą własną (zarzut R2).
     while True:

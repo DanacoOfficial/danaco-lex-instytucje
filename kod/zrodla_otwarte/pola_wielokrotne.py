@@ -4,10 +4,12 @@ Kilka wartości w jednej komórce (e-maile, telefony, strony, skrytki). Reguła
 Operatora z 19.09.2026:
 
 - liczba wartości nigdy nie maleje;
-- wartość ze strony instytucji, której jeszcze nie ma, **najpierw zastępuje**
-  wartość dotąd przez stronę niepotwierdzoną (najbardziej podobną: ten sam człon
-  przed @ albo ta sama domena; w braku podobieństwa — najdłużej niepotwierdzoną),
-  a dopiero gdy takiej nie ma — jest dopisywana;
+- wartość ze źródła, której jeszcze nie ma, **zastępuje jedną z dotychczasowych**:
+  najbardziej podobną (ten sam człon przed @ albo ta sama domena), a przy braku
+  podobieństwa — potwierdzoną najdawniej (niepotwierdzona = najdawniej). Kandydatem
+  jest wartość niepotwierdzona oraz potwierdzona, która niesie datę potwierdzenia;
+  gdy żadna nie jest kandydatem — wartość jest dopisywana;
+- wartość potwierdzona **bez daty** jest chroniona — nowa dopisuje się obok;
 - wartość ze strony zgodna z istniejącą — potwierdza ją (zostaje);
 - brak wartości na stronie — nie kasuje niczego.
 
@@ -180,11 +182,18 @@ def scal(obecne, ze_strony, rodzaj="tekst"):
 
 
 def _wybierz_do_zastapienia(wynik, wartosc, rodzaj):
-    """Indeks wartości niepotwierdzonej do zastąpienia albo None (dopisać).
+    """Indeks wartości do zastąpienia albo None (dopisać).
 
-    Kolejność wyboru: najpierw najbardziej podobna; przy remisie — najdawniej
-    potwierdzona (najstarsza data; brak daty = nigdy niepotwierdzona = najdawniej);
-    dopiero na końcu położenie w komórce. Dzięki dacie „najdłużej niepotwierdzoną"
+    Reguła Operatora z 19.09.2026 (zarzut R3): wartość ze źródła, której nie ma
+    w komórce, zastępuje **jedną** z dotychczasowych — tę potwierdzoną najdawniej
+    — a liczba wartości nie maleje. Kandydatem jest więc każda wartość
+    niepotwierdzona ORAZ każda potwierdzona, która niesie datę potwierdzenia;
+    wartość potwierdzona **bez daty** jest chroniona (nie ma jak jej „postarzeć",
+    więc nowa wartość dopisuje się obok, nie zastępuje jej).
+
+    Kolejność wyboru: najpierw najbardziej podobna; przy remisie — potwierdzona
+    najdawniej (najstarsza data; niepotwierdzona = data pusta = najdawniej);
+    dopiero na końcu położenie w komórce. Dzięki dacie „najdawniej potwierdzoną"
     rozstrzyga rodowód wartości, a nie jej pozycja (zarzut R3, pkt 87).
     """
     najlepszy = None
@@ -192,7 +201,7 @@ def _wybierz_do_zastapienia(wynik, wartosc, rodzaj):
     for indeks, pozycja in enumerate(wynik):
         istniejaca, potwierdzona = pozycja[0], pozycja[1]
         data = pozycja[2] if len(pozycja) > 2 else None
-        if potwierdzona:
+        if potwierdzona and not data:
             continue
         ocena = _podobienstwo(rodzaj, istniejaca, wartosc)
         klucz = (-ocena, data or "", indeks)

@@ -351,20 +351,29 @@ def test_potwierdzone_jawne_z_pola_przed():
 
 
 def test_potwierdzone_z_datami_wybiera_najdawniej(tmp_path):
-    """`potwierdzone` w postaci wartość → data: przy dwóch niepotwierdzonych
-    dopiskach ze strony ginie ten potwierdzony najdawniej (zarzut R3).
+    """Reguła Operatora 19.09.2026 (zarzut R3): wartość ze źródła zastępuje jedną
+    z dotychczasowych — potwierdzoną najdawniej — a liczba wartości nie maleje.
 
-    Karta ma dwa e-maile spoza `potwierdzone` (oba niepotwierdzone), z datami
-    w odwrotnej kolejności niż pozycje. Źródło (KPP) wnosi nowy adres bez
-    podobieństwa — zastąpiony zostaje ten potwierdzony najdawniej.
+    Karta ma dwa adresy www, oba potwierdzone, z datami w odwrotnej kolejności
+    niż pozycje (pierwszy potwierdzony najświeżej, drugi najdawniej). Źródło (KPP)
+    wnosi nowy adres bez podobieństwa — zastąpiony zostaje potwierdzony najdawniej
+    (b.pl, 2019), a nie pierwszy w komórce ani trzeci dopisany.
     """
+    przed = {"id": 1, "www": "https://a.pl; https://b.pl",
+             "potwierdzone": {"www": {"https://a.pl": "2025-01-01",
+                                      "https://b.pl": "2019-01-01"}}}
+    wiersze = pp.podmiany_karty(
+        przed, {"www": "https://nowa-strona.gov.pl"}, "B", "d")
+    www = [w for w in wiersze if w["pole"] == "www"]
+    assert www and www[0]["po"] == "https://a.pl; https://nowa-strona.gov.pl"
+
+    # To samo wprost przez scal_ciagi, z datami w odwrotnej kolejności niż pozycje.
     from pola_wielokrotne import scal_ciagi
     nowy, zmiany = scal_ciagi(
-        "swiezy@x; stary@y", ["nowy@z"], rodzaj="email",
-        potwierdzone={"swiezy@x": "2025-01-01", "stary@y": "2019-01-01"})
-    # Oba potwierdzone (chronione) — dopisanie, nic nie ginie.
-    assert "swiezy@x" in nowy and "stary@y" in nowy and "nowy@z" in nowy
-    assert zmiany == [("", "nowy@z")]
+        "https://a.pl; https://b.pl", ["https://nowa-strona.gov.pl"], rodzaj="url",
+        potwierdzone={"a.pl": "2025-01-01", "b.pl": "2019-01-01"})
+    assert nowy == "https://a.pl; https://nowa-strona.gov.pl"
+    assert zmiany == [("https://b.pl", "https://nowa-strona.gov.pl")]
 
 
 def test_potwierdzone_pola_czyta_daty():
@@ -464,11 +473,19 @@ def test_ulica_zapis_przecinkowy_bez_podmiany():
     assert [w for w in wiersze if w["pole"] == "ulica"] == []
 
 
-def test_ulica_diakrytyki_nie_sa_pozorna_zmiana():
-    """„pl. Świętego Jana 1" wobec „Plac Swietego Jana 1" — jeden adres (R2)."""
-    przed = {"id": 1, "ulica": "Plac Swietego Jana 1"}
-    wiersze = pp.podmiany_karty(przed, {"ulica": "pl. Świętego Jana 1"}, "B", "d")
-    assert [w for w in wiersze if w["pole"] == "ulica"] == []
+def test_ulica_diakrytyki_sa_prawdziwa_zmiana():
+    """Poprawka pisowni ze źródła — dodanie polskich znaków — to prawdziwa
+    podmiana, nie pozorna (regresja R2): „Plac Wolnosci 1" → „Plac Wolności 1",
+    „Głowna 67" → „Główna 67". Zdejmowanie diakrytyków gasiło te poprawki."""
+    przed = {"id": 1, "ulica": "Plac Wolnosci 1"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "Plac Wolności 1"}, "B", "d")
+    ulica = [w for w in wiersze if w["pole"] == "ulica"]
+    assert ulica and ulica[0]["po"] == "Plac Wolności 1"
+
+    przed = {"id": 2, "ulica": "Głowna 67"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "Główna 67"}, "B", "d")
+    ulica = [w for w in wiersze if w["pole"] == "ulica"]
+    assert ulica and ulica[0]["po"] == "Główna 67"
 
 
 def test_ulica_rozny_numer_wciaz_podmiana():
