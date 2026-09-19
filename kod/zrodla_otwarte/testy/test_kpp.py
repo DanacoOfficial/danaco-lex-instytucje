@@ -81,3 +81,59 @@ def test_indeks_po_nip_i_regon(tmp_path):
     indeks = kpp.indeksuj(kpp.wczytaj(plik_kpp(tmp_path), tylko_aktywne=False))
     assert "5213199092" in indeks["nip"]
     assert "000333444" in indeks["regon"]
+
+
+# --- Telefony spoza formatu K4 nie są przepuszczane surowo (zarzut R1) ---
+
+def _rekord_z_telefonem(tmp_path, telefon="", faks="", ulica="ul. Rynek",
+                        budynek="1", miasto="Biała"):
+    tresc = "\n".join([NAGLOWEK,
+        _wiersz("KPP1", "Urząd Gminy Biała", "ACTIVE", "000111222", "5213199092",
+                "LUBELSKIE", "bialski", "Biała", miasto, "21-500", ulica, budynek,
+                telefon=telefon, faks=faks)])
+    plik = tmp_path / "export_gov.csv"
+    plik.write_text(tresc, encoding="utf-8")
+    return next(iter(kpp.wczytaj(plik)))
+
+
+def test_telefon_wykladniczy_z_arkusza_nie_przechodzi(tmp_path):
+    rekord = _rekord_z_telefonem(tmp_path, telefon="8, 30833E+11")
+    assert rekord["telefon"] == ""
+    assert {"pole": "telefon", "wartosc": "8, 30833E+11"} in rekord["pola_odrzucone"]
+
+
+def test_telefon_o_zlej_dlugosci_nie_przechodzi(tmp_path):
+    rekord = _rekord_z_telefonem(tmp_path, telefon="5888008378")
+    assert rekord["telefon"] == ""
+    assert {"pole": "telefon", "wartosc": "5888008378"} in rekord["pola_odrzucone"]
+
+
+def test_telefon_kanoniczny_bez_odrzucenia(tmp_path):
+    rekord = _rekord_z_telefonem(tmp_path, telefon="(22) 270-70-69")
+    assert rekord["telefon"] == "+48 22 270 70 69"
+    assert rekord["pola_odrzucone"] == []
+
+
+# --- Ulica sprowadzona do formatu bazy (zarzut R2) ---
+
+def test_ulica_podwojony_przedrostek_zdjety(tmp_path):
+    rekord = _rekord_z_telefonem(tmp_path, ulica="pl. Plac Wolności", budynek="6")
+    assert rekord["ulica"] == "Plac Wolności 6"
+
+
+def test_adres_bez_ulicy_skladany_z_miejscowoscia(tmp_path):
+    rekord = _rekord_z_telefonem(tmp_path, ulica="", budynek="56", miasto="Domaniów")
+    assert rekord["ulica"] == "Domaniów 56"
+
+
+def test_numer_bez_cyfry_nie_jest_adresem(tmp_path):
+    rekord = _rekord_z_telefonem(tmp_path, ulica="", budynek="-", miasto="Domaniów")
+    assert rekord["ulica"] == ""
+
+
+def test_telefon_z_numerem_wewnetrznym_ze_zrodla_do_wykazu(tmp_path):
+    """Numer ze źródła z dopiskiem „wew." nie jest ścisłym formatem K4 — do wykazu."""
+    rekord = _rekord_z_telefonem(tmp_path, telefon="85 743 26 28 wew. 42")
+    assert rekord["telefon"] == ""
+    assert rekord["pola_odrzucone"] == [{"pole": "telefon",
+                                         "wartosc": "85 743 26 28 wew. 42"}]

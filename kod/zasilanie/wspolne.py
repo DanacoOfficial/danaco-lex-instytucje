@@ -73,9 +73,18 @@ def juz_jest(baza, rekord, bez_znakow):
 # wyszukiwaniu po ulicy.
 PRZEDROSTKI_ULICY = ("ul.", "ul ", "al.", "al ", "pl.", "os.", "ulica ")
 
+# Podwojony przedrostek: skrót rodzaju drogi tuż przed jego rozwinięciem
+# („pl. Plac Wolności", „al. Aleja Jana Pawła", „ul. Ulica"). Skrót jest zbędny —
+# rozwinięcie zostaje, żeby zapis zgadzał się z bazą (zarzut R2).
+import re as _re  # noqa: E402
+
+_PODWOJONY_PRZEDROSTEK = _re.compile(
+    r"(?i)^(?:ul|al|pl|os)\.\s+(?=(?:ulica|aleja|plac|osiedle)\b)")
+
 
 def ulica_bez_przedrostka(wartosc):
     tekst = (wartosc or "").strip()
+    tekst = _PODWOJONY_PRZEDROSTEK.sub("", tekst).strip()
     for przedrostek in PRZEDROSTKI_ULICY:
         if tekst.lower().startswith(przedrostek):
             # „al." i „pl." zostają: to część nazwy własnej („Aleja Solidarności",

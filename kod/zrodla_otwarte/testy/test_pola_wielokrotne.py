@@ -141,3 +141,19 @@ def test_tozsamosc_rodzaje():
     assert tozsamosc("url", "https://WWW.Sad.GOV.pl/kontakt") == "sad.gov.pl"
     assert tozsamosc("telefon", "+48 22 1 wew. 5") == "48221"
     assert tozsamosc("email", "Biuro@Sad.PL") == "biuro@sad.pl"
+
+
+def test_tozsamosc_telefonu_zdejmuje_numer_krajowy():
+    """Numer krajowy 48/0048 i wiodące zero nie zmieniają tożsamości (zarzut R1)."""
+    assert tozsamosc("telefon", "+48 31 880 32 35") == "318803235"
+    assert tozsamosc("telefon", "318803235") == "318803235"
+    assert tozsamosc("telefon", "0048 31 880 32 35") == "318803235"
+    assert tozsamosc("telefon", "031 880 32 35") == "318803235"
+
+
+def test_ten_sam_numer_bez_48_nie_jest_podmiana():
+    """„318803235" wobec „+48 31 880 32 35" to ten sam numer — brak zmiany (R1)."""
+    obecne = [("+48 31 880 32 35", False)]
+    nowe, zmiany = scal(obecne, ["318803235"], rodzaj="telefon")
+    assert wartosci(nowe) == ["+48 31 880 32 35"]
+    assert zmiany == []

@@ -14,9 +14,15 @@ import csv
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
+
+# Ścisły format telefonu K4 (pkt 101): stacjonarny „+48 22 270 70 69" albo
+# komórkowy/infolinia „+48 660 558 097". Numer ze źródła musi się w nim zmieścić
+# bez dopisków (numer wewnętrzny, objaśnienie) — inaczej idzie do wykazu (R1).
+_TELEFON_K4 = re.compile(r"^\+48 (?:\d{2} \d{3} \d{2} \d{2}|\d{3} \d{3} \d{3})$")
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
@@ -118,20 +124,50 @@ def pobierz(katalog_calosc, data=None, url=None):
 
 
 def _adres(rekord):
-    """Ulica bez przedrostka z numerem budynku i lokalu, zapisem jak w bazie."""
+    """Ulica bez przedrostka z numerem budynku i lokalu, zapisem jak w bazie.
+
+    Adres bez nazwy ulicy składamy jako „<miejscowość> <numer>" (adres wiejski,
+    jak „Domaniów 56" w bazie) — sam numer bez nazwy jest niepełny (zarzut R2).
+    Numer bez ani jednej cyfry (sam myślnik, śmieć) nie jest adresem — pomijamy go.
+    """
     ulica = ulica_bez_przedrostka((rekord.get("ulica") or "").strip())
     numer = (rekord.get("numer_budynku") or "").strip()
     lokal = (rekord.get("numer_lokalu") or "").strip()
     if numer and lokal:
         numer = "%s/%s" % (numer, lokal)
-    return (ulica + " " + numer).strip() if ulica else numer
+    if ulica:
+        return (ulica + " " + numer).strip()
+    if numer and any(ch.isdigit() for ch in numer):
+        miejscowosc = (rekord.get("miejscowosc") or "").strip()
+        return ("%s %s" % (miejscowosc, numer)).strip() if miejscowosc else numer
+    return ""
+
+
+def _telefon_do_k4(rekord, pole, odrzucone):
+    """Sprowadza pole telefonu do formatu K4 (pkt 101). Wartości, której nie da
+
+    się sprowadzić (zapis wykładniczy z arkusza, śmieć, adres e-mail), nie
+    przepuszczamy w postaci surowej (zarzut R1, WYMAGANIA-STALE 1.2) — odkładamy
+    ją do wykazu, żeby weryfikacja ją widziała, a bieg nie proponował śmiecia.
+    """
+    surowa = (rekord.get(pole) or "").strip()
+    if not surowa:
+        return ""
+    kanoniczny = kanoniczny_telefon(surowa)
+    if kanoniczny and all(_TELEFON_K4.match(czlon.strip())
+                          for czlon in kanoniczny.split(",")):
+        return kanoniczny
+    odrzucone.append({"pole": pole, "wartosc": surowa})
+    return ""
 
 
 def _wyczysc(rekord):
     """Porządkuje jeden wiersz CSV do pól karty w zapisie bazy."""
-    telefon = kanoniczny_telefon(rekord.get("telefon", "")) or (rekord.get("telefon") or "").strip()
-    faks = kanoniczny_telefon(rekord.get("faks", "")) or (rekord.get("faks") or "").strip()
+    pola_odrzucone = []
+    telefon = _telefon_do_k4(rekord, "telefon", pola_odrzucone)
+    faks = _telefon_do_k4(rekord, "faks", pola_odrzucone)
     return {
+        "pola_odrzucone": pola_odrzucone,
         "kpp_id": (rekord.get("kpp_id") or "").strip(),
         "nazwa": (rekord.get("nazwa") or "").strip(),
         "status": (rekord.get("status") or "").strip(),

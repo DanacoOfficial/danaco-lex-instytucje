@@ -321,12 +321,16 @@ def test_www_dopisany_ma_schemat():
 
 # --- Potwierdzenie czytane ze stanu „przed" (zarzut Z2) ---
 
-def test_potwierdzona_wartosc_www_jest_dopisywana_nie_zastepowana():
-    """Karta z datą potwierdzenia: nowy host dopisany obok, stary zostaje."""
+def test_data_potwierdzono_nie_chroni_wartosci():
+    """Sama data rodowodu karty (`potwierdzono`) nie jest potwierdzeniem przez
+
+    stronę — nieaktualny host jest zastępowany, nie dopisywany (zarzut R3).
+    """
     przed = {"id": 1, "www": "https://stara.example.pl", "potwierdzono": "2026-09-14"}
     wiersze = pp.podmiany_karty(przed, {"www": "https://nowa.example.pl"}, "B", "d")
     www = [w for w in wiersze if w["pole"] == "www"][0]
-    assert "stara.example.pl" in www["po"] and "nowa.example.pl" in www["po"]
+    assert www["po"] == "https://nowa.example.pl"
+    assert ";" not in www["po"]
 
 
 def test_niepotwierdzona_wartosc_www_jest_zastepowana():
@@ -401,3 +405,49 @@ def test_blad_zrodla_nie_przelacza_po_cichu_na_baze(tmp_path):
          "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania"],
         capture_output=True, text=True, check=False, env=srodowisko)
     assert proces.returncode != 0
+
+
+# --- Ulica: porównanie bez względu na wielkość liter i przedrostek (zarzut R2) ---
+
+def test_ulica_rozna_tylko_wielkoscia_liter_bez_podmiany():
+    przed = {"id": 1, "ulica": "Warszawska 38A"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "Warszawska 38a"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "ulica"] == []
+
+
+def test_ulica_rozna_tylko_przedrostkiem_bez_podmiany():
+    przed = {"id": 1, "ulica": "Plac Wolności 6"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "pl. Plac Wolności 6"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "ulica"] == []
+
+
+# --- Źródło prawdy: błąd wnętrza modułu nie przełącza po cichu na bazę (R7) ---
+
+def test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg(tmp_path):
+    """`kod/zrodlo` z uszkodzonym importem wewnętrznym: bez PYTHONPATH bieg
+
+    zawodzi (kod ≠ 0), zamiast po cichu czytać bazę (zarzut R7). Moduł leży
+    w skopiowanym `kod/zrodlo/`, więc sprawdza poprawkę `sys.path`, nie PYTHONPATH.
+    """
+    import os
+    import shutil
+    kod_kopia = tmp_path / "kod"
+    shutil.copytree(KORZEN / "kod", kod_kopia,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    zrodlo = kod_kopia / "zrodlo"
+    zrodlo.mkdir(exist_ok=True)
+    (zrodlo / "__init__.py").write_text(
+        "import nieistniejacy_modul_wewnetrzny\n", encoding="utf-8")
+    plik_kpp = tmp_path / "export_gov.csv"
+    plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
+    baza = tmp_path / "zrodlo.db"
+    _baza_pomost(baza)
+    srodowisko = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    srodowisko["DANACO_INSTYTUCJE_ROBOCZE"] = str(tmp_path / "rob")
+    proces = subprocess.run(
+        [sys.executable, str(kod_kopia / "aktualizacja" / "przygotuj_podmiany.py"),
+         "--bieg", "T", "--wyjscie", str(tmp_path / "w"), "--kpp", str(plik_kpp),
+         "--baza", str(baza), "--bez-pobierania"],
+        capture_output=True, text=True, check=False, env=srodowisko)
+    assert proces.returncode != 0
+    assert "nieistniejacy_modul_wewnetrzny" in proces.stderr

@@ -36,7 +36,7 @@ import dopasowanie  # noqa: E402
 import kpp  # noqa: E402
 import odrzucone as modul_odrzucone  # noqa: E402
 import polozenia  # noqa: E402
-from pola_wielokrotne import rozbij, scal, scal_ciagi, tozsamosc  # noqa: E402
+from pola_wielokrotne import scal, scal_ciagi, tozsamosc  # noqa: E402
 
 # Pola karty w zakresie biegu (WYMAGANIA-STALE 3.3; NIP i REGON — 3.3, decyzja 19.09).
 # Wartość ze źródła (KPP) → pole karty. Rozdział na pojedyncze i wielokrotne
@@ -70,10 +70,28 @@ def _do_formatu(pole, wartosc):
     return wartosc
 
 
+_ULICA_PODWOJONY = re.compile(r"(?i)^(?:ul|al|pl|os)\.\s+(?=(?:ulica|aleja|plac|osiedle)\b)")
+_ULICA_PRZEDROSTEK = re.compile(r"(?i)^(?:ul|al|pl|os)\.\s*")
+
+
+def _ulica_klucz(wartosc):
+    """Postać porównawcza ulicy: bez przedrostka rodzaju drogi i wielkości liter.
+
+    „pl. Plac Wolności 6", „Plac Wolności 6" i „PLAC WOLNOŚCI 6" to jeden adres —
+    inny zapis nie jest podmianą (zarzut R2).
+    """
+    tekst = " ".join((wartosc or "").split()).casefold()
+    tekst = _ULICA_PODWOJONY.sub("", tekst)
+    tekst = _ULICA_PRZEDROSTEK.sub("", tekst)
+    return tekst.strip()
+
+
 def _rowne(pole, a, b):
     """Czy wartości są tożsame w formacie bazy (nazwy — bez względu na wielkość liter)."""
     if pole in POLA_NAZW:
         return a.strip().casefold() == b.strip().casefold()
+    if pole == "ulica":
+        return _ulica_klucz(a) == _ulica_klucz(b)
     return a == b
 
 
@@ -151,19 +169,17 @@ def _dowod_rekordu(dowod, rekord_kpp):
 def _potwierdzone_pola(przed, pole):
     """Zbiór tożsamości wartości pola uznanych za potwierdzone w stanie „przed".
 
-    Format źródła prawdy (część 4, K4): karta może nieść `potwierdzone` — słownik
-    pole → lista wartości potwierdzonych. Pomost bazowy podaje datę potwierdzenia
-    całej karty (`potwierdzono`); wtedy bieżące wartości pól wielokrotnych są
-    potwierdzone i nowa wartość ze strony dopisuje się obok, nie zastępuje ich
-    (zarzut Z2, WYMAGANIA-STALE 3.5 „najdłużej niepotwierdzona").
+    Potwierdzenie przez stronę instytucji jest **wyłącznie jawne**: źródło prawdy
+    (część 4, K4) niesie `potwierdzone` — słownik pole → lista wartości
+    potwierdzonych. Data `potwierdzono` to rodowód karty (kiedy pobrano rekord
+    warstwy zastanej), NIE potwierdzenie wartości przez stronę — traktowanie jej
+    jako potwierdzenia dopisywało co kwartał drugi adres i nigdy nie zastępowało
+    nieaktualnej wartości (zarzut R3, pkt 87 „nieaktualny zostaje na zawsze").
     """
     jawne = (przed.get("potwierdzone") or {}).get(pole)
     if jawne is not None:
         rodzaj = POLA_KPP_WIELOKROTNE.get(pole, "tekst")
         return {tozsamosc(rodzaj, w) for w in jawne}
-    if (przed.get("potwierdzono") or "").strip():
-        rodzaj = POLA_KPP_WIELOKROTNE.get(pole, "tekst")
-        return {tozsamosc(rodzaj, w) for w in rozbij((przed.get(pole) or ""), ";")}
     return set()
 
 
@@ -320,13 +336,17 @@ KOLUMNY_KARTY = ("id", "nazwa", "nazwa_norm", "grupa", "podgrupa", "rodzaj",
 def _przez_zrodlo():
     """Zwraca moduł źródła prawdy (`kod/zrodlo`, część 4), gdy jest dostępny.
 
-    Brak modułu to jedyny powód pominięcia go (ImportError). Błędu z jego wnętrza
-    nie tłumimy — bieg ma zawieść, a nie po cichu przełączyć się na bazę (zarzut Z7).
+    Brak samego modułu to jedyny powód pominięcia go: łapiemy wyłącznie
+    `ImportError` o `name == "zrodlo"`. Błąd zgłoszony z wnętrza `kod/zrodlo`
+    (brak zależności, wada modułu) ma inne `name` — przepuszczamy go, bieg
+    zawodzi, zamiast po cichu przełączać się na bazę (zarzuty Z7, R7).
     """
     try:
         import zrodlo
-    except ImportError:
-        return None
+    except ImportError as blad:
+        if blad.name == "zrodlo":
+            return None
+        raise
     return zrodlo
 
 
@@ -364,10 +384,19 @@ def policz(karty, rekordy_kpp, bieg, dowod, odrzucone):
         karty, indeks, indeks_nazw)
     po_id = {k["id"]: k for k in karty}
     wiersze = []
+    wykaz_pol = []
     pominietych_odrzuconych = 0
     for karta_id, trafienie in dopasowania.items():
+        rekord_kpp = trafienie["kpp"]
+        # Wartości pól KPP spoza formatu K4 (telefon w zapisie wykładniczym itp.)
+        # nie idą do podmian — trafiają do wykazu do decyzji człowieka (zarzut R1).
+        for odrzucone_pole in rekord_kpp.get("pola_odrzucone") or ():
+            wykaz_pol.append({
+                "typ": "pole KPP", "stan": "wartość spoza formatu K4",
+                "karta_id": karta_id, "kpp_id": rekord_kpp.get("kpp_id"),
+                "pole": odrzucone_pole["pole"], "wartosc": odrzucone_pole["wartosc"]})
         potwierdzone = po_id[karta_id].get("potwierdzone")
-        for wiersz in podmiany_karty(po_id[karta_id], trafienie["kpp"], bieg, dowod,
+        for wiersz in podmiany_karty(po_id[karta_id], rekord_kpp, bieg, dowod,
                                      potwierdzone=potwierdzone):
             if modul_odrzucone.czy_odrzucona(
                     odrzucone, wiersz["tabela"], wiersz["klucz"],
@@ -387,8 +416,9 @@ def policz(karty, rekordy_kpp, bieg, dowod, odrzucone):
         # Liczba pominiętych kart do zapisu w `biegi_aktualizacji` (pkt 8) —
         # część 2 (`wejscie_na_produkcje.ostempluj`) bierze ją stąd.
         "pominietych_kart": len(niedopasowane),
+        "pol_kpp_spoza_formatu": len(wykaz_pol),
     }
-    return wiersze, statystyki, niedopasowane, konflikty, dopasowania
+    return wiersze, statystyki, niedopasowane, konflikty, dopasowania, wykaz_pol
 
 
 def _wczytaj_jsonl(sciezka):
@@ -598,7 +628,7 @@ def main(argv=None):
     lista_odrzucen = argumenty.odrzucone or str(modul_odrzucone.polozenie_domyslne())
     odrzucone = modul_odrzucone.wczytaj(lista_odrzucen)
 
-    wiersze, statystyki, niedopasowane, konflikty, dopasowania = policz(
+    wiersze, statystyki, niedopasowane, konflikty, dopasowania, wykaz_pol = policz(
         karty, rekordy_kpp, argumenty.bieg, dowod, odrzucone)
     statystyki["rekordow_kpp"] = len(rekordy_kpp)
     statystyki["plik_kpp"] = str(plik_kpp)
@@ -614,7 +644,7 @@ def main(argv=None):
     # dla sądów źródłem są ich strony (rozszerzenie `pobierz_prezesow`).
     kom = _wczytaj_jsonl(argumenty.komorki_zrodlo)
     osoby = _wczytaj_jsonl(argumenty.osoby_zrodlo)
-    wykaz = []
+    wykaz = list(wykaz_pol)
     if kom or osoby:
         wiersze_ko, bez_dop = policz_komorki_osoby(
             argumenty.baza or None, kom, osoby, argumenty.bieg, odrzucone)

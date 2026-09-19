@@ -63,10 +63,19 @@ def _rdzen_telefonu(wartosc):
     """Cyfry numeru głównego — bez numeru wewnętrznego (część po „wew.") i bez
 
     objaśnień. Dwa zapisy tego samego numeru („+48 22 1 wew. 5" i „+48 22 1")
-    dają ten sam rdzeń, więc nie są liczone jako dwie różne wartości.
+    dają ten sam rdzeń, więc nie są liczone jako dwie różne wartości. Numer
+    krajowy 48 (także 0048) i wiodące zero zapisu sprzed 2005 roku nie zmieniają
+    tożsamości: „+48 31 880 32 35" i „318803235" to ten sam numer (zarzut R1).
     """
     glowna = _WEW.split(wartosc, 1)[0]
-    return "".join(ch for ch in glowna if ch.isdigit())
+    cyfry = "".join(ch for ch in glowna if ch.isdigit())
+    if len(cyfry) == 13 and cyfry.startswith("0048"):
+        cyfry = cyfry[4:]
+    elif len(cyfry) == 11 and cyfry.startswith("48"):
+        cyfry = cyfry[2:]
+    elif len(cyfry) == 10 and cyfry.startswith("0"):
+        cyfry = cyfry[1:]
+    return cyfry
 
 
 def tozsamosc(rodzaj, wartosc):
