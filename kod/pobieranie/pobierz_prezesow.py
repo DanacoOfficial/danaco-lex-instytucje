@@ -20,10 +20,22 @@ import shutil
 import sqlite3
 import ssl
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+_TU = os.path.dirname(os.path.abspath(__file__))
+_KOD = os.path.dirname(_TU)
+for _p in (os.path.join(_KOD, "zasilanie"), os.path.join(_KOD, "korekty"),
+           os.path.join(_KOD, "szukaj")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from normalizacja import bez_znakow  # noqa: E402
+from pola_tekstowe import kanoniczny_telefon  # noqa: E402
+from wspolne import ulica_bez_przedrostka  # noqa: E402
 
 NAGLOWKI = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) danaco-lex-instytucje/1.0",
@@ -402,6 +414,36 @@ EMAIL_RE = re.compile(r"[\w.\-]+@[\w.\-]+\.[a-z]{2,}")
 ADRES_RE = re.compile(r"(?i)^\s*((?:ul\.|al\.|pl\.|aleja|plac|os\.)\s+.+)$")
 PRZEWOD_RE = re.compile(r"(?i)przewodnicz\w*")
 KIEROWNIK_RE = re.compile(r"(?i)kierownik\w*\s+sekretariatu")
+# Koniec listy wydziałów: stopka, biuro obsługi interesantów, metryka BIP, menu.
+# Ostatni blok wydziału inaczej sięgałby stopki i brał adres oraz e-mail całego
+# sądu (BOI) jako dane wydziału (zarzut R4).
+KONIEC_WYDZIALOW = re.compile(
+    r"(?i)(biuro\s+obs[lł]ugi\s+interesant|^\s*boi\b|punkt\s+informacyjn"
+    r"|deklaracja\s+dost[eę]pno|mapa\s+strony|rejestr\s+zmian|polityka\s+(prywatno|cookie)"
+    r"|wszelkie\s+prawa|copyright|created\s+by|wykonanie\s*:|wytworzy[lł]"
+    r"|redaktor|kontakt\s+z\s+s[aą]dem|dane\s+teleadresowe\s+s[aą]du)")
+# Kod pocztowy i miasto doklejone do ulicy — obcinamy, bo pole ulicy ma nieść
+# samą ulicę z numerem, nie cały adres (zarzut R4).
+_KOD_MIASTO = re.compile(r",?\s*\d{2}-\d{3}\b.*$")
+
+
+def _norm_nazwa(nazwa):
+    """Postać porównawcza nazwy wydziału — do dopasowania po nazwie (zarzut R4)."""
+    return " ".join(bez_znakow((nazwa or "").strip().lower()).split())
+
+
+def _oczysc_adres(adres):
+    """Ulica wydziału w zapisie bazy: bez przedrostka i bez doklejonego kodu i miasta."""
+    adres = _KOD_MIASTO.sub("", adres or "").strip(" ,;")
+    return ulica_bez_przedrostka(adres)
+
+
+def _telefon_k4(wartosc):
+    """Numer wydziału sprowadzony do formatu K4; gdy się nie da — zapis źródłowy."""
+    wartosc = (wartosc or "").strip()
+    if not wartosc:
+        return ""
+    return kanoniczny_telefon(wartosc) or wartosc
 
 
 def _osoba_z_wierszy(wiersze):
@@ -422,9 +464,16 @@ def czytaj_wydzialy(wiersze):
     nagłówka wydziału.
     """
     granice = [i for i, w in enumerate(wiersze) if WYDZIAL_NAGLOWEK.match(w)]
+    # Pierwszy wiersz stopki/BOI/metryki — granica, poza którą blok wydziału nie
+    # sięga (inaczej ostatni wydział brałby adres i e-mail całego sądu, zarzut R4).
+    stopka = next((i for i, w in enumerate(wiersze) if KONIEC_WYDZIALOW.search(w)),
+                  len(wiersze))
     wydzialy = []
     for poz, poczatek in enumerate(granice):
+        if poczatek >= stopka:
+            break
         koniec = granice[poz + 1] if poz + 1 < len(granice) else len(wiersze)
+        koniec = min(koniec, stopka)
         naglowek = WYDZIAL_NAGLOWEK.match(wiersze[poczatek])
         blok = wiersze[poczatek:koniec]
         rekord = {
@@ -447,7 +496,7 @@ def czytaj_wydzialy(wiersze):
                     emaile.append(adres_e)
             dop = ADRES_RE.match(wiersz)
             if dop and not rekord["adres"]:
-                rekord["adres"] = " ".join(dop.group(1).split())
+                rekord["adres"] = _oczysc_adres(" ".join(dop.group(1).split()))
             dop = POKOJ.search(wiersz)
             if dop and not rekord["pokoj"]:
                 rekord["pokoj"] = " ".join(dop.group(1).split())
@@ -465,14 +514,24 @@ def czytaj_wydzialy(wiersze):
 
 
 def _komorki_sadu(baza, instytucja_id):
-    """numer (wielkie litery) → id komórki dla danego sądu."""
-    mapa = {}
-    for kid, numer in baza.execute(
-        "SELECT id, numer FROM komorki WHERE instytucja_id = ?", (instytucja_id,)
+    """Komórki sądu do dopasowania: mapy po numerze i po nazwie oraz stan pełny.
+
+    Dopasowanie po numerze zawodzi dla 652 komórek z pustym numerem — wtedy
+    ratuje dopasowanie po nazwie (zarzut R4). Stan pełny służy dopisaniu do wykazu
+    komórek z bazy nieobecnych na stronie (Z12).
+    """
+    po_numerze, po_nazwie, wszystkie = {}, {}, {}
+    for kid, numer, nazwa in baza.execute(
+        "SELECT id, numer, nazwa FROM komorki WHERE instytucja_id = ?", (instytucja_id,)
     ):
-        if numer:
-            mapa[numer.strip().upper()] = kid
-    return mapa
+        numer_n = (numer or "").strip().upper()
+        nazwa_n = _norm_nazwa(nazwa)
+        if numer_n:
+            po_numerze[numer_n] = kid
+        if nazwa_n:
+            po_nazwie.setdefault(nazwa_n, kid)
+        wszystkie[kid] = {"numer": numer_n, "nazwa": (nazwa or "").strip()}
+    return {"po_numerze": po_numerze, "po_nazwie": po_nazwie, "wszystkie": wszystkie}
 
 
 def _osoby_sadu(baza, instytucja_id):
@@ -486,45 +545,64 @@ def _osoby_sadu(baza, instytucja_id):
     return mapa
 
 
-def rekordy_wydzialow(instytucja_id, wydzialy, komorki_bazy, osoby_bazy, domena, dowod):
+def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowod):
     """Zamienia wydziały ze strony na rekordy dla `--komorki-zrodlo`/`--osoby-zrodlo`.
 
     Zwraca (rekordy_komorek, rekordy_osob, wykaz). Rekord komórki niesie
-    jednoznaczny `id` (zarzut Z11). Wydział nieznaleziony w bazie i osoba bez
-    dopasowanej funkcji trafiają do wykazu (pkt 93/94, Z12) — bieg ich nie dodaje.
+    jednoznaczny `id` (zarzut Z11); dopasowanie po numerze, a przy pustym numerze —
+    po nazwie (zarzut R4). Telefon i faks sprowadzone do formatu K4, adres bez
+    kodu i miasta. Przewodniczący wydziału to pole komórki (`komorki.przewodniczacy`),
+    nie osobny wiersz w `osoby`. Kierownik sekretariatu i pozostałe osoby nie mają
+    w bazie ani kolumny, ani funkcji — trafiają do wykazu z opisem, bieg ich nie
+    dodaje (pkt 94, zarzut R4). Komórki z bazy nieobecne na stronie także idą do
+    wykazu (Z12); pokój nie ma kolumny w bazie — patrz raport.
     """
     rek_kom, rek_os, wykaz = [], [], []
+    dopasowane = set()
     for wydzial in wydzialy:
-        kid = komorki_bazy.get(wydzial["numer"])
+        kid = komorki["po_numerze"].get(wydzial["numer"])
         if kid is None:
-            wykaz.append({"typ": "komorka", "stan": "nowa lub nieznaleziona na stronie",
+            kid = komorki["po_nazwie"].get(_norm_nazwa(wydzial["nazwa"]))
+        if kid is None:
+            wykaz.append({"typ": "komorka", "stan": "na stronie, nieobecna w bazie",
                           "instytucja_id": instytucja_id, "numer": wydzial["numer"],
                           "nazwa": wydzial["nazwa"], "zrodlo_domena": domena})
             continue
+        dopasowane.add(kid)
         rek_kom.append({
             "id": kid, "instytucja_id": instytucja_id, "numer": wydzial["numer"],
-            "telefon": wydzial["telefon"], "faks": wydzial["faks"],
+            "telefon": _telefon_k4(wydzial["telefon"]),
+            "faks": _telefon_k4(wydzial["faks"]),
             "email": wydzial["email"], "ulica": wydzial["adres"],
             "przewodniczacy": wydzial["przewodniczacy"],
             "zrodlo_domena": domena, "dowod": dowod,
         })
-        for funkcja_nazwa, osoba in (
-            ("Przewodniczący %s Wydziału" % wydzial["numer"], wydzial["przewodniczacy"]),
-            ("Kierownik sekretariatu %s Wydziału" % wydzial["numer"],
-             wydzial["kierownik_sekretariatu"]),
-        ):
+        # Kierownik sekretariatu i pozostałe osoby: dopasowanie do funkcji istniejącej
+        # w bazie, a gdy jej nie ma — do wykazu z opisem (nie fałszywa funkcja).
+        osoby_wydzialu = [("Kierownik sekretariatu", wydzial["kierownik_sekretariatu"])]
+        osoby_wydzialu += [("Osoba wydziału", o) for o in wydzial.get("pozostali", [])]
+        for funkcja_nazwa, osoba in osoby_wydzialu:
             if not osoba:
                 continue
             imie, _, nazwisko = osoba.partition(" ")
             oid = osoby_bazy.get(funkcja_nazwa.lower())
             if oid is None:
-                wykaz.append({"typ": "osoba", "stan": "nowa lub nieznaleziona na stronie",
-                              "instytucja_id": instytucja_id, "funkcja": funkcja_nazwa,
-                              "imie": imie, "nazwisko": nazwisko, "zrodlo_domena": domena})
+                wykaz.append({"typ": "osoba",
+                              "stan": "funkcja nieobecna w tabeli osób",
+                              "instytucja_id": instytucja_id, "numer": wydzial["numer"],
+                              "funkcja": funkcja_nazwa, "imie": imie, "nazwisko": nazwisko,
+                              "zrodlo_domena": domena})
                 continue
             rek_os.append({"id": oid, "instytucja_id": instytucja_id,
                            "funkcja": funkcja_nazwa, "imie": imie, "nazwisko": nazwisko,
                            "zrodlo_domena": domena, "dowod": dowod})
+    # Z12: komórki z bazy, których nie było na stronie — do wykazu, nie do podmian.
+    for kid, info in komorki["wszystkie"].items():
+        if kid not in dopasowane:
+            wykaz.append({"typ": "komorka", "stan": "w bazie, nieobecna na stronie",
+                          "id": kid, "instytucja_id": instytucja_id,
+                          "numer": info["numer"], "nazwa": info["nazwa"],
+                          "zrodlo_domena": domena})
     return rek_kom, rek_os, wykaz
 
 
