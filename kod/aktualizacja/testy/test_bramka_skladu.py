@@ -16,7 +16,7 @@ from pathlib import Path
 KORZEN = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
 
-import test_bazy  # noqa: E402
+import bramka_bazy  # noqa: E402
 
 
 def _baza(sciezka, kart):
@@ -30,7 +30,7 @@ def _baza(sciezka, kart):
 
 def test_spadek_plytki_ze_zgoda_zostaje_uwaga(tmp_path):
     biezaca, kandydat = _baza(tmp_path / "b.db", 1000), _baza(tmp_path / "k.db", 950)
-    plytkie, glebokie = test_bazy.rozdziel_spadki(
+    plytkie, glebokie = bramka_bazy.rozdziel_spadki(
         ["karty: 1000 → 950 (spadek ponad 2 %)"], kandydat, biezaca)
     assert plytkie and not glebokie
 
@@ -38,7 +38,7 @@ def test_spadek_plytki_ze_zgoda_zostaje_uwaga(tmp_path):
 def test_spadek_gleboki_zostaje_zarzutem_mimo_zgody(tmp_path):
     """Zgoda opisuje scalenie dubletów, nie utratę jednej trzeciej zasobu."""
     biezaca, kandydat = _baza(tmp_path / "b.db", 27460), _baza(tmp_path / "k.db", 19001)
-    plytkie, glebokie = test_bazy.rozdziel_spadki(
+    plytkie, glebokie = bramka_bazy.rozdziel_spadki(
         ["karty: 27460 → 19001 (spadek ponad 2 %)"], kandydat, biezaca)
     assert not plytkie
     assert glebokie and "nie znosi" in glebokie[0]
@@ -47,7 +47,7 @@ def test_spadek_gleboki_zostaje_zarzutem_mimo_zgody(tmp_path):
 def test_bez_bazy_odniesienia_nie_rozstrzygamy(tmp_path):
     """Pierwszy bieg nie ma z czym porównać — wszystko zostaje, jak było."""
     kandydat = _baza(tmp_path / "k.db", 10)
-    plytkie, glebokie = test_bazy.rozdziel_spadki(["karty: ? → 10"], kandydat, None)
+    plytkie, glebokie = bramka_bazy.rozdziel_spadki(["karty: ? → 10"], kandydat, None)
     assert plytkie and not glebokie
 
 
@@ -90,7 +90,7 @@ def test_zerwany_odsylacz_jest_zarzutem(tmp_path):
     b.execute("INSERT INTO powiazania VALUES (1, 77777777)")
     b.commit()
 
-    zarzuty = test_bazy.zarzuty_odsylaczy(b)
+    zarzuty = bramka_bazy.zarzuty_odsylaczy(b)
     wskazane = " ".join(zarzuty)
     assert "sciezki_odwolawcze.organ_id" in wskazane
     assert "przedrostki_nazw.instytucja_id" in wskazane
@@ -108,4 +108,4 @@ def test_pusta_kolumna_wskazania_nie_jest_zerwaniem(tmp_path):
     b.execute("INSERT INTO karty VALUES (1, 'Sąd', NULL)")
     b.execute("INSERT INTO sciezki_odwolawcze VALUES (1, 1, NULL)")
     b.commit()
-    assert test_bazy.zarzuty_odsylaczy(b) == []
+    assert bramka_bazy.zarzuty_odsylaczy(b) == []
