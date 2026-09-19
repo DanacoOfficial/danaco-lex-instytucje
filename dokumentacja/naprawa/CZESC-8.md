@@ -46,13 +46,15 @@ w plikach innych części — patrz „Zmiany wymagane u innych".
 ### 71 — ruff: nowe reguły + reguły spod noqa — WYKONANE w plikach części 8; reszta w przepisie
 `[tool.ruff.lint]` dokłada `SIM115, S110, S112, PLW2901, RUF100` oraz `E402`
 i `N802` (stały za dyrektywami `noqa`, a przy tym nie dają ani jednego nowego
-trafienia). `E501`, `BLE001`, `PLC0415` świadomie **nie** włączone: `E501`
-zalałby 200 trafieniami długości wiersza (kod pisany po polsku), a `BLE001`
-i `PLC0415` dołożyłyby trafienia bez pokrycia; ich martwe `noqa` zdejmuje
-RUF100. W plikach części 8 naprawiono wszystkie trafienia (SIM115, S112,
-PLW2901, martwe noqa). **Dowód:** `ruff check kod/korekty kod/rodzaje kod/warty
-kod/dokumentacja` → „All checks passed!". Rewizje `6cf2cd4`, `a0a6c98`,
-`386cd9f`. Poza częścią 8 zostaje **59 trafień** — patrz przepis.
+trafienia), a w rundzie 2 także `BLE001` i `PLC0415` (reguły, na które
+powoływały się istniejące dyrektywy `noqa`). Świadomie **nie** włączone jest
+tylko `E501` (długość wiersza): dałby **203 trafienia** w całości, **30**
+w części 8 (kod pisany po polsku) — przeniesione do „Kroków wymagających decyzji
+Operatora". W plikach części 8 naprawiono wszystkie trafienia (SIM115, S112,
+PLW2901, martwe noqa, BLE001, PLC0415). **Dowód:** `ruff check kod/korekty
+kod/rodzaje kod/warty kod/dokumentacja` → „All checks passed!". Rewizje
+`6cf2cd4`, `a0a6c98`, `386cd9f` oraz runda 2. Poza częścią 8 zostają trafienia
+do naprawy u właścicieli — patrz przepis.
 
 ### 75 — procedura podziału kod/dane i próba — WYKONANE (próba), instalacja narzędzia i wykonanie na main poza częścią 8
 Procedura opisana i **przećwiczona w całości na klonie** w
@@ -192,16 +194,18 @@ w części 8: adnotacje pustych kontenerów (`dict`/`set`/`list`), typ krotkowy
 stałych, jawna obsługa `None`.
 
 **pkt 23 — wpięcie modułów osieroconych w potok:** wg
-`kod/dokumentacja/NARZEDZIA-RECZNE.md` — `oczysc_zrodla.py`, `wczytaj_zbiory.py`,
-`samorzady_zawodowe.py`, `edoreczenia*.py`, `przetwarzanie/*` (część 3),
-`kod/podstawy/przypisz_podstawy.py` z warstwą ELI (część 4),
-`sprawdz_swiezosc.py` w bieg (część 1). `kopia_bezpieczenstwa.py` — usuwa
-część 2 wraz z `wytwor/` (pkt 104).
+`kod/dokumentacja/NARZEDZIA-RECZNE.md` wyłącznie moduły spoza listy C:
+`oczysc_zrodla.py` (część 3), `kod/podstawy/przypisz_podstawy.py` z warstwą ELI
+(część 4), `sprawdz_swiezosc.py` w bieg (część 1). Modułów listy C
+(`kod/zasilanie/*` poza `wspolne.py` — `wczytaj_zbiory`, `samorzady_zawodowe`,
+`edoreczenia*`, `przetwarzanie/*` — oraz `kopia_bezpieczenstwa.py`) **nie
+wpinać** — są martwym kodem do usunięcia po scaleniu (pamięć projektu, lista C).
 
-**pkt 66 — dwa `word_drogi_kultura.py`:** ujednolicić do jednego modułu (jedno
-miejsce definicji), drugie miejsce importuje. Oba pliki należą do części 3
-(`kod/pobieranie/`, `kod/zasilanie/`). Docelowy układ pakietowy (zniesienie 57
-`sys.path.insert`) do rozstrzygnięcia wspólnie przy scalaniu.
+**pkt 66 — dwa `word_drogi_kultura.py`:** **nie ujednolicać** — oba pliki są
+martwym kodem listy C (`kod/pobieranie/`, `kod/zasilanie/`), znikają przy
+usunięciu po scaleniu. Docelowy układ pakietowy (zniesienie **83**
+`sys.path.insert` w bazie `a4ba596`, **85** w HEAD po rundzie 2) do
+rozstrzygnięcia wspólnie przy scalaniu — przepis niżej.
 
 **pkt 79 — pozostałe dokumenty:** `UKLAD.md` (część 2, w tym opis `--cofnij`),
 `WYSZUKIWARKA.md` i `ASYSTENT.md` (część 6), `INSTYTUCJE.md` (część 7) — do
@@ -216,20 +220,26 @@ zmodyfikowane** (filtr chce je zamienić na wskaźniki). To stan sprzed prac,
 nie regres — nie robić na nich `git add`; obsługuje je procedura podziału
 (znikają z repo kodu wraz z `robocza/`, do repo danych trafiają jako LFS).
 
-1. Po scaleniu ośmiu gałęzi uruchomić `ruff check --fix kod produkcja` (zdejmie
-   38 martwych `noqa`), potem ręczne 21 trafień wg wykazu wyżej, aż
-   `ruff check kod produkcja` będzie czyste.
+1. Po scaleniu ośmiu gałęzi naprawić trafienia `ruff check kod produkcja`
+   ręcznie, plik po pliku, wg wykazu w „Zmiany u innych". **Bez `--fix` na
+   całości** — `--fix` skasowałby dyrektywy `noqa` wskazujące reguły teraz
+   włączone (BLE001, PLC0415). Prowadzić aż `ruff check kod produkcja` będzie
+   czyste (pliki listy C pominąć — znikają przy usunięciu).
 2. Dokończyć pkt 70 (mypy) w plikach pozostałych części, aż `mypy kod produkcja`
    będzie czyste.
 3. **Podział kod/dane (pkt 75)** wykonać wg `kod/dokumentacja/PODZIAL-KOD-DANE.md`
-   — najpierw repo danych z pełną historią i wszystkimi obiektami LFS (klon
-   lustrzany, `git lfs fetch --all`, sprawdzenie liczby i sum), potem migracja
-   5 plików i XML do LFS w repo danych (pkt 78), dopiero potem `git filter-repo`
-   na repo kodu; z `.gitattributes` repo kodu zdjąć martwe reguły LFS `robocza/…`,
-   upewnić się, że `.gitignore` wyklucza `dane/`. Żadnego `prune`/`gc --prune`
-   przed potwierdzeniem kopii.
-4. Wpiąć moduły osierocone wg `NARZEDZIA-RECZNE.md`, ujednolicić
-   `word_drogi_kultura.py` (pkt 66).
+   — najpierw repo danych z pełną historią i wszystkimi obiektami LFS (zwykły
+   klon z drzewem roboczym, `git lfs fetch --all`, sprawdzenie liczby i sum;
+   `--mirror`/klon lustrzany **nie**, bo `git add --renormalize` i `commit`
+   wymagają drzewa roboczego), potem migracja 5 plików i XML do LFS w repo danych
+   (pkt 78), dopiero potem `git filter-repo` na repo kodu; z `.gitattributes`
+   repo kodu zdjąć martwe reguły LFS `robocza/…`, upewnić się, że `.gitignore`
+   wyklucza `dane/`. Żadnego `prune`/`gc --prune` przed potwierdzeniem kopii.
+4. Wpiąć w potok moduły osierocone spoza listy C wg `NARZEDZIA-RECZNE.md`:
+   `oczysc_zrodla.py` (część 3), `przypisz_podstawy.py` z warstwą ELI (część 4),
+   `sprawdz_swiezosc.py` w bieg (część 1). Modułów listy C **nie** wpinać ani
+   nie ujednolicać (`word_drogi_kultura.py`, `kod/zasilanie/*` poza `wspolne.py`
+   itd.) — znikają przy usunięciu martwego kodu po scaleniu.
 5. Po skompletowaniu — `gitleaks git .` na przepisanej historii kodu (w próbie
    0 trafień), `pytest -q` zielony, dopiero wtedy wypchnięcie kodu na GitHub.
 
@@ -242,6 +252,12 @@ nie regres — nie robić na nich `git add`; obsługuje je procedura podziału
    na GitHubie (dziś nie istnieje).
 3. **Wypchnięcie kodu** na GitHub — po podziale, decyzją Operatora; część 8 nie
    wypycha.
+4. **Reguła `E501` (długość wiersza)** — włączyć czy zostawić wyłączoną. Dziś
+   wyłączona: `ruff check kod produkcja --select E501` → **203 trafienia**
+   w całości, **30** w plikach części 8 (kod i komentarze pisane po polsku,
+   wiersze naturalnie dłuższe). Włączenie wymaga przełamania wszystkich 203
+   wierszy u właścicieli plików (K3) — decyzja i koszt po stronie Operatora, nie
+   zdejmowana jednostronnie przez część 8.
 
 ## Weryfikacja — runda 1: do poprawy
 
@@ -605,14 +621,31 @@ przestawia wskaźnik `produkcja` (pkt 30, 104) — należy do części 2 wraz z
 `UKLAD.md`.
 
 ### przepis 83→pakiet (pkt 66)
-Docelowo pakiet zamiast 83 (bazowo) / 88 (HEAD rundy 1) `sys.path.insert`.
-Miejsca wg właściciela: `kod/szukaj/*` i testy (część 6), `kod/korekty/*`
-(część 4/8 — `nanies.py` część 4), `kod/scalanie/*` (część 4), `kod/pobieranie/*`
-i `kod/zasilanie/*` (część 3; te z listy C znikają), `kod/aktualizacja/*`
-(części 1/2/3), `produkcja/usluga/*` (część 6/7). Docelowo: katalogi z `__init__.py`
-tworzące pakiet `kod`, import w `nanies.py` przez `importlib.import_module`
-z pełną ścieżką pakietu, kolejność `KOLEJNOSC` bez zmian. Zniesienie wstawek to
-zmiana ponad częściami — do rozstrzygnięcia przy scalaniu.
+Docelowo pakiet zamiast `sys.path.insert`. **Pełny wykaz miejsc** wg katalogu,
+liczby z `git grep -c sys.path.insert HEAD -- kod produkcja` (suma **85** w HEAD
+po rundzie 2, **83** w bazie `a4ba596`; różnica: `kod/korekty` 16→18 — dwie
+wstawki runtime w `identyfikatory.py`/`taksonomia.py`):
+
+| katalog | HEAD | baza | właściciel (K3) |
+|---|---:|---:|---|
+| `kod/korekty` | 18 | 16 | część 4/8 (`nanies.py` część 4) |
+| `kod/zasilanie` | 13 | 13 | część 3 (pliki listy C znikają) |
+| `kod/szukaj` | 12 | 12 | część 6 (moduły i testy) |
+| `kod/aktualizacja` | 9 | 9 | części 1/2/3 |
+| `produkcja/usluga` | 8 | 8 | część 6/7 |
+| `kod/scalanie` | 8 | 8 | część 4 |
+| `kod/kontrola` | 5 | 5 | część 3/4 (pliki listy C znikają) |
+| `kod/geokodowanie` | 4 | 4 | część 3 |
+| `kod/podglad` | 3 | 3 | część 3 (listy C znikają) |
+| `kod/podstawy` | 2 | 2 | część 4 (ELI) |
+| `kod/pobieranie` | 2 | 2 | część 3 (listy C znikają) |
+| `kod/eksport` | 1 | 1 | część 4 |
+| **suma** | **85** | **83** | |
+
+Docelowo: katalogi z `__init__.py` tworzące pakiet `kod`, import w `nanies.py`
+przez `importlib.import_module` z pełną ścieżką pakietu, kolejność `KOLEJNOSC`
+bez zmian. Zniesienie wstawek to zmiana ponad częściami — do rozstrzygnięcia
+przy scalaniu.
 
 ## Weryfikacja zakresowa — runda 0
 
@@ -642,3 +675,63 @@ z niezmienionym czasem startu i PID, w różnicy brak danych i 5 plików
 | 10 (23/66) | nieusunięty | `NARZEDZIA-RECZNE.md` poprawny, ale przepis w tym raporcie nadal każe wpiąć `wczytaj_zbiory`, `samorzady_zawodowe`, `edoreczenia*`, `przetwarzanie/*` („Zmiany wymagane u innych”, pkt 23) i ujednolicić `word_drogi_kultura.py` (tamże pkt 66 oraz „Kroki dla agenta scalającego” pkt 4). |
 | 11 (82) | usunięty | `sprzatanie.sh` bez celu → kod 2, `--repo KORZEN` → kod 4, repo z `kod/` z flagą ryzyka → kod 4; `shellcheck` czysto. |
 | 12 (81) | usunięty | Dopisane do „Zmian u innych”; `test_bazy.py:543` potwierdza, że bramka bierze tylko `README.md` i `WYSZUKIWARKA.md`. |
+
+## Poprawki zakresowe — runda 1
+
+Runda zakresowa po „Weryfikacji zakresowej — runda 0". Naprawiane wyłącznie
+7 zarzutów oznaczonych „nieusunięty" (2, 3, 4, 6, 8, 9, 10). Numeracja jak w
+tabeli runda 0. Uwaga: pozostałe trafienia fraz w tabelach „Weryfikacja…" i
+„Poprawki — runda 2" to cytaty weryfikatora (zapis historyczny) — nie są
+zmieniane; sprawdzenia poniżej dotyczą treści czynnej dokumentu.
+
+- **Zarzut 2 (pkt 71).** W „Krokach dla agenta scalającego" pkt 1 zdjęto
+  `ruff check --fix kod produkcja` (zostaje naprawa ręczna, bez `--fix` na
+  całości — `--fix` skasowałby `noqa` reguł teraz włączonych). W. 49 poprawiony:
+  włączone są `BLE001` i `PLC0415`, niewłączone jest **tylko** `E501`. E501
+  dopisany do „Kroków wymagających decyzji Operatora" (pkt 4) z liczbami.
+  Polecenia: `grep -n 'check --fix kod produkcja'` w treści czynnej → brak
+  (jedyne trafienie w. 667 to cytat weryfikatora); `ruff check kod produkcja
+  --select E501 | grep -c E501` → **203**, w części 8 → **30**.
+- **Zarzut 3 (pkt 70).** W `README.md` dopisana sekcja „Kontrola" z poleceniami
+  bramek. Polecenie: `grep -c -E 'mypy|ruff' README.md` → **3** (> 0).
+- **Zarzut 4 (pkt 75/78).** `PODZIAL-KOD-DANE.md` krok 3: sprawdzenie surowych
+  blobów przepisane (`grep -q '^version https://git-lfs'`, drzewo HEAD + cel
+  pkt 78 w historii, puste pliki pominięte) — daje **0**; dopisane wywołanie
+  `uklad_drzewa.py <repo_danych> <repo_źródłowe> [ref]` i krok `git mv` z jego
+  wyjścia; „klon lustrzany" zdjęty (krok 1 i „Kroki dla agenta scalającego" pkt 3
+  mówią wprost o zwykłym klonie z drzewem roboczym). `uklad_drzewa.py`: 72 pliki
+  źródeł pomocniczych idą do `_calosc/<źródło>/<data>/`, `slug` zachowuje „ł".
+  Próba powtórzona w `.dane-robocze/czesc-8/proba3` tą procedurą. Polecenia
+  w `proba3/dane`: `git ls-files | grep -cE
+  '^pobrania/(strony-sadow|eli-akty|prg-gugik|pkw-wybory|rozbudowa-zbiory)/'` →
+  **0**; `git ls-files | grep -cE 'suzby|gowny'` → **0**; sprawdzenie blobów
+  (HEAD + pkt 78) → **0**; repo poza `(pobrania|zrodlo-prawdy|teryt|kpp)/`
+  i `.gitattributes` → **0**.
+- **Zarzut 6 (raport).** „Zmiany wymagane u innych" pkt 66 oraz przepis
+  83→pakiet: „57" zastąpione **83** (baza `a4ba596`) / **85** (HEAD). Polecenie:
+  `git grep -c sys.path.insert a4ba596 -- kod produkcja` (suma) → **83**,
+  `HEAD` → **85**. „zniesienie 57" w treści czynnej → brak (w. 671 to cytat
+  weryfikatora).
+- **Zarzut 8 (testy korekt).** Uzupełnione trzy moduły. `test_katalog_i_wlodarze`:
+  `zastosuj` na bazie syntetycznej + `sprawdz` + bieg powtórzony (organ się nie
+  mnoży). `test_teryt_i_dublety`: `zastosuj` na bazie syntetycznej **z wykazem
+  TERC/SIMC**, ustalenie TERYT i scalenie kart, `sprawdz`, bieg powtórzony.
+  `test_kierownictwo_sadow`: `sprawdz` po wymianie oraz bieg powtórzony.
+  Polecenia: `grep -c 'sprawdz('` → 2/2/2; `grep -c 'zastosuj('` → 3/4/5;
+  `pytest kod/korekty -q` → **133 passed**.
+- **Zarzut 9 (pkt 66).** Przepis 83→pakiet jest teraz wykazem miejsc z liczbami
+  wg katalogu i właściciela (tabela): `kod/kontrola` 5, `kod/geokodowanie` 4,
+  `kod/podglad` 3, `kod/podstawy` 2, `kod/eksport` 1 i pozostałe; suma **85**
+  (HEAD) / **83** (baza). Liczby z `git grep -c sys.path.insert HEAD -- kod
+  produkcja`.
+- **Zarzut 10 (pkt 23/66).** Z „Zmian wymaganych u innych" pkt 23 zdjęto
+  zlecenie wpięcia modułów listy C (`wczytaj_zbiory`, `samorzady_zawodowe`,
+  `edoreczenia*`, `przetwarzanie/*`, `kopia_bezpieczenstwa`); wpięcie zostaje
+  tylko dla `oczysc_zrodla`, `przypisz_podstawy`, `sprawdz_swiezosc`. Z pkt 66
+  i „Kroków dla agenta scalającego" pkt 4 zdjęto ujednolicanie
+  `word_drogi_kultura.py` (oba pliki są listą C). Polecenie: `grep -n -E
+  'ujednolic|wczytaj_zbiory.py, .samorzady'` poza sekcjami weryfikacji → brak.
+
+**Kontrola po rundzie 1:** `pytest kod/korekty -q` → 133 passed; `ruff check`
+na zmienionych plikach (`uklad_drzewa.py`, trzy pliki testów) → „All checks
+passed!"; próba podziału `proba3` — wszystkie sprawdzenia kroku 3 → 0.
