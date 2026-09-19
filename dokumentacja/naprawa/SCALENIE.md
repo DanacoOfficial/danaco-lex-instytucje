@@ -1094,6 +1094,18 @@ nietknięte); kandydat bez nich to `2026-09-19-03`, a `2026-09-19-02` dostało s
    TERYT, zestawy p12/p13/p15 do przepisania na nowy układ, wykazy `wykaz-p*.jsonl`.
 4. Kancelarie `kancelarie-r5b` — niestosowane, osobne wydanie.
 
+### Kontrola (19.09.2026, po pracy)
+
+| sprawdzenie | wynik |
+|---|---|
+| `git rev-parse main` | `a4ba596011c505c80ddb22c6ecff8b63c9e11270` |
+| `git status --short` (główny katalog) | pusto |
+| `sha256sum produkcja/biezaca/instytucje.db` | `ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1` |
+| `dane/` | HEAD `c947cec`, `git status` pusto (po przywróceniu skażenia opisanego wyżej) |
+| usługi | szukaj Fri 2026-09-18 14:48:16 UTC (PID 2160441), api 14:47:35 UTC (PID 2159397) — bez zmian |
+| pełny pytest `naprawa/tor-7` (piaskownica położeń, kopia bazy) | 952 passed; `ruff` i `shellcheck` na zmienionych plikach czysto |
+| `robocze/` | `kandydat-1` toru 5 usunęło samo wejście (`wydania.sprzataj_robocze` — trzy najnowsze zostają); jego baza leży w `wydania/2026-09-19-01/baza`, zestaw w dzienniku tego wydania, a raport odrzuceń jest odtwarzalny (te same 831 pozycji) |
+
 ### Polecenia
 
 ```
