@@ -298,20 +298,32 @@ def wiersz_dopisania(karta, zrodlo_domena, dowod, autor):
     }
 
 
-def zestaw_adwokacki(wiersze):
-    """Wiersze dopisania kart adwokackich z tabeli `adwokaci`."""
+def zestaw_adwokacki(wiersze, dowod_adresu=None):
+    """Wiersze dopisania kart adwokackich z tabeli `adwokaci`.
+
+    `dowod_adresu(karta)` — opcjonalny dopisek do dowodu o pochodzeniu adresu
+    (odświeżenie z rejestru z URL albo adres z bazy), gdy adresy odświeżono z
+    rejestru przed wytworzeniem zestawu (zarzut R5).
+    """
     for kancelaria in grupuj_adwokatow(wiersze):
         karta = karta_adwokacka(kancelaria)
         dowod = "Krajowy Rejestr Adwokatów, wpisy: %s" % ", ".join(karta["numery_wpisu"][:20])
+        if dowod_adresu:
+            dowod += dowod_adresu(karta)
         yield wiersz_dopisania(karta, "rejestradwokatow.pl", dowod,
                                "przygotowanie kancelarii (pkt 38)")
 
 
-def zestaw_radcowski(wiersze):
-    """Wiersze dopisania kart radcowskich z tabeli `radcowie_prawni`."""
+def zestaw_radcowski(wiersze, dowod_adresu=None):
+    """Wiersze dopisania kart radcowskich z tabeli `radcowie_prawni`.
+
+    `dowod_adresu(karta)` — jak w `zestaw_adwokacki` (zarzut R5).
+    """
     for kancelaria in grupuj_radcow(wiersze):
         karta = karta_radcowska(kancelaria)
         dowod = "Krajowy Rejestr Radców Prawnych KIRP, wpisy: %s" % ", ".join(
             karta["numery_wpisu"][:20])
+        if dowod_adresu:
+            dowod += dowod_adresu(karta)
         yield wiersz_dopisania(karta, "rejestrradcow.pl", dowod,
                                "przygotowanie kancelarii (pkt 38)")
