@@ -287,3 +287,24 @@ wierszy. Zakazy są dotrzymane:
 Regresja: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` w katalogu pracy
 (z kopią bazy wedle K1) — **372 passed** w 88,4 s. `ruff check` na zmienionych plikach
 bez uwag. Zmiany nie obejmują skryptów powłoki.
+
+## Weryfikacja zakresowa — runda 3
+
+Werdykt: **zatwierdzone**. Sprawdzono rewizje `a682873..f3e523a` własnymi poleceniami na
+świeżej kopii bazy (K1) i na dwóch kopiach roboczych: z trzema opróżnieniami z R1 oraz
+z usuniętymi po 3 wierszami z każdej tabeli z kluczem, przenumerowanymi kluczami
+(`radcowie_prawni` 2, `adwokaci` 4) i nowymi kluczami w `karty` (2), `wydzialy` (1)
+i `jednostki` (3).
+
+| nr | ocena | uzasadnienie |
+|---|---|---|
+| W1 | usunięty | Oba zapytania w `_zarzuty_kluczy` są anty-złączeniem `LEFT JOIN … IS NULL`, a `EXPLAIN QUERY PLAN` dla `radcowie_prawni` i `adwokaci` daje `SCAN` tylko tabeli wiodącej i `SEARCH … USING AUTOMATIC COVERING INDEX` po drugiej stronie, w 0,05 s i 0,02 s. Pełna bramka `--tryb bieg --bez-testow` zapisuje `--wynik` w 9 s z zarzutem „opróżnił pola: 7350”, a stara i nowa `_zarzuty_kluczy` dają te same 34 zarzuty z tymi samymi liczbami (276 s wobec 0,39 s). |
+
+Regresja: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` w katalogu pracy (z kopią
+bazy wedle K1) daje **372 passed** w 82 s. `ruff check` na zmienionych plikach `.py`
+kończy się bez uwag. Zmienione pliki nie obejmują skryptów powłoki. Zakazy są dotrzymane:
+- `main` = `a4ba596`, a status głównego katalogu jest czysty;
+- suma produkcji wynosi `ea15f534…9fd1`;
+- usługi `szukaj` (PID 2160441) i `api` (PID 2159397) działają bez restartu;
+- `a682873..HEAD` zmienia tylko `bramka_bazy.py`, `test_bramka_runda1.py` i ten raport,
+  bez danych instytucji i bez pięciu plików z `robocza/zrodla/2026-09-16-lex-drzewo`.
