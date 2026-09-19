@@ -102,7 +102,7 @@ def _pary(baza):
          WHERE kod_pocztowy <> '' AND miejscowosc_norm <> ''
          ORDER BY id
     """
-    wedle_gniazda = {}
+    wedle_gniazda: dict = {}
     for wiersz in baza.execute(zapytanie):
         wedle_gniazda.setdefault((wiersz[2], wiersz[4], wiersz[5]), []).append(wiersz)
 

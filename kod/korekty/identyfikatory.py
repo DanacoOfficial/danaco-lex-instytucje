@@ -60,7 +60,8 @@ def _wykaz_po_terytorium(tekst):
     danego rodzaju — a tak jest z urzędem gminy, ośrodkiem pomocy społecznej
     i strażą miejską. Gdzie wykaz ma ich kilka, pomijamy klucz w całości.
     """
-    wykaz, dwuznaczne = {}, set()
+    wykaz: dict[tuple, tuple] = {}
+    dwuznaczne: set[tuple] = set()
     for wiersz in csv.DictReader(io.StringIO(tekst), delimiter=";"):
         typ = (wiersz.get("Typ podmiotu") or "").strip()
         if typ not in set(RODZAJ_NA_TYP.values()):
@@ -91,8 +92,10 @@ def _wczytaj_wykaz(sciezka):
     # znak w nazwie nie może przerwać odczytu pięćdziesięciu tysięcy wierszy.
     with open(sciezka, "rb") as plik:
         tekst = plik.read().decode("utf-8", errors="replace")
-    po_gminie, po_miescie = {}, {}
-    dwuznaczne_gmina, dwuznaczne_miasto = set(), set()
+    po_gminie: dict[tuple, tuple] = {}
+    po_miescie: dict[tuple, tuple] = {}
+    dwuznaczne_gmina: set[tuple] = set()
+    dwuznaczne_miasto: set[tuple] = set()
     for wiersz in csv.DictReader(io.StringIO(tekst), delimiter=";"):
         nip = _cyfry(wiersz.get("NIP"))
         regon = _cyfry(wiersz.get("REGON"))

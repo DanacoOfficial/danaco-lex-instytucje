@@ -115,7 +115,8 @@ def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
     czlony = [c.strip() for c in CZLON_TELEFONU.split(wartosc) if c.strip()]
     if not czlony:
         return ""
-    wyniki, nierozebrane = [], []
+    wyniki: list = []
+    nierozebrane: list = []
     for czlon_zrodlo in czlony:
         czlon = czlon_zrodlo
         if ZAKRES.match(czlon):

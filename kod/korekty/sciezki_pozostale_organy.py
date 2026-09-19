@@ -97,7 +97,8 @@ def _kroki(baza):
         if len(kod) == 2 and kod not in rzgw:
             rzgw[kod] = (kartoteka, nazwa)
 
-    wiersze, bez_organu = [], {}
+    wiersze: list = []
+    bez_organu: dict = {}
 
     def brak(rodzaj):
         bez_organu[rodzaj] = bez_organu.get(rodzaj, 0) + 1

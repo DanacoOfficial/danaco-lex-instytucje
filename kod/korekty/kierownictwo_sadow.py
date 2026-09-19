@@ -34,6 +34,8 @@ def _wczytaj_wykaz_pospolitych():
     sciezka = os.path.join(KORZEN, "kod", "pobieranie", "pobierz_prezesow.py")
     try:
         opis = importlib.util.spec_from_file_location("pobierz_prezesow", sciezka)
+        if opis is None or opis.loader is None:
+            return WYRAZY_POSPOLITE
         modul = importlib.util.module_from_spec(opis)
         opis.loader.exec_module(modul)
         return set(modul.NIE_NAZWISKO)
@@ -56,7 +58,7 @@ def wczytaj_odczyt(katalog=None):
     rozpoznaje się karty opisujące ten sam sąd dwa razy.
     """
     katalog = katalog or os.path.join(KORZEN, KATALOG_ODCZYTU)
-    wynik = {}
+    wynik: dict = {}
     if not os.path.isdir(katalog):
         return wynik
     for nazwa in sorted(os.listdir(katalog)):
@@ -107,7 +109,7 @@ def _powtorzone_stanowiska(odczyt, karty):
     Sądy rozróżniane są nazwą, nie identyfikatorem karty — ten sam sąd bywa w bazie
     opisany dwiema kartami i nie jest to powtórzenie stanowiska.
     """
-    gdzie = {}
+    gdzie: dict = {}
     for karta_id, zapis in odczyt.items():
         if karta_id not in karty:
             continue
@@ -198,7 +200,7 @@ def sprawdz(baza):
     wiersze = [w for w in wiersze if w[1] in karty]
 
     zastrzezenia = []
-    obsadzone = {}
+    obsadzone: dict = {}
     for ident, instytucja, funkcja, imie, nazwisko_zrodlo, zrodlo in wiersze:
         nazwisko = nazwisko_zrodlo or ""
         if len(nazwisko.split("-")[0]) < 3 or len(nazwisko) < 3:
@@ -223,7 +225,7 @@ def sprawdz(baza):
                 % (instytucja, imie, nazwisko, ", ".join(sorted(funkcje)))
             )
 
-    gdzie = {}
+    gdzie: dict = {}
     for _, instytucja, funkcja, imie, nazwisko, _ in wiersze:
         klucz = (funkcja, _uprosc(imie or ""), _uprosc(nazwisko or ""))
         gdzie.setdefault(klucz, set()).add(_uprosc(karty.get(instytucja) or ""))

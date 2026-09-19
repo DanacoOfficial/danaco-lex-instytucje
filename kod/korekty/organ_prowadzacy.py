@@ -48,7 +48,7 @@ def _urzedy_gmin(baza):
     nazwie w jednym powiecie), zostaje pominięta: wskazanie któregokolwiek
     byłoby zgadywaniem.
     """
-    wykaz = {}
+    wykaz: dict = {}
     dwuznaczne = set()
     for rodzaj in RODZAJE_URZEDU_GMINY:
         for ident, powiat, gmina in baza.execute(
@@ -65,7 +65,7 @@ def _urzedy_gmin(baza):
 
 
 def _starostwa(baza):
-    wykaz = {}
+    wykaz: dict = {}
     dwuznaczne = set()
     for ident, powiat in baza.execute(
         "SELECT id, lower(IFNULL(powiat,'')) FROM karty"
@@ -86,7 +86,8 @@ def _wedle_teryt(baza, rodzaje, dlugosc):
     przy 147 jednostkach gminnych. Kod TERYT siedziby bywa wtedy obecny
     i mówi to samo, tylko liczbami, więc służy za drugie wejście do wykazu.
     """
-    wykaz, dwuznaczne = {}, set()
+    wykaz: dict = {}
+    dwuznaczne: set = set()
     znaki = ",".join("?" * len(rodzaje))
     for ident, teryt_j, teryt_s in baza.execute(
         "SELECT id, teryt_jednostki, teryt_siedziby FROM karty"

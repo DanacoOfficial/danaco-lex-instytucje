@@ -50,7 +50,8 @@ def _dotkniete(baza):
 
 
 def zastosuj(baza):
-    liczby, galezie = {}, set()
+    liczby: dict = {}
+    galezie: set = set()
     for stary, ident in list(_dotkniete(baza)):
         nowy, galaz = PRZENIESIENIA[stary]
         grupa, podgrupa, poprzednia = baza.execute(
