@@ -31,11 +31,13 @@ Uzycie (watki zasilajace):
 from __future__ import annotations
 
 import os
-import re
 import sqlite3
-import unicodedata
-from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
+
+# norm() i teraz() mieszkają teraz w module wspólnym; tutaj je przywozimy i
+# ponownie udostępniamy, żeby dawni odbiorcy `from instytucje_db import norm`
+# działali bez zmiany (pkt 73 planu).
+from normy import norm, teraz  # noqa: F401
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 SCIEZKA_BAZY = os.path.join(KATALOG, "instytucje.db")
@@ -72,23 +74,6 @@ WLASCIWOSC_RZECZOWA: tuple[tuple[str, str, str], ...] = (
 # ----------------------------------------------------------------------
 # Narzedzia
 # ----------------------------------------------------------------------
-def teraz() -> str:
-    """Znacznik czasu UTC w ISO 8601 (z zegara systemowego, nie z szacunku)."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def norm(tekst: Optional[str]) -> str:
-    """Normalizacja tekstu do klucza naturalnego: bez ogonkow, malymi, jedna spacja."""
-    if not tekst:
-        return ""
-    t = unicodedata.normalize("NFKD", str(tekst))
-    t = t.replace("ł", "l").replace("Ł", "L")
-    t = "".join(c for c in t if not unicodedata.combining(c))
-    t = t.lower()
-    t = re.sub(r"[^a-z0-9]+", " ", t)
-    return re.sub(r"\s+", " ", t).strip()
-
-
 ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
 
@@ -164,6 +149,10 @@ KOLUMNY_WLASCIWOSCI = (
 POMIJANE_W_POROWNANIU = frozenset({"pobrano", "zrodlo_url"})
 
 
+class BazaSerwowanaError(RuntimeError):
+    """Próba założenia schematu na bazie, którą serwuje usługa (pkt 73)."""
+
+
 class BazaInstytucji:
     """Polaczenie z baza + zapisy idempotentne."""
 
@@ -178,6 +167,26 @@ class BazaInstytucji:
         if inicjuj:
             self.utworz_schemat()
 
+    def _baza_juz_zasilona(self) -> bool:
+        """Czy baza ma już warstwę zastaną — wtedy schematu się nie dokłada.
+
+        Wykonanie schematu (CREATE IF NOT EXISTS + upsert słownika) na bazie,
+        którą właśnie serwuje usługa, otwiera transakcję zapisu na żywym pliku
+        i potrafi go zablokować dla czytelników. Bazę uznajemy za zasiloną, gdy
+        istnieje tabela `jednostki` i ma choć jeden wiersz — czyli powstała
+        wcześniej i jest w użyciu, a nie jest świeżo zakładana.
+        """
+        try:
+            czy_tabela = self.polaczenie.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='jednostki'"
+            ).fetchone()
+            if not czy_tabela:
+                return False
+            return self.polaczenie.execute(
+                "SELECT 1 FROM jednostki LIMIT 1").fetchone() is not None
+        except sqlite3.DatabaseError:
+            return False
+
     # --- cykl zycia -------------------------------------------------
     def __enter__(self) -> "BazaInstytucji":
         return self
@@ -191,7 +200,15 @@ class BazaInstytucji:
         finally:
             self.polaczenie.close()
 
-    def utworz_schemat(self) -> None:
+    def utworz_schemat(self, wymus: bool = False) -> None:
+        # Zabezpieczenie przed wykonaniem schematu na bazie serwowanej (pkt 73):
+        # jeżeli baza jest już zasilona, dokładanie schematu tylko zaszkodzi
+        # (transakcja zapisu na żywym pliku), więc odmawiamy. `wymus=True` daje
+        # furtkę dla świadomej migracji poza godzinami serwowania.
+        if not wymus and self._baza_juz_zasilona():
+            raise BazaSerwowanaError(
+                f"baza {self.sciezka} jest już zasilona (tabela jednostki niepusta) — "
+                "odmowa wykonania schematu; użyj wymus=True dla świadomej migracji")
         with open(SCIEZKA_SCHEMATU, "r", encoding="utf-8") as f:
             self.polaczenie.executescript(f.read())
         self.polaczenie.executemany(

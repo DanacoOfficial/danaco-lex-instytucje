@@ -1,0 +1,166 @@
+# -*- coding: utf-8 -*-
+"""Warstwa HTTP API repozytorium (8772): token, kody, ochrona (pkt 51, 57, 58).
+
+Usługa 8772 była dotąd bez pokrycia prób. Oprawa stawia ją na porcie
+efemerycznym nad kopią bazy produkcyjnej (tylko do odczytu w intencji; kopia
+przez sqlite backup wedle K1). Bez tej kopii próby się pomijają — to jawny
+skip, nie zielony wynik.
+"""
+
+import http.client
+import importlib
+import json
+import os
+import sys
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+KORZEN = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(KORZEN / "produkcja" / "usluga"))
+
+KOPIA_BAZY = KORZEN / "produkcja" / "biezaca" / "instytucje.db"
+TOKEN = "probny-token-8772-ascii"
+# Identyfikatory z kopii bazy produkcyjnej (sprawdzone przy pisaniu prób).
+SAD_REJONOWY = "2484"
+URZAD = "100001"
+
+pytestmark = pytest.mark.skipif(
+    not KOPIA_BAZY.exists(),
+    reason="brak kopii bazy produkcyjnej (produkcja/biezaca/instytucje.db) — wykonaj kopię wg K1")
+
+
+def _reset_ochrony(katalog_stanu, **nastawy):
+    """Świeża instancja ochrony z podanymi sufitami, wspólna dla usługi w próbie."""
+    import ochrona
+    for klucz in list(os.environ):
+        if klucz.startswith("DANACO_OCHRONA_"):
+            del os.environ[klucz]
+    ochrona._domyslna = ochrona.Ochrona(
+        sciezka_stanu=str(katalog_stanu / "stan.db"),
+        nastawy=ochrona.Nastawy(**nastawy) if nastawy else ochrona.Nastawy())
+    return ochrona._domyslna
+
+
+@pytest.fixture(scope="module")
+def usluga(tmp_path_factory):
+    os.environ["DANACO_INSTYTUCJE_DB"] = str(KOPIA_BAZY)
+    os.environ["DANACO_INSTYTUCJE_TOKEN"] = TOKEN
+    os.environ["DANACO_INSTYTUCJE_OCHRONA_DB"] = str(
+        tmp_path_factory.mktemp("ochrona") / "stan.db")
+    api = importlib.import_module("api_instytucje")
+    importlib.reload(api)
+    serwer = ThreadingHTTPServer(("127.0.0.1", 0), api.Obsluga)
+    watek = threading.Thread(target=serwer.serve_forever, daemon=True)
+    watek.start()
+    port = serwer.server_address[1]
+
+    def pytaj(sciezka, naglowki=None, metoda="GET"):
+        naglowki = dict(naglowki or {})
+        naglowki.setdefault("X-Danaco-Instytucje-Token", TOKEN)
+        polaczenie = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+        polaczenie.request(metoda, sciezka, headers=naglowki)
+        odpowiedz = polaczenie.getresponse()
+        surowe = odpowiedz.read()
+        polaczenie.close()
+        try:
+            tresc = json.loads(surowe)
+        except ValueError:
+            tresc = None
+        return {"kod": odpowiedz.status,
+                "naglowki": {k.lower(): v for k, v in odpowiedz.getheaders()},
+                "tresc": tresc}
+
+    pytaj._tmp = tmp_path_factory
+    pytaj._api = api
+    yield pytaj
+    serwer.shutdown()
+    serwer.server_close()
+
+
+# ── token i kody ───────────────────────────────────────────────────────────
+def test_bez_tokenu_401(usluga):
+    assert usluga("/stan", {"X-Danaco-Instytucje-Token": ""})["kod"] == 401
+
+
+def test_zly_token_401(usluga):
+    assert usluga("/stan", {"X-Danaco-Instytucje-Token": "nie ten"})["kod"] == 401
+
+
+def test_zdrowie_bez_bazy_i_z_tokenem(usluga):
+    odp = usluga("/zdrowie")
+    assert odp["kod"] == 200 and odp["tresc"]["ok"] is True
+
+
+def test_nieznana_sciezka_404(usluga):
+    assert usluga("/nie-ma-takiej")["kod"] == 404
+
+
+def test_nieznany_rekord_404(usluga):
+    assert usluga("/jednostka?id=999999999")["kod"] == 404
+
+
+def test_karta_jednostki_wychodzi(usluga):
+    odp = usluga("/jednostka?id=" + SAD_REJONOWY)
+    assert odp["kod"] == 200
+    assert odp["tresc"]["id"] in (SAD_REJONOWY, int(SAD_REJONOWY))
+
+
+def test_naglowki_ochronne(usluga):
+    naglowki = usluga("/stan")["naglowki"]
+    assert naglowki.get("x-content-type-options") == "nosniff"
+    assert naglowki.get("x-frame-options") == "DENY"
+
+
+def test_blad_nie_wypuszcza_sladu(usluga):
+    tresc = usluga("/jednostka?id=abc")["tresc"]
+    assert "Traceback" not in str(tresc)
+
+
+# ── ochrona: limit zapytań (429) i budżet kart ──────────────────────────────
+def test_limit_zapytan_daje_429(usluga):
+    # Ruch usługowy (bez identyfikatora człowieka) nie jest ograniczany, więc
+    # limit sprawdzamy dla klienta z nagłówkiem tożsamości.
+    _reset_ochrony(usluga._tmp.mktemp("lim"),
+                   limit_sekunda=3, limit_godzina=100000, limit_doba=100000,
+                   budzet_doba=100000, budzet_30dni=100000)
+    naglowki = {"X-Danaco-Uzytkownik": "czlowiek-1"}
+    kody = [usluga("/stan", naglowki)["kod"] for _ in range(6)]
+    assert 429 in kody
+    assert usluga("/stan", naglowki)["naglowki"] is not None
+
+
+def test_ruch_uslugowy_bez_naglowka_nieograniczany(usluga):
+    _reset_ochrony(usluga._tmp.mktemp("srv"),
+                   limit_sekunda=1, limit_godzina=100000, limit_doba=100000,
+                   budzet_doba=100000, budzet_30dni=100000)
+    # Bez nagłówka tożsamości — to ruch usługowy platformy, limit go nie dotyka.
+    kody = [usluga("/stan")["kod"] for _ in range(10)]
+    assert all(k == 200 for k in kody)
+
+
+def test_budzet_kart_blokuje_pobieranie(usluga):
+    _reset_ochrony(usluga._tmp.mktemp("bud"),
+                   limit_sekunda=100000, limit_godzina=100000, limit_doba=100000,
+                   budzet_doba=2, budzet_30dni=100000)
+    naglowki = {"X-Danaco-Uzytkownik": "zbieracz"}
+    k1 = usluga("/jednostka?id=1", naglowki)["kod"]
+    k2 = usluga("/jednostka?id=2", naglowki)["kod"]
+    k3 = usluga("/jednostka?id=3", naglowki)["kod"]
+    assert k1 == 200 and k2 == 200
+    # Trzecia różna karta ponad budżet dobowy = 2 → 429.
+    assert k3 == 429
+
+
+def test_429_zliczane_w_stanie(usluga):
+    _reset_ochrony(usluga._tmp.mktemp("licz"),
+                   limit_sekunda=1, limit_godzina=100000, limit_doba=100000,
+                   budzet_doba=100000, budzet_30dni=100000)
+    naglowki = {"X-Danaco-Uzytkownik": "czlowiek-2"}
+    for _ in range(4):
+        usluga("/stan", naglowki)
+    # Licznik 429 rośnie — kod jest wdrożony i widoczny w /zdrowie.
+    zdrowie = usluga("/zdrowie")["tresc"]
+    assert zdrowie["liczniki"].get("429", 0) >= 1

@@ -57,7 +57,20 @@ from zoneinfo import ZoneInfo
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KATALOG)
-from instytucje_db import norm  # noqa: E402
+# Wyłącznie normalizator, z modułu wspólnego — usługa serwująca nie ładuje już
+# `instytucje_db` (kod zdolny do zapisu schematu) tylko po to, żeby mieć norm().
+from normy import norm  # noqa: E402
+
+# Ochrona przed pobieraniem maszynowym (pkt 58). Import warunkowy: brak modułu
+# nie może wyłączyć prywatnego API — usługa działa dalej bez warstwy ochrony,
+# a fakt jej braku odnotowuje w dzienniku przy starcie.
+try:
+    import ochrona as _ochrona
+except Exception:  # noqa: BLE001
+    _ochrona = None
+
+# Trasy wydające pełną kartę pojedynczej instytucji — liczone do budżetu kart.
+TRASY_KARTY = frozenset({"/jednostka", "/urzad"})
 
 NAGLOWKI_OCHRONNE = {
     "X-Content-Type-Options": "nosniff",
@@ -111,7 +124,8 @@ class ZaDuzeCialo(Exception):
 _watki_rygiel = threading.Lock()
 _watki_aktywne = 0
 _liczniki_rygiel = threading.Lock()
-_liczniki = {"200": 0, "400": 0, "401": 0, "404": 0, "413": 0, "500": 0, "503": 0, "zerwane": 0}
+_liczniki = {"200": 0, "400": 0, "401": 0, "404": 0, "413": 0, "429": 0, "500": 0, "503": 0,
+             "zerwane": 0}
 
 
 def _zlicz(kod: str) -> None:
@@ -932,6 +946,52 @@ class Obsluga(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             _zlicz("zerwane")
 
+    def _zadanie_ochrony(self, sciezka: str):
+        """Buduje opis żądania dla warstwy ochrony albo None, gdy ochrony nie ma.
+
+        Prywatne API 8772 przyjmuje wyłącznie ruch tokenem (platforma, most),
+        więc `czy_platforma=True`; limity liczą się dopiero, gdy platforma poda
+        identyfikator zalogowanego człowieka nagłówkiem `X-Danaco-Uzytkownik`.
+        """
+        if _ochrona is None:
+            return None
+        return _ochrona.zadanie_z_naglowkow(
+            sciezka, self.address_string(), self.headers,
+            czy_karta=sciezka in TRASY_KARTY, czy_platforma=True)
+
+    def _ochrona_przepuszcza(self, sciezka: str) -> bool:
+        """Sprawdza limity; przy odmowie sama wysyła odpowiedź i zwraca False."""
+        zadanie = self._zadanie_ochrony(sciezka)
+        if zadanie is None:
+            self._zadanie_biezace = None
+            return True
+        self._zadanie_biezace = zadanie
+        try:
+            wynik = _ochrona.sprawdz(zadanie)
+        except Exception:  # noqa: BLE001
+            _dziennik.exception("warstwa ochrony zawiodła — przepuszczam żądanie")
+            return True
+        if wynik is None:
+            return True
+        kod, naglowki, tresc = wynik
+        self._odpowiedz(kod, tresc, {k: str(v) for k, v in naglowki.items()})
+        return False
+
+    def _odnotuj_wydana_karte(self, sciezka: str, dane: dict) -> None:
+        zadanie = getattr(self, "_zadanie_biezace", None)
+        if _ochrona is None or zadanie is None or sciezka not in TRASY_KARTY:
+            return
+        klucz = zadanie.klucz
+        if klucz is None:
+            return
+        ident = dane.get("id")
+        if ident in (None, ""):
+            return
+        try:
+            _ochrona.odnotuj_karte(klucz, ident)
+        except Exception:  # noqa: BLE001
+            _dziennik.exception("odnotowanie karty w ochronie zawiodło")
+
     def _wykonaj(self, sciezka: str, dane: dict) -> None:
         if not self._uwierzytelniony():
             self._odpowiedz(401, {"przyczyna": "Brak uprawnienia."})
@@ -939,8 +999,12 @@ class Obsluga(BaseHTTPRequestHandler):
         if sciezka == "/zdrowie":
             self._odpowiedz(200, zdrowie())
             return
+        if not self._ochrona_przepuszcza(sciezka):
+            return
         try:
-            self._odpowiedz(200, obsluz(sciezka, dane))
+            odpowiedz_tresc = obsluz(sciezka, dane)
+            self._odpowiedz(200, odpowiedz_tresc)
+            self._odnotuj_wydana_karte(sciezka, dane)
         except NieznanaSciezka:
             self._odpowiedz(404, {"przyczyna": "nieznana ścieżka"})
         except NieZnaleziono:
@@ -1015,6 +1079,15 @@ def main() -> None:
         sys.exit(f"BŁĄD KONFIGURACJI: brak bazy {SCIEZKA_BAZY}")
     adres = os.environ.get("DANACO_INSTYTUCJE_ADRES", "10.66.0.2")
     port = int(os.environ.get("DANACO_INSTYTUCJE_PORT", "8772"))
+    if _ochrona is None:
+        print("UWAGA: moduł ochrony niedostępny — API działa bez warstwy ochrony przed pobieraniem.",
+              flush=True)
+    else:
+        try:
+            _ochrona.domyslna()
+            print(f"Ochrona: stan w {_ochrona.domyslna().sciezka_stanu}", flush=True)
+        except Exception as blad:  # noqa: BLE001
+            print(f"UWAGA: ochrona nie wystartowała ({blad}) — API bez warstwy ochrony.", flush=True)
     print(f"API Instytucje: nasłuch {adres}:{port} (wyłącznie łącze prywatne); baza: {SCIEZKA_BAZY}; "
           f"sufit wątków {_MAKS_WATKOW}, gniazdo {_GNIAZDO_S:.0f} s", flush=True)
     ThreadingHTTPServer((adres, port), Obsluga).serve_forever()

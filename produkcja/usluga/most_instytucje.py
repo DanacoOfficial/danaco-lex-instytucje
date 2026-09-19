@@ -12,6 +12,7 @@ konfiguracja.env (MOST_TOKEN), jednostka ekancelaria-most-instytucje.service.
 
 import json
 import os
+import socket
 import threading
 import urllib.error
 import urllib.parse
@@ -100,17 +101,45 @@ class Obsluga(BaseHTTPRequestHandler):
                 zad = urllib.request.Request(f"{API}{sciezka}", data=json.dumps(dane).encode("utf-8"),
                                              headers=naglowki, method="POST")
             with urllib.request.urlopen(zad, timeout=LIMIT_S) as o:
-                self._odp(200, {"ok": True, "dane": json.loads(o.read())})
+                surowe = o.read()
+            try:
+                ladunek = json.loads(surowe)
+            except ValueError:
+                # API odpowiedziało, ale treść nie jest poprawnym JSON-em —
+                # to nie jest przekroczony czas ani odmowa, to zła odpowiedź.
+                self._odp(502, {"ok": False, "kod": "zla_odpowiedz_api"})
+                return
+            self._odp(200, {"ok": True, "dane": ladunek})
         except urllib.error.HTTPError as blad:
+            # API odpowiedziało kodem błędu — przenosimy jego znaczenie.
             przyczyna = None
             try:
                 przyczyna = json.loads(blad.read().decode("utf-8")).get("przyczyna")
             except Exception:
                 pass
-            kod = "nie_znaleziono" if blad.code == 404 else ("zle_zapytanie" if blad.code == 400 else "api_odrzucilo")
+            kod = {400: "zle_zapytanie", 401: "brak_uprawnienia", 404: "nie_znaleziono",
+                   413: "zly_rozmiar", 429: "limit_przekroczony",
+                   503: "api_obciazone"}.get(blad.code, "api_odrzucilo")
             self._odp(blad.code, {"ok": False, "kod": kod, "przyczyna": przyczyna})
-        except Exception:
+        except socket.timeout:
+            # Gniazdo milczało dłużej niż LIMIT_S — API żyje, ale nie zdążyło.
             self._odp(504, {"ok": False, "kod": "przekroczony_czas"})
+        except urllib.error.URLError as blad:
+            powod = getattr(blad, "reason", None)
+            if isinstance(powod, (socket.timeout, TimeoutError)):
+                self._odp(504, {"ok": False, "kod": "przekroczony_czas"})
+            elif isinstance(powod, ConnectionRefusedError):
+                # Nic nie nasłuchuje pod adresem API — usługa nie działa.
+                self._odp(502, {"ok": False, "kod": "api_niedostepne"})
+            else:
+                # Inny błąd sieci albo nazwy — rozróżnialny od przekroczenia czasu.
+                self._odp(502, {"ok": False, "kod": "blad_sieci",
+                                "przyczyna": str(powod) if powod else None})
+        except (BrokenPipeError, ConnectionResetError):
+            # Klient (serwer aplikacji) zerwał połączenie — nie ma do kogo pisać.
+            pass
+        except Exception:
+            self._odp(500, {"ok": False, "kod": "blad_mostu"})
         finally:
             _bramka.release()
 
