@@ -195,6 +195,37 @@ def test_r5_zamkniete_zgodne_cisza(tmp_path):
     assert bramka_bazy.zarzuty_tabel_zamknietych_biegu(kand, biez) == []
 
 
+# ── R5: tabele kontaktowe spoza rdzenia — wykaz kolumn dozwolonych ───────────
+
+_SCHEMAT_KOMORNICY = (
+    "CREATE TABLE komornicy_dodatkowe (jednostka_id INTEGER, imie_nazwisko TEXT,"
+    " numer_kancelarii TEXT, status_kancelarii TEXT, sad_rejonowy_id TEXT,"
+    " telefony TEXT, emaile TEXT)",
+    "INSERT INTO komornicy_dodatkowe VALUES"
+    " (10,'Jan Kowalski','KM 1','czynna','501','+48 33 333 09 91','a@b.pl')",
+)
+
+
+def test_r5_kontakt_zastane_kolumna_chroniona_zarzut(tmp_path):
+    biez = _db(tmp_path / "biez.db", *_SCHEMAT_KOMORNICY)
+    kand = _kopiuj_i_zmien(
+        biez, tmp_path / "kand.db",
+        "UPDATE komornicy_dodatkowe SET sad_rejonowy_id='99999',"
+        " status_kancelarii='zlikwidowana', numer_kancelarii='KM 0'")
+    zarzuty = " ".join(bramka_bazy.zarzuty_nazw_biegu(kand, biez))
+    assert "komornicy_dodatkowe.sad_rejonowy_id" in zarzuty
+    assert "komornicy_dodatkowe.status_kancelarii" in zarzuty
+    assert "komornicy_dodatkowe.numer_kancelarii" in zarzuty
+
+
+def test_r5_kontakt_zastane_kontakt_dozwolony_cisza(tmp_path):
+    biez = _db(tmp_path / "biez.db", *_SCHEMAT_KOMORNICY)
+    kand = _kopiuj_i_zmien(
+        biez, tmp_path / "kand.db",
+        "UPDATE komornicy_dodatkowe SET telefony='+48 22 595 06 11', emaile='c@d.pl'")
+    assert bramka_bazy.zarzuty_nazw_biegu(kand, biez) == []
+
+
 # ── R6: odcisk i zmiany_tabel dla każdej tabeli, w tym adwokaci ─────────────
 
 def test_r6_adwokaci_w_odciskach(tmp_path):

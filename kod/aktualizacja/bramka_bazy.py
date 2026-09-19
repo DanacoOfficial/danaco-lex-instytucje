@@ -836,6 +836,40 @@ KONTAKT_ZASTANE = (
     "jednostki_identyfikatory", "rachunki", "zus_placowki",
 )
 
+# Wykaz kolumn, które bieg **wolno** zmienić w tabelach kontaktowych spoza rdzenia
+# (R5, `WYMAGANIA-STALE.md` 3.3): kontakt, adres, identyfikatory, źródło. Kolumny
+# spoza tego wykazu (i spoza klucza) są warstwą chronioną — ich zmiana wiersz w
+# wiersz jest zarzutem. Nazwy (`KOLUMNY_NAZW`) też są chronione i raportowane
+# osobnym komunikatem. Zakres biegu to lista pól dozwolonych, nie lista zakazów
+# (Z2): numer, status, rewir, sąd, powiązanie (`sad_rejonowy_id`) są chronione.
+# `rachunki` nie ma klucza jednoznacznego — pilnuje jej keyless-warta ubytku
+# wartości w `zarzuty_zakazu_usuwania`, więc nie ma tu wpisu.
+KONTAKT_ZASTANE_DOZWOLONE = {
+    "komornicy_dodatkowe": frozenset({
+        "telefony", "emaile", "rachunek_bankowy", "bank", "siedziba_kancelarii",
+        "zrodlo_url", "pobrano"}),
+    "notariusze_izby": frozenset({
+        "adres_kancelarii", "telefon", "faks", "email", "zrodlo", "pobrano"}),
+    "notariusze_kin": frozenset({
+        "adres_kancelarii", "telefon", "faks", "email", "zrodlo", "pobrano"}),
+    "adwokaci": frozenset({
+        "url", "miejscowosc", "email", "miejsca_wykonywania", "zrodlo", "pobrano"}),
+    "izby_komornicze": frozenset({
+        "miejscowosc", "kod_pocztowy", "telefon", "email", "www",
+        "zrodlo_url", "pobrano"}),
+    "radcowie_prawni": frozenset({
+        "miejscowosc", "strona", "zrodlo", "pobrano"}),
+    "urzedy_rachunki": frozenset({
+        "kod_urzedu", "zrodlo_url", "stan_danych", "pobrano"}),
+    "jednostki_identyfikatory": frozenset({
+        "teryt_siedziby", "ade", "krs", "kpp_id", "kpp_status",
+        "zrodlo_url", "pobrano"}),
+    "zus_placowki": frozenset({
+        "kod_miejscowosc", "ulica", "telefon_jawny", "telefon_centrum_obslugi",
+        "telefon_placowki_z_komentarza_html", "faks_z_komentarza_html", "ade",
+        "uwaga", "zrodlo", "pobrano"}),
+}
+
 # Kolumny nazwy chronione w biegu we wszystkich tabelach — bieg nie rusza nazw
 # (WYMAGANIA-STALE 3.3). Zmiana którejkolwiek wiersz w wiersz jest zarzutem.
 KOLUMNY_NAZW = frozenset({
@@ -986,10 +1020,15 @@ def raport_zmian_tabel(kandydat: sqlite3.Connection,
 
 
 def _warunek_klucza(klucz: tuple[str, ...]) -> str:
-    """Złączenie po kluczu (także złożonym), NULL-bezpieczne, wartości jako tekst."""
-    return " AND ".join(
-        'COALESCE(CAST(m."%s" AS TEXT),\'\') = COALESCE(CAST(b."%s" AS TEXT),\'\')' % (k, k)
-        for k in klucz)
+    """Złączenie po surowych kolumnach klucza (także złożonego).
+
+    Klucz to zadeklarowany PRIMARY KEY albo klucz naturalny z wykazu — kolumny
+    niepuste i jednoznaczne. Surowe `m.k = b.k` pozwala SQLite użyć indeksu klucza
+    (SEARCH b USING PRIMARY KEY) zamiast pełnego SCAN po obu stronach; owinięcie
+    obu stron w COALESCE(CAST(…)) blokowało indeks i zawieszało bieg na tabeli
+    `slowa` (482 tys. wierszy) — regresja W1.
+    """
+    return " AND ".join('m."%s" = b."%s"' % (k, k) for k in klucz)
 
 
 def zarzuty_zakazu_usuwania(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
@@ -1154,11 +1193,14 @@ def zarzuty_tabel_zamknietych_biegu(kandydat_p: Path, biezaca_p: Path | None) ->
 
 
 def zarzuty_nazw_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
-    """Bieg nie zmienia nazw w tabelach zastanych kontaktu (R5, 3.3).
+    """Bieg zmienia w tabelach kontaktowych spoza rdzenia tylko pola dozwolone (R5, 3.3).
 
     Rdzeniowe siedem tabel pilnuje `zarzuty_zakresu_biegu` (lista pól dozwolonych);
     tu — tabele kontaktowe spoza rdzenia (komornicy, notariusze, adwokaci, izby,
-    radcowie, rachunki, identyfikatory): kontakt i identyfikatory wolno, nazwy nie.
+    radcowie, identyfikatory, ZUS). Zamiast samego zakazu nazw sprawdzamy **wykaz
+    kolumn dozwolonych** (`KONTAKT_ZASTANE_DOZWOLONE`): kontakt, adres,
+    identyfikatory, źródło wolno; każda inna kolumna (numer, status, rewir, sąd,
+    powiązanie) jest chroniona. Nazwy raportujemy osobnym komunikatem.
     """
     if biezaca_p is None:
         return []
@@ -1170,8 +1212,10 @@ def zarzuty_nazw_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
             wspolne = set(_kolumny_schematu(pol, "main", t)) & set(_kolumny_schematu(pol, "biez", t))
             if not klucz or not all(k in wspolne for k in klucz):
                 continue
+            dozwolone = KONTAKT_ZASTANE_DOZWOLONE.get(t, frozenset())
+            kontrolowane = sorted(wspolne - dozwolone - set(klucz))
             warunek = _warunek_klucza(klucz)
-            for kol in sorted((wspolne & KOLUMNY_NAZW) - set(klucz)):
+            for kol in kontrolowane:
                 with contextlib.suppress(sqlite3.DatabaseError):
                     ile = pol.execute(
                         'SELECT COUNT(*) FROM main."%s" m JOIN biez."%s" b ON %s'
@@ -1179,9 +1223,15 @@ def zarzuty_nazw_biegu(kandydat_p: Path, biezaca_p: Path | None) -> list[str]:
                         '    <> COALESCE(CAST(b."%s" AS TEXT),\'\')'
                         % (t, t, warunek, kol, kol)).fetchone()[0]
                     if ile:
-                        zarzuty.append(
-                            "bieg zmienił nazwę spoza zakresu: %s.%s (%d wierszy) —"
-                            " bieg nie rusza nazw (pkt 3)" % (t, kol, ile))
+                        if kol in KOLUMNY_NAZW:
+                            zarzuty.append(
+                                "bieg zmienił nazwę spoza zakresu: %s.%s (%d wierszy) —"
+                                " bieg nie rusza nazw (pkt 3)" % (t, kol, ile))
+                        else:
+                            zarzuty.append(
+                                "bieg zmienił kolumnę spoza zakresu: %s.%s (%d wierszy) —"
+                                " tabele kontaktowe zmieniają tylko pola dozwolone (R5, pkt 3)"
+                                % (t, kol, ile))
     finally:
         pol.close()
     return zarzuty
@@ -1701,6 +1751,13 @@ def _formaty_pol() -> tuple:
     for kol in ("teryt_siedziby", "teryt_jst"):
         wykaz.append(("urzedy", kol, _re_ok(RE_TERYT), "TERYT — 7 cyfr"))
     wykaz.append(("jednostki_identyfikatory", "teryt_siedziby", _re_ok(RE_TERYT), "TERYT — 7 cyfr"))
+    # TERYT właściwości (obszar) na poziomie TERC: 2, 4 albo 7 cyfr, kilka po „; ”
+    # (R10a). Sprawdzone na produkcji: 0 fałszywych trafień na 51 781 wartościach.
+    for t in ("wlasciwosc", "wlasciwosc_miejscowa", "urzedy_wlasciwosc_miejscowa"):
+        wykaz.append((t, "teryt", _re_ok(RE_TERYT_JEDN),
+                      "TERYT właściwości — 2, 4 albo 7 cyfr wedle poziomu"))
+    # Telefon centrum obsługi ZUS — ten sam format kanoniczny co pozostałe telefony (R10a).
+    wykaz.append(("zus_placowki", "telefon_centrum_obslugi", telefon_ok, _OPIS_TEL))
     return tuple(wykaz)
 
 
