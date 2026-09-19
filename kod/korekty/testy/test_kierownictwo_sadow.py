@@ -66,3 +66,32 @@ def test_zastosuj_bez_odczytu_podnosi_wyjatek(monkeypatch):
     monkeypatch.setattr(k, "wczytaj_odczyt", lambda katalog=None: {})
     with pytest.raises(FileNotFoundError):
         k.zastosuj(baza)
+
+
+def _dobry_odczyt():
+    return {100: {"nazwa": "Sąd Rejonowy w Kłodzku", "osoby": [
+        {"funkcja": "Prezes Sądu", "imie": "Jan", "nazwisko": "Kowalski",
+         "zrodlo_url": "http://sr.klodzko/prezes"}]}}
+
+
+def test_sprawdz_czysto_po_wymianie(monkeypatch):
+    baza = _baza()
+    monkeypatch.setattr(k, "wczytaj_odczyt", lambda katalog=None: _dobry_odczyt())
+    k.zastosuj(baza)
+    # Po wymianie wadliwego odczytu na urzędowy — kontrola bez zastrzeżeń.
+    assert k.sprawdz(baza) == []
+
+
+def test_zastosuj_powtorzony_daje_ten_sam_stan(monkeypatch):
+    baza = _baza()
+    monkeypatch.setattr(k, "wczytaj_odczyt", lambda katalog=None: _dobry_odczyt())
+    k.zastosuj(baza)
+    stan = baza.execute(
+        "SELECT funkcja, imie, nazwisko, kieruje, zrodlo_url FROM osoby"
+        " WHERE instytucja_id=100 ORDER BY funkcja, nazwisko").fetchall()
+    # Bieg powtórzony: ślad wadliwego odczytu już zdjęty, wynik ten sam.
+    k.zastosuj(baza)
+    assert baza.execute(
+        "SELECT funkcja, imie, nazwisko, kieruje, zrodlo_url FROM osoby"
+        " WHERE instytucja_id=100 ORDER BY funkcja, nazwisko").fetchall() == stan
+    assert k.sprawdz(baza) == []
