@@ -22,21 +22,21 @@ jest wysyłane.
 | `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
 | `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
-| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu | tak |
+| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu (<!--liczba:moduly-korekt-->30<!--/liczba--> modułów; kontrakt: `kod/korekty/README.md`) | tak |
+| `kod/rodzaje/` | rejestr rodzajów — grupa, typ w Katalogu Podmiotów Publicznych, kod gałęzi | tak |
 | `kod/aktualizacja/` | bieg kwartalny, bramka testu, wejście na produkcję, cofanie | tak |
-| `dokumentacja/` | układ projektu, opis wyszukiwarki, stan zleceń, weryfikacja, audyt licencji | tak |
-| `robocza/zrodla/` | materiał źródłowy, katalog na dzień pobrania | tak (Git LFS) |
+| `dokumentacja/` | wymagania stałe, plan naprawczy, układ projektu, opis wyszukiwarki, stan prac | tak |
+| `dane/` | repozytorium danych (własny `.git`, tylko serwer): pobrania, źródło prawdy, rejestry — po podziale kod/dane (pkt 75) | nie — osobne repozytorium |
 | `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
-| `wytwor/szukaj/` | warstwa katalogowa, wykazy TSV, raporty kontrolne | nie — odtwarzalne |
-| `wytwor/scalona/` | baza scalona i kontrola scalenia | nie — odtwarzalna |
-| `wytwor/raporty/` | raport zmian wykazu i kontrola dubletów | nie — odtwarzalne |
-| `wytwor/podglad/` | podgląd zbudowany przez `zloz_baze.sh`, przed przeniesieniem na produkcję | nie — odtwarzalny |
-| `produkcja/podglad/` | zbudowany podgląd, który wydaje brama | nie — odtwarzalny |
+| `robocze/` | warstwa robocza — tu powstaje nowe wydanie; to pokazuje podgląd (pkt 104) | nie — stan |
+| `wydania/<data>-<nr>/` | nienaruszalne wydanie: kod, baza, podgląd, `MANIFEST.json`, dziennik (pkt 104) | nie — stan |
 | `produkcja/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat, jednostki | tak |
-| `produkcja/przedsionek/` | baza kandydująca i wynik testu, przed wejściem | nie — stan |
-| `produkcja/biezaca/` | `instytucje.db` serwowana przez usługę | nie — stan |
-| `produkcja/aktualizacje/` | źródła aktualizacji przyjętych i cofniętych, dziennik | nie — stan |
-| `produkcja/kopia-bezpieczenstwa/` | kopia gotowego produktu do cofnięcia | nie — stan |
+| `przedsionek`, `produkcja` | wskaźniki na wydania (pkt 104) | nie — stan |
+
+Katalog `wytwor/` został usunięty w całości jako nieaktualny; jego rolę przejmuje
+`robocze/` (Operator 19.09.2026, pkt 104). Docelowy układ — nienaruszalne wydania
+ze wskaźnikami `przedsionek`/`produkcja` wzorem Vercela — jest w przebudowie:
+`dokumentacja/UKLAD.md` i `dokumentacja/PLAN-NAPRAWCZY.md` (pkt 104).
 
 ## Stan
 
@@ -56,7 +56,7 @@ Liczby powyżej pochodzą wprost z bazy — odświeża je
 `--na-sucho`. Wpisywane ręcznie rozjeżdżały się po każdej korekcie i trzy
 kolejne audyty zgłaszały ten sam zarzut.
 
-Pokrycie pól: `wytwor/szukaj/KONTROLA-POKRYCIA.md`.
+Pokrycie pól liczy `kod/kontrola/` przy składaniu bazy do `robocze/`.
 
 ### Warstwa katalogowa i wyszukiwarka
 
@@ -69,16 +69,20 @@ identyfikatory, właściwość miejscową, wydziały, osoby funkcyjne, jednostk�
 nadrzędną i wydział odwoławczy.
 
 Nad warstwą scaloną stoi **osobny silnik wyszukiwania** — własny indeks słowny
-i własna usługa na porcie 8773. Każde słowo zapytania jest osobnym kluczem:
-*sądy* zwraca wykaz sądów, *wrocław* wszystkie instytucje z Wrocławia.
+i własna usługa na porcie 8773. Okno bez filtrów szuka **wyłącznie po nazwie**
+instytucji; każde słowo musi pasować do nazwy, a słowo niepasujące daje „brak
+pozycji w bazie" (Operator 19.09.2026, `WYMAGANIA-STALE.md` 5.2). Miejsce
+wskazuje filtr obszaru, nie okno — *Wrocław* w oknie daje instytucje z Wrocławiem
+w nazwie, wszystkie instytucje miasta zwraca filtr obszaru.
 
 Opis warstwy: `dokumentacja/WYSZUKIWARKA.md`.
 
 Warstwa dla asystenta rozmawiającego z użytkownikiem stoi na platformie
-docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`,
-`/slownik` i `/otwarcia`, tablica `opisy_rodzajow` (188 rodzajów opisanych
-sprawami i nazwami potocznymi) oraz wyjaśnienie pustego wyniku w odpowiedzi
-`/szukaj`. Opis: `dokumentacja/ASYSTENT.md`.
+docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`
+i `/otwarcia` oraz wyjaśnienie pustego wyniku w odpowiedzi `/szukaj`. Słownik
+nazw potocznych i trasa `/slownik` zostały wycofane (Operator 19.09.2026,
+pkt 42): model na platformie rozumie polszczyznę sam, a fakty bierze wyłącznie
+z bazy. Opis: `dokumentacja/ASYSTENT.md`.
 
 **Przejmujesz projekt? Zacznij od `dokumentacja/WYMAGANIA-STALE.md`** — wiążące
 wymagania Operatora, nadrzędne wobec każdego innego dokumentu — **i od
@@ -87,13 +91,17 @@ wymagania Operatora, nadrzędne wobec każdego innego dokumentu — **i od
 Stan prac planu naprawczego — co wykonane, co nie: `dokumentacja/STAN-PRAC.md`. Licencja
 każdego źródła stoi w kolumnie `licencja` wykazu `kod/aktualizacja/zrodla.tsv`.
 
+Narzędzia uruchamiane ręcznie, poza potokiem (pobrania, geokodowanie, kontrola
+dubletów), oraz moduły czekające na wpięcie: `kod/dokumentacja/NARZEDZIA-RECZNE.md`.
+
 ```
 python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
 kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
 ```
 
-## Jak odtworzyć wytwór
-
+Baza jest zawsze budowana ze źródła prawdy do warstwy roboczej `robocze/`,
+a wydanie powstaje z niej (pkt 89–91, 104). Nic nie jest cofnięciem w czasie:
+przebudowa daje dzisiejszy stan źródła prawdy.
 
 ## Produkcja i automatyka
 
@@ -163,25 +171,32 @@ Bieg, który nic nie wniósł, nie robi kopii i nie rusza produkcji.
 
 ### Kopia bezpieczeństwa
 
-`kod/aktualizacja/kopia_bezpieczenstwa.py` — jedna kopia, nadpisywana, z datą
-i liczbami w manifeście. Sprawdzenie odtworzeniem jest częścią biegu: kopia,
-której nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
+W układzie wzorem Vercela (pkt 104) kopią bezpieczeństwa jest **poprzednie
+wydanie**: trzy ostatnie sprawne wydania stoją gotowe do natychmiastowej
+podmiany wskaźnika, a cofnięcie przestawia `produkcja` na poprzednie wydanie —
+kod i baza razem, bez kopiowania. Osobny byt kopii (`kopia_bezpieczenstwa.py`)
+znika wraz z `wytwor/`; szczegóły w `dokumentacja/UKLAD.md` (część 2 planu).
 
-## Zdalna synchronizacja
+## Kod i dane osobno, zdalna synchronizacja
 
-Repozytorium ma ustawione zdalne `git@github.com:DanacoGroup/DanacoLexInstytucje.git`
-i jest gotowe do wypchnięcia: `kod/aktualizacja/zsynchronizuj_zdalne.sh`.
+Wymaganie stałe (Operator 19.09.2026, pkt 75): **repozytorium na GitHubie jest
+wyłącznie prywatną kopią kodu** — kod, jednostki systemd, dokumentacja i pliki
+konfiguracyjne, **bez żadnych danych instytucji**. Dane, kopie i punkty
+cofnięcia zostają na tym serwerze (docelowo także na drugim), w osobnym
+repozytorium danych `dane/` z własną historią, wykluczonym z repozytorium kodu
+przez `.gitignore`.
 
-**Brakuje jednego kroku po stronie GitHuba** — repozytorium tam jeszcze nie
-istnieje. Klucz SSH `~/.ssh/id_ed25519_github` uwierzytelnia się jako
-`DanacoGroup` i wystarcza do wypchnięcia, ale samo SSH nie zakłada repozytoriów,
-a `gh` (`/danaco/programy/narzedzia/gh`) nie jest zalogowany i nie ma tokenu API. Po
-założeniu pustego repozytorium (bez README i bez `.gitignore`) jedno uruchomienie
-skryptu domyka sprawę.
+**Podział jeszcze nie wykonany.** Dopóki dane nie są oddzielone, **nic nie jest
+wypychane** — pierwszy `git clone` dawałby dziś komplet bazy i omijał ochronę
+przed pobieraniem. Kolejność podziału i jej próba na klonie: procedura
+`kod/dokumentacja/PODZIAL-KOD-DANE.md` (pkt 75). Repozytorium
+`DanacoGroup/DanacoLexInstytucje` należy założyć jako **prywatne**; wypchnięcie
+kodu wykonuje agent scalający po podziale, nie wcześniej.
 
 Uwaga techniczna: `git-lfs` leży w `/danaco/programy/narzedzia`, poza domyślną
-ścieżką. Filtry LFS mają w konfiguracji repozytorium ścieżkę bezwzględną, a hooki
-dokładają katalog do `PATH` — bez tego wypchnięcie przerwałoby się na braku programu.
+ścieżką. Filtry LFS mają w konfiguracji repozytorium ścieżkę bezwzględną, a warta
+`kod/warty/pre-commit` dokłada katalog do `PATH` — bez tego commit zapisałby duży
+plik surowo zamiast wskaźnika LFS.
 
 ## Czego brakuje
 
