@@ -6,10 +6,7 @@ Te próby pilnują reguły na materiale w takim kształcie, w jakim przychodzi
 od wydawcy.
 """
 
-from pathlib import Path
 from kod.pobieranie import oczysc_zrodla as oz
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 def test_nota_cudzego_wydawcy_znika():

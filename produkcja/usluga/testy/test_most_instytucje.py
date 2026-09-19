@@ -13,13 +13,10 @@ import socket
 import threading
 import urllib.error
 from http.server import ThreadingHTTPServer
-from pathlib import Path
 
 import pytest
 from produkcja.usluga import most_instytucje as m
 import io
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture()

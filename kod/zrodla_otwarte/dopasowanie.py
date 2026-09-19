@@ -18,11 +18,7 @@ Dopasowanie nie może podstawić danych obcego podmiotu pod kartę (WYMAGANIA-ST
 Konflikty rozstrzyga człowiek w przedsionku (pkt 97); bieg ich nie zgaduje.
 """
 
-import os
 from kod.szukaj.normalizacja import bez_znakow
-
-_TU = os.path.dirname(os.path.abspath(__file__))
-_KOD = os.path.dirname(_TU)
 
 
 def _norm(tekst):

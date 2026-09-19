@@ -6,13 +6,10 @@ wyrazu na dywizie i odnośnikiem doklejonym do numeracji, bo właśnie te trzy
 rzeczy psuły wypis nazw przy pracy na prawdziwych plikach.
 """
 
-import os
 import sqlite3
 
 import pytest
 
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
 
 KARTY = (
     (1, "Sąd Rejonowy w Białymstoku", "Sądy rejonowe"),

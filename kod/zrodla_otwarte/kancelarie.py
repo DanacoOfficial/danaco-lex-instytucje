@@ -25,14 +25,10 @@ gdy tylko pojawi się adres (dziś, przy pustych adresach, każdy radca to osobn
 """
 
 import json
-import os
 import re
 import time
 from kod.korekty.pola_tekstowe import kanoniczny_telefon
 from kod.zasilanie.wspolne import ulica_bez_przedrostka
-
-_TU = os.path.dirname(os.path.abspath(__file__))
-_KOD = os.path.dirname(_TU)
 
 
 # Formy zbiorowe: kilku prawników pod jednym adresem to jedna kancelaria.

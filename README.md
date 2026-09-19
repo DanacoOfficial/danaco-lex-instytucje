@@ -22,7 +22,7 @@ jest wysyłane.
 | `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
 | `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
-| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu (<!--liczba:moduly-korekt-->30<!--/liczba--> modułów; kontrakt: `kod/korekty/README.md`) | tak |
+| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu (<!--liczba:moduly-korekt-->29<!--/liczba--> modułów; kontrakt: `kod/korekty/README.md`) | tak |
 | `kod/rodzaje/` | rejestr rodzajów — grupa, typ w Katalogu Podmiotów Publicznych, kod gałęzi | tak |
 | `kod/aktualizacja/` | bieg kwartalny, bramka testu, wejście na produkcję, cofanie | tak |
 | `dokumentacja/` | wymagania stałe, plan naprawczy, układ projektu, opis wyszukiwarki, stan prac | tak |

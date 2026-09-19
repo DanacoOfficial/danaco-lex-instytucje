@@ -7,10 +7,7 @@ usunąć za niego.
 """
 
 import sqlite3
-from pathlib import Path
 from kod.kontrola import dublety
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 def _baza(tmp_path):

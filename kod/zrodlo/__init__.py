@@ -16,17 +16,29 @@ zmienna `DANACO_INSTYTUCJE_DANE`). Ścieżek nie wpisujemy na sztywno (K4).
 
 import importlib
 
-from kod.zrodlo.buduj import zbuduj_baze as _zbuduj_baze
 from kod.zrodlo.odcisk import odcisk as _odcisk
 from kod.zrodlo.odcisk import odcisk_tabeli, odcisk_wierszy
 from kod.zrodlo.wczytaj import wczytaj as _wczytaj
-from kod.zrodlo.wypis_zrodla import wypisz
-from kod.zrodlo.zestaw import zastosuj_zestaw as _zastosuj_zestaw
 
 __all__ = [
     "korzen", "wczytaj", "zbuduj_baze", "zastosuj_zestaw", "odcisk",
     "wypisz", "odcisk_tabeli", "odcisk_wierszy",
 ]
+
+# Podmoduły z własnym wywołaniem (`python3 -m kod.zrodlo.buduj`, `.zestaw`,
+# `.wypis_zrodla`) wczytujemy dopiero przy użyciu. Wczytane tu z góry byłyby już
+# w `sys.modules`, zanim runpy wykona je jako `__main__` — moduł biegłby dwa razy,
+# z ostrzeżeniem runpy (układ pakietowy, pkt 66). `wczytaj` i `odcisk` zostają
+# wczytane z góry: nie mają wywołania, a ich nazwy są zarazem nazwami funkcji
+# poniżej, które muszą przesłonić podmoduł.
+_LENIWE = {"wypisz": "kod.zrodlo.wypis_zrodla"}
+
+
+def __getattr__(nazwa):
+    modul = _LENIWE.get(nazwa)
+    if modul is None:
+        raise AttributeError("module 'kod.zrodlo' has no attribute %r" % nazwa)
+    return getattr(importlib.import_module(modul), nazwa)
 
 
 def korzen():
@@ -43,11 +55,12 @@ def wczytaj(tabela):
 
 
 def zbuduj_baze(cel, rewizja=None):
-    return _zbuduj_baze(korzen(), cel, rewizja)
+    return importlib.import_module("kod.zrodlo.buduj").zbuduj_baze(korzen(), cel, rewizja)
 
 
 def zastosuj_zestaw(sciezka_zestawu, zatwierdzajacy, powod):
-    rewizja, _ = _zastosuj_zestaw(korzen(), sciezka_zestawu, zatwierdzajacy, powod)
+    modul = importlib.import_module("kod.zrodlo.zestaw")
+    rewizja, _ = modul.zastosuj_zestaw(korzen(), sciezka_zestawu, zatwierdzajacy, powod)
     return rewizja
 
 

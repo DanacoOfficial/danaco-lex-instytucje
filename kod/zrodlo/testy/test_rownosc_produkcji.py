@@ -26,8 +26,6 @@ from kod.zrodlo.odcisk import odcisk_tabeli, odcisk_wierszy
 from kod.zrodlo.uklad import POLA_UJEDNOLICONE, ZASTANA_KORZENIE
 from kod.zrodlo.wypis_zrodla import wypisz
 
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 KORZEN_PROJEKTU = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

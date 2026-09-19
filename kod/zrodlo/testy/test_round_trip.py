@@ -9,14 +9,11 @@ właściwość rozdzielona na miejscową i rzeczową (pkt 13, 14), wiersz zastan
 karty przechowany (pkt 90).
 """
 
-import os
 import sqlite3
 from kod.scalanie import scal_bazy
 from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, _zbuduj_szukaj, zbuduj_baze
 from kod.zrodlo.odcisk import odcisk_tabeli
 from kod.zrodlo.wypis_zrodla import wypisz
-
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 # Telefon karty i telefon wiersza zastanego celowo różne — budowa ma ujednolicić

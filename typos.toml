@@ -16,6 +16,9 @@ extend-exclude = [
     ".dane-robocze/",
     ".galezie/",
     "*.min.js",
+    # Strony pobrane z rejestrów i sądów jako materiał prób (część 3) — cudzy tekst,
+    # w tym identyfikatory szesnastkowe w atrybutach HTML.
+    "kod/pobieranie/testy/strony/",
     "*.lock",
     "uv.lock",
 ]
@@ -69,3 +72,12 @@ ue = "ue"
 ure = "ure"
 wew = "wew"
 wice = "wice"
+interesant = "interesant"
+mechanizm = "mechanizm"
+Mechanizm = "Mechanizm"
+metod = "metod"
+minut = "minut"
+modulu = "modulu"
+oje = "oje"
+organie = "organie"
+wirk = "wirk"

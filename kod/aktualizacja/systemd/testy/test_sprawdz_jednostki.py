@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 from kod.aktualizacja.systemd import sprawdz_jednostki as s
 
-KATALOG_MODULU = Path(__file__).resolve().parents[1]
-
 
 def _zapisz(sciezka: Path, tresc: str):
     sciezka.parent.mkdir(parents=True, exist_ok=True)

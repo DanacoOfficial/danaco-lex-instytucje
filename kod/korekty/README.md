@@ -6,8 +6,8 @@ sklejone adresy, dublety kart, urwane ścieżki odwoławcze, brakujące
 identyfikatory. Korekty nie są częścią biegu kwartalnego: bieg odświeża
 wyłącznie treść pól i niczego nie naprawia.
 
-Modułów korekt: <!--liczba:moduly-korekt-->30<!--/liczba-->.
-Testów korekt: <!--liczba:testy-korekt-->58<!--/liczba-->.
+Modułów korekt: <!--liczba:moduly-korekt-->29<!--/liczba-->.
+Testów korekt: <!--liczba:testy-korekt-->130<!--/liczba-->.
 Liczby wstawia `kod/dokumentacja/odswiez_liczby.py` z drzewa plików — nie
 wpisuj ich ręcznie.
 

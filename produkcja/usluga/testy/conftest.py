@@ -13,7 +13,6 @@ import json
 import os
 import sqlite3
 import threading
-from pathlib import Path
 
 import pytest
 from kod.scalanie import scal_bazy
@@ -21,7 +20,6 @@ from kod.szukaj.normalizacja import bez_znakow
 from kod.zasilanie.wspolne import zaindeksuj
 from http.server import ThreadingHTTPServer
 
-KORZEN = Path(__file__).resolve().parents[3]
 
 KARTY = (
     (1, "sr_1", "Sąd Rejonowy w Bolesławcu", "Sądy rejonowe", "Sądy i komornicy",

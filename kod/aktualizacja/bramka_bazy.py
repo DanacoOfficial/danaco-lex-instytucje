@@ -1811,8 +1811,8 @@ def zarzuty_formatow(kandydat: sqlite3.Connection) -> list[str]:
             continue
         przyklad = next((str(p["wartosc"])[:40] for p in wynik["przyklady"]
                          if p["tabela"] == tabela and p["pole"] == pole), "")
-        zarzuty.append("%s.%s poza formatem kanonicznym (warta źródła prawdy): %d (np. „%s”)"
-                       % (tabela, pole, ile, przyklad))
+        zarzuty.append("%s.%s poza formatem kanonicznym (warta źródła prawdy): %d%s"
+                       % (tabela, pole, ile, " (np. „%s”)" % przyklad if przyklad else ""))
     return zarzuty
 
 

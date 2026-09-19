@@ -5,13 +5,10 @@ kolumny, indeksy, widoki) co baza zbudowana ze źródła prawdy — oba tory bud
 z jednego pliku DDL. Baza z zbuduj_baze niesie też `schemat_wersja` w metryce.
 """
 
-import os
 import sqlite3
 from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, zbuduj_baze
 from kod.zrodlo.testy.test_round_trip import _syntetyczna_baza
 from kod.zrodlo.wypis_zrodla import wypisz
-
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _pusta_ze_schematu(sciezka):

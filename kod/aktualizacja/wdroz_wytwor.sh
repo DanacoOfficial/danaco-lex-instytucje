@@ -77,6 +77,14 @@ DZIENNIKI="${DANACO_INSTYTUCJE_DZIENNIKI:-dzienniki}"
 DZIENNIK="$DZIENNIKI/wdrozenie-$BIEG.log"
 mkdir -p "$DZIENNIKI"
 
+# Rejestr TERYT dla warty bramki (pkt 29) — ten sam krok co w biegu kwartalnym:
+# wersja bieżąca, pobierana, gdy jej brak (automatyka zależna). Bez rejestru warta
+# TERYT byłaby pominięta, więc awaria pobrania przerywa wdrożenie.
+if ! python3 -m kod.zrodla_otwarte.teryt --zapewnij >>"$DZIENNIK" 2>&1; then
+  echo "rejestr TERYT niedostępny — wdrożenie przerwane (szczegóły: $DZIENNIK)" >&2
+  exit 1
+fi
+
 if [ "$TRYB" = "na-sucho" ]; then
   python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat "$BAZA" --na-sucho \
     --tryb wydanie "${ZGODA[@]}" 2>&1 | tee -a "$DZIENNIK"

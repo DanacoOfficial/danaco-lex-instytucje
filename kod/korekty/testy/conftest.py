@@ -7,13 +7,10 @@ powiat krakowski (1206), miasto Kraków (1261) i jeden powiat spoza obszaru
 kolegium krakowskiego, żeby dało się sprawdzić także przypadek bez przypisania.
 """
 
-import os
 import sqlite3
 
 import pytest
 
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
 
 # id, nazwa, rodzaj, teryt jednostki, powiat, województwo
 KARTY = (

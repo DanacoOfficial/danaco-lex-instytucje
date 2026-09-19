@@ -4,7 +4,6 @@ Baza budowana wprost tutaj (bez pełnego scalenia), bo próby dotyczą doboru po
 nazwie, filtrów zaawansowanych i wystawiania terminów — nie indeksu słownego.
 """
 
-import os
 import sqlite3
 
 import pytest
@@ -13,9 +12,6 @@ from kod.scalanie import scal_bazy
 from kod.szukaj.normalizacja import bez_znakow
 from kod.szukaj import wzory
 from kod.szukaj import wlasciwosc
-
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
 
 
 # id, nazwa, rodzaj, miejscowosc, nip, regon, teryt_siedziby, telefon, wojewodztwo

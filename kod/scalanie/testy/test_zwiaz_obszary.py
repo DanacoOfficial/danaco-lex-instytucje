@@ -7,14 +7,10 @@ znów się nie zamknął — i żeby nie otworzył się na rodzaje, o których
 właściwości baza nic nie wie.
 """
 
-import os
 import sqlite3
 
 import pytest
 from kod.scalanie import scal_bazy
-
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
 
 
 KARTY = (

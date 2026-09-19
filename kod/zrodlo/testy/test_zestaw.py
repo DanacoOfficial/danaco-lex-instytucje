@@ -9,8 +9,6 @@ from kod.zrodlo.testy.test_round_trip import _syntetyczna_baza
 from kod.zrodlo.wypis_zrodla import wypisz
 from kod.zrodlo.zestaw import zastosuj_zestaw
 
-KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 def _zrodlo(tmp_path):
     zrodlowa = str(tmp_path / "syntetyczna.db")

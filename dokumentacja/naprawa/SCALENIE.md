@@ -1,0 +1,369 @@
+---
+name: SCALENIE
+description: Raport agenta scalającego planu naprawczego — scalenie gałęzi części 1–9, zmiany wymagane między częściami, przepis całościowy (pkt 66, 68, 70, 71), kontrola
+product: Danaco LEX — instytucje
+version: 1.0.0
+date: 19.09.2026
+mark: raport agenta scalającego
+---
+
+# Scalenie gałęzi planu naprawczego
+
+## Etap 1
+
+Gałąź `naprawa/scalenie`, katalog pracy `.galezie/scalenie`, od `main` `a4ba596`
+i rewizji orkiestratora `cad4a30`. Dane robocze etapu: `.dane-robocze/scalenie/`.
+Kopia bazy do testów wedle K1 (`sqlite3 backup` produkcji otwartej `mode=ro`) leży
+w `produkcja/biezaca/instytucje.db` katalogu pracy, poza gitem. `main`, katalog
+główny, gałęzie `naprawa/1-…`–`naprawa/9-…` i `produkcja/` — nietknięte (sekcja 7).
+
+### 1. Kolejność scalenia
+
+Każda gałąź przez `git merge --no-ff` z polskim opisem.
+
+| # | gałąź | scalona rewizja | rewizja scalenia | konflikty tekstowe |
+|---|---|---|---|---|
+| 1 | `naprawa/9-domkniecie` | `e86c631` | `478b78b` | brak |
+| 2 | `naprawa/8-jakosc` | `00b8e9d` | `667e771` | brak |
+| 3 | `naprawa/4-zrodlo-prawdy` | `46a5fec` | `191b1fd` | brak |
+| 4 | `naprawa/2-wydania` | `154b442` | `c56a043` | brak |
+| 5 | `naprawa/1-bramka` | `208f3ee` | `c3f4c30` | `pyproject.toml` |
+| 6 | `naprawa/3-zrodla` | **`88ac743`** (przypięta; końcówka gałęzi `d37826f`) | `728a5e8` | brak |
+| 7 | `naprawa/6-wyszukiwarka` | `25fb4f5` | `dfa5244` | brak |
+| 8 | `naprawa/7-bezpieczenstwo` | `9ff5201` | `e779135` | brak |
+| 9 | `naprawa/5-dane` | `987a27b` | `7a21fc5` | brak |
+
+Po scaleniach: `7718def` (układ pakietowy, pierwsze zmiany między częściami),
+`b2c5d2a` (ruff i mypy na całości, zmiany między częściami), rewizja domykająca
+etap 1 (porządki po układzie pakietowym, rejestr TERYT we wdrożeniu, leniwe
+podmoduły `kod.zrodlo`, ten raport). Konflikty policzone ponownie poleceniem
+`git merge-tree --write-tree --name-only <rodzic1> <rodzic2>` dla każdej rewizji
+scalenia — jedyny plik to `pyproject.toml` przy części 1.
+
+### 2. Konflikty i rozstrzygnięcia
+
+**Tekstowe.** `pyproject.toml` (część 8: `[tool.*]`; część 1: `[project]`
+i `[dependency-groups]`) — zachowane obie strony wedle K3: `[dependency-groups]`
+części 1, `[tool.*]` części 8, `[project]` części 1 bez zmiany treści (uwaga części 1:
+bez niego `uv lock --check` nie przechodzi).
+
+**`STAN-PRAC.md`.** Scalił się bez konfliktu: `git diff cad4a30 478b78b --
+dokumentacja/STAN-PRAC.md` to wyłącznie dopisana sekcja D z gałęzi 9 — stan
+`cad4a30` zachowany. Sekcję S (scalanie) uzupełniłem stanem etapu 1.
+
+**Wynikłe dopiero z połączenia (rozstrzygnięte wedle K3 i planu):**
+
+| zjawisko | rozstrzygnięcie |
+|---|---|
+| Kolizje nazw modułów przy imporcie przez `sys.path` (`kpp`, `zestaw`, `polozenia`, `identyfikatory` w kilku pakietach) i jednakowe nazwy plików testów (`test_teryt.py` …) — po scaleniu testy importowały cudzy moduł | układ pakietowy (pkt 66, sekcja 4): `kod` i `produkcja.usluga` jako pakiety, import pełną ścieżką |
+| Część 3 (Z7) i część 2 (droga zastępcza) testowały stan **bez** `kod/zrodlo`; po scaleniu części 4 moduł jest | testy budują minimalne źródło prawdy (`_zrodlo_z_bazy`) albo jawnie wchodzą w drogę zastępczą (`_bez_modulu_zrodla`); `_przez_zrodlo` rozpoznaje brak modułu po `blad.name == "kod.zrodlo"` |
+| `instytucje_db.py` (część 7) wobec wiernego DDL `schemat.sql` (część 4): pusta baza padała na `ON CONFLICT`, istniejąca na `table katalog already exists` | poprawione (tabela w sekcji 3, część 4 poz. 6) |
+| Wstawki pozycyjne `INSERT … VALUES` wobec nowych kolumn (`telefon_dopisek` …) | kolumny nazwane (`test_round_trip`, `odswiez_pola`) |
+| Separator kilku numerów: `, ` (część 8, `kanoniczny_telefon`) wobec `; ` (K4, część 4, część 5) | `; ` (pozycja 4.2) |
+
+### 3. Zmiany wymagane między częściami — rozstrzygnięcie każdej pozycji
+
+W = wykonane, U = uzasadnione (niewykonane w etapie 1 z podanego powodu).
+
+**Część 1 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| R12 — sprawdzenie kopii przed podmianą (cz. 2) | W | `przelaczanie.podmien_produkcje(…, sprawdz_kopie=True)` przerywa **przed** zatrzymaniem usług, gdy wydanie produkcyjne nie zgadza się z `MANIFEST.json` (`kopia_bezpieczenstwa.sprawdz_wydanie`: SHA-256, liczby tabel, `integrity_check`); test `test_podmiana_odmawia_gdy_kopia_niezgodna_z_manifestem`. Flagi `--sprawdz` nie ma: w układzie części 2 narzędzie niczego nie kopiuje, sprawdzanie jest trybem domyślnym. Cofnięcie woła podmianę z `sprawdz_kopie=False` (wraca na wydanie sprawdzone wcześniej) |
+| R7 — kandydat biegu = źródło + zestaw (cz. 2) | W | nowy `kod/zrodlo/zbuduj_kandydata.py` (kopia źródła w `ROBOCZE`, `zastosuj_zestaw` na kopii, `zbuduj_baze`, kopia usunięta; źródło bez zapisu), krok 2 `bieg_kwartalny.sh`; `kod/zrodlo/testy/test_zbuduj_kandydata.py` |
+| R8b — położenie rejestru TERYT (cz. 3) | W | `teryt.zapewnij_rejestr` pisze `<pobrania>/_calosc/teryt/<data>/{TERC,SIMC}.csv`, bramka (`_znajdz_plik_teryt`) czyta najnowszą datę z tego układu; w repozytorium danych rejestr leży tak samo (`pobrania/_calosc/teryt/2026-01-01/`, etap 3a) |
+| R9 — drop-iny w repozytorium obok jednostek (cz. 7) | W | `kod/aktualizacja/systemd/*.service.d/` (część 7) |
+| `wejscie_na_produkcje.py` → `bramka_bazy`, `--tryb`, „bez zmian” (cz. 2) | W | adapter `bramka.py` części 2; po scaleniu jedno polecenie `polecenie_bramki()` = `python3 -m kod.aktualizacja.bramka_bazy`, droga do `test_bazy.py` zdjęta |
+| `bieg_kwartalny.sh`: świeżość, kopia, bramka z `--biezaca` (cz. 2) | W | krok 0: `python3 -m kod.aktualizacja.sprawdz_swiezosc --wynik …` i sprawdzenie kopii (wydanie produkcyjne wobec manifestu + `integrity_check`); bramka woła się przez `wejscie_na_produkcje` → `bramka.uruchom`, które zawsze podaje `--kandydat --biezaca --wynik --tryb` |
+| `kod/zrodlo`: `zbuduj_baze`, `zastosuj_zestaw`; warta 91 (cz. 4) | W | część 4; warta 91 działa w trybie wydanie, w trybie bieg jest uwagą (R7) |
+| komentarz w `ujednolicenie_wartosci.py` (cz. 8) | W | odsyła do `bramka_bazy.py` |
+| `[project]` w `pyproject.toml` | W | zachowane (sekcja 2) |
+| `UKLAD.md`, `README.md` — polecenie bramki z `--tryb` | W | oba dokumenty podają `python3 -m kod.aktualizacja.bramka_bazy --kandydat … --tryb …` |
+| dane poza formatem (cz. 3/5) | U | to dane, nie kod: zestaw `zestaw-p101` części 5 (telefony) i `zestaw-p17` (REGON); warta formatu zostaje ostra — bramka na kopii produkcji czerwieni te pola (sekcja 6) |
+
+**Część 2 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| 1. nazwy stanów bramki i `--tryb` (cz. 1) | W | `zielony` / `czerwony` / „bez zmian” i obowiązkowy `--tryb` zachowane |
+| 2. wyjście `przygotuj_podmiany` (cz. 3), odrzucone z ustawień | W | przyjęte nazwy części 3: `zestaw-zmian-<bieg>.jsonl`, `podsumowanie-<bieg>.json`; wiersz zestawu niesie klucz, pole, przed, po i `zrodlo_domena`, więc służy za wykaz podmian (`ZMIANY_POL="$ZESTAW"`); `odrzucone.polozenie_domyslne()` = `ust.ODRZUCONE_PODMIANY` |
+| 3. `zbuduj_kandydata.py` i klucz wersji schematu (cz. 4) | W | `zbuduj_kandydata.py` jak wyżej; `wydania.wersja_schematu` czyta `schemat_wersja` (klucz części 4), potem `indeks_wersja` — bez drugiego klucza o tym samym znaczeniu |
+| 4. `api_instytucje.py`: zgodność kodu z bazą (cz. 7) | W | `zgodnosc.wymus_zgodnosc_albo_wyjdz(Path(SCIEZKA_BAZY))` w `main` |
+| 4. baza przez wskaźnik, `ExecStart` z wydania | U | krok migracji żywego układu w pakiecie przełączenia (UKLAD.md, krok 1): migracja przenosi usługi do `kod/usluga`; wzorce jednostek w repozytorium są już przestawione na uruchamianie modułem z katalogu projektu (sekcja 4) |
+| 5. `api_szukaj.py`: zgodność (cz. 6) | W | `zgodnosc.wymus_zgodnosc_albo_wyjdz` przy starcie |
+| 6. `.gitignore` nowego układu (cz. 8) | W / U | `wydania/`, `robocze/`, `dzienniki/`, `/przedsionek` — są. Wskaźnik `produkcja`: dziś `produkcja/` to śledzony katalog kodu usług — regułę dopisze migracja, która go przenosi (komentarz w `.gitignore`). Manifesty wydań — pkt 107 (repozytorium danych) |
+
+**Część 3 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| 1. warta TERYT z `zapewnij_rejestr` (cz. 1) | W | rejestr zapewnia krok **przed** bramką: `python3 -m kod.zrodla_otwarte.teryt --zapewnij` (nowe wywołanie modułu, test `test_teryt.py`) w kroku 0 biegu i we `wdroz_wytwor.sh`; awaria pobrania przerywa bieg i wdrożenie. Bramka sama nie pobiera (próby i `--na-sucho` bez sieci) — czyta najnowszy `teryt/<data>/`; bez rejestru daje uwagę |
+| 2. liczba pominiętych kart w `biegi_aktualizacji` (cz. 2) | W | `wejscie_na_produkcje --podsumowanie`: `ostempluj` dopisuje do `uwagi` „pominiętych kart (bez dopasowania do źródła): N” |
+| 3. `bieg_kwartalny.sh` → `przygotuj_podmiany` (cz. 2) | W | `python3 -m kod.aktualizacja.przygotuj_podmiany --bieg "$BIEG" --wyjscie "$ROBOCZE/podmiany-$BIEG"`; `ROBOCZE` i `ZRODLO_PRAWDY` są w `kod/ustawienia.py` |
+| 4. `wczytaj`, `zastosuj_zestaw` K4, `id` komórek i osób (cz. 4) | W | część 4; w źródle prawdy komórki i osoby niosą `id` |
+| 4. pole `potwierdzone` przy karcie | U | nie ma pisarza: `kod/zrodlo` pola nie zakłada, `przygotuj_podmiany._potwierdzone_pola` czyta je i bez niego traktuje wartość jako niepotwierdzoną (bezpieczny kierunek wedle części 3). Kto i kiedy potwierdza wartość — do ustalenia (sekcja 8) |
+| 5. `odrzucone.dopisz` przy odrzuceniu (cz. 2) | W | `zatwierdzenie.zapisz_odrzucone(…, zestaw)` dopisuje do `polozenie_domyslne()` wpisy `{tabela, klucz, pole, przed, po, id_zmiany, bieg, odrzucil, czas}`; test w `test_zatwierdzenie.py` |
+
+**Część 4 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| 1. warta 91 i `warta_formatow` (cz. 1) | W | 91 w trybie wydanie (część 1); `zarzuty_formatow` dokłada wartę części 4 dla kolumn spoza `FORMATY_POL` („… poza formatem kanonicznym (warta źródła prawdy)”); `_sprawdzian_kolumny` pomija `*_zrodlowy` i `*_dopisek`; `test_bramka_scalenie.py` |
+| 2. `kanoniczny_telefon` z `; ` (cz. 8) | W | `pola_tekstowe.kanoniczny_telefon` dzieli po `,` i `;`, łączy `; `; `kpp.py`, `kancelarie.py` dzielą po `;`; `test_pola_tekstowe` |
+| 3. `ROBOCZE`, `KATALOG_POBRAN`, `ZRODLO_PRAWDY` (cz. 2) | W | `kod/ustawienia.py` |
+| 4. `kod/szukaj`: kolumny nazwane, `zakres_dane`, rozdział miejscowa/rzeczowa (cz. 6) | W | `silnik._wlasciwosc_rzeczowa` czyta `wlasciwosc_rzeczowa(obszar, teryt, zakres, zakres_dane)`, `wydawane.POLA_WLASCIWOSC` z `zakres_dane`; `test_wlasciwosc_rzeczowa.py`. Kod usługi nie pisze do `wlasciwosc`; wstawki pozycyjne zostały tylko w oprawach testów, które same zakładają tabele. `zbuduj_podglad.py` — lista C (pkt 106), nie zmieniany |
+| 5. `instytucje_db.py`: FK/NOT NULL/CHECK, `urzedy`/`jednostki` jako pochodna (cz. 7) | U | pusta baza dostaje DDL z `schemat.sql`, czyli te same FK/NOT NULL/CHECK — zgodność z definicji; warstwę zastaną z kart ujednolica budowa ze źródła (`zbuduj_baze`, pkt 90), nie usługa zapisu |
+| 6. `utworz_schemat` na pustej i istniejącej bazie (cz. 7) | W | DDL tylko, gdy baza nie ma tabel; `CREATE UNIQUE INDEX IF NOT EXISTS ux_slownik_rzeczowej_kod` przed upsertem; nowe wiersze dostają jawne `id` (`_nadaj_id`); testy `test_istniejaca_baza_ze_schematem_otwiera_sie_bez_wyjatku`, `test_nowy_wiersz_ma_id_w_schemacie_wiernym_produkcji`. Na kopii produkcji: `BazaInstytucji(kopia)` → `BazaSerwowanaError` (pkt 73), `inicjuj=False` + `utworz_schemat(wymus=True)` bez wyjątku |
+| 7. `bieg_wydajnosci.sh`: heredok → `.py` (cz. 6) | W | `kod/szukaj/bieg_wydajnosci.py`, skrypt woła `python3 -m kod.szukaj.bieg_wydajnosci "$USLUGA" "$RAPORT"` |
+| 8. `podglad_przedsionka.sh`: heredok (cz. 7) | U | heredoku w pliku już nie ma; sam skrypt jest na liście do usunięcia w pkt 106 |
+| K4 — `dublety_scalone`, `przedrostki_podpowiedzi`, `schemat_wersja` w manifeście (cz. 2) | W | budowa zapisuje je w `metryka`; `wydania.KLUCZE_BUDOWY` / `liczby_budowy` → sekcja `budowa` manifestu; test w `test_wydania.py` |
+
+**Część 5 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| 1. `telefon_dopisek`, `faks_dopisek` (cz. 4) | W | `schemat.sql` (wersja `2026.09.19.1`, także `WERSJA_SCHEMATU` w `scal_bazy.py`): karty i komórki — oba, osoby — `telefon_dopisek` (osoby nie mają faksu); `wydawane` wydaje dopiski |
+| 1. kolumna `zakres_kategorie` (cz. 4) | U | część 4 wydzieliła tę treść jako `zakres_dane` w `wlasciwosc_rzeczowa` (pkt 13); druga kolumna o tym samym znaczeniu byłaby dublem. Zestaw `zestaw-p13` trzeba przemapować na `wlasciwosc_rzeczowa.zakres_dane` (sekcja 8) |
+| 1. zastosowanie `dedup-p18`, `wykaz-p18` i wszystkich `zestaw-p*` w źródle prawdy | U | zapis do źródła prawdy to zatwierdzenie — ręczne, po weryfikacji w przedsionku (WYMAGANIA-STALE 2.1, bieg: stop w przedsionku); etap zestawów. Przeszkody wykryte przy scaleniu — sekcja 8 |
+| 2. bramka: skrzynki e-Doręczeń, NIP/REGON, TERYT, telefon (cz. 1) | W | `zarzuty_sum_i_skrzynek`: nowe błędne sumy NIP/REGON i nowe niezgodności skrzynek = zarzut, zastane = uwaga; warta TERYT części 1; format telefonu — `FORMATY_POL`; `test_bramka_scalenie.py` |
+| 3. `stan_na` razem z `user_version` (cz. 2) | W | część 2: `wydania.ostempluj_wersja`, `wejscie_na_produkcje.ostempluj` |
+
+**Część 6 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| 1. indeksy filtrów, `i_sciezki_inst` (cz. 4) | W | `i_inst_wojewodztwo`, `i_inst_powiat`, `i_inst_grupa`, `i_inst_podgrupa`, `i_inst_teryt_siedziby`, `i_inst_teryt_jednostki`, `i_inst_teryt_miejscowosci`; `i_sciezki_inst` zdjęty — pokrywa go unikat `i_sciezki_jednoznacznie(instytucja_id, wariant, krok, tryb)` (także w `sciezki_odwolawcze.py`) |
+| 2. kolumna `zrodlo_domena` (cz. 4) | W | `karty.zrodlo_domena`; usługa wydaje samą domenę |
+| 3. zapis domeny źródła (cz. 3) | U | dane biegu: wiersz zestawu niesie `zrodlo_domena`, ale `zastosuj_zestaw` nie przenosi jej do karty — sekcja 8 |
+| 4. 11 trybów w `terminy_zaskarzenia` (cz. 5) | U | dane: `zestaw-p15` (etap zestawów); przeszkoda — sekcja 8 |
+| 5. `ROBOCZE` (cz. 2) | W | `kod/ustawienia.py` |
+| 6. `ochrona.sprawdz`, `odnotuj_karte` (cz. 7) | W | część 7; `api_szukaj` wpina je (`from . import ochrona`) |
+| 7. `SUFIT_NA_PRZEDROSTEK` (cz. 4) | W | utrzymany: 40, jak w `a4ba596` |
+| 8. słownik rodzajów (cz. 1, 4, 8) | W | `slownik_asystenta` zdjęty z `KOLEJNOSC` (`nanies.py`), `kod/korekty/slownik_asystenta.py` i jego test usunięte, `README.md` opisuje wycofanie `/slownik`, bramka bez `opisy_rodzajow` |
+| 9. podgląd: „Filtry zaawansowane” i biała lista (cz. 7) | W | `index.html` (`#pole-wyszukiwania`), `podglad.js` (wzory pól, komunikat błędu, dopiski, zakres spraw), `serwer_podglad`: `pole` sprawdzane wobec `wzory.POLA` (zły wpis → 400), karta przez `wydawane.karta`, identyfikatory publiczne; testy w `test_serwer_podglad.py` |
+
+**Część 7 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| 1., 4. negacje `.gitignore` dla plików klienta podglądu (cz. 8) | W | `!produkcja/podglad/{index.html,podglad.js,styl.css}` |
+| 2. `zloz_baze.sh` bez statycznego podglądu (cz. 4) | W | skrypt buduje bazę roboczą (`$BAZA.budowa`, potem `mv -f`) i nie woła `zbuduj_podglad.py` |
+| 3. `api_szukaj`: ochrona, `X-Danaco-Uzytkownik`, identyfikatory publiczne (cz. 6) | W | część 6, potwierdzone po scaleniu testami `produkcja/usluga/testy` |
+| 3. `README.md` — wiersz `produkcja/podglad/` (cz. 8) | W | „warstwa kliencka podglądu na żywo …, nie zrzut statyczny” |
+| 5. bramka: `sprawdz_jednostki.roznice()` (cz. 1) | W | `zarzuty_pozostalosci_jednostek` w trybie wydanie; `test_bramka_scalenie.py` |
+| 6. jednostka podglądu bez zmiennych ścieżek (cz. 2) | W | wzorzec `danaco-instytucje-podglad.service.wzor` bez `Environment=` ścieżek; `serwer_podglad` bierze `ROBOCZE`/`PRODUKCJA` z ustawień |
+| 7. e-kancelaria.app, danaco-lex.pl: nagłówek `X-Danaco-Uzytkownik` | U | poza repozytorium kodu — zadanie Operatora (sekcja 9) |
+
+**Część 8 → inni**
+
+| pozycja | stan | dowód / uzasadnienie |
+|---|---|---|
+| ruff na całości | W | `ruff check kod produkcja` — „All checks passed!” (sekcja 5) |
+| mypy na całości | W | `mypy` — „Success: no issues found in 139 source files” |
+| pkt 23 — wpięcie modułów osieroconych | W | wedle pkt 106 (zastępuje 23): `sprawdz_swiezosc` wpięty w bieg, `przypisz_podstawy` — narzędzie ręczne, `oczysc_zrodla` — niewpięty (materiał wi.lex.pl); rozstrzygnięcie w `kod/dokumentacja/NARZEDZIA-RECZNE.md` |
+| pkt 66 — dwa `word_drogi_kultura.py`, układ pakietowy | W | oba na liście C (pkt 106), nieujednolicane; układ pakietowy — sekcja 4 |
+| pkt 79 — `UKLAD`, `WYSZUKIWARKA`, `ASYSTENT`, `INSTYTUCJE` | W | przepisane przez właścicieli (części 2, 6, 7); scalenie dopisało dopiski, `zakres_dane`, filtry podglądu i uruchamianie modułem |
+| `zsynchronizuj_zdalne.sh` bez `git lfs push --all` (cz. 2/3) | W | wiersz usunięty |
+| bramka liczb — `kod/korekty/README.md` (cz. 1) | W | plik w wykazie dokumentów bramki; znaczniki odświeżone |
+| `produkcja/kopia-bezpieczenstwa/README.md` | W | opisuje cofnięcie przez `cofnij.sh` |
+
+### 4. Kroki dla agenta scalającego
+
+**Przepis całościowy części 8.**
+
+- **66 — układ pakietowy.** 30 nowych `__init__.py` (`kod`, jego pakiety
+  i katalogi `testy/`, `produkcja`, `produkcja/usluga`; razem 38 w repozytorium),
+  `kod/zrodlo/__init__.py` przepisany na import pełną ścieżką; import pełną ścieżką
+  (`from kod.x import y`), w `produkcja/usluga` względny. `sys.path.insert`:
+  83 w `a4ba596`, 188 po dziewięciu scaleniach (`7a21fc5`), **0** teraz. Programy
+  i skrypty wołają moduły (`python3 -m kod.aktualizacja.bramka_bazy` …), `pytest`
+  ma `pythonpath = ["."]`. Wyjątki świadome: `most_instytucje.py` zostaje
+  samodzielny (Operator kopiuje go poza projekt — PAKIET-PRZELACZENIA, krok 8),
+  `lex_poczta.py` z LEX wczytywany po ścieżce z ustawień
+  (`importlib.util.spec_from_file_location`). Podmoduły `kod.zrodlo` mające własne
+  wywołanie (`buduj`, `zestaw`, `wypis_zrodla`) pakiet wczytuje leniwie —
+  `python3 -W error::RuntimeWarning -m kod.zrodlo.buduj --help` przechodzi (runpy
+  nie wykonuje modułu dwa razy). Jednostki w repozytorium: `WorkingDirectory` =
+  katalog projektu, `ExecStart=/usr/bin/python3 -u -m produkcja.usluga.api_instytucje`
+  (`…api_szukaj`, `kod.podglad.serwer_podglad`).
+- **68 — pokrycie.** Konfiguracja części 8 (`[tool.coverage.*]`, `source`)
+  obejmuje wszystkie moduły pakietów; układ pakietowy niczego w niej nie zmienia.
+- **70 — mypy** na całości: adnotacje pustych kontenerów, `ModuleType | None`
+  dla importów warunkowych, `@overload` w `api_instytucje.wiersz`, jawna obsługa
+  `None`; `ignore_missing_imports` zdjęte.
+- **71 — ruff** na całości, plik po pliku, **bez `--fix` na całości**; każda
+  pozostawiona dyrektywa `noqa` (BLE001, PLC0415, SIM115) ma uzasadnienie
+  w komentarzu. Lista C (martwy kod pkt 106) wyłączona z ruff i mypy w
+  `pyproject.toml`.
+
+**Kroki z raportów części.**
+
+| część | krok | stan |
+|---|---|---|
+| 1 | scalić `bramka_bazy.py` i `test_bramka_runda1.py` | wykonane |
+| 1 | pięciu plików `lex-drzewo/*.json` nie wciągać | wykonane — w żadnej rewizji scalenia ich nie ma |
+| 1 | R8b — położenie TERC/SIMC | wykonane (sekcja 3) |
+| 1 | R10b — nie zawężać wzoru `teryt_jednostki` do 7 cyfr | zachowane |
+| 1 | pełna bramka na pierwszym kandydacie ze źródła prawdy | po zestawach — dziś bramka na kopii produkcji: sekcja 6 |
+| 2 | domknąć `bieg_kwartalny.sh` po scaleniu części 3 i 4 | wykonane — kroki 0–5 z modułami części 3 i 4 |
+| 2 | migracja układu na kopii, pierwsze wydanie w przedsionku | pakiet przełączenia (pkt 105) |
+| 3 | bieg wydajności po załadowaniu kancelarii | po dopisaniu kart kancelarii (decyzja Operatora) |
+| 3 | Z16 — `bieg_raport.sh` i drzewo wi.lex.pl | pkt 106/107: przełączyć na wykaz KPP albo usunąć z pobieraczem drzewa; dziś skrypt woła moduł i bierze `ROBOCZE` z `polozenia` |
+| 4 | źródło prawdy w `dane/zrodlo-prawdy`, `ZRODLO_PRAWDY` w ustawieniach | ustawienie jest (`KATALOG_DANYCH / "zrodlo-prawdy"`); wypis w repozytorium danych — etap 3a, rewizja `c947cec`. Sprawdzenie kodem scalenia: `python3 -m kod.zrodlo.buduj --korzen dane/zrodlo-prawdy --baza <cel>` buduje bazę (kod 0), miernik trafności na niej bez zmian (sekcja 5) |
+| 4 | zestawy przez `zastosuj_zestaw` | etap zestawów (sekcja 8) |
+| 4 | pierwsze wydanie przez `zbuduj_baze` | pakiet przełączenia; przeszkoda w zatwierdzeniu — sekcja 8 |
+| 4 | klucze budowy w manifeście | wykonane |
+| 5 | odtworzyć zestawy `python3 -m kod.poprawki.uruchom` | wykonane na kopii K1 do `.dane-robocze/scalenie/czesc-5/`: walidacja K4 bez kolizji, kod 0; wszystkie 22 pliki (`zestaw-p*`, `wykaz-p*`, `dedup-p18`) **bajt w bajt** równe plikom części 5 (`cmp`) |
+| 5 | wcielić `kod/poprawki/*` | wykonane (scalenie części 5, pakiet `kod.poprawki`) |
+| 5 | zestawy i wykazy do części 4 / przedsionka | etap zestawów |
+| 6 | pytest części 6 i miernik z `--odniesienie` po scaleniu 4 i 7 | wykonane — na kopii produkcji i na bazie zbudowanej ze źródła prawdy (sekcja 5); odniesienie nienadpisane |
+| 7 | zabezpieczyć żywy podgląd przed scaleniem w katalogu głównym | decyzja Operatora przy przejściu `main` (sekcja 9) |
+| 7 | pliki klienta podglądu śledzone, bez statycznego zrzutu | wykonane |
+| 7 | kopia bazy do prób poza scaleniem | wykonane — `produkcja/biezaca/` w `.gitignore` |
+| 8 | podział kod/dane (pkt 75), gitleaks, wypchnięcie | etapy 3 i 4 (repozytorium danych — etap 3a) |
+
+### 5. Kontrola (katalog pracy, stan etapu 1)
+
+| kontrola | polecenie | wynik |
+|---|---|---|
+| testy | `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` z kopią K1 | **899 passed, 0 skipped**, kod 0 |
+| ruff | `ruff check kod produkcja` | All checks passed! |
+| mypy | `mypy` (pliki i wyłączenia z `pyproject.toml`) | Success: no issues found in 139 source files |
+| shellcheck | `shellcheck $(git ls-files '*.sh')` | 12 skryptów, 0 uwag |
+| typos | `typos` | kod 0 (słowa polskie dopisane do `typos.toml`, strony HTML próbek wyłączone) |
+| miernik trafności (kopia produkcji) | `python3 -m kod.szukaj.kontrola_trafnosci --baza produkcja/biezaca/instytucje.db --odniesienie kod/szukaj/odniesienie-trafnosci.json` | MRR 0,959 → 0,959, P@5 0,989 → 0,989, czystość 1,000, cisza 1,000; kod 0 |
+| miernik trafności (baza ze źródła prawdy `c947cec`, kod scalenia) | ta sama komenda na bazie z `python3 -m kod.zrodlo.buduj` | MRR 0,959 → 0,959, P@5 0,989 → 0,989, czystość 1,000, cisza 1,000; kod 0 |
+| znaczniki liczb w dokumentach | `python3 -m kod.dokumentacja.odswiez_liczby --baza produkcja/biezaca/instytucje.db --na-sucho README.md dokumentacja/WYSZUKIWARKA.md kod/korekty/README.md` | kod 0 (bez rozjazdu) |
+| `sys.path.insert` | `rg -c 'sys\.path\.insert' kod produkcja` | 0 plików |
+
+### 6. Bramka na kopii produkcji (informacyjnie)
+
+`python3 -m kod.aktualizacja.bramka_bazy --kandydat produkcja/biezaca/instytucje.db
+--biezaca produkcja/biezaca/instytucje.db --tryb bieg` — werdykt **czerwony**, 26
+zarzutów, i tak ma być przed zestawami i pakietem:
+
+- 23 zarzuty formatu pól (telefony, faksy, e-maile w kartach, komórkach,
+  osobach, warstwie zastanej; 2 REGON-y o 8 cyfrach) — usuwają je zestawy części 5
+  (pkt 101, 17) i kanonizacja w biegu;
+- dokumentacja rozjechana z bazą — znaczniki odświeżone po tym przebiegu
+  (`--na-sucho` = 0, sekcja 5);
+- jednostki `danaco-instytucje-api` i `-szukaj` rozjechane z działającymi — wzorce
+  w repozytorium uruchamiają moduły; zgodność przyjdzie z wdrożeniem jednostek
+  w pakiecie przełączenia.
+
+Uwagi: 145 zastanych niezgodności skrzynek e-Doręczeń oddziałów (wykaz części 5),
+warta 91 pominięta w trybie bieg (R7), rejestr TERYT nieobecny w katalogu pracy
+(bieg i wdrożenie pobierają go przed bramką), jednostka podglądu nieobecna
+na serwerze.
+
+### 7. Zakazy — kontrola
+
+| sprawdzenie | wynik |
+|---|---|
+| `git -C /danaco/projekty/danaco-lex-instytucje rev-parse main` | `a4ba596011c505c80ddb22c6ecff8b63c9e11270` |
+| `git -C /danaco/projekty/danaco-lex-instytucje status --short` | pusto |
+| `sha256sum produkcja/biezaca/instytucje.db` (katalog główny) | `ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1` |
+| `systemctl show -p ActiveEnterTimestamp,MainPID danaco-instytucje-szukaj danaco-instytucje-api` | szukaj: Fri 2026-09-18 14:48:16 UTC, PID 2160441; api: Fri 2026-09-18 14:47:35 UTC, PID 2159397 |
+| pliki w `.git/lfs/objects` | 471 |
+| gałęzie `naprawa/1-…`–`naprawa/9-…` | końcówki bez zmian (`208f3ee`, `154b442`, `d37826f`, `46a5fec`, `987a27b`, `25fb4f5`, `9ff5201`, `00b8e9d`, `e86c631`) |
+
+Bez `sudo`, bez zmian w `/etc`, bez `systemctl start/stop/restart/reload`, bez
+`kill`; produkcja czytana tylko w trybie do odczytu (kopia K1). Pięć plików
+`robocza/zrodla/2026-09-16-lex-drzewo/*.json` (artefakt LFS) poza rewizjami.
+
+### 8. Otwarte — do następnych etapów
+
+1. **Część 3 po rundach 4–5.** Scalona rewizja `88ac743`; końcówka gałęzi `d37826f`
+   dokłada 9 rewizji (pobieracz radców z wykazu rejestrradcow.pl, dopasowanie po
+   numerze wpisu, zestaw `kancelarie-r5b`): `pobierz_rejestry.py`,
+   `przygotuj_kancelarie.py`, `kancelarie.py` i ich testy. Do dociągnięcia
+   `git merge --no-ff d37826f` i powtórzenia na tych plikach przepisu 66/70/71
+   (importy pełną ścieżką, ruff, mypy).
+2. **Zestawy części 5 wobec `zastosuj_zestaw`.** `_lokuj` szuka wiersza wyłącznie
+   po `id`, więc: `zestaw-p12` (11 wierszy `wlasciwosc`) i `zestaw-p13` (754 wiersze)
+   adresują `wlasciwosc` kluczem złożonym bez `id` — zostaną odrzucone
+   („nie znaleziono wiersza”); `zestaw-p13` pisze `zakres_kategorie` i `zakres`
+   w `wlasciwosc` z `rodzaj_obszaru = 'zakres spraw'`, a te wiersze żyją teraz
+   w `wlasciwosc_rzeczowa` (`zakres_dane`); `zestaw-p15` (terminy) to nowe wiersze,
+   których `zastosuj_zestaw` nie wstawia. Do rozstrzygnięcia w etapie zestawów:
+   rozszerzyć `zastosuj_zestaw` (klucz złożony dla tabel bez `id`, wstawianie)
+   albo przemapować zestawy. `dedup-p18` i `wykaz-p18` przed unikatami — tamże.
+3. **Zatwierdzenie pełnego złożenia.** Z `kod.zrodlo` na miejscu
+   `zatwierdzenie.zbuduj_ze_zrodla_prawdy` odmawia wydania bez zestawu
+   („brak zestawu zmian …”), a `wdroz_wytwor.sh --zatwierdzam` zestawu nie podaje —
+   pierwsze wydanie bazy zbudowanej wprost ze źródła prawdy tą drogą nie przejdzie.
+   Propozycja dla pakietu przełączenia: uznać kandydata z `metryka.rewizja_zrodla`
+   równą bieżącej rewizji źródła za zgodnego (budowa z tej rewizji, bez zapisu).
+4. **Migracja układu (pakiet).** Po `git mv produkcja/usluga kod/usluga` trzeba
+   zmienić moduły w jednostkach (`-m kod.usluga.api_instytucje` …) i importy
+   `produkcja.usluga` w testach; wskaźnik `produkcja` dopisać do `.gitignore`.
+   Pierwsze wydanie w nowym schemacie przez tryb wydanie — tryb bieg zgłosi zmianę
+   schematu (`zarzuty_schematu_biegu`).
+5. **`zrodlo_domena`** — kolumna jest, ale nikt jej nie wypełnia: `zastosuj_zestaw`
+   nie przenosi domeny z wiersza zestawu do karty (stopka źródła, pkt 102;
+   obowiązkowa od 27.12.2026).
+6. **`potwierdzone`** — brak pisarza pola jawnego potwierdzenia (sekcja 3, część 3).
+7. **Stary układ pobrań w kodzie** (zgłoszone w `.dane-robocze/naprawa/ETAP-3a.md`
+   §9.1): np. `kod/scalanie/polozenia.najnowsze_kierownictwo` szuka
+   `*-kierownictwo`, `kod/poprawki/kpp.py:16`, `kod/geokodowanie/geokoduj.py:52`,
+   `kod/korekty/teryt_i_dublety.py:29` wskazują `robocza/zrodla/<data>-<źródło>`;
+   po przejściu na `dane/pobrania/_calosc/<źródło>/<data>/` nie znajdą plików.
+8. **Martwy kod (pkt 106)** — lista C wyłączona z ruff i mypy do czasu usunięcia;
+   `podglad_przedsionka.sh`, `zbuduj_podglad.py`, `bieg_raport.sh`/`raport_zmian.py`
+   (Z16), `scal_bazy.main` (decyzja nr 1 części 4).
+9. **Repozytorium na GitHubie** — plan i `zsynchronizuj_zdalne.sh` mówią
+   `DanacoGroup/DanacoLexInstytucje`, zlecenie etapu 4 —
+   `DanacoGroup/danaco-lex-instytucje`; nazwę trzeba ujednolicić przed wypchnięciem.
+
+### 9. Decyzje Operatora
+
+1. **Tor importu `scal_bazy.main` (decyzja nr 1 części 4) — nierozstrzygnięty.**
+   Jednorazowy import z drzewa wi.lex.pl trzyma własną stałą `SCHEMAT` (karty bez
+   `NOT NULL`/FK, warstwa zastana kopiowana z bazy wejściowej) i nie zna zmian
+   scalenia (`telefon_dopisek`, `faks_dopisek`, `zrodlo_domena`,
+   `wlasciwosc_rzeczowa`, nowe indeksy) — baza z tego toru nie odpowiada
+   `schemat.sql`. Nie woła go żaden skrypt (`zloz_baze.sh` buduje przez
+   `python3 -m kod.zrodlo.buduj`), tylko `kod/scalanie/testy/test_main_dymny.py`.
+   Do decyzji: wycofać w pkt 106 (jeden DDL dla obu torów) czy utrzymać.
+2. **Przejście `main` na wynik scalenia razem z jednostkami (pakiet przełączenia,
+   pkt 105).** Kod po scaleniu jest pakietem; czynne jednostki uruchamiają pliki
+   `produkcja/usluga/api_*.py` i po przejściu `main` bez wymiany jednostek usługi
+   nie wstaną po restarcie. Kolejność (git jako `danaco-root`, `install`
+   i `systemctl` jako root, bez `sudo`):
+   ```bash
+   cd /danaco/projekty/danaco-lex-instytucje
+   cp -a produkcja/podglad "produkcja/podglad.zrzut-$(date +%F)"   # żywy zrzut (część 7)
+   install -d -m 700 /root/jednostki-przed-scaleniem                 # droga odwrotu poza /etc
+   cp -a /etc/systemd/system/danaco-instytucje-api.service \
+         /etc/systemd/system/danaco-instytucje-szukaj.service /root/jednostki-przed-scaleniem/
+   git merge --ff-only naprawa/scalenie
+   # od razu: PAKIET-PRZELACZENIA.md krok 4 (jednostki, drop-iny, token 8773),
+   # potem krok 9 (restart i sprawdzenie), na końcu:
+   python3 kod/aktualizacja/systemd/sprawdz_jednostki.py          # bez różnic
+   ```
+   Odwrót: `git reset --keep a4ba596` w katalogu głównym, jednostki z
+   `/root/jednostki-przed-scaleniem/` z powrotem do `/etc/systemd/system/`,
+   `systemctl daemon-reload`, restart obu usług.
+3. **Pozostałe kroki pakietu części 7** (`PAKIET-PRZELACZENIA.md`): Caddy z limitem,
+   chroniony plik poświadczeń, pozostałość `danaco-instytucje-szukaj.service.przed-procesami`,
+   zbłąkany Caddy na 8899, `chmod g-w produkcja/biezaca`, most e-kancelarii —
+   polecenia w dokumencie, kroki 1–9.
+4. **Nagłówek `X-Danaco-Uzytkownik` po stronie e-kancelaria.app i danaco-lex.pl**
+   oraz przekazanie `DANACO_SZUKAJ_TOKEN` klientom 8773 — poza repozytorium.
+5. **Progi ochrony** (budżet 300/2 000, 8/s, 600/h, 5 000/dobę) — akceptacja albo
+   własne `DANACO_OCHRONA_*` w pliku środowiska usługi.
+6. **Reguła `E501`** — włączyć (przełamanie ok. 200 wierszy) czy zostawić wyłączoną.
+7. **Pamięć podręczna uv dla bramki (R11b części 1)**:
+   ```bash
+   install -d -o danaco-root -g danaco-user -m 2775 /danaco/programy/python/cache
+   UV_CACHE_DIR=/danaco/programy/python/cache UV_PYTHON_INSTALL_DIR=/danaco/programy/python/wersje \
+     UV_PROJECT_ENVIRONMENT=/danaco/programy/srodowiska/bramka-testy uv sync --frozen --group test
+   ```
+8. **Rodzina „nazwisko” w oknie wyszukiwarki** (część 6, pkt 48 wobec
+   WYMAGANIA-STALE 5.2) — potwierdzenie odstępstwa.
+9. **Adresy radców i adwokatów, dopisanie kart kancelarii** (część 3, pkt 38) —
+   wyłącznie po zatwierdzeniu.
+10. **Wykazy do weryfikacji pozycja po pozycji** (część 5) i pierwsze wydanie ze
+    źródła prawdy przed zamknięciem pkt 16 (ETAP-3a, decyzja 2).
+11. **`git-filter-repo` w `/danaco/programy`, prywatne repozytorium na GitHubie,
+    wypchnięcie kodu** — etap 4 (polecenia w `kod/dokumentacja/PODZIAL-KOD-DANE.md`).

@@ -113,7 +113,11 @@ Usługa wydaje użytkownikowi **wyłącznie pola użytkowe** (`kod/szukaj/wydawa
 Na produkcji nie widać pól wewnętrznych (`nazwa_norm`, `id_zastany`, `tekst`…)
 ani żadnych opisów pochodzenia danych i tekstów licencyjnych (`zrodla`,
 `zrodlo_polozenia`, `zrodlo_url`, `telefon_zrodlowy`). Znak wydawcy (`wydawca`,
-`prawa`, `witryna`) zostaje.
+`prawa`, `witryna`) zostaje. Numery telefonu i faksu wychodzą w formacie kanonicznym,
+a to, co przy numerze było dopiskiem (numer wewnętrzny, objaśnienie), w polach
+`telefon_dopisek` i `faks_dopisek` (pkt 101). Zakres spraw sądu (właściwość rzeczowa,
+w bazie ze źródła prawdy osobna tabela — pkt 13, 14) stoi w wykazie `wlasciwosc`
+jako `rodzaj_obszaru: "zakres spraw"`: opis w `zakres`, lista rodzajów spraw w `zakres_dane`.
 
 Jedyny wyjątek od zakazu pochodzenia: pole `zrodlo_domena` — domena **źródła
 instytucjonalnego** danych kontaktowych karty (strona instytucji albo oficjalny

@@ -5,7 +5,4 @@ wprost. Test zależny od cudzego serwera przestaje mówić o naszym kodzie
 w dniu, w którym tamten serwer ma przerwę.
 """
 
-import os
 
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))

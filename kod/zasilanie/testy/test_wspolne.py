@@ -7,12 +7,9 @@ tabeli `karty` dla odbiorcy nie istnieje.
 """
 
 import sqlite3
-from pathlib import Path
 from kod.zasilanie import wspolne
 from kod.szukaj.normalizacja import bez_znakow
 from kod.scalanie import scal_bazy
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 def _baza(tmp_path):

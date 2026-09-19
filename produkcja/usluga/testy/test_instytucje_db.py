@@ -3,13 +3,10 @@
 
 import os
 import tempfile
-from pathlib import Path
 
 import pytest
 from produkcja.usluga import instytucje_db as m
 from produkcja.usluga import normy
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 def test_norm_wydzielony_i_zgodny():

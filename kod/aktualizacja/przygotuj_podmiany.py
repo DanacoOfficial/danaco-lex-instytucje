@@ -21,26 +21,20 @@ ten program.
 """
 
 import argparse
+import hashlib
 import json
-import os
 import re
 import sqlite3
 import sys
 import time
 from pathlib import Path
+
+from kod.szukaj.normalizacja import bez_znakow
 from kod.zrodla_otwarte import dopasowanie
 from kod.zrodla_otwarte import kpp
 from kod.zrodla_otwarte import odrzucone as modul_odrzucone
 from kod.zrodla_otwarte import polozenia
 from kod.zrodla_otwarte.pola_wielokrotne import scal, scal_ciagi, tozsamosc
-from kod.szukaj.normalizacja import bez_znakow
-import hashlib
-
-_TU = os.path.dirname(os.path.abspath(__file__))
-_KOD = os.path.dirname(_TU)
-_KORZEN = os.path.dirname(_KOD)
-# `_KOD` na ścieżce, żeby dostępny był pakiet źródła prawdy `kod/zrodlo` (część 4).
-# Bez tego import zawodził, a bieg po cichu przełączał się na bazę (zarzut Z7).
 
 
 # Pola karty w zakresie biegu (WYMAGANIA-STALE 3.3; NIP i REGON — 3.3, decyzja 19.09).

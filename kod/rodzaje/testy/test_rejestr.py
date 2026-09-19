@@ -1,7 +1,6 @@
 """Testy rejestru rodzajów — jedno źródło atrybutów rodzaju.
 
-Ścieżki do `kod/rodzaje`, `kod/korekty` i `kod/szukaj` daje `pythonpath`
-w `[tool.pytest.ini_options]` (pkt 66) — bez wstawek do `sys.path`.
+Moduły przywożone pełną ścieżką pakietu (`kod.rodzaje`, `kod.korekty`, pkt 66).
 """
 
 from kod.korekty import identyfikatory

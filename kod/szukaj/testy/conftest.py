@@ -6,15 +6,12 @@ po każdej zmianie, a przypadki brzegowe da się w niej zapisać wprost — zami
 zostawiać je w komentarzach, jak dotąd.
 """
 
-import os
 import sqlite3
 
 import pytest
 from kod.scalanie import scal_bazy
 from kod.szukaj.normalizacja import bez_znakow
 
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__)))))
 
 KARTY = (
     # id, tree, nazwa, rodzaj, grupa, miejscowosc, ulica

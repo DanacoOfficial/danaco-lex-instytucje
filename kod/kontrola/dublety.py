@@ -21,7 +21,6 @@ import os
 import sqlite3
 from kod.zasilanie.wspolne import identyfikator
 
-KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 POLA_ROZNICE = ("telefon", "email", "www", "nip", "regon", "ulica", "rodzaj")
 

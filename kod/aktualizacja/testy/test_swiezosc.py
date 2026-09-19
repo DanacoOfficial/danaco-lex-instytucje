@@ -4,10 +4,7 @@ Odpytanie dane.gov.pl wymaga sieci i tu go nie ruszamy; sprawdzamy wyłącznie,
 że parser wyłuskuje numer zbioru i stan danych z wiersza wykazu.
 """
 
-from pathlib import Path
 from kod.aktualizacja import sprawdz_swiezosc
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 NAGLOWEK = "zrodlo\twydawca\tlicencja\tformat\tpozycji\tpola\tstan_danych\tpobrano\tuzycie\tadres\n"

@@ -10,14 +10,11 @@ zestaw dopisania kart do wskazanego katalogu (domyślnie `.dane-robocze/czesc-3`
 
 import argparse
 import json
-import os
 import re
 import sqlite3
 from pathlib import Path
 from kod.zrodla_otwarte import kancelarie
 from kod.zrodla_otwarte import polozenia
-
-_TU = os.path.dirname(os.path.abspath(__file__))
 
 
 def _wiersze(baza, tabela):

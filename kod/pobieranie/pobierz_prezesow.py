@@ -28,9 +28,6 @@ from kod.szukaj.normalizacja import bez_znakow
 from kod.korekty.pola_tekstowe import kanoniczny_telefon
 from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
-_TU = os.path.dirname(os.path.abspath(__file__))
-_KOD = os.path.dirname(_TU)
-
 
 NAGLOWKI = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) danaco-lex-instytucje/1.0",

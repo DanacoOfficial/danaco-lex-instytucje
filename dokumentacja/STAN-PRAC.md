@@ -162,10 +162,10 @@ Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/
 - [x] testy modułów korekt
 
 ## S. Scalanie
-- [ ] scalenie ośmiu gałęzi
-- [ ] zmiany wymagane między częściami
-- [ ] 66 układ pakietowy na całości
-- [ ] 70, 71 mypy i ruff na całości
+- [~] scalenie ośmiu gałęzi · uwaga: etap 1 — gałęzie 9, 8, 4, 2, 1, 6, 7, 5 scalone z końcówek, część 3 przypięta do `88ac743` (runda 4 pobieracza rejestrów do dociągnięcia); `dokumentacja/naprawa/SCALENIE.md`
+- [x] zmiany wymagane między częściami · uwaga: wykaz z rozstrzygnięciem każdej pozycji w `SCALENIE.md`; pozycje danych (zestawy) — w etapie zestawów
+- [x] 66 układ pakietowy na całości · uwaga: `kod` i `produkcja.usluga` jako pakiety, zero `sys.path.insert`, programy i usługi jako moduły (`python3 -m`)
+- [x] 70, 71 mypy i ruff na całości · uwaga: lista C poza kontrolą do usunięcia w pkt 106
 - [ ] zestawy zmian zastosowane w źródle prawdy
 - [ ] 75 podział kod/dane; kod w prywatnym repozytorium GitHub
 - [ ] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy

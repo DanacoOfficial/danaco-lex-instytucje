@@ -16,8 +16,6 @@ from pathlib import Path
 from kod.pobieranie import pobierz_prezesow as pp
 from collections import Counter
 
-KORZEN = Path(__file__).resolve().parents[3]
-
 
 STRONY = Path(__file__).parent / "strony"
 STRONA = (STRONY / "sad-wydzialy.html").read_text(encoding="utf-8")

@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 from kod import ustawienia
 
-KOD = Path(__file__).resolve().parents[2]
 
 # Tabele, których liczebność wchodzi do manifestu — takie same jak w wydania.MIARY.
 TABELE = ("karty", "osoby", "komorki", "wlasciwosc", "katalog", "jednostki",

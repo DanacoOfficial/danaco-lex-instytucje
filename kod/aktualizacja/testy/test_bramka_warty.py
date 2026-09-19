@@ -9,8 +9,6 @@ from pathlib import Path
 from kod.aktualizacja import bramka_bazy
 from kod.aktualizacja.testy import przybory_bazy as pb
 
-KORZEN = Path(__file__).resolve().parents[3]
-
 
 def _polacz(sciezka: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{sciezka}?mode=ro", uri=True)

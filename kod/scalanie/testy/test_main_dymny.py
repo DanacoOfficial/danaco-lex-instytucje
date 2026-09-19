@@ -10,11 +10,8 @@ import json
 import os
 import sqlite3
 import sys
-from pathlib import Path
 from kod.scalanie import scal_bazy
 from kod.szukaj import zbuduj_indeks
-
-KORZEN = Path(__file__).resolve().parents[3]
 
 
 def _katalogowa(sciezka):

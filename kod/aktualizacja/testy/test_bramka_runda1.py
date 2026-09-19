@@ -12,8 +12,6 @@ from kod.aktualizacja import bramka_bazy
 import shutil
 import json
 
-KORZEN = Path(__file__).resolve().parents[3]
-
 
 def _db(sciezka: Path, *polecenia: str) -> Path:
     pol = sqlite3.connect(sciezka)

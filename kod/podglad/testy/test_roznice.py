@@ -2,10 +2,7 @@
 """Różnice roboczej wersji bazy wobec produkcji (pkt 49)."""
 
 import sqlite3
-from pathlib import Path
 from kod.podglad import roznice
-
-KATALOG = Path(__file__).resolve().parents[1]
 
 
 def _baza(sciezka, wiersze):

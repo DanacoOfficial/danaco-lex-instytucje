@@ -1,6 +1,1 @@
-"""Oprawa testów źródeł otwartych: katalog pakietu i katalog `kod/` na ścieżce."""
-
-from pathlib import Path
-
-PAKIET = Path(__file__).resolve().parents[1]
-KOD = PAKIET.parent
+"""Oprawa testów źródeł otwartych — moduły przywożone pełną ścieżką pakietu (pkt 66)."""

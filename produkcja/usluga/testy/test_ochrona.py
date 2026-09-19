@@ -12,9 +12,6 @@ from produkcja.usluga import ochrona as o
 import importlib
 
 
-KORZEN = Path(__file__).resolve().parents[3]
-
-
 def zbuduj(**nadpisz):
     nastawy = o.Nastawy(**nadpisz) if nadpisz else o.Nastawy()
     sciezka = os.path.join(tempfile.mkdtemp(), "stan.db")

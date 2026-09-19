@@ -10,8 +10,6 @@ import sqlite3
 from pathlib import Path
 from kod.zrodla_otwarte import przygotuj_kancelarie as pk
 
-KORZEN = Path(__file__).resolve().parents[3]
-
 
 def _baza(tmp_path):
     baza = tmp_path / "b.db"

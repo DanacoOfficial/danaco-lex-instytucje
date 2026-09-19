@@ -13,7 +13,6 @@ powstają z niego, dowód pozostaje sprawdzalny.
 import csv
 import hashlib
 import json
-import os
 import re
 import urllib.request
 from pathlib import Path
@@ -24,9 +23,6 @@ from kod.zasilanie.wspolne import ulica_bez_przedrostka
 # komórkowy/infolinia „+48 660 558 097". Numer ze źródła musi się w nim zmieścić
 # bez dopisków (numer wewnętrzny, objaśnienie) — inaczej idzie do wykazu (R1).
 _TELEFON_K4 = re.compile(r"^\+48 (?:\d{2} \d{3} \d{2} \d{2}|\d{3} \d{3} \d{3})$")
-
-_TU = os.path.dirname(os.path.abspath(__file__))
-_KOD = os.path.dirname(_TU)
 
 
 ZBIOR = 3520
