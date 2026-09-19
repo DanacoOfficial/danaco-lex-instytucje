@@ -1,16 +1,15 @@
-"""Powiadomienie o biegu aktualizacji — zakres zmian, werdykt testu, decyzja.
+"""Powiadomienie o biegu aktualizacji — zakres zmian, werdykt, materiał do weryfikacji.
 
 List jest jedynym regularnym sygnałem do człowieka, więc ma być czytelny
-w trzydzieści sekund: ile czego przybyło, co powiedział test, czy aktualizacja
-weszła na produkcję, czy została cofnięta.
+w trzydzieści sekund. Przy werdykcie pomarańczowym (kandydat czeka w przedsionku)
+niesie materiał do weryfikacji (pkt 85): wykaz podmian (karta, pole, przed, po,
+źródło), liczby bramki, zastrzeżenia i gotowe polecenie wydania.
 
-Poczta wychodzi modułem `lex_poczta` bazy prawa, żeby oba systemy pisały jednym
-głosem (klasa pilności w temacie: Informacja / Uwaga / Awaria). Gdy moduł albo
-przenośnik poczty jest niedostępny, treść listu **i tak powstaje** i ląduje
-w `produkcja/aktualizacje/poczta-<bieg>.txt` — powiadomienie nie znika dlatego,
-że skrzynka nie działa; znika tylko jego wysyłka.
+Poczta wychodzi modułem `lex_poczta` bazy prawa (klasa pilności w temacie).
+Gdy moduł albo przenośnik jest niedostępny, treść listu **i tak powstaje**
+i ląduje w `dzienniki/poczta-<bieg>.txt`.
 
-    python3 powiadom.py --bieg 20260915T174028 --dziennik <log> --kod 0
+    python3 powiadom.py --bieg 20260927 --dziennik <log> --kod 0
 """
 from __future__ import annotations
 
@@ -20,75 +19,88 @@ import os
 import sys
 from pathlib import Path
 
-KORZEN = Path(__file__).resolve().parents[2]
-DZIENNIK_BIEGOW = KORZEN / "produkcja" / "aktualizacje" / "dziennik.jsonl"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import ustawienia as ust  # noqa: E402
+
 POCZTA_LEX = Path("/danaco/projekty/danaco-core/baza-lex-data/dane")
 ADRESAT = os.environ.get("DANACO_INSTYTUCJE_POCZTA", "support@danaco-core.pl")
 
-# Kod wyjścia wejścia na produkcję → klasa pilności listu.
-KLASY = {0: "Informacja", 1: "Uwaga", 2: "Awaria"}
+# Kod wyjścia → klasa pilności listu. Pomarańczowy (kod 0) to „Uwaga” — czeka
+# na człowieka; dopiero zielony po wydaniu jest „Informacją”.
+KLASY = {0: "Uwaga", 1: "Uwaga", 2: "Awaria"}
+
+# Ile podmian wypisać wprost w liście; pełny wykaz jest w dzienniku wydania.
+PODMIAN_W_LISCIE = 40
+
+ZAKRES = ("zakres biegu: wyłącznie treść pól (adres, telefon, faks, poczta, strona,"
+          " ePUAP, e-Doręczenia, obsada stanowisk kierowniczych); kart nie zakłada"
+          " i nie kasuje — to robi człowiek, na podstawie wykazu podmian")
 
 
 def ostatni_wpis(bieg: str) -> dict:
-    if not DZIENNIK_BIEGOW.exists():
+    if not ust.DZIENNIK_BIEGOW.exists():
         return {}
-    wpisy = [json.loads(l) for l in DZIENNIK_BIEGOW.open(encoding="utf-8") if l.strip()]
+    wpisy = [json.loads(l) for l in ust.DZIENNIK_BIEGOW.open(encoding="utf-8") if l.strip()]
     for w in reversed(wpisy):
         if w.get("bieg") == bieg:
             return w
     return wpisy[-1] if wpisy else {}
 
 
-# Zakres biegu, ustalony przez Operatora. Stoi w liście na stałe, żeby czytający
-# nie musiał zgadywać, czy brak nowych jednostek to wynik biegu, czy jego granica.
-ZAKRES = ("zakres biegu: wyłącznie treść pól (adres, telefon, faks, poczta, strona,"
-          " ePUAP, e-Doręczenia, obsada stanowisk kierowniczych); kart nie zakłada"
-          " i nie kasuje — to robi człowiek, na podstawie raportu zmian")
-
-
-def pozycje_listu(wpis: dict) -> list[str]:
-    poz = [ZAKRES,
-           f"werdykt testu: {wpis.get('werdykt', '—')}",
-           f"decyzja: {wpis.get('decyzja', '—')}"]
-    stempel = wpis.get("stempel") or {}
-    if stempel:
-        poz.append(f"wersja danych (user_version): {stempel.get('user_version', '—')};"
-                   f" tryb dziennika: {stempel.get('journal_mode', '—')};"
-                   f" pól zmienionych w biegu: {stempel.get('zmian_pol', 0)}")
-    for nazwa, stan in (wpis.get("zdrowie") or {}).items():
-        poz.append(f"usługa {nazwa}: {stan}")
-    liczby = (wpis.get("liczby") or {})
-    for tabela, para in liczby.items():
-        k, b = para.get("kandydat"), para.get("biezaca")
-        if k is None:
-            continue
-        roznica = "" if b in (None, k) else f" (było {b})"
-        poz.append(f"{tabela}: {k}{roznica}")
-    for zarzut in wpis.get("zarzuty", []):
-        poz.append(f"zarzut: {zarzut}")
-    return poz
-
-
-def pozycje_swiezosci(bieg: str) -> list[str]:
-    """Źródła, dla których wydawca opublikował dane nowsze niż stan bazy."""
-    plik = KORZEN / "produkcja" / "aktualizacje" / f"swiezosc-{bieg}.json"
+def wykaz_podmian(wpis: dict) -> list[str]:
+    """Podmiany do weryfikacji z dziennika wydania (pkt 85): karta, pole, przed, po, źródło."""
+    nazwa = wpis.get("wydanie")
+    if not nazwa:
+        return []
+    plik = ust.WYDANIA / nazwa / ust.PODKAT_DZIENNIK / "zmiany-pol.jsonl"
     if not plik.exists():
         return []
-    try:
-        wynik = json.loads(plik.read_text(encoding="utf-8"))
-    except ValueError:
-        return [f"świeżość źródeł: nieczytelny wynik {plik.name}"]
-    pod = wynik.get("podsumowanie", {})
-    poz = [(f"świeżość źródeł: aktualne {pod.get('aktualne', 0)}, nowsze u wydawcy "
-            f"{pod.get('nowsze', 0)}, błędy odczytu {pod.get('blad', 0)}")]
-    for p in wynik.get("pozycje", []):
-        if p.get("status") == "nowsze":
-            poz.append(f"nowsze źródło: {p['zrodlo']} — w bazie {p['stan_w_bazie']}, "
-                       f"u wydawcy {p['dostepne']}")
+    poz = []
+    with plik.open(encoding="utf-8") as f:
+        for i, wiersz in enumerate(f):
+            if not wiersz.strip():
+                continue
+            if i >= PODMIAN_W_LISCIE:
+                poz.append(f"… dalsze podmiany w {plik}")
+                break
+            try:
+                z = json.loads(wiersz)
+            except ValueError:
+                continue
+            poz.append(f"{z.get('klucz', z.get('karta', '?'))} · {z.get('pole', '?')}: "
+                       f"„{z.get('przed', '')}” → „{z.get('po', '')}”"
+                       + (f" [{z.get('zrodlo_domena', z.get('zrodlo', ''))}]"
+                          if z.get('zrodlo_domena') or z.get('zrodlo') else ""))
     return poz
 
 
-def tekst_listu(bieg: str, wpis: dict, pozycje: list[str]) -> str:
+def pozycje_listu(wpis: dict, bieg: str) -> list[str]:
+    werdykt = wpis.get("werdykt", "—")
+    poz = [ZAKRES, f"werdykt: {werdykt}", f"decyzja: {wpis.get('decyzja', '—')}"]
+    stempel = wpis.get("stempel") or {}
+    if stempel:
+        poz.append(f"wersja danych: {stempel.get('user_version', '—')};"
+                   f" stan na: {stempel.get('stan_na', '—')};"
+                   f" pól zmienionych: {stempel.get('zmian_pol', 0)}")
+    liczby = wpis.get("liczby") or {}
+    for tabela, para in liczby.items():
+        if isinstance(para, dict):
+            k, b = para.get("kandydat"), para.get("biezaca")
+            if k is None:
+                continue
+            roznica = "" if b in (None, k) else f" (było {b})"
+            poz.append(f"{tabela}: {k}{roznica}")
+    for zarzut in wpis.get("zarzuty", []):
+        poz.append(f"zastrzeżenie bramki: {zarzut}")
+    if werdykt == "pomaranczowy":
+        poz += wykaz_podmian(wpis)
+        poz.append(f"gotowe polecenie wydania: kod/aktualizacja/zatwierdz_bieg.sh {bieg}")
+    return poz
+
+
+def tekst_listu(bieg: str, pozycje: list[str]) -> str:
     return "\n".join([f"Bieg aktualizacji bazy instytucji {bieg}", "", *pozycje])
 
 
@@ -105,7 +117,7 @@ def wyslij(klasa: str, tytul: str, podtytul: str, pozycje: list[str], tekst: str
         tytul=tytul, podtytul=podtytul, adres=ADRESAT,
         sekcje=[{"naglowek": "Baza instytucji — bieg aktualizacji",
                  "pozycje": pozycje,
-                 "stopka": f"Projekt: {KORZEN}; dziennik biegów: {DZIENNIK_BIEGOW}"}],
+                 "stopka": f"Projekt: {ust.KORZEN}; dziennik biegów: {ust.DZIENNIK_BIEGOW}"}],
         tekst_alternatywny=tekst,
         stopka="Powiadomienie wygenerowane automatycznie przez Danaco LEX — instytucje.")
     try:
@@ -125,16 +137,19 @@ def main() -> int:
     wpis = ostatni_wpis(a.bieg)
     klasa = KLASY.get(a.kod, "Uwaga")
     werdykt = wpis.get("werdykt", "—")
+    if werdykt == "zielony":
+        klasa = "Informacja"
     tytul = "baza instytucji — bieg aktualizacji"
-    podtytul = {"zielony": "aktualizacja weszła na produkcję",
-                "pusty": "bez zmian — nic nie weszło",
-                "czerwony": "aktualizacja odrzucona przez test"}.get(werdykt, werdykt)
+    podtytul = {"zielony": "wydanie weszło na produkcję",
+                "pomaranczowy": "kandydat czeka w przedsionku — do weryfikacji",
+                "bez zmian": "bez zmian — nic nie weszło",
+                "zastapiony": "kandydat zastąpiony nowszym biegiem",
+                "czerwony": "kandydat odrzucony przez bramkę"}.get(werdykt, werdykt)
 
-    pozycje = pozycje_listu(wpis) + pozycje_swiezosci(a.bieg)
-    tekst = tekst_listu(a.bieg, wpis, pozycje)
+    pozycje = pozycje_listu(wpis, a.bieg)
+    tekst = tekst_listu(a.bieg, pozycje)
 
-    # Treść zapisujemy zawsze, niezależnie od tego, czy poczta zadziała.
-    kopia = KORZEN / "produkcja" / "aktualizacje" / f"poczta-{a.bieg}.txt"
+    kopia = ust.DZIENNIKI / f"poczta-{a.bieg}.txt"
     kopia.parent.mkdir(parents=True, exist_ok=True)
     kopia.write_text(f"[{klasa}] {tytul} — {podtytul}\n\n{tekst}\n", encoding="utf-8")
 
