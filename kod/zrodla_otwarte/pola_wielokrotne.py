@@ -133,15 +133,19 @@ def rozbij(ciag, sep=";"):
 def scal(obecne, ze_strony, rodzaj="tekst"):
     """Nakłada wartości ze strony na obecne wedle reguły pkt 87.
 
-    `obecne` — lista par (wartość, czy_potwierdzona). `ze_strony` — lista
+    `obecne` — lista par (wartość, czy_potwierdzona) albo trójek
+    (wartość, czy_potwierdzona, data_potwierdzenia). `ze_strony` — lista
     wartości z pobrania. Zwraca (nowe, zmiany), gdzie `nowe` to lista par
     (wartość, czy_potwierdzona) o długości nie mniejszej niż `obecne`, a
     `zmiany` to lista (przed, po): przed pusty przy dopisaniu, niepusty przy
-    zastąpieniu wartości niepotwierdzonej.
+    zastąpieniu wartości niepotwierdzonej. Data potwierdzenia (gdy podana)
+    rozstrzyga, którą niepotwierdzoną wartość zastąpić — najdawniej potwierdzoną
+    (zarzut R3), nie pierwszą w komórce.
     """
-    wynik = [[w, bool(p)] for w, p in obecne]
+    wynik = [[elem[0], bool(elem[1]), (elem[2] if len(elem) > 2 else None)]
+             for elem in obecne]
     zmiany = []
-    tozsamosci = {tozsamosc(rodzaj, w): i for i, (w, _) in enumerate(wynik)}
+    tozsamosci = {tozsamosc(rodzaj, w): i for i, (w, _, _) in enumerate(wynik)}
 
     # Wartości ze strony bez pustych i bez powtórzeń (po tożsamości), z zachowaniem
     # kolejności — żeby genuinie nowe wartości dopisywały się w kolejności strony.
@@ -167,43 +171,51 @@ def scal(obecne, ze_strony, rodzaj="tekst"):
     for wartosc in nowe:
         kandydat = _wybierz_do_zastapienia(wynik, wartosc, rodzaj)
         if kandydat is None:
-            wynik.append([wartosc, True])
+            wynik.append([wartosc, True, None])
             zmiany.append(("", wartosc))
         else:
             zmiany.append((wynik[kandydat][0], wartosc))
-            wynik[kandydat] = [wartosc, True]
-    return [(w, p) for w, p in wynik], zmiany
+            wynik[kandydat] = [wartosc, True, None]
+    return [(w, p) for w, p, _ in wynik], zmiany
 
 
 def _wybierz_do_zastapienia(wynik, wartosc, rodzaj):
     """Indeks wartości niepotwierdzonej do zastąpienia albo None (dopisać).
 
-    Najpierw najbardziej podobna; przy remisie i braku podobieństwa —
-    najwcześniejsza (najdłużej niepotwierdzona).
+    Kolejność wyboru: najpierw najbardziej podobna; przy remisie — najdawniej
+    potwierdzona (najstarsza data; brak daty = nigdy niepotwierdzona = najdawniej);
+    dopiero na końcu położenie w komórce. Dzięki dacie „najdłużej niepotwierdzoną"
+    rozstrzyga rodowód wartości, a nie jej pozycja (zarzut R3, pkt 87).
     """
     najlepszy = None
-    najlepsza_ocena = 0
-    for indeks, (istniejaca, potwierdzona) in enumerate(wynik):
+    najlepszy_klucz = None
+    for indeks, pozycja in enumerate(wynik):
+        istniejaca, potwierdzona = pozycja[0], pozycja[1]
+        data = pozycja[2] if len(pozycja) > 2 else None
         if potwierdzona:
             continue
         ocena = _podobienstwo(rodzaj, istniejaca, wartosc)
-        if najlepszy is None or ocena > najlepsza_ocena:
+        klucz = (-ocena, data or "", indeks)
+        if najlepszy is None or klucz < najlepszy_klucz:
             najlepszy = indeks
-            najlepsza_ocena = ocena
+            najlepszy_klucz = klucz
     return najlepszy
 
 
 def scal_ciagi(obecny, ze_strony, rodzaj="tekst", potwierdzone=None, sep="; "):
     """Wygoda dla warstwy bazy: wejście i wyjście jako komórki tekstowe.
 
-    `potwierdzone` — zbiór tożsamości (wg `tozsamosc`) wartości uznanych za
-    potwierdzone przez inne źródło; brak zbioru znaczy „wszystkie obecne
-    niepotwierdzone". Potwierdzenie niesie źródło prawdy (część 4, pkt 87/102),
-    a bieg czyta je ze stanu „przed" (zarzut Z2 rundy 1).
+    `potwierdzone` — tożsamości (wg `tozsamosc`) wartości uznanych za potwierdzone
+    przez inne źródło. Zbiór (potwierdzenie bez daty) albo słownik tożsamość → data
+    potwierdzenia (część 4, K4, pkt 87/102) — data rozstrzyga, którą wartość zastąpić
+    (najdawniej potwierdzoną, zarzut R3). Brak — „wszystkie obecne niepotwierdzone".
+    Bieg czyta potwierdzenie ze stanu „przed" (zarzut Z2 rundy 1).
     """
-    potwierdzone = potwierdzone or set()
+    potwierdzone = potwierdzone or {}
+    if isinstance(potwierdzone, (set, frozenset)):
+        potwierdzone = {t: None for t in potwierdzone}
     obecne = [
-        (w, tozsamosc(rodzaj, w) in potwierdzone)
+        (w, tozsamosc(rodzaj, w) in potwierdzone, potwierdzone.get(tozsamosc(rodzaj, w)))
         for w in rozbij(obecny, sep.strip())
     ]
     strona = ze_strony if isinstance(ze_strony, (list, tuple)) \

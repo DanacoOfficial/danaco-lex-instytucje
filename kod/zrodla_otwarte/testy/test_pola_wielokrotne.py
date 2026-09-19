@@ -82,6 +82,31 @@ def test_zastapiona_wartosc_trafia_do_zmian_jako_przed():
     assert zmiany == [("a@x", "c@x")]
 
 
+def test_brak_podobienstwa_zastepuje_potwierdzona_najdawniej():
+    """Data potwierdzenia w odwrotnej kolejności niż pozycje: pierwsza w komórce
+
+    jest potwierdzona najświeżej, druga najdawniej — zastąpieniu podlega druga
+    (najdłużej niepotwierdzona), a nie pierwsza w komórce (zarzut R3).
+    """
+    # Pozycja 0: „a@x" potwierdzona 2025 (świeżo). Pozycja 1: „b@x" potwierdzona
+    # 2019 (najdawniej). Bez podobieństwa do „c@x" ginie „b@x", nie „a@x".
+    obecne = [("a@x", False, "2025-01-01"), ("b@x", False, "2019-01-01")]
+    nowe, zmiany = scal(obecne, ["c@x"], rodzaj="email")
+    assert "a@x" in wartosci(nowe)
+    assert "b@x" not in wartosci(nowe)
+    assert zmiany == [("b@x", "c@x")]
+
+
+def test_brak_daty_liczy_sie_jak_najdawniej():
+    """Wartość bez daty potwierdzenia jest „nigdy niepotwierdzona" — ginie przed
+
+    wartością z jakąkolwiek datą (zarzut R3).
+    """
+    obecne = [("a@x", False, "2010-01-01"), ("b@x", False, None)]
+    _, zmiany = scal(obecne, ["c@x"], rodzaj="email")
+    assert zmiany == [("b@x", "c@x")]
+
+
 def test_dopisanie_ma_pusty_przed():
     obecne = [("a@x", True)]
     _, zmiany = scal(obecne, ["c@x"], rodzaj="email")

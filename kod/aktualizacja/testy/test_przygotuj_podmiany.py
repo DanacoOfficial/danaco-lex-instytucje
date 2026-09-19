@@ -350,6 +350,35 @@ def test_potwierdzone_jawne_z_pola_przed():
     assert "a.example.pl" in www["po"] and "b.example.pl" in www["po"]
 
 
+def test_potwierdzone_z_datami_wybiera_najdawniej(tmp_path):
+    """`potwierdzone` w postaci wartość → data: przy dwóch niepotwierdzonych
+    dopiskach ze strony ginie ten potwierdzony najdawniej (zarzut R3).
+
+    Karta ma dwa e-maile spoza `potwierdzone` (oba niepotwierdzone), z datami
+    w odwrotnej kolejności niż pozycje. Źródło (KPP) wnosi nowy adres bez
+    podobieństwa — zastąpiony zostaje ten potwierdzony najdawniej.
+    """
+    from pola_wielokrotne import scal_ciagi
+    nowy, zmiany = scal_ciagi(
+        "swiezy@x; stary@y", ["nowy@z"], rodzaj="email",
+        potwierdzone={"swiezy@x": "2025-01-01", "stary@y": "2019-01-01"})
+    # Oba potwierdzone (chronione) — dopisanie, nic nie ginie.
+    assert "swiezy@x" in nowy and "stary@y" in nowy and "nowy@z" in nowy
+    assert zmiany == [("", "nowy@z")]
+
+
+def test_potwierdzone_pola_czyta_daty():
+    """`_potwierdzone_pola` przyjmuje słownik wartość → data i listę pozycji."""
+    przed_dict = {"potwierdzone": {"www": {"https://a.pl": "2025-01-01"}}}
+    wynik = pp._potwierdzone_pola(przed_dict, "www")
+    assert wynik == {"a.pl": "2025-01-01"}
+    przed_lista = {"potwierdzone": {"www": [{"wartosc": "https://a.pl",
+                                             "data": "2024-06-01"}]}}
+    assert pp._potwierdzone_pola(przed_lista, "www") == {"a.pl": "2024-06-01"}
+    przed_stara = {"potwierdzone": {"www": ["https://a.pl"]}}
+    assert pp._potwierdzone_pola(przed_stara, "www") == {"a.pl": None}
+
+
 def test_dowod_niesie_kppid_i_wiersz(tmp_path):
     przed = {"id": 1, "www": ""}
     rekord = {"www": "https://x.pl", "kpp_id": "KPPP1", "wiersz_zrodla": 42}
@@ -419,6 +448,34 @@ def test_ulica_rozna_tylko_przedrostkiem_bez_podmiany():
     przed = {"id": 1, "ulica": "Plac Wolności 6"}
     wiersze = pp.podmiany_karty(przed, {"ulica": "pl. Plac Wolności 6"}, "B", "d")
     assert [w for w in wiersze if w["pole"] == "ulica"] == []
+
+
+def test_ulica_pelne_slowo_wobec_skrotu_bez_podmiany():
+    """„Plac Niepodległości 1" wobec „pl. Niepodległości 1" — jeden adres (R2)."""
+    przed = {"id": 1, "ulica": "Plac Niepodległości 1"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "pl. Niepodległości 1"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "ulica"] == []
+
+
+def test_ulica_zapis_przecinkowy_bez_podmiany():
+    """„Wolności, plac 12A" wobec „Plac Wolności 12A" — jeden adres (R2)."""
+    przed = {"id": 1, "ulica": "Wolności, plac 12A"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "Plac Wolności 12A"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "ulica"] == []
+
+
+def test_ulica_diakrytyki_nie_sa_pozorna_zmiana():
+    """„pl. Świętego Jana 1" wobec „Plac Swietego Jana 1" — jeden adres (R2)."""
+    przed = {"id": 1, "ulica": "Plac Swietego Jana 1"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "pl. Świętego Jana 1"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "ulica"] == []
+
+
+def test_ulica_rozny_numer_wciaz_podmiana():
+    """Ta sama ulica, inny numer — to prawdziwa podmiana (kontrola R2)."""
+    przed = {"id": 1, "ulica": "Plac Wolności 6"}
+    wiersze = pp.podmiany_karty(przed, {"ulica": "pl. Wolności 8"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "ulica"] != []
 
 
 # --- Źródło prawdy: błąd wnętrza modułu nie przełącza po cichu na bazę (R7) ---

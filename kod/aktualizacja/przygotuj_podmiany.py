@@ -76,20 +76,35 @@ def _do_formatu(pole, wartosc):
     return wartosc
 
 
-_ULICA_PODWOJONY = re.compile(r"(?i)^(?:ul|al|pl|os)\.\s+(?=(?:ulica|aleja|plac|osiedle)\b)")
-_ULICA_PRZEDROSTEK = re.compile(r"(?i)^(?:ul|al|pl|os)\.\s*")
+# Przedrostek rodzaju drogi na początku adresu — skrót z kropką („ul.", „al.",
+# „pl.", „os.") albo pełne słowo („ulica", „aleja", „aleje", „plac", „osiedle").
+_ULICA_PRZEDROSTEK = re.compile(
+    r"(?i)^(?:ul\.|al\.|pl\.|os\.|ulica|aleja|aleje|plac|osiedle)\s*")
+# Zapis przecinkowy („Wolności, plac 12A", „Jana Pawła II, aleja 36") — ten sam
+# adres co „Plac Wolności 12A", „Aleje Jana Pawła II 36" (zarzut R2).
+_ULICA_PRZECINEK = re.compile(r"(?i),\s*(?:aleja|aleje|plac|osiedle|ulica)\s+")
+_ULICA_DIAKRYTYKI = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 
 
 def _ulica_klucz(wartosc):
-    """Postać porównawcza ulicy: bez przedrostka rodzaju drogi i wielkości liter.
+    """Postać porównawcza ulicy: bez przedrostka rodzaju drogi, wielkości liter
+    i znaków diakrytycznych.
 
-    „pl. Plac Wolności 6", „Plac Wolności 6" i „PLAC WOLNOŚCI 6" to jeden adres —
-    inny zapis nie jest podmianą (zarzut R2).
+    „pl. Plac Wolności 6", „Plac Wolności 6", „PLAC WOLNOŚCI 6" i „Wolności, plac 6"
+    to jeden adres — inny zapis (sam przedrostek albo jego położenie) nie jest
+    podmianą (zarzut R2). Diakrytyki zdejmujemy, żeby „pl. Świętego Jana" wobec
+    „Plac Swietego Jana" też nie było pozorną zmianą.
     """
-    tekst = " ".join((wartosc or "").split()).casefold()
-    tekst = _ULICA_PODWOJONY.sub("", tekst)
-    tekst = _ULICA_PRZEDROSTEK.sub("", tekst)
-    return tekst.strip()
+    tekst = " ".join((wartosc or "").split()).translate(_ULICA_DIAKRYTYKI).lower()
+    # Przedrostek zdejmujemy tyle razy, ile stoi — „pl. Plac Wolności" niesie skrót
+    # i jego rozwinięcie, oba są rodzajem drogi, nie nazwą własną (zarzut R2).
+    while True:
+        skrocony = _ULICA_PRZEDROSTEK.sub("", tekst, count=1)
+        if skrocony == tekst:
+            break
+        tekst = skrocony
+    tekst = _ULICA_PRZECINEK.sub(" ", tekst)
+    return " ".join(tekst.split())
 
 
 def _rowne(pole, a, b):
@@ -173,20 +188,33 @@ def _dowod_rekordu(dowod, rekord_kpp):
 
 
 def _potwierdzone_pola(przed, pole):
-    """Zbiór tożsamości wartości pola uznanych za potwierdzone w stanie „przed".
+    """Słownik tożsamość → data potwierdzenia wartości pola w stanie „przed".
 
     Potwierdzenie przez stronę instytucji jest **wyłącznie jawne**: źródło prawdy
-    (część 4, K4) niesie `potwierdzone` — słownik pole → lista wartości
-    potwierdzonych. Data `potwierdzono` to rodowód karty (kiedy pobrano rekord
-    warstwy zastanej), NIE potwierdzenie wartości przez stronę — traktowanie jej
-    jako potwierdzenia dopisywało co kwartał drugi adres i nigdy nie zastępowało
-    nieaktualnej wartości (zarzut R3, pkt 87 „nieaktualny zostaje na zawsze").
+    (część 4, K4) niesie `potwierdzone` — słownik pole → wartości potwierdzone.
+    Każda wartość niesie datę swojego potwierdzenia (zarzut R3), więc przy braku
+    podobieństwa zastępowana jest wartość potwierdzona najdawniej, nie pierwsza
+    w komórce. Zapis wartości przyjmujemy w dwóch postaciach: słownik
+    wartość → data albo lista pozycji `{"wartosc", "data"}`; sama lista wartości
+    (bez dat) znaczy „potwierdzone bez daty". Data `potwierdzono` karty to jej
+    rodowód (kiedy pobrano rekord warstwy zastanej), NIE potwierdzenie wartości
+    przez stronę — traktowanie jej jako potwierdzenia dopisywało co kwartał drugi
+    adres i nigdy nie zastępowało nieaktualnej wartości (pkt 87 „nieaktualny
+    zostaje na zawsze").
     """
     jawne = (przed.get("potwierdzone") or {}).get(pole)
-    if jawne is not None:
-        rodzaj = POLA_KPP_WIELOKROTNE.get(pole, "tekst")
-        return {tozsamosc(rodzaj, w) for w in jawne}
-    return set()
+    if jawne is None:
+        return {}
+    rodzaj = POLA_KPP_WIELOKROTNE.get(pole, "tekst")
+    if isinstance(jawne, dict):
+        return {tozsamosc(rodzaj, w): data for w, data in jawne.items()}
+    wynik = {}
+    for pozycja in jawne:
+        if isinstance(pozycja, dict):
+            wynik[tozsamosc(rodzaj, pozycja.get("wartosc"))] = pozycja.get("data")
+        else:
+            wynik[tozsamosc(rodzaj, pozycja)] = None
+    return wynik
 
 
 def podmiany_karty(przed, rekord_kpp, bieg, dowod, potwierdzone=None):
