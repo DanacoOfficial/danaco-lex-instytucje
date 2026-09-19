@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Podgląd Operatora — repozytorium instytucji</title>
+<link rel="stylesheet" href="styl.css" />
+</head>
+<body>
+<header>
+  <h1>Podgląd Operatora — stan roboczy na żywo</h1>
+  <div id="pasek-stanu">wczytywanie…</div>
+  <form id="pole" autocomplete="off">
+    <input id="zapytanie" type="search"
+           placeholder="nazwa instytucji — np. Sąd Rejonowy Wrocław, komornik Kowalski" />
+    <button type="submit">Szukaj</button>
+    <button type="button" id="btn-zmiany" class="wtorny">Zmiany względem produkcji</button>
+  </form>
+</header>
+<main>
+  <nav id="drzewo" aria-label="katalog"></nav>
+  <section id="tresc"></section>
+</main>
+<footer id="stopka"></footer>
+<script src="podglad.js"></script>
+</body>
+</html>

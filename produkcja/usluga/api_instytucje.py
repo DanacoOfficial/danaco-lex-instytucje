@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """API Repozytorium Instytucji — sądy, prokuratury, komornicy w sieci prywatnej.
 
-Nasłuch WYŁĄCZNIE na adresie łącza prywatnego (danaco-data, 10.66.0.2:8772).
-Warstwa cienka nad bazą produkcja/biezaca/instytucje.db (SQLite, tryb WAL,
+Nasłuch na pętli zwrotnej (127.0.0.1:8772); ruch z platformy wchodzi przez most
+na tym samym serwerze. Warstwa cienka nad bazą produkcja/biezaca/instytucje.db (SQLite, tryb WAL,
 połączenie tylko do odczytu per wątek). Wzorzec: /srv/danaco/baza-lex/api/api_lex.py —
 ten sam styl odpowiedzi JSON, token w nagłówku, rozdzielone kody 400/401/404/413/503,
 trasa GET /zdrowie bez dotykania bazy.
@@ -32,9 +32,8 @@ Uwierzytelnienie: nagłówek X-Danaco-Instytucje-Token = DANACO_INSTYTUCJE_TOKEN
 
 Zmienne środowiskowe:
     DANACO_INSTYTUCJE_DB      ścieżka bazy (domyślnie instytucje.db obok programu)
-    DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 10.66.0.2; jednostka
-                              czynna nasłuchuje na 127.0.0.1, a ruch z innych
-                              maszyn prowadzi brama)
+    DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 127.0.0.1; ruch z platformy
+                              prowadzi most na tym serwerze)
     DANACO_INSTYTUCJE_PORT    port (domyślnie 8772)
     DANACO_INSTYTUCJE_TOKEN   token (wymagany)
     DANACO_INSTYTUCJE_MAKS_WATKOW  sufit równoczesnych żądań (domyślnie 32 → 503)
@@ -57,7 +56,30 @@ from zoneinfo import ZoneInfo
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, KATALOG)
-from instytucje_db import norm  # noqa: E402
+# Wyłącznie normalizator, z modułu wspólnego — usługa serwująca nie ładuje już
+# `instytucje_db` (kod zdolny do zapisu schematu) tylko po to, żeby mieć norm().
+from normy import norm  # noqa: E402
+
+# Ochrona przed pobieraniem maszynowym (pkt 58). Import warunkowy: brak modułu
+# nie może wyłączyć prywatnego API — usługa działa dalej bez warstwy ochrony,
+# a fakt jej braku odnotowuje w dzienniku przy starcie.
+try:
+    import ochrona as _ochrona
+except Exception:  # noqa: BLE001
+    _ochrona = None
+
+# Trasy wydające pełną kartę pojedynczej instytucji — liczone do budżetu kart.
+TRASY_KARTY = frozenset({"/jednostka", "/urzad"})
+
+# Trasy wydające wykaz kart. Rekordy wykazu też liczą się do budżetu różnych
+# kart (pkt 58) — inaczej listami dałoby się obejść budżet. Wykaz nie niesie
+# kontaktów, ale każdy widziany identyfikator wchodzi do budżetu.
+TRASY_LISTY = frozenset({"/szukaj", "/przegladaj", "/urzedy", "/komornicy",
+                         "/wlasciwosc", "/wlasciwosc_urzedow"})
+
+# Płytkie stronicowanie (pkt 58): głębiej niż tyle nie da się przejść wykazem —
+# dalej tylko przez zawężenie filtrem. Zamyka pobieranie przez rosnący offset.
+MAKS_OFFSET_LISTY = 200
 
 NAGLOWKI_OCHRONNE = {
     "X-Content-Type-Options": "nosniff",
@@ -84,8 +106,13 @@ NAZWY_SZCZEBLI = {
     ("prokuratura", "regionalny"): "prokuratura regionalna", ("prokuratura", "krajowy"): "Prokuratura Krajowa",
     ("kancelaria_komornicza", None): "kancelaria komornicza",
 }
-KOLUMNY_SKROTU = ("id", "rodzaj", "szczebel", "nazwa", "ulica", "nr_domu", "kod_pocztowy",
-                  "miejscowosc", "wojewodztwo", "telefon", "email", "www", "jednostka_nadrzedna_id")
+# Kolumny wykazu (skrótu) — bez danych kontaktowych. Telefon, e-mail, www i
+# adres wydaje wyłącznie karta pojedynczej instytucji (/jednostka, /urzad),
+# liczona do budżetu kart (pkt 58); wykaz i odsyłacze w karcie służą nawigacji,
+# nie zbieraniu kontaktów listami. Wcześniej wykaz niósł komplet kontaktów, więc
+# kilkaset żądań list oddawało całą bazę poza budżetem.
+KOLUMNY_SKROTU = ("id", "rodzaj", "szczebel", "nazwa", "miejscowosc", "wojewodztwo",
+                  "jednostka_nadrzedna_id")
 
 
 # ── wyjątki sterujące kodem HTTP (jak w api_lex.py) ───────────────────────
@@ -111,7 +138,8 @@ class ZaDuzeCialo(Exception):
 _watki_rygiel = threading.Lock()
 _watki_aktywne = 0
 _liczniki_rygiel = threading.Lock()
-_liczniki = {"200": 0, "400": 0, "401": 0, "404": 0, "413": 0, "500": 0, "503": 0, "zerwane": 0}
+_liczniki = {"200": 0, "400": 0, "401": 0, "404": 0, "413": 0, "429": 0, "500": 0, "503": 0,
+             "zerwane": 0}
 
 
 def _zlicz(kod: str) -> None:
@@ -183,9 +211,9 @@ def _etykieta(rodzaj: str, szczebel: str | None, nazwa: str | None = None) -> st
 
 
 def skrot(r: sqlite3.Row) -> dict:
+    # Wykaz bez kontaktów i bez adresu ulicznego — sama nawigacja (pkt 54, 58).
     d = wiersz(r, KOLUMNY_SKROTU) or {}
     d["etykieta"] = _etykieta(r["rodzaj"], r["szczebel"], r["nazwa"])
-    d["adres"] = adres_jednej_linii(r)
     return d
 
 
@@ -459,6 +487,11 @@ def _grupuj_wydzialy(lista: list[dict]) -> dict[str, list[dict]]:
 
 def _karta_wlasciwosci(r: sqlite3.Row, trafienia: list[dict], z_komornikami: bool) -> dict:
     d = skrot(r)
+    # /wlasciwosc to trasa karty (sąd właściwy dla miejsca), liczona do budżetu
+    # kart — niesie komplet teleadresu, nie sam skrót nawigacyjny (pkt 58).
+    d["adres"] = adres_jednej_linii(r)
+    d["telefon"] = r["telefon"]
+    d["email"] = r["email"]
     d["faks"] = r["faks"]
     d["epuap"] = r["epuap"]
     d["zrodlo_url"] = r["zrodlo_url"]
@@ -600,11 +633,14 @@ def komornicy(dane: dict) -> dict:
         arg.append(f"%{norm(nazwisko)}%")
     if len(warunki) == 1:
         raise BladWejscia("podaj co najmniej jedno z pól: sad_id, rewir, miejscowosc, izba, nazwisko")
+    # Wykaz bez danych kontaktowych, adresu ulicznego i rachunków — te wydaje
+    # karta komornika (/jednostka?id=jednostka_id), liczona do budżetu (pkt 58).
+    # Wcześniej wykaz oddawał telefon, e-mail, www i rachunek wszystkich kancelarii
+    # w kilkunastu żądaniach, poza budżetem.
     sql = ("SELECT j.id AS jednostka_id, j.nazwa AS nazwa_kancelarii, d.imie_nazwisko, d.numer_kancelarii, "
            "d.czy_zastepca, d.zastepowany_komornik, d.sad_rejonowy, d.sad_rejonowy_id, d.sad_okregowy, "
-           "d.izba_komornicza, j.ulica, j.nr_domu, j.kod_pocztowy, j.miejscowosc, j.telefon, j.email, j.www, "
-           "j.epuap, d.rachunek_bankowy, d.bank, d.status_kancelarii, d.wybor_wierzyciela, "
-           "d.wybor_wierzyciela_zrodlo, j.zrodlo_url, j.pobrano FROM jednostki j "
+           "d.izba_komornicza, j.miejscowosc, j.wojewodztwo, d.status_kancelarii, d.wybor_wierzyciela, "
+           "d.wybor_wierzyciela_zrodlo FROM jednostki j "
            "JOIN komornicy_dodatkowe d ON d.jednostka_id=j.id WHERE " + " AND ".join(warunki) +
            " ORDER BY d.status_kancelarii IS NOT NULL, d.sad_rejonowy, d.imie_nazwisko LIMIT ?")
     lista = [wiersz(r) for r in db().execute(sql, [*arg, limit + 1])]
@@ -626,7 +662,7 @@ def przegladaj(dane: dict) -> dict:
     wojewodztwo = _tekst(dane, "wojewodztwo", maks=60)
     wydzial = _tekst(dane, "wydzial", maks=120)
     limit = _liczba(dane, "limit", 25, 1, 100)
-    offset = _liczba(dane, "offset", 0, 0, 100000)
+    offset = _liczba(dane, "offset", 0, 0, MAKS_OFFSET_LISTY)
     if rodzaj and rodzaj not in ("sad", "prokuratura", "kancelaria_komornicza"):
         raise BladWejscia("nieznany rodzaj (sad | prokuratura | kancelaria_komornicza)")
     warunki, arg = ["j.aktywna=1"], []
@@ -703,10 +739,10 @@ def _bez_pustych(r: sqlite3.Row, kolumny) -> dict:
 
 
 def skrot_urzedu(r: sqlite3.Row) -> dict:
+    # Wykaz urzędów bez kontaktów i adresu ulicznego — karta pod /urzad (pkt 58).
     d = _bez_pustych(r, (*KOLUMNY_SKROTU, "kategoria", "powiat", "gmina", "teryt_siedziby"))
     d["tabela"] = "urzedy"
     d["etykieta"] = (r["rodzaj"] or "").replace("_", " ")
-    d["adres"] = adres_jednej_linii(r)
     return d
 
 
@@ -766,7 +802,7 @@ def urzedy(dane: dict) -> dict:
     kod = _tekst(dane, "kod", maks=10)
     teryt = _teryt(dane)
     limit = _liczba(dane, "limit", 25, 1, 100)
-    offset = _liczba(dane, "offset", 0, 0, 100000)
+    offset = _liczba(dane, "offset", 0, 0, MAKS_OFFSET_LISTY)
     if q is not None and len(q) < 2:
         raise BladWejscia("pole q musi mieć co najmniej 2 znaki")
     warunki, arg = ["u.aktywna=1"], []
@@ -882,6 +918,33 @@ def obsluz(sciezka: str, dane: dict) -> dict:
     return czynnosc(dane)
 
 
+def _galaz_rekordu(rekord: dict) -> str | None:
+    """Gałąź karty (grupa/rodzaj) do wykrywania przechodzenia całych gałęzi."""
+    rodzaj = rekord.get("rodzaj") or rekord.get("tabela")
+    if not rodzaj:
+        return None
+    szczebel = rekord.get("szczebel")
+    return f"{rodzaj}/{szczebel}" if szczebel else str(rodzaj)
+
+
+def _rekordy_listy(sciezka: str, tresc: dict):
+    """(identyfikator, rekord) dla każdej pozycji wykazu — do budżetu kart."""
+    if sciezka == "/komornicy":
+        return [(r.get("jednostka_id"), r) for r in tresc.get("kancelarie", [])]
+    if sciezka == "/wlasciwosc":
+        # Odpowiedź niesie karty teleadresowe sądów i prokuratur pogrupowane
+        # po szczeblu; każda karta liczy się do budżetu, inaczej iterując nazwy
+        # miejscowości dałoby się zebrać kontakty poza budżetem (pkt 58).
+        return [(r.get("id"), r)
+                for grupa in ("sady", "prokuratury")
+                for karty in tresc.get(grupa, {}).values()
+                for r in karty]
+    for klucz in ("wyniki", "urzedy"):
+        if klucz in tresc:
+            return [(r.get("id"), r) for r in tresc.get(klucz, [])]
+    return []
+
+
 # ── serwer HTTP ───────────────────────────────────────────────────────────
 class Obsluga(BaseHTTPRequestHandler):
     server_version = "DanacoInstytucjeAPI/1.0"
@@ -932,6 +995,63 @@ class Obsluga(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             _zlicz("zerwane")
 
+    def _zadanie_ochrony(self, sciezka: str):
+        """Buduje opis żądania dla warstwy ochrony albo None, gdy ochrony nie ma.
+
+        Prywatne API 8772 przyjmuje wyłącznie ruch tokenem (platforma, most),
+        więc `czy_platforma=True`; limity liczą się dopiero, gdy platforma poda
+        identyfikator zalogowanego człowieka nagłówkiem `X-Danaco-Uzytkownik`.
+        """
+        if _ochrona is None:
+            return None
+        return _ochrona.zadanie_z_naglowkow(
+            sciezka, self.address_string(), self.headers,
+            czy_karta=sciezka in TRASY_KARTY, czy_platforma=True,
+            czy_lista=sciezka in TRASY_LISTY)
+
+    def _ochrona_przepuszcza(self, sciezka: str) -> bool:
+        """Sprawdza limity; przy odmowie sama wysyła odpowiedź i zwraca False."""
+        zadanie = self._zadanie_ochrony(sciezka)
+        if zadanie is None:
+            self._zadanie_biezace = None
+            return True
+        self._zadanie_biezace = zadanie
+        try:
+            wynik = _ochrona.sprawdz(zadanie)
+        except Exception:  # noqa: BLE001
+            _dziennik.exception("warstwa ochrony zawiodła — przepuszczam żądanie")
+            return True
+        if wynik is None:
+            return True
+        kod, naglowki, tresc = wynik
+        self._odpowiedz(kod, tresc, {k: str(v) for k, v in naglowki.items()})
+        return False
+
+    def _odnotuj_ochrone(self, sciezka: str, tresc: dict) -> None:
+        """Po wydaniu karty/wykazu: dopisanie widzianych kart do budżetu (pkt 58).
+
+        Karta wlicza jeden identyfikator; wykaz — każdy zwrócony rekord, więc
+        pobieranie listami też zużywa budżet. Gałąź (rodzaj/szczebel) zasila
+        wykrywanie przechodzenia całych gałęzi.
+        """
+        zadanie = getattr(self, "_zadanie_biezace", None)
+        if _ochrona is None or zadanie is None:
+            return
+        klucz = zadanie.klucz
+        if klucz is None:
+            return
+        try:
+            if sciezka in TRASY_KARTY:
+                ident = tresc.get("id")
+                if ident not in (None, ""):
+                    _ochrona.odnotuj_karte(klucz, ident, _galaz_rekordu(tresc))
+            elif sciezka in TRASY_LISTY:
+                for ident, rekord in _rekordy_listy(sciezka, tresc):
+                    if ident not in (None, ""):
+                        _ochrona.odnotuj_karte(klucz, ident, _galaz_rekordu(rekord))
+        except Exception:  # noqa: BLE001
+            _dziennik.exception("odnotowanie w ochronie zawiodło")
+
     def _wykonaj(self, sciezka: str, dane: dict) -> None:
         if not self._uwierzytelniony():
             self._odpowiedz(401, {"przyczyna": "Brak uprawnienia."})
@@ -939,8 +1059,14 @@ class Obsluga(BaseHTTPRequestHandler):
         if sciezka == "/zdrowie":
             self._odpowiedz(200, zdrowie())
             return
+        if not self._ochrona_przepuszcza(sciezka):
+            return
         try:
-            self._odpowiedz(200, obsluz(sciezka, dane))
+            odpowiedz_tresc = obsluz(sciezka, dane)
+            # Dopisanie do budżetu przed odesłaniem — inaczej kolejne żądanie
+            # klienta zdążyłoby wejść, zanim policzymy wydane karty (wyścig).
+            self._odnotuj_ochrone(sciezka, odpowiedz_tresc)
+            self._odpowiedz(200, odpowiedz_tresc)
         except NieznanaSciezka:
             self._odpowiedz(404, {"przyczyna": "nieznana ścieżka"})
         except NieZnaleziono:
@@ -1013,9 +1139,21 @@ def main() -> None:
                  "Usługa odmawia startu (fail-closed). Ustaw ją w /etc/danaco/instytucje-api.env.")
     if not os.path.exists(SCIEZKA_BAZY):
         sys.exit(f"BŁĄD KONFIGURACJI: brak bazy {SCIEZKA_BAZY}")
-    adres = os.environ.get("DANACO_INSTYTUCJE_ADRES", "10.66.0.2")
+    # Domyślnie pętla zwrotna — usługa nasłuchuje na 127.0.0.1 (adres 10.66.0.2
+    # nie istnieje na tym serwerze i próba nasłuchu na nim kończyła się błędem).
+    # Ruch z platformy wchodzi przez most na 127.0.0.1.
+    adres = os.environ.get("DANACO_INSTYTUCJE_ADRES", "127.0.0.1")
     port = int(os.environ.get("DANACO_INSTYTUCJE_PORT", "8772"))
-    print(f"API Instytucje: nasłuch {adres}:{port} (wyłącznie łącze prywatne); baza: {SCIEZKA_BAZY}; "
+    if _ochrona is None:
+        print("UWAGA: moduł ochrony niedostępny — API działa bez warstwy ochrony przed pobieraniem.",
+              flush=True)
+    else:
+        try:
+            _ochrona.domyslna()
+            print(f"Ochrona: stan w {_ochrona.domyslna().sciezka_stanu}", flush=True)
+        except Exception as blad:  # noqa: BLE001
+            print(f"UWAGA: ochrona nie wystartowała ({blad}) — API bez warstwy ochrony.", flush=True)
+    print(f"API Instytucje: nasłuch {adres}:{port} (pętla zwrotna, ruch przez most); baza: {SCIEZKA_BAZY}; "
           f"sufit wątków {_MAKS_WATKOW}, gniazdo {_GNIAZDO_S:.0f} s", flush=True)
     ThreadingHTTPServer((adres, port), Obsluga).serve_forever()
 
