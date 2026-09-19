@@ -4,7 +4,7 @@
 `[n]` odpada. Numery — pozycje `dokumentacja/PLAN-NAPRAWCZY.md`. Sekcje części 1–8
 odświeżane samoczynnie z werdyktów weryfikatorów; sekcję scalenia — agent scalający.
 
-## Przebieg poprawek zakresowych (wf_8d53123d-b3a + wf_d6934f51-98d) — stan na 19.09.2026 15:13
+## Przebieg poprawek zakresowych (poprawki zakresowe) — stan na 19.09.2026 17:24
 
 Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/ZARZUTY-OTWARTE.md`.
 
@@ -19,7 +19,7 @@ Odświeżane samoczynnie z dziennika przebiegu. Zarzuty: `.dane-robocze/naprawa/
 | 7 bezpieczenstwo | **zatwierdzona** | 0 / 18 | — |
 | 8 jakosc | **zatwierdzona** | 0 / 12 | — |
 
-## Scalenie — etapy (wf_19c7c7a2-dc3) — stan na 19.09.2026 15:13
+## Scalenie — etapy (wf_19c7c7a2-dc3) — stan na 19.09.2026 17:24
 
 Gałąź integracyjna `naprawa/scalenie` w `.galezie/scalenie`; main i produkcja nietknięte do przełączenia.
 
@@ -28,8 +28,8 @@ Gałąź integracyjna `naprawa/scalenie` w `.galezie/scalenie`; main i produkcja
 | 1 scalenie gałęzi | **domknięty** (bez weryfikatora) — ostatnia poprawka (pozycja raportu, 182ca3b) bez weryfikacji: limit czasu Operatora; wcześniejszy przebieg etapu zweryfikowany | 0 | — |
 | 3a repozytorium danych | **zatwierdzony** | 0 | — |
 | 2 domknięcie kodu | **domknięty** (bez weryfikatora) — domknięty torami 1–4 (część 3, martwy kod, mapa Google, 29, 39, skrypt roota, 109, 108); testy torów zielone; bez osobnego weryfikatora — limit czasu Operatora | 0 | — |
-| 3b kandydat i pakiet przełączenia | **domknięty** (bez weryfikatora) — kandydat 2026-09-19-03 POMARAŃCZOWY w przedsionku (bramka w trybie wydanie, 19 świadomych zmian, wykaz do weryfikacji); pakiet przełączenia 853bed7 — próba na serwerze przeszła; otwarta decyzja Operatora: ujednolicenie 8772 z kartą (pkt 90) | 0 | — |
-| 4 kod na GitHub | **domknięty** (bez weryfikatora) — kod wypchnięty: DanacoGroup/danaco-lex-instytucje, main 31e5724, 372 pliki, prywatne, gitleaks czysty, zero danych w historii | 0 | — |
+| 3b kandydat i pakiet przełączenia | **domknięty** (bez weryfikatora) — kandydat 2026-09-19-04 POMARAŃCZOWY w przedsionku (ujednolicenie pkt 90 po poprawkach: zestaw p90 180 pozycji; -03 zastąpione); pakiet przełączenia — próba na serwerze z -04 przeszła | 0 | — |
+| 4 kod na GitHub | **domknięty** (bez weryfikatora) — kod wypchnięty: DanacoGroup/danaco-lex-instytucje, main e275689, 372 pliki, prywatne, gitleaks czysty, zero danych w historii | 0 | — |
 
 Domknięcie — tory równoległe (wf_0fc30a4d-ef1), bez osobnej weryfikacji (limit czasu Operatora); scala orkiestrator:
 
@@ -191,7 +191,7 @@ Domknięcie — tory równoległe (wf_0fc30a4d-ef1), bez osobnej weryfikacji (li
 - [x] 70, 71 mypy i ruff na całości
 - [ ] zestawy zmian zastosowane w źródle prawdy · uwaga: zestawy części 3 i 5 tylko w kandydacie w przedsionku — do źródła prawdy dopiero po zatwierdzeniu Operatora
 - [x] 75 podział kod/dane; kod w prywatnym repozytorium GitHub
-- [x] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy · uwaga: wydania/2026-09-19-03 w przedsionku, werdykt pomarańczowy; wykaz: wydania/2026-09-19-03/dziennik/WYKAZ-DO-WERYFIKACJI.md (01 odrzucone, 02 zastąpione)
+- [x] pierwsze wydanie w nowym układzie — kandydat w przedsionku, werdykt pomarańczowy · uwaga: wydania/2026-09-19-04 w przedsionku, werdykt pomarańczowy; wykaz: wydania/2026-09-19-04/dziennik/WYKAZ-DO-WERYFIKACJI.md (01 odrzucone, 02 i 03 zastąpione)
 - [x] pakiet przełączenia produkcji przygotowany · uwaga: kod/aktualizacja/systemd/pakiet_przelaczenia.sh — zatwierdzenie z zapisem w źródle prawdy, przełączenie, brama, cofnięcie; 10 prób na piaskownicy i próba na serwerze; napisał orkiestrator, bez osobnego weryfikatora
 
 ## Decyzja Operatora
