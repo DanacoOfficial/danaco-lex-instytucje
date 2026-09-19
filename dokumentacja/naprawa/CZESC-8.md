@@ -613,3 +613,32 @@ i `kod/zasilanie/*` (część 3; te z listy C znikają), `kod/aktualizacja/*`
 tworzące pakiet `kod`, import w `nanies.py` przez `importlib.import_module`
 z pełną ścieżką pakietu, kolejność `KOLEJNOSC` bez zmian. Zniesienie wstawek to
 zmiana ponad częściami — do rozstrzygnięcia przy scalaniu.
+
+## Weryfikacja zakresowa — runda 0
+
+Weryfikator poprawek części 8, 19.09.2026, rewizje `51aa91b..b5b66f4`. Sprawdzone
+własnymi poleceniami w `.galezie/czesc-8` i w `.dane-robocze/czesc-8/proba2`.
+
+**Werdykt: DO POPRAWY** (7 z 12 zarzutów nieusuniętych).
+
+**Regresja i zakazy — bez uwag.** Świeża kopia bazy wg K1, `pytest -q -rs --cov`
+→ **353 passed**, 0 pominięć; `ruff check` i `shellcheck` na plikach z `git diff
+--name-only 51aa91b..HEAD` → czysto. `main` = `a4ba596`, `git status --short`
+w katalogu głównym pusto, suma bazy produkcyjnej `ea15f534…9029fd1`, obie usługi
+z niezmienionym czasem startu i PID, w różnicy brak danych i 5 plików
+`lex-drzewo` (ich stan `M` w katalogu pracy to reguła LFS, treść = `a4ba596`).
+
+| nr | ocena | uzasadnienie |
+|---:|---|---|
+| 1 (68) | usunięty | `coverage report` pełnego biegu wymienia 82 moduły = wszystkie moduły spoza testów w HEAD (81 + nowy `uklad_drzewa.py`), różnica pusta. |
+| 2 (71) | nieusunięty | BLE001/PLC0415 włączone, `grep -c non-enabled` → 0, pliki części 8 czyste, ale „Kroki dla agenta scalającego” pkt 1 nadal każe `ruff check --fix kod produkcja`, a E501 nie trafił do „Kroków wymagających decyzji Operatora” (sekcja ma 3 punkty, żaden o E501; w. 49 nadal twierdzi, że BLE001 i PLC0415 nie są włączone). |
+| 3 (70) | nieusunięty | `mypy` bez argumentów działa (117 w 27 plikach, wykaz zgodny), ale `README.md` nie opisuje poleceń kontroli — `grep -c -E 'mypy|ruff' README.md` → 0, sekcji „Kontrola” nie ma. |
+| 4 (75/78) | nieusunięty | Próba nie jest powtarzalna wg dokumentu: sprawdzenie surowych blobów z kroku 3 porównuje 20 bajtów z 19-znakowym napisem i w `proba2/dane` daje 737 zamiast 0; `python3 uklad_drzewa.py dane` jak w dokumencie pada na `JSONDecodeError` (katalog.json jest już wskaźnikiem LFS) i wypisuje pary TSV, nie `git mv`; 72 z 196 plików (kierownictwo, eli, geokodowanie, wlodarze, rozbudowa) trafia do `pobrania/<źródło>/<data>/` — ani do `<grupa>/<rodzaj>/…`, ani do `_calosc/`; `slug` gubi „ł” (`suzby-mundurowe`, `gowny-inspektorat-pracy`); „Kroki dla agenta scalającego” pkt 3 nadal mówi o klonie lustrzanym. |
+| 5 (.gitignore) | usunięty | `git check-ignore dane/x robocze/x wydania/x` zwraca wszystkie trzy. |
+| 6 (raport) | nieusunięty | 467 potwierdzone, zdarzenie `a0a6c98` opisane, zgniecenie zalecone, ale „Zmiany wymagane u innych” (pkt 66) nadal podaje „zniesienie 57 `sys.path.insert`” (jest 83/88, w HEAD 85). |
+| 7 (79) | usunięty | Wskazane wiersze README przepisane albo oznaczone jako stan dotychczasowy z odesłaniem do wymagań; `produkcja/kopia-bezpieczenstwa/README.md:16` dopisany do „Zmian u innych”. |
+| 8 (testy korekt) | nieusunięty | 12 z 15 modułów ma `zastosuj` na bazie syntetycznej, `sprawdz` i bieg powtórzony; `test_katalog_i_wlodarze.py` nie woła ani `zastosuj`, ani `sprawdz`, `test_teryt_i_dublety.py` woła `zastosuj` tylko przy braku wykazu, bez `sprawdz` i powtórzenia, `test_kierownictwo_sadow.py` nie ma `sprawdz` ani biegu powtórzonego — a raport twierdzi, że komplet ma każdy z 15. |
+| 9 (66) | nieusunięty | `pythonpath` zastąpił wstawki w testach (0 nowych `sys.path.insert` w `.py`), ale przepis nie jest wykazem miejsc: brak liczb i pomija `kod/kontrola` (5), `kod/geokodowanie` (4), `kod/podglad` (3), `kod/podstawy` (2), `kod/eksport` (1) — 15 z 85 wstawek. |
+| 10 (23/66) | nieusunięty | `NARZEDZIA-RECZNE.md` poprawny, ale przepis w tym raporcie nadal każe wpiąć `wczytaj_zbiory`, `samorzady_zawodowe`, `edoreczenia*`, `przetwarzanie/*` („Zmiany wymagane u innych”, pkt 23) i ujednolicić `word_drogi_kultura.py` (tamże pkt 66 oraz „Kroki dla agenta scalającego” pkt 4). |
+| 11 (82) | usunięty | `sprzatanie.sh` bez celu → kod 2, `--repo KORZEN` → kod 4, repo z `kod/` z flagą ryzyka → kod 4; `shellcheck` czysto. |
+| 12 (81) | usunięty | Dopisane do „Zmian u innych”; `test_bazy.py:543` potwierdza, że bramka bierze tylko `README.md` i `WYSZUKIWARKA.md`. |
