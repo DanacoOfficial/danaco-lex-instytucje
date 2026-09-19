@@ -42,7 +42,7 @@ własnego weryfikatora; na końcu agent scalający. Kontrakty, własność plik�
 | **6** | Wyszukiwarka i kontrakt asystenta | 39, 40, 41, 42, 43, 44, 45, 47, 48, 15 (wystawienie terminów), 37, 50, 52, 54, 55, 56, 102 (pole), 58 (niekolejne id, płytkie stronicowanie) | **`WYSZUKIWARKA.md`**, **`ASYSTENT.md`** |
 | **7** | Bezpieczeństwo, usługi, ochrona przed pobieraniem, podgląd | 57, 58 (budżet, limity, wykrywanie, powiadomienia), 51, 59, 60, 61, 62, 63, 64, 65, 73, 49; testy 8772 i uwierzytelnienia 8773 | **`INSTYTUCJE.md`** |
 | **8** | Jakość kodu, repozytorium, dokumentacja | 68, 70, 71, 75 (procedura i próba), 77, 78, 79, 80, 81, 82, 23, 74, 66 (przygotowanie); testy modułów korekt | `README.md` |
-| **D** | Domknięcie — agent domykający z weryfikatorem, po scaleniu | 105, 106, 107, 108 | dokumenty wiążące |
+| **D** | Domknięcie — agent domykający z weryfikatorem, po scaleniu | 105, 106, 107, 108, 109; 29 (droga pobierania TERYT) | dokumenty wiążące |
 | **S** | Scalanie (po wszystkich weryfikacjach) | scalenie ośmiu gałęzi, zmiany wymagane między częściami, 66, 70, 71 na całości, zastosowanie zestawów zmian w źródle prawdy, 75 (podział kod/dane i wypchnięcie kodu do prywatnego repozytorium), pierwsze wydanie w nowym układzie jako kandydat w przedsionku, pakiet przełączenia produkcji dla Operatora | — |
 
 **Stan końcowy orkiestracji:** wszystko scalone i sprawdzone, kandydat w przedsionku
@@ -199,6 +199,10 @@ scala jako pierwszą — niesie ten zapis planu.
   Przed zdjęciem: usunąć odwołania do nich ze scalonego kodu i dokumentów (w chwili zapisu: `kod/scalanie/zloz_baze.sh` i `kod/scalanie/testy/test_main_dymny.py` — część 4, `kod/aktualizacja/bieg_raport.sh` — część 3, `README.md` — część 8). **Testy nie mogą wskazywać katalogów z danymi** — po podziale dane nie leżą w repozytorium kodu; testy korzystają z małych danych próbnych zapisanych przy testach.
 
 - [ ] **108.** **Dokumenty wiążące zgodne z pkt 105–107:** `WYMAGANIA-STALE.md` (2.1, 2.3 — model dwóch repozytoriów, cofanie w parze), plan (75, 89, 96, 30, 23), `KONTRAKTY.md` (K4); odhaczenie w `STAN-PRAC.md`.
+- [ ] **109.** **Weryfikacja przedsionka na dowodach, nie na ślepo** (Operator 19.09.2026). Weryfikację kandydata w przedsionku zawsze wykonuje agent powołany przez Operatora; forma jest obojętna, ale agent musi móc rzeczywiście ocenić jakość każdej zmiany. Rozszerza pkt 85 i 97. Próbny bieg części 3 zaproponował 20 123 podmiany — przegląd pozycja po pozycji jest niewykonalny, ocena na ślepo niedopuszczalna.
+  1. **Dowód przy każdej zmianie** w wykazie podmian: karta, pole, przed, po, klasa zmiany (różnica zapisu / uzupełnienie pustego / zmiana rzeczywista), adres strony albo rejestru źródłowego, data pobrania, **dosłowny fragment surowego pobrania** i suma kontrolna pliku pobrania.
+  2. **Sygnały ostrzegawcze liczone automatycznie** przy każdej zmianie: ta sama nowa wartość na wielu kartach (wzór cudzych NIP-ów gmin z audytu); telefon niezgodny z planem numeracji albo kierunkowym województwa; domena e-maila inna niż domena instytucji; NIP/REGON z błędną cyfrą kontrolną albo należący do innego podmiotu (gmina zamiast urzędu); adres lub kod pocztowy niezgodny z TERYT; rozbieżność między źródłami (Katalog Podmiotów Publicznych a strona instytucji); zmiana wartości niedawno potwierdzonej.
+  3. **Stała procedura dla agenta weryfikującego** — dokument `dokumentacja/WERYFIKACJA-PRZEDSIONKA.md`, czytany na starcie: zmiany z sygnałem sprawdzane w całości; z pozostałych próbka losowa w każdej klasie (rozmiar próbki zapisany w procedurze); każda sprawdzana pozycja pobrana ze źródła **samodzielnie** i porównana z propozycją; werdykt dla grup i dla pozycji; odrzucone na listę odrzuconych (pkt 97); raport weryfikacji w `dziennik/` wydania; zatwierdzenie wyłącznie poleceniem z pkt 84, z wykazem pozycji przyjętych.
 
 ## A. Pilne — przed pierwszym działającym biegiem automatycznym (≈ 12 h)
 

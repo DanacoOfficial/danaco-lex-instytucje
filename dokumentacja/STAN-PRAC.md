@@ -161,6 +161,8 @@ odhacza jej weryfikator w chwili zatwierdzenia; sekcję scalenia — agent scala
 - [ ] 106 martwy kod usunięty; pkt 23 zastąpiony
 - [ ] 107 dwa repozytoria: `dane/` z własnym gitem, tylko serwer, blokada wypchnięcia; cofnięcie i zatwierdzenie w parze z danymi; warta spójności
 - [ ] 108 dokumenty wiążące zgodne z 105–107
+- [ ] 109 weryfikacja przedsionka na dowodach: dowód przy każdej zmianie, sygnały ostrzegawcze, procedura `WERYFIKACJA-PRZEDSIONKA.md`
+- [ ] 29 droga pobierania TERYT wpięta w moduł rejestru
 
 ## Decyzja Operatora
 - [ ] przełączenie produkcji na nowe wydanie — ręcznie, po weryfikacji
