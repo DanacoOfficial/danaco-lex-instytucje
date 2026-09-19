@@ -32,13 +32,20 @@ usługa serwująca nie ładuje kodu zdolnego do zapisu schematu.
 
 ## 2. API repozytorium (8772)
 
-`api_instytucje.py`, jednostka `danaco-instytucje-api`, nasłuch `10.66.0.2:8772`
-(łącze prywatne), token w nagłówku `X-Danaco-Instytucje-Token`
-(`/etc/danaco/instytucje-api.env`), `MemoryMax=512M`.
+`api_instytucje.py`, jednostka `danaco-instytucje-api`, nasłuch **`127.0.0.1:8772`**
+(pętla zwrotna — sprawdzone `ss -ltn`; adresu `10.66.0.2` na serwerze nie ma),
+token w nagłówku `X-Danaco-Instytucje-Token` (`/etc/danaco/instytucje-api.env`),
+konto `danaco-serwis`, `MemoryMax=512M`. Ruch z platformy wchodzi przez most na
+tym samym serwerze (niżej).
 
 Trasy: `GET /zdrowie`, `/stan`, `/szukaj`, `/jednostka?id=`, `/wydzialy`,
 `/wlasciwosc?miejsce=`, `/komornicy`, `/przegladaj`, `/slowniki`,
 `/urzedy`, `/urzad?id=`, `/wlasciwosc_urzedow`. Te same pola przez `POST` z JSON.
+**Wykazy** (`/szukaj`, `/przegladaj`, `/urzedy`, `/komornicy`, `/wlasciwosc_urzedow`)
+wydają wyłącznie pola nawigacyjne (bez telefonu, e-maila, www i adresu ulicznego);
+kontakty niesie tylko **karta** pojedynczej instytucji (`/jednostka`, `/urzad`),
+liczona do budżetu kart. Rekordy wykazu również wliczają się do budżetu, a offset
+jest płytki (do 200) — pobranie całości listami jest zamknięte (pkt 58).
 
 Kody: 200; 400 (wejście); 401 (token); 404 (ścieżka/rekord); 413 (za duże ciało);
 **429 (limit ochrony)**; 503 (sufit wątków, baza zajęta); 500 (zamaskowany błąd).
@@ -47,33 +54,49 @@ na każdej odpowiedzi.
 
 ## 3. Most e-kancelarii
 
-`most_instytucje.py` na `danaco-web`, `127.0.0.1:3400` → `10.66.0.2:8772`, biała
-lista czynności (sam odczyt), bramka równoległości, token w nagłówku. Rozróżnia
-rodzaje błędów: `przekroczony_czas` (504), `api_niedostepne` (502, odmowa
-połączenia), `blad_sieci` (502), `zla_odpowiedz_api` (502), `limit_przekroczony`
-(429), `nie_znaleziono`/`zle_zapytanie` (z API), `blad_mostu` (500).
+`most_instytucje.py` działa **na tym serwerze** (jednostka
+`ekancelaria-most-instytucje.service`, konto `ekancelaria`), nasłuch
+`127.0.0.1:3400` → `127.0.0.1:8772`, biała lista czynności (sam odczyt), bramka
+równoległości, token w nagłówku. **Przekazuje `X-Danaco-Uzytkownik`** (identyfikator
+zalogowanego człowieka od serwera aplikacji) do API — bez tego ruch platformy
+byłby „usługowy" i nieograniczany. Rozróżnia rodzaje błędów: `przekroczony_czas`
+(504), `api_niedostepne` (502, odmowa połączenia), `blad_sieci` (502),
+`zla_odpowiedz_api` (502), `limit_przekroczony` (429, z przeniesionym
+`Retry-After` i `retry_after_s`), `nie_znaleziono`/`zle_zapytanie` (z API),
+`blad_mostu` (500).
+
+> **Stan bieżący (przed pakietem):** działa wersja bazowa mostu (bez przekazywania
+> tożsamości i bez `Retry-After`). Poprawioną wersję wdraża krok 8 pakietu
+> przełączenia; wymaga też, by e-kancelaria.app wysyłała `X-Danaco-Uzytkownik`.
 
 ## 4. Ochrona przed pobieraniem maszynowym
 
-`produkcja/usluga/ochrona.py` — warstwowa, liczona **na człowieka** (platforma
-przekazuje identyfikator zalogowanego użytkownika w nagłówku `X-Danaco-Uzytkownik`;
-ruch usługowy platformy bez identyfikatora nie jest ograniczany):
+`produkcja/usluga/ochrona.py` — warstwowa, liczona **na człowieka**. Identyfikator
+człowieka (`X-Danaco-Uzytkownik`) honorujemy **wyłącznie w ruchu z tokenem
+platformy** — bez tokenu klucz liczony jest po adresie, więc podmiana nagłówka co
+żądanie nie rozsypuje liczników. Ruch usługowy platformy (token, brak identyfikatora
+człowieka) nie jest ograniczany.
 
 - **budżet różnych kart** — na dobę i na 30 dni (domyślnie 300 / 2 000); główna
-  obrona przed pobieraniem powolnym rozłożonym na dni;
+  obrona przed pobieraniem powolnym rozłożonym na dni. **Obejmuje też wykazy**:
+  każdy rekord listy wlicza się do budżetu, więc listami nie da się obejść limitu;
 - **limity zapytań** — sekunda / godzina / doba; po przekroczeniu **429** z czasem
   ponowienia, doba dodatkowo blokuje na dłużej;
 - **wykrywanie wzorca** — karty bez wcześniejszego wyszukiwania, równe odstępy
-  między żądaniami;
-- **powiadomienie Operatora** przy zbliżeniu do budżetu i blokada po przekroczeniu.
+  między żądaniami oraz **przechodzenie całych gałęzi** (za dużo różnych kart jednej
+  gałęzi grupa/rodzaj u jednego człowieka w dobie);
+- **powiadomienie Operatora** — kanałem `lex_poczta` (jak bieg aktualizacji), a gdy
+  poczta milczy, z zapasem do pliku obok stanu (`powiadomienia-ochrona.log`); blokada
+  po przekroczeniu.
 
 Stan (liczniki, budżet, blokady) trzymany w osobnej, zapisywalnej bazie
 (`/var/lib/danaco-instytucje/ochrona.db`, `StateDirectory`), **nigdy w bazie
 serwowanej**; wspólny dla 8772 i 8773, więc budżet liczy się na człowieka
 niezależnie od usługi. Sufity w jednym miejscu (`ochrona.Nastawy`), nadpisywalne
-zmiennymi `DANACO_OCHRONA_*`. Identyfikatory kart niekolejne i płytkie
-stronicowanie — po stronie wyszukiwarki (część 6). Interfejs (K4):
-`sprawdz(zadanie)` na wejściu żądania, `odnotuj_karte(uzytkownik, id)` po wydaniu karty.
+zmiennymi `DANACO_OCHRONA_*`. Kontakty tylko kartą (nie listą) i płytkie
+stronicowanie w 8772 są w tym pliku; niekolejne identyfikatory kart — po stronie
+wyszukiwarki (część 6). Interfejs (K4): `sprawdz(zadanie)` na wejściu żądania,
+`odnotuj_karte(uzytkownik, id, galaz=None)` po wydaniu karty lub rekordu wykazu.
 
 ## 5. Podgląd Operatora na żywo (test.danaco-lex.pl)
 
@@ -82,35 +105,57 @@ Wyłącznie dla Operatora. `serwer_podglad.py`, jednostka `danaco-instytucje-pod
 żądaniu** — praca w toku widoczna od razu, bez zrzutu i bez udziału agenta. Wydaje
 **kartę po karcie**, nigdy kompletu (dawny zrzut 93 MB zniesiony). U góry: czas
 zbudowania i rewizja; widok **różnic względem produkcji** (`/api/zmiany`: dodane,
-zniknione, zmienione z polami przed/po); karta pokazana tak, jak zobaczy ją
-użytkownik; wyszukiwarka na silniku usługi.
+zniknione, zmienione z polami przed/po — **także dla komórek/wydziałów i osób**,
+które zmienia bieg). Pasek stanu (`/api/stan`) pokazuje **te same liczby**, co
+`/api/zmiany` (nie zera). Karta pokazana tak, jak zobaczy ją użytkownik.
+Wyszukiwarka na silniku usługi, a jej **wykaz wydaje tylko id, nazwę i miejscowość**
+(kontakty osobnym żądaniem karty), z płytkim stronicowaniem — na wypadek wycieku
+hasła Operatora podgląd nie oddaje całości listami.
 
 Brama `test-danaco-lex.caddy` (Caddy z modułem `rate_limit`,
-`/danaco/programy/caddy-limit`, obok działającego): **limit żądań na adres**, hasło
-bez loginu przez żeton sesji w ciasteczku, proxy do 8774 z nagłówkiem
-`X-Podglad-Zeton` (druga zapora). Hasło i żeton — w chronionym pliku poświadczeń
-`/etc/danaco/podglad-instytucje.env`, nie w konfiguracji bramy; hasło bez zmian.
+`/danaco/programy/caddy/caddy-limit`, obok działającego, bez podmiany): **limit
+żądań na adres**, hasło bez loginu przez żeton sesji w ciasteczku (na dobę), pole
+hasła zwraca 401, `X-Robots-Tag: noindex`, hasło wycięte z dziennika, proxy do
+usługi 8774 z nagłówkiem `X-Podglad-Zeton` (druga zapora). Konfiguracja jest
+witryną wciąganą przez `/etc/caddy/Caddyfile` — bez własnego bloku globalnego;
+`rate_limit` działa w `route`, więc `caddy adapt` przechodzi w tej strukturze
+(próba `produkcja/usluga/testy/test_brama_caddy.py`). Hasło i żeton — w chronionym
+pliku poświadczeń `/etc/danaco/podglad-instytucje.env`, nie w konfiguracji; hasło
+bez zmian.
 
 ## 6. Jednostki systemd i konto usługowe
 
-Wszystkie jednostki w jednym katalogu: `kod/aktualizacja/systemd/` (mapa i warta
-porównania z `/etc`: `JEDNOSTKI.md`, `sprawdz_jednostki.py` — woła ją bramka).
-Usługi 8772, 8773 i 8774 chodzą na koncie `danaco-serwis` (bez powłoki, bez prawa
+Wszystkie **wzorce** jednostek w jednym katalogu: `kod/aktualizacja/systemd/`
+(mapa i warta porównania z `/etc`: `JEDNOSTKI.md`, `sprawdz_jednostki.py` — woła
+ją bramka). Wzorce dają usługom konto `danaco-serwis` (bez powłoki, bez prawa
 zapisu do danych) z twardą piaskownicą (`ProtectSystem=strict`, `NoNewPrivileges`,
 filtr wywołań systemowych). Sufity pamięci: 8772 — 512M, 8773 — 1G (drop-iny
-`pamiec.conf`). Wdrożenie do `/etc`, budowa Caddy, plik poświadczeń, sprzątnięcie
-pozostałości i zbłąkanego procesu oraz odebranie grupie prawa zapisu do
-`produkcja/biezaca/` — `kod/aktualizacja/systemd/PAKIET-PRZELACZENIA.md`
-(wykonuje Operator ręcznie; orkiestracja nie dotyka `/etc` ani działających usług).
+`pamiec.conf`).
+
+**Stan bieżący (przed pakietem, sprawdzone `systemctl show` / `ss -ltn`):**
+
+| usługa | port | konto dziś | uwaga |
+|---|---|---|---|
+| `danaco-instytucje-api` | 127.0.0.1:8772 | `danaco-serwis` | zgodne ze wzorcem |
+| `danaco-instytucje-szukaj` | 127.0.0.1:8773 | **`danaco-root`** | zahartowanie (konto `danaco-serwis`, token) wchodzi z pakietem |
+| `danaco-instytucje-podglad` | — | — | **niewdrożona** (8774 nie nasłuchuje) |
+
+**Po pakiecie:** 8773 na koncie `danaco-serwis` z obowiązkowym tokenem, 8774
+wdrożona. Wdrożenie do `/etc`, budowa Caddy, plik poświadczeń, drop-in bramy bez
+`--environ`, token 8773, sprzątnięcie pozostałości i zbłąkanego procesu Caddy,
+odebranie grupie prawa zapisu do `produkcja/biezaca/` oraz wdrożenie poprawionego
+mostu — `kod/aktualizacja/systemd/PAKIET-PRZELACZENIA.md` (wykonuje Operator
+ręcznie; orkiestracja nie dotyka `/etc` ani działających usług).
 
 ## 7. Jak sprawdzić
 
 ```bash
 systemctl status danaco-instytucje-api danaco-instytucje-szukaj danaco-instytucje-podglad
 python3 kod/aktualizacja/systemd/sprawdz_jednostki.py        # repo ↔ /etc
-TOK=$(sudo grep -oP '^DANACO_INSTYTUCJE_TOKEN=\K.*' /etc/danaco/instytucje-api.env)
-curl -s -H "X-Danaco-Instytucje-Token: $TOK" http://10.66.0.2:8772/zdrowie
-curl -s http://127.0.0.1:8774/api/zdrowie
+# (w powłoce roota — sudo na tym serwerze zablokowane)
+TOK=$(grep -oP '^DANACO_INSTYTUCJE_TOKEN=\K.*' /etc/danaco/instytucje-api.env)
+curl -s -H "X-Danaco-Instytucje-Token: $TOK" http://127.0.0.1:8772/zdrowie
+curl -s http://127.0.0.1:8774/api/zdrowie        # po wdrożeniu podglądu (pakiet)
 ```
 
 Próby: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` (ochrona, warstwa HTTP

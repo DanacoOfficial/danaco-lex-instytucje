@@ -15,7 +15,7 @@ baza serwowana leży w `produkcja/biezaca/instytucje.db`.
 | plik | rola |
 |---|---|
 | `api_szukaj.py` | wyszukiwarka katalogowa, jednostka `danaco-instytucje-szukaj`, port 8773 |
-| `api_instytucje.py` | API warstwy zastanej (sądy, prokuratury, komornicy), jednostka `danaco-instytucje-api`, 10.66.0.2:8772, token w `/etc/danaco/instytucje-api.env` |
+| `api_instytucje.py` | API warstwy zastanej (sądy, prokuratury, komornicy), jednostka `danaco-instytucje-api`, 127.0.0.1:8772, token w `/etc/danaco/instytucje-api.env` |
 | `normy.py` | wspólny normalizator nazw i czasu (`norm`, `teraz`); przywożony przez `api_instytucje.py` i `instytucje_db.py` |
 | `ochrona.py` | ochrona przed pobieraniem maszynowym (budżet kart, limity, wzorzec); stan w osobnej bazie, nigdy w serwowanej |
 | `instytucje_db.py` | dostęp zapisujący do bazy (zasilanie); odmawia wykonania schematu na bazie już zasilonej |

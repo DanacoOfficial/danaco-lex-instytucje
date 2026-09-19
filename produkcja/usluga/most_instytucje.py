@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Most repozytorium instytucji e-kancelaria.app: Next.js (SSR) -> API instytucji na danaco-data.
+"""Most repozytorium instytucji e-kancelaria.app: Next.js (SSR) -> API instytucji (8772).
 
 Wzorzec: most_przepisy.py (strefa przepisow). Nasluch wylacznie 127.0.0.1:3400 —
 wola go tylko serwer aplikacji. Biala lista czynnosci (wylacznie odczyt), semafor
 ograniczajacy rownoleglosc, limity czasu, token w naglowku X-Danaco-Instytucje-Token.
-Odpowiedz zawsze w kopercie {"ok": bool, "dane": ..., "kod": ...}.
+Przekazuje X-Danaco-Uzytkownik (identyfikator zalogowanego czlowieka od serwera
+aplikacji), zeby limity i budzet API liczyly sie per czlowiek (pkt 58); przy 429
+przenosi Retry-After i retry_after_s. Odpowiedz zawsze w kopercie
+{"ok": bool, "dane": ..., "kod": ...}.
 
-Instalacja (danaco-web): /srv/danaco/e-kancelaria/serwis/most-instytucje/most_instytucje.py,
-konfiguracja.env (MOST_TOKEN), jednostka ekancelaria-most-instytucje.service.
+Dziala na tym serwerze: jednostka ekancelaria-most-instytucje.service, sciezka
+/danaco/projekty/e-kancelaria-app/danaco-web/serwis-odtworzony/most-instytucje/most_instytucje.py,
+konfiguracja /etc/danaco/ekancelaria-most-instytucje.env (MOST_TOKEN). Wdrozenie
+poprawionej wersji: kod/aktualizacja/systemd/PAKIET-PRZELACZENIA.md, krok 8.
 """
 
 import json

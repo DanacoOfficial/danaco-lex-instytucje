@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """API Repozytorium Instytucji — sądy, prokuratury, komornicy w sieci prywatnej.
 
-Nasłuch WYŁĄCZNIE na adresie łącza prywatnego (danaco-data, 10.66.0.2:8772).
-Warstwa cienka nad bazą produkcja/biezaca/instytucje.db (SQLite, tryb WAL,
+Nasłuch na pętli zwrotnej (127.0.0.1:8772); ruch z platformy wchodzi przez most
+na tym samym serwerze. Warstwa cienka nad bazą produkcja/biezaca/instytucje.db (SQLite, tryb WAL,
 połączenie tylko do odczytu per wątek). Wzorzec: /srv/danaco/baza-lex/api/api_lex.py —
 ten sam styl odpowiedzi JSON, token w nagłówku, rozdzielone kody 400/401/404/413/503,
 trasa GET /zdrowie bez dotykania bazy.
@@ -32,9 +32,8 @@ Uwierzytelnienie: nagłówek X-Danaco-Instytucje-Token = DANACO_INSTYTUCJE_TOKEN
 
 Zmienne środowiskowe:
     DANACO_INSTYTUCJE_DB      ścieżka bazy (domyślnie instytucje.db obok programu)
-    DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 10.66.0.2; jednostka
-                              czynna nasłuchuje na 127.0.0.1, a ruch z innych
-                              maszyn prowadzi brama)
+    DANACO_INSTYTUCJE_ADRES   adres nasłuchu (domyślnie 127.0.0.1; ruch z platformy
+                              prowadzi most na tym serwerze)
     DANACO_INSTYTUCJE_PORT    port (domyślnie 8772)
     DANACO_INSTYTUCJE_TOKEN   token (wymagany)
     DANACO_INSTYTUCJE_MAKS_WATKOW  sufit równoczesnych żądań (domyślnie 32 → 503)
@@ -1127,7 +1126,10 @@ def main() -> None:
                  "Usługa odmawia startu (fail-closed). Ustaw ją w /etc/danaco/instytucje-api.env.")
     if not os.path.exists(SCIEZKA_BAZY):
         sys.exit(f"BŁĄD KONFIGURACJI: brak bazy {SCIEZKA_BAZY}")
-    adres = os.environ.get("DANACO_INSTYTUCJE_ADRES", "10.66.0.2")
+    # Domyślnie pętla zwrotna — usługa nasłuchuje na 127.0.0.1 (adres 10.66.0.2
+    # nie istnieje na tym serwerze i próba nasłuchu na nim kończyła się błędem).
+    # Ruch z platformy wchodzi przez most na 127.0.0.1.
+    adres = os.environ.get("DANACO_INSTYTUCJE_ADRES", "127.0.0.1")
     port = int(os.environ.get("DANACO_INSTYTUCJE_PORT", "8772"))
     if _ochrona is None:
         print("UWAGA: moduł ochrony niedostępny — API działa bez warstwy ochrony przed pobieraniem.",
@@ -1138,7 +1140,7 @@ def main() -> None:
             print(f"Ochrona: stan w {_ochrona.domyslna().sciezka_stanu}", flush=True)
         except Exception as blad:  # noqa: BLE001
             print(f"UWAGA: ochrona nie wystartowała ({blad}) — API bez warstwy ochrony.", flush=True)
-    print(f"API Instytucje: nasłuch {adres}:{port} (wyłącznie łącze prywatne); baza: {SCIEZKA_BAZY}; "
+    print(f"API Instytucje: nasłuch {adres}:{port} (pętla zwrotna, ruch przez most); baza: {SCIEZKA_BAZY}; "
           f"sufit wątków {_MAKS_WATKOW}, gniazdo {_GNIAZDO_S:.0f} s", flush=True)
     ThreadingHTTPServer((adres, port), Obsluga).serve_forever()
 
