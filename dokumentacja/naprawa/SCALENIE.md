@@ -372,3 +372,105 @@ Bez `sudo`, bez zmian w `/etc`, bez `systemctl start/stop/restart/reload`, bez
     źródła prawdy przed zamknięciem pkt 16 (ETAP-3a, decyzja 2).
 11. **`git-filter-repo` w `/danaco/programy`, prywatne repozytorium na GitHubie,
     wypchnięcie kodu** — etap 4 (polecenia w `kod/dokumentacja/PODZIAL-KOD-DANE.md`).
+
+## Etap 1 — weryfikacja
+
+Weryfikator etapu 1, 19.09.2026, rewizja sprawdzana `ba07b86` (gałąź `naprawa/scalenie`).
+Wszystko sprawdzone własnymi poleceniami, na świeżej kopii bazy wedle K1.
+**Werdykt: do poprawy.** Jest jeden zarzut: w raporcie brakuje jednej pozycji. Kod,
+testy i kontrole są zgodne.
+
+### Sprawdzone i zgodne
+
+- **Scalenie.** `git branch --merged` wykazuje `naprawa/1`, `2`, `4`–`9`, a `git merge-base
+  --is-ancestor 88ac743 naprawa/scalenie` daje 0. Końcówki gałęzi są bez zmian (część 3:
+  `d37826f`, niescalona celowo). Pierwszy rodzic od `cad4a30` ma 13 rewizji zgodnych z sekcją 1.
+- **Utrata treści (K3).** Porównałem każdy plik zmieniony przez gałąź N (od `a4ba596`,
+  dla części 3 do `88ac743`) z `naprawa/scalenie`. Brakuje wyłącznie
+  `kod/korekty/slownik_asystenta.py` i jego testu, które usunięto na żądanie części 6
+  (poz. 8). Z testów części znikł tylko `test_wejscie_z_symulowanym_zrodlem_konczy_sie_kodem_0`.
+  Zastępuje go `test_wejscie_ze_zrodlem_prawdy_konczy_sie_kodem_0` na prawdziwym
+  `kod.zrodlo`. Pozostałe różnice wynikają z układu pakietowego, adnotacji mypy, reguł
+  ruff i z uzasadnionych zmian między częściami: separator `; `, `opisy_rodzajow`,
+  `ODRZUCONE_PODMIANY`, `$ROBOCZE/baza`, podgląd przez białą listę.
+  `pyproject.toml` łączy `[project]` i `[dependency-groups]` części 1 z `[tool.*]` części 8.
+  Lista C jest wyłączona z ruff i mypy zgodnie z przepisem części 8, krok 1.
+- **`instytucje_db.py` na `schemat.sql`.** Pusta baza otwiera się bez wyjątku
+  (47 tabel), także przy drugim otwarciu. `zacznij_bieg` nadaje `id` = 1. Na kopii
+  produkcji `BazaInstytucji` zgłasza `BazaSerwowanaError`. `inicjuj=False` razem z
+  `utworz_schemat(wymus=True)` przechodzi bez wyjątku.
+- **`/wlasciwosc` (8772), Kraków.** `sady.rejonowy[0]` ma `adres` „Przy Rondzie 7,
+  31-547 Kraków”, `telefon` „+48 12 619 50 86”, `email`, `faks` i `epuap`.
+- **Zmiany między częściami i kroki scalającego.** Sprawdziłem je w kodzie:
+  - zgodność kodu z bazą w `api_instytucje` i `api_szukaj`;
+  - kroki 0–5 w `bieg_kwartalny.sh` (świeżość, kopia, TERYT `--zapewnij`,
+    `przygotuj_podmiany`, `zbuduj_kandydata`, bramka z `--tryb bieg`);
+  - `--podsumowanie` w `wejscie_na_produkcje`;
+  - w `schemat.sql` 2026.09.19.1: dopiski, `zrodlo_domena`, 7 indeksów filtrów,
+    brak `i_sciezki_inst`;
+  - `kanoniczny_telefon`, który daje `+48 12 345 67 89; +48 12 345 67 80`;
+  - usunięty `slownik_asystenta`;
+  - negacje `.gitignore`;
+  - `zloz_baze.sh` bez podglądu statycznego;
+  - `bieg_wydajnosci.py` i brak heredoków z Pythonem w skryptach;
+  - `KLUCZE_BUDOWY`;
+  - `zsynchronizuj_zdalne.sh` bez `lfs push`;
+  - w bramce: `warta_formatow`, `zarzuty_sum_i_skrzynek`,
+    `zarzuty_pozostalosci_jednostek` i `kod/korekty/README.md` w bramce liczb;
+  - TERYT w `wdroz_wytwor.sh`;
+  - `zapisz_odrzucone` z kluczem z zestawu.
+
+  `python3 -W error::RuntimeWarning -m kod.zrodlo.{buduj,zestaw,wypis_zrodla} --help`
+  przechodzi. `git grep -c 'sys\.path\.insert' HEAD -- kod produkcja` nie znajduje nic.
+- **Krok części 5.** `python3 -m kod.poprawki.uruchom produkcja/biezaca/instytucje.db
+  <katalog w scratchpadzie>` na wejściach i rejestrach części 5 kończy się kodem 0.
+  Wszystkie 22 pliki są bajt w bajt równe plikom `.dane-robocze/czesc-5` (`cmp`).
+- **STAN-PRAC.md.** `git diff cad4a30 HEAD -- dokumentacja/STAN-PRAC.md` pokazuje
+  4 zmienione wiersze sekcji S i dopisaną sekcję D. Stan z `cad4a30` jest zachowany.
+
+### Kontrola całości (kopia K1 wykonana na nowo o 10:45)
+
+| kontrola | wynik |
+|---|---|
+| `pytest -q -p no:cacheprovider -rs` | **899 passed**, 0 skipped, kod 0 (256 s) |
+| `ruff check kod produkcja` | All checks passed! |
+| `mypy` | Success: no issues found in 139 source files |
+| `shellcheck $(git ls-files '*.sh')` | 12 skryptów, kod 0 |
+| `typos` | kod 0 |
+| miernik trafności na kopii K1 | MRR 0.959 → 0.959, P@5 0.989 → 0.989, czystość i cisza 1.000, kod 0 |
+| `kod.zrodlo.buduj` z `dane@c947cec` i miernik na tej bazie | budowa kod 0 (13 s), miernik jak wyżej, kod 0 |
+| `odswiez_liczby --na-sucho` (3 dokumenty) | kod 0 |
+| `git status --short` w katalogu pracy po testach | wyłącznie 5 plików `lex-drzewo/*.json` (artefakt LFS, znany) |
+
+### Zarzut
+
+1. **Brak w raporcie pozycji części 7 „Zmiana wymagana u innych (e-kancelaria.app)”.**
+   Pozycja stoi w `CZESC-7.md`, w sekcji „Poprawki zakresowe — runda 1”. Weryfikator
+   części 7 polecił ująć ją razem z poz. 7. Treść pozycji: wykazy `/szukaj` i
+   `/przegladaj` nie niosą już kontaktów, a widok
+   `e-kancelaria-app/danaco-web/aplikacja/src/app/instytucje/page.tsx:46` je wyświetla
+   (`w.adres`, `w.telefon`, `w.email`). Tych pól trzeba teraz szukać w karcie.
+   Sprawdzenie na kodzie scalenia: `obsluz('/szukaj', {'q': 'Krowodrzy'})` zwraca
+   wiersze z kluczami `etykieta, id, jednostka_nadrzedna_id, miejscowosc, nazwa,
+   rodzaj, szczebel, wojewodztwo`, bez `adres`, `telefon` i `email`.
+   `grep -n 'page.tsx\|przegladaj' dokumentacja/naprawa/SCALENIE.md` nie znajduje
+   niczego, a w decyzjach Operatora z meldunku tej pozycji też nie ma.
+   **Oczekiwane:** pozycja w sekcji 3 (tabela części 7) ze stanem U, bo leży poza
+   repozytorium, oraz w sekcji 9 obok poz. 4. Tam trzeba zapisać, że po przejściu
+   `main` lista wyników e-kancelarii straci adres, telefon i e-mail, dopóki widok
+   nie pobierze ich z karty. Poprawka dotyczy tylko dokumentu i nie wymaga ponownych testów.
+
+### Zakazy
+
+| sprawdzenie | wynik |
+|---|---|
+| `git -C /danaco/projekty/danaco-lex-instytucje rev-parse main` | `a4ba596011c505c80ddb22c6ecff8b63c9e11270` |
+| `git -C /danaco/projekty/danaco-lex-instytucje status --short` | pusto |
+| `sha256sum produkcja/biezaca/instytucje.db` (katalog główny) | `ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1` |
+| `systemctl show -p ActiveEnterTimestamp,MainPID …` | szukaj: Fri 2026-09-18 14:48:16 UTC, PID 2160441; api: Fri 2026-09-18 14:47:35 UTC, PID 2159397 |
+| pliki w `.git/lfs/objects` | 471 |
+| dane w gicie kodu | `git diff --name-only --diff-filter=A cad4a30 HEAD` nie dodaje plików `.db/.jsonl/.csv/.xml/.json/.zip` z danymi |
+| jednostki w `/etc/systemd/system` | czasy zmian z 15–17.09, bez zmian |
+
+Naruszeń nie ma. Weryfikator pracował wyłącznie w katalogu pracy i w swoim scratchpadzie.
+W katalogu pracy odświeżył tylko kopię K1 (`produkcja/biezaca/`, poza gitem).
