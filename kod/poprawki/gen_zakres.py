@@ -41,6 +41,37 @@ ROZP = ("rozporządzenie Ministra Sprawiedliwości z 28.12.2018 w sprawie ustale
         "siedzib i obszarów właściwości sądów apelacyjnych, okręgowych i rejonowych "
         "oraz zakresu rozpoznawanych spraw, Dz.U. 2018 poz. 2548 ze zm.")
 
+# Fragmenty strukturalne t.j., które przy wydobyciu z PDF potrafią przywrzeć do
+# brzmienia zakresu jednego sądu: nagłówek kolejnego punktu (następny okręg/
+# apelacja), przypis nowelizacji, przypis tekstu jednolitego oraz kolejny
+# paragraf lub ogon obwieszczenia. Brzmienie sądu kończy się przed nimi.
+_OBCE = [
+    re.compile(r"[;,]\s*\d+[a-z]?\)\s+w obszarze właściwości Sądu"),
+    re.compile(r"[;,]\s*\d+\)\s+W brzmieniu ustalonym przez"),
+    re.compile(r"[;,]\s*\d+\)\s+Zmiany tekstu jednolitego"),
+    re.compile(r"\s*§\s*\d+[a-z]?\."),
+]
+_OGON_UCHYLONA = re.compile(r"[;,]\s*[a-z]\)\s*\(uchylona\)\s*$")
+
+
+def _przytnij(po):
+    """Ucina brzmienie zakresu do treści danego sądu — bez doklejonych nagłówków
+    kolejnych punktów, przypisów, paragrafów ani ogona obwieszczenia (t.j. bywa
+    wydobyty z PDF ciągiem). Zabezpiecza wydobycie, gdy źródło jest przepełnione;
+    na już oczyszczonym pliku wejściowym jest bez działania."""
+    cut = len(po)
+    for rx in _OBCE:
+        m = rx.search(po)
+        if m and m.start() < cut:
+            cut = m.start()
+    po = po[:cut]
+    while True:
+        m = _OGON_UCHYLONA.search(po)
+        if not m:
+            break
+        po = po[:m.start()]
+    return po.rstrip(" ;,.")
+
 
 def _pelne_brzmienie(katalog):
     """Mapa (id, obszar) → pełne brzmienie pola `zakres` z t.j. Dz.U. 2026 poz. 492.
@@ -98,8 +129,13 @@ def generuj(baza, katalog):
         if p is not None:
             # pełne brzmienie z t.j. Dz.U. 2026 poz. 492 — uzupełnia zgubiony człon
             # główny; tablicę kategorii i tak wydzielamy do zakres_kategorie wyżej.
-            z.dodaj("wlasciwosc", klucz, "zakres", r["zakres"], p["po"],
-                    p["zrodlo"], p["dowod"],
+            po = _przytnij(p["po"])
+            dowod = p["dowod"]
+            url = p.get("url")
+            if url and url not in dowod:
+                dowod = f"{dowod} Źródło (ELI): {url}"
+            z.dodaj("wlasciwosc", klucz, "zakres", r["zakres"], po,
+                    p["zrodlo"], dowod,
                     uwagi="rodzaj_obszaru='zakres spraw'; pełne brzmienie z t.j.")
         elif zdanie.lower().startswith("oraz"):
             # brak dopasowania w źródle — nie zgadujemy, całość do wykazu

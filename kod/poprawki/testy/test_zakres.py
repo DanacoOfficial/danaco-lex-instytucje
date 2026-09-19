@@ -2,10 +2,16 @@
 
 import json
 import os
+import re
 
 import pytest
 
-from gen_zakres import _TABLICA, generuj
+from gen_zakres import _TABLICA, _przytnij, generuj
+
+# Nagłówek kolejnego punktu, paragraf, przypis, adres Dz. U. albo zakończenie
+# dwukropkiem — brzmienie zakresu jednego sądu nie może zawierać tych fragmentów.
+_OBCE_W_PO = re.compile(r"[;,] ?[0-9]+[a-z]?\) |§ ?[0-9]|Dz\. U\.|:$")
+_URL = "https://api.sejm.gov.pl/eli/acts/DU/2026/492/text.pdf"
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
@@ -17,6 +23,24 @@ def test_rozdziela_zdanie_i_tablice():
     m = _TABLICA.match('oraz rozpoznający sprawy ["cywilne", "karne"]')
     assert m.group(1).strip() == "oraz rozpoznający sprawy"
     assert json.loads(m.group(2)) == ["cywilne", "karne"]
+
+
+def test_przytnij_usuwa_doklejone_fragmenty():
+    baza = ("Sąd Rejonowy w Sokółce – dla gmin: Sokółka oraz do rozpoznawania "
+            "spraw z zakresu prawa: cywilnego, karnego, a także do prowadzenia "
+            "ksiąg wieczystych")
+    # nagłówek kolejnego okręgu
+    assert _przytnij(baza + "; 2) w obszarze właściwości Sądu Okręgowego w "
+                     "Bielsku-Białej:") == baza
+    # paragraf i ogon obwieszczenia
+    assert _przytnij(baza + ". § 3a. Ilekroć w § 3 jest mowa…") == baza
+    # przypis nowelizacji
+    assert _przytnij(baza + ", 2) W brzmieniu ustalonym przez § 1 "
+                     "rozporządzenia…") == baza
+    # ogon „, x) (uchylona)" kolejnej pozycji
+    assert _przytnij(baza + ", d) (uchylona)") == baza
+    # brzmienie już czyste zostaje bez zmian
+    assert _przytnij(baza) == baza
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
@@ -41,6 +65,18 @@ def test_urwane_zdania_uzupelnione_z_tj_2026():
     assert zakres
     assert not any(x["po"].lower().startswith("oraz") for x in zakres)
     assert all("2026 poz. 492" in x["dowod"] for x in zakres)
+
+
+@pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
+def test_zakres_konczy_sie_na_brzmieniu_sadu_z_url():
+    # brzmienie „po" bez nagłówków kolejnych punktów, paragrafów, przypisów ani
+    # zakończenia dwukropkiem; dowód niesie adres ELI text.pdf i cytat (zarzut 2)
+    z, _ = generuj(BAZA, WYJSCIE)
+    zakres = [x for x in z.wiersze if x["pole"] == "zakres"]
+    assert len(zakres) == 377
+    assert not any(_OBCE_W_PO.search(x["po"]) for x in zakres)
+    assert all(_URL in x["dowod"] for x in zakres)
+    assert all(("cytat" in x["dowod"]) for x in zakres)
 
 
 @pytest.mark.skipif(not os.path.exists(BAZA), reason="brak kopii bazy")
