@@ -1,0 +1,60 @@
+# Brama podglądu Operatora — test.danaco-lex.pl (pkt 49, 58, 62).
+#
+# Wymaga Caddy zbudowanego z modułem http.handlers.rate_limit
+# (zbuduj_caddy_limit.sh; obok działającego, do /danaco/programy). Sekrety
+# (hasło i żeton sesji) NIE są w tym pliku — brama czyta je ze zmiennych
+# środowiskowych PODGLAD_HASLO i PODGLAD_ZETON, podanych z chronionego pliku
+# poświadczeń /etc/danaco/podglad-instytucje.env (wzór: podglad-instytucje.env.wzor).
+#
+# Model dostępu (decyzja 18.09.2026 — hasło bez loginu, bez zmian):
+#   * kto poda właściwe hasło (?haslo=…), dostaje ciasteczko z żetonem sesji;
+#   * kto ma ciasteczko z żetonem, jest przepuszczany do usługi podglądu (8774),
+#     a brama dokłada nagłówek X-Podglad-Zeton — druga zapora po stronie usługi;
+#   * reszta dostaje samo pole na hasło.
+# Ochrona przed pobieraniem: limit żądań na adres (rate_limit), a usługa wydaje
+# kartę po karcie, nigdy kompletu (pkt 58).
+{
+	# rate_limit to moduł spoza rdzenia — kolejność dyrektywy trzeba nadać jawnie.
+	order rate_limit before basic_auth
+}
+
+test.danaco-lex.pl {
+	# Limit żądań na adres klienta: 60 na minutę wystarcza Operatorowi, a odcina
+	# pobieranie maszynowe, gdyby hasło wyciekło.
+	rate_limit {
+		zone podglad_adres {
+			key {remote_host}
+			events 60
+			window 1m
+		}
+	}
+
+	# Podane właściwe hasło → ustaw żeton sesji w ciasteczku i wróć na stronę.
+	@podaje_haslo query haslo={$PODGLAD_HASLO}
+	handle @podaje_haslo {
+		header Set-Cookie "podglad={$PODGLAD_ZETON}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000"
+		header Location "/"
+		respond 303
+	}
+
+	# Ma żeton sesji w ciasteczku → do usługi podglądu, z żetonem w nagłówku.
+	@ma_zeton header_regexp Cookie "podglad={$PODGLAD_ZETON}"
+	handle @ma_zeton {
+		reverse_proxy 127.0.0.1:8774 {
+			header_up X-Podglad-Zeton {$PODGLAD_ZETON}
+		}
+	}
+
+	# Bez żetonu i bez hasła — samo pole na hasło (bez loginu).
+	handle {
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><html lang=pl><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Podgląd — hasło</title><body style="font:16px system-ui;display:grid;place-items:center;height:100vh;margin:0"><form method=get action=/><input type=password name=haslo autofocus placeholder="hasło" style="padding:8px"> <button style="padding:8px 16px">Wejdź</button></form></body></html>` 200
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+}

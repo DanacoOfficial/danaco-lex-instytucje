@@ -1,0 +1,23 @@
+# Wpis do rejestru narzędzi (/context/rejestr) — staged.
+# Dopisz do /context/rejestr/uzupelnienia.yaml (sekcja narzedzia) DOPIERO po
+# wdrożeniu binarium do /danaco/programy/caddy-limit/ (pakiet przełączenia).
+# Do czasu wdrożenia narzędzie nie jest w /danaco/programy, więc nie wpisujemy go
+# jako sprawne — zasada „czego nie ma, tego nie obiecuj".
+
+- nazwa: caddy-limit
+  polecenie: /danaco/programy/caddy-limit/caddy
+  lokalizacja: /danaco/programy/caddy-limit/caddy
+  cel: >
+    Caddy z modułem limitu żądań (http.handlers.rate_limit) — brama podglądu
+    Operatora test.danaco-lex.pl z limitem na adres. Zbudowany obok działającego
+    /danaco/programy/caddy, bez jego podmiany.
+  priorytet: 2
+  stosuj_gdy:
+    - stawiasz bramę podglądu instytucji z limitem żądań na adres
+  ograniczenia:
+    - rdzeń w wersji zgodnej z działającym Caddy (v2.11.4); przy aktualizacji
+      rdzenia powtórz budowę modułu (produkcja/usluga/brama/zbuduj_caddy_limit.sh)
+    - nie podmienia działającego /danaco/programy/caddy
+  zaleznosci:
+    - go
+  sprawdzenie: /danaco/programy/caddy-limit/caddy list-modules | grep http.handlers.rate_limit

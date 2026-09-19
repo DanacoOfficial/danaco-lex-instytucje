@@ -9,7 +9,8 @@ Type=oneshot
 User=danaco-root
 Group=danaco-user
 WorkingDirectory=/danaco/projekty/danaco-lex-instytucje
-# Bieg wyłącznie czyta bazę i zapisuje raport do wytwor/raporty. Do bazy nie pisze.
+# Bieg wyłącznie czyta bazę i zapisuje raport do katalogu roboczego (ROBOCZE
+# z kod/ustawienia.py; dawniej wytwor/raporty). Do bazy nie pisze.
 ExecStart=/danaco/projekty/danaco-lex-instytucje/kod/aktualizacja/bieg_raport.sh
 TimeoutStartSec=2h
 Nice=15

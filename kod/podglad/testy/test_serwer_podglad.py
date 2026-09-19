@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""Podgląd Operatora na żywo — warstwa HTTP (pkt 49, 62).
+
+Buduje małą bazę w schemacie warstwy scalonej (jak oprawa usługi 8773), stawia
+podgląd na porcie efemerycznym na 127.0.0.1 i sprawdza: żeton sesji, stan na
+żywo, kartę, widok różnic wobec produkcji, brak wydania kompletu jednym plikiem.
+"""
+
+import http.client
+import importlib
+import json
+import os
+import sqlite3
+import sys
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+KORZEN = Path(__file__).resolve().parents[3]
+for pod in ("kod/szukaj", "kod/scalanie", "kod/eksport", "kod/zasilanie", "kod/podglad"):
+    sys.path.insert(0, str(KORZEN / pod))
+
+KARTY = (
+    (1, "sr_1", "Sąd Rejonowy w Bolesławcu", "Sądy rejonowe", "Sądy i komornicy",
+     "Bolesławiec", "Sądowa 1", "0201011"),
+    (2, "us_1", "Urząd Skarbowy w Bolesławcu", "Urzędy skarbowe",
+     "Krajowa administracja skarbowa", "Bolesławiec", "Garncarska 10", "0201011"),
+    (3, "ug_1", "Urząd Gminy Ruja", "Urzędy gmin", "Administracja", "Ruja",
+     "Ruja 23", "0210052"),
+)
+
+
+def _zbuduj_baze(sciezka, telefon_karty1="+48 75 111 11 11", pomin_karte=None):
+    import scal_bazy
+    from normalizacja import bez_znakow
+    from wspolne import zaindeksuj
+
+    polaczenie = sqlite3.connect(sciezka)
+    polaczenie.executescript(scal_bazy.SCHEMAT)
+    for ident, tree, nazwa, rodzaj, grupa, miejscowosc, ulica, teryt in KARTY:
+        if pomin_karte is not None and ident == pomin_karte:
+            continue
+        telefon = telefon_karty1 if ident == 1 else None
+        polaczenie.execute(
+            "INSERT INTO karty(id, tree, nazwa, nazwa_norm, rodzaj, grupa, podgrupa,"
+            " miejscowosc, miejscowosc_norm, ulica, teryt_siedziby, telefon, tekst)"
+            " VALUES (?,?,?,?,?,?,'',?,?,?,?,?,'')",
+            (ident, tree, nazwa, bez_znakow(nazwa), rodzaj, grupa, miejscowosc,
+             bez_znakow(miejscowosc), ulica, teryt, telefon))
+        polaczenie.execute(
+            "INSERT INTO karty_katalog(karta_id, tree, glowna) VALUES (?,?,1)", (ident, tree))
+        polaczenie.execute(
+            "INSERT INTO katalog(tree, grupa, podgrupa, rodzaj, kolejnosc, liczba, zrodlo)"
+            " VALUES (?,?,'',?,?,1,'próba')", (tree, grupa, rodzaj, ident))
+    polaczenie.executemany(
+        "INSERT INTO metryka(klucz, wartosc) VALUES (?,?)",
+        [("wydawca", "Danaco LEX"), ("witryna", "danaco-lex.pl"), ("stan_na", "2026-09-18")])
+    zaindeksuj(polaczenie)
+    polaczenie.commit()
+    polaczenie.close()
+
+
+@pytest.fixture()
+def podglad(tmp_path):
+    robocza = tmp_path / "robocza.db"
+    produkcja = tmp_path / "produkcja.db"
+    # Robocza: karta 1 z nowym telefonem; produkcja: stary telefon i bez karty 3.
+    _zbuduj_baze(robocza, telefon_karty1="+48 75 999 99 99")
+    _zbuduj_baze(produkcja, telefon_karty1="+48 75 111 11 11", pomin_karte=3)
+
+    os.environ["DANACO_PODGLAD_DB"] = str(robocza)
+    os.environ["DANACO_PODGLAD_PRODUKCJA_DB"] = str(produkcja)
+    os.environ["DANACO_PODGLAD_ZETON"] = "zeton-proby"
+    os.environ["DANACO_PODGLAD_KATALOG"] = str(KORZEN / "produkcja" / "podglad")
+
+    serwer_podglad = importlib.import_module("serwer_podglad")
+    importlib.reload(serwer_podglad)
+    serwer = ThreadingHTTPServer(("127.0.0.1", 0), serwer_podglad.Obsluga)
+    watek = threading.Thread(target=serwer.serve_forever, daemon=True)
+    watek.start()
+    port = serwer.server_address[1]
+
+    def pytaj(sciezka, zeton="zeton-proby"):
+        naglowki = {"X-Podglad-Zeton": zeton} if zeton else {}
+        polaczenie = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        polaczenie.request("GET", sciezka, headers=naglowki)
+        odp = polaczenie.getresponse()
+        surowe = odp.read()
+        polaczenie.close()
+        try:
+            tresc = json.loads(surowe)
+        except ValueError:
+            tresc = None
+        return {"kod": odp.status, "surowe": surowe, "tresc": tresc,
+                "naglowki": {k.lower(): v for k, v in odp.getheaders()}}
+
+    yield pytaj
+    serwer.shutdown()
+    serwer.server_close()
+    serwer_podglad._roznice_pamiec.clear()
+
+
+def test_zeton_wymagany(podglad):
+    assert podglad("/api/stan", zeton="")["kod"] == 401
+    assert podglad("/api/stan", zeton="zly")["kod"] == 401
+    assert podglad("/api/stan")["kod"] == 200
+
+
+def test_zdrowie_bez_zetonu(podglad):
+    odp = podglad("/api/zdrowie", zeton="")
+    assert odp["kod"] == 200 and odp["tresc"]["stan"] == "sprawna"
+
+
+def test_stan_ma_czas_i_rewizje(podglad):
+    s = podglad("/api/stan")["tresc"]
+    assert s["warstwa"].startswith("robocza")
+    assert "zbudowano" in s and "rewizja" in s
+    assert s["roznice"]["bez_produkcji"] is False
+
+
+def test_widok_zmian_wobec_produkcji(podglad):
+    z = podglad("/api/zmiany")["tresc"]
+    assert z["bez_produkcji"] is False
+    # Karta 3 jest w roboczej, nie ma jej w produkcji → dodana; karta 1 zmieniony telefon.
+    assert z["liczby"]["dodane"] == 1
+    assert z["liczby"]["zmienione"] == 1
+    zm = z["zmienione"][0]
+    assert zm["pola"]["telefon"]["po"] == "+48 75 999 99 99"
+
+
+def test_karta_jak_zobaczy_uzytkownik(podglad):
+    k = podglad("/api/instytucja?id=1")["tresc"]
+    assert k["nazwa"] == "Sąd Rejonowy w Bolesławcu"
+    assert k["telefon"] == "+48 75 999 99 99"
+
+
+def test_szukanie_na_silniku_uslugi(podglad):
+    from urllib.parse import quote
+    odp = podglad("/api/szukaj?q=" + quote("Bolesławiec"))["tresc"]
+    assert odp["liczba"] >= 1
+
+
+def test_naglowki_ochronne_i_bez_pamieci(podglad):
+    n = podglad("/api/stan")["naglowki"]
+    assert n.get("x-content-type-options") == "nosniff"
+    assert n.get("cache-control") == "no-store"
+
+
+def test_nie_ma_trasy_wydajacej_calosc(podglad):
+    # Podgląd nie wystawia zrzutu całości — brak takiej trasy (pkt 58/62).
+    assert podglad("/api/wszystko")["kod"] == 404
+    assert podglad("/dane/skroty.json")["kod"] == 404

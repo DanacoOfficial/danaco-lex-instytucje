@@ -16,16 +16,19 @@ baza serwowana leży w `produkcja/biezaca/instytucje.db`.
 |---|---|
 | `api_szukaj.py` | wyszukiwarka katalogowa, jednostka `danaco-instytucje-szukaj`, port 8773 |
 | `api_instytucje.py` | API warstwy zastanej (sądy, prokuratury, komornicy), jednostka `danaco-instytucje-api`, 10.66.0.2:8772, token w `/etc/danaco/instytucje-api.env` |
-| `instytucje_db.py` | wspólny dostęp do bazy i normalizacja nazw; przywożony przez `api_instytucje.py` |
-| `schemat.sql` | schemat warstwy zastanej — czyta go `instytucje_db.py` przy zakładaniu bazy |
+| `normy.py` | wspólny normalizator nazw i czasu (`norm`, `teraz`); przywożony przez `api_instytucje.py` i `instytucje_db.py` |
+| `ochrona.py` | ochrona przed pobieraniem maszynowym (budżet kart, limity, wzorzec); stan w osobnej bazie, nigdy w serwowanej |
+| `instytucje_db.py` | dostęp zapisujący do bazy (zasilanie); odmawia wykonania schematu na bazie już zasilonej |
+| `schemat.sql` | schemat warstwy zastanej — czyta go `instytucje_db.py` przy zakładaniu **nowej** bazy |
 | `most_instytucje.py` | most po stronie e-kancelaria.app; kopia wersjonowana tutaj, działa na danaco-web |
-| `danaco-instytucje-api.service`, `danaco-instytucje-api.service.d/pamiec.conf` | kopie jednostek systemowych usługi 8772; plik czynny leży w `/etc/systemd/system` |
 
-Jednostka wyszukiwarki ma **jedną** wersjonowaną kopię —
-`kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor`, z
-`DANACO_SZUKAJ_PROCESOW=4`. Druga kopia leżała tutaj bez tej zmiennej i
-odtworzenie z niej cofało wieloprocesowość bez żadnego sygnału; zdjęta
-17.09.2026. Na miejsce przenosi wzorzec `kod/warty/wlacz_procesy.sh`.
+Wszystkie jednostki systemd leżą w jednym katalogu —
+`kod/aktualizacja/systemd/` (mapa wdrożenia i warta porównania z `/etc`:
+`JEDNOSTKI.md`, `sprawdz_jednostki.py`). Jednostka API 8772 i jej drop-in pamięci
+przeniesione tam z tego katalogu (pkt 61). Jednostka wyszukiwarki ma **jedną**
+wersjonowaną kopię — `danaco-instytucje-szukaj.service.wzor`, z
+`DANACO_SZUKAJ_PROCESOW=4`. Na miejsce przenosi ją wzorzec
+`kod/warty/wlacz_procesy.sh`.
 
 Bieg odświeżania danych **nie jest tutaj**: prowadzi go `kod/aktualizacja/`
 kwartalnie, a produkcja zmienia się wyłącznie przez przedsionek

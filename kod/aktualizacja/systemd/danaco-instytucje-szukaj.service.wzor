@@ -1,10 +1,14 @@
-# Wzorzec jednostki usługi wyszukiwania. Plik czynny leży w
+# Wzorzec jednostki usługi wyszukiwania (8773). Plik czynny leży w
 # /etc/systemd/system/danaco-instytucje-szukaj.service — poza katalogiem
 # projektu, więc trzymamy tu wzorzec, żeby zmiany w nim były wersjonowane.
 #
 #   sudo cp kod/aktualizacja/systemd/danaco-instytucje-szukaj.service.wzor \
 #           /etc/systemd/system/danaco-instytucje-szukaj.service
 #   sudo systemctl daemon-reload && sudo systemctl restart danaco-instytucje-szukaj
+#
+# Zahartowana (pkt 57): konto usługowe bez powłoki i bez prawa zapisu, twarde
+# dyrektywy piaskownicy, token wymagany przy nasłuchu poza 127.0.0.1. Sufit
+# pamięci — w drop-in danaco-instytucje-szukaj.service.d/pamiec.conf (pkt 60).
 [Unit]
 Description=Baza instytucji — wyszukiwarka katalogowa (osobny silnik, port 8773)
 Documentation=file:///danaco/projekty/danaco-lex-instytucje/dokumentacja/WYSZUKIWARKA.md
@@ -13,7 +17,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=danaco-root
+# Konto usługowe bez powłoki i bez prawa zapisu do danych — dawniej danaco-root,
+# który jako właściciel produkcji mógł nadpisać serwowaną bazę (pkt 57).
+User=danaco-serwis
 Group=danaco-user
 WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/produkcja/usluga
 # Liczba procesów usługi. Praca silnika jest pythonowa, więc blokada
@@ -25,11 +31,34 @@ Environment=DANACO_SZUKAJ_PROCESOW=4
 # jedno, a każde trzyma bufor 8 MiB i mnoży się przez liczbę procesów.
 Environment=DANACO_SZUKAJ_POLACZEN=3
 Environment=DANACO_SZUKAJ_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/biezaca/instytucje.db
+# Stan ochrony przed pobieraniem wspólny z API 8772 — budżet kart liczony na
+# człowieka niezależnie od tego, którą usługę odpytuje.
+Environment=DANACO_INSTYTUCJE_OCHRONA_DB=/var/lib/danaco-instytucje/ochrona.db
+# Token dostępu: przy nasłuchu poza 127.0.0.1 wymagany (usługa odmawia startu bez
+# niego). Plik poświadczeń jest opcjonalny tylko dla nasłuchu na pętli zwrotnej.
 EnvironmentFile=-/etc/danaco/instytucje-szukaj.env
 ExecStart=/usr/bin/python3 -u /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/api_szukaj.py
 LimitNOFILE=8192
 Restart=always
 RestartSec=5
+
+# ── piaskownica ──────────────────────────────────────────────────────────
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadOnlyPaths=/danaco/projekty/danaco-lex-instytucje/produkcja
+StateDirectory=danaco-instytucje
+ReadWritePaths=/var/lib/danaco-instytucje
 
 [Install]
 WantedBy=multi-user.target
