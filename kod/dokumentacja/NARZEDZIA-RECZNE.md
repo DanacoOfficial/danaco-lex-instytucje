@@ -6,46 +6,32 @@ jednej z trzech grup: **narzędzie ręczne** (uruchamiane świadomie z ręki poz
 potokiem), **do wpięcia w potok**, albo **martwy kod do usunięcia po scaleniu**.
 
 Rozstrzygnięcie „naprawiać, nie usuwać" dotyczy **wartości danych instytucji, nie
-martwego kodu** (decyzja Operatora 19.09.2026,
-`[[usuwac-artefakty-starej-koncepcji]]`, `[[zadania-po-orkiestracji]]` — lista C).
-Kod porzuconej koncepcji (drzewo wi.lex.pl, jednorazowe pobieracze i ładowacze
-rozbudowy, kontrole warstwy katalogowej, budowniczy statycznego podglądu) ma
-zostać usunięty po scaleniu, a historię zachowuje git. Tych modułów **nie wpinać**.
+martwego kodu** (decyzja Operatora 19.09.2026). Kod porzuconej koncepcji (drzewo
+wi.lex.pl, jednorazowe pobieracze i ładowacze rozbudowy, kontrole warstwy
+katalogowej, budowniczy statycznego podglądu) **usunięto** (pkt 106, tor 2
+domknięcia); historię zachowuje git.
 
-Wpięcie modułu spoza listy C dotyka plików potoku (części 3 i 4), więc wykonuje
-je agent scalający wedle przepisu poniżej; sam wykaz i klasyfikacja należą do
-części 8. Usunięcie modułów listy C wykonuje agent domykający po scaleniu
-(gałąź `naprawa/9-domkniecie`), gdy potwierdzi, że nic ich już nie woła.
+## Usunięte — martwy kod (lista C, pkt 106)
 
-## Do usunięcia po scaleniu — martwy kod (lista C)
-
-**Nie wpinać. Nie ujednolicać. Nie opisywać jako narzędzia.** Po scaleniu, gdy
-nic ich nie woła, usuwa je agent domykający wraz z pełnymi testami.
+Przed usunięciem sprawdzono, że nie woła ich żaden import, skrypt `.sh`,
+jednostka systemd (w repozytorium i w `/etc/systemd/system`), test ani
+dokument wskazujący polecenie.
 
 | Moduł | Dlaczego martwy |
 |---|---|
-| `kod/pobieranie/pobierz_drzewo.py` | pobieranie drzewa wi.lex.pl (źródło komercyjne, porzucone — pkt 103) |
-| `kod/pobieranie/karta_drzewa.py` | rozbiór karty z drzewa wi.lex.pl |
-| `kod/pobieranie/scal_czesci.py` | scalenie części liścia drzewa wi.lex.pl |
-| `kod/pobieranie/nauka.py` | jednorazowy pobieracz zbioru rozbudowy (uczelnie, PAN, OKE) |
-| `kod/pobieranie/pobierz_wlodarzy.py` | jednorazowy pobieracz organów wykonawczych gmin |
-| `kod/pobieranie/word_drogi_kultura.py` | jednorazowy ładowacz rozbudowy |
-| `kod/zasilanie/word_drogi_kultura.py` | druga kopia tego samego ładowacza rozbudowy |
-| `kod/zasilanie/*` poza `wspolne.py` | ładowacze rozbudowy (`wczytaj_zbiory`, `samorzady_zawodowe`, `edoreczenia`, `edoreczenia_dopasowanie`, `panstwa`, `przetwarzanie/*` z `przetwarzanie/README.md`) |
-| `kod/kontrola/porownaj_z_katalogiem.py` | kontrola warstwy katalogowej wi.lex.pl |
-| `kod/kontrola/sprawdz_katalog.py` | kontrola warstwy katalogowej wi.lex.pl |
-| `kod/kontrola/sprawdz_scalenie.py` | kontrola scalenia części drzewa wi.lex.pl |
-| `kod/podglad/zbuduj_podglad.py` | budowniczy statycznego zrzutu podglądu (zastąpiony podglądem na żywo, pkt 49) |
-| `kod/aktualizacja/podglad_przedsionka.sh` | budowa statycznego podglądu przedsionka |
+| `kod/pobieranie/pobierz_drzewo.py`, `karta_drzewa.py`, `scal_czesci.py` | pobieranie i rozbiór drzewa wi.lex.pl (źródło porzucone — pkt 103) |
+| `kod/pobieranie/oczysc_zrodla.py` (z testem) | czyszczenie materiału z drzewa wi.lex.pl; nie wołał go żaden krok potoku |
+| `kod/pobieranie/nauka.py`, `pobierz_wlodarzy.py`, `word_drogi_kultura.py` | jednorazowe pobieracze dawnej rozbudowy |
+| `kod/zasilanie/*` poza `wspolne.py` (z `przetwarzanie/`) | jednorazowe ładowacze rozbudowy; dane są w źródle prawdy |
+| `kod/kontrola/porownaj_z_katalogiem.py`, `sprawdz_katalog.py`, `sprawdz_scalenie.py` | kontrole warstwy katalogowej wi.lex.pl i dawnego scalania |
+| `kod/podglad/zbuduj_podglad.py` (z testem), `kod/aktualizacja/podglad_przedsionka.sh` | statyczny zrzut podglądu — zastąpiony podglądem na żywo (pkt 49) |
 
-Uwaga: `kod/zasilanie/wspolne.py` **zostaje** — to biblioteka wspólna, nie
-ładowacz. Dwa pliki `word_drogi_kultura.py` (pkt 66) **nie są ujednolicane** —
-oba są na liście C i znikają; ujednolicenie martwego kodu nie ma sensu.
+`kod/zasilanie/wspolne.py` **zostaje** — to biblioteka wspólna, nie ładowacz.
 
 ## Narzędzia ręczne — uruchamiane spoza potoku
 
 Uruchamiane świadomie z ręki, przy pozyskaniu nowego materiału albo do kontroli.
-Żaden z nich nie jest na liście C. Katalog wyjścia po podziale kod/dane to
+Katalog wyjścia po podziale kod/dane to
 `dane/` (pkt 75); do czasu podziału — `robocza/zrodla`.
 
 | Moduł | Do czego | Uruchomienie |
@@ -64,7 +50,7 @@ nie pisze już do bazy obok źródła — tak rozstrzygnięto trzy moduły z prz
 |---|---|
 | `kod/aktualizacja/sprawdz_swiezosc.py` | **wpięty** w bieg kwartalny, krok 0 (pkt 24) — wynik w katalogu biegu, bez wpływu na kod wyjścia |
 | `kod/podstawy/przypisz_podstawy.py` (z `eli.py`, `wypis.py`) | **narzędzie ręczne**: warstwa ELI leży w źródle prawdy (`podstawy_prawne` w wierszu instytucji); nowy przebieg ELI ma wejść zestawem zmian, nie zapisem do bazy — `python3 -m kod.podstawy.przypisz_podstawy` |
-| `kod/pobieranie/oczysc_zrodla.py` | **niewpięty**: czyści materiał z drzewa wi.lex.pl (źródło porzucone, pkt 103), którego bieg na Katalogu Podmiotów Publicznych nie pobiera — do oceny w pkt 106 |
+| `kod/pobieranie/oczysc_zrodla.py` | **usunięty** (pkt 106): czyścił materiał z drzewa wi.lex.pl (źródło porzucone, pkt 103), którego bieg nie pobiera; nie wołał go nic poza własnym testem |
 
 `kod/aktualizacja/kopia_bezpieczenstwa.py` **zostaje** w nowej postaci (część 2):
 sprawdza wydanie wobec jego `MANIFEST.json`; woła go bieg kwartalny (sprawdzenie

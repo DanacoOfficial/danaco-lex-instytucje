@@ -111,11 +111,10 @@ jest cofnięciem w czasie: przebudowa daje dzisiejszy stan źródła prawdy.
 kod/scalanie/zloz_baze.sh          # buduje robocze/ ze źródła prawdy (pkt 90)
 ```
 
-*Stan dotychczasowy — do zdjęcia po założeniu źródła prawdy (pkt 89):* pierwsze
-złożenie bazy powstało z drzewa wi.lex.pl (`pobierz_drzewo.py`); to źródło jest
-komercyjne i **porzucone** (Operator 19.09.2026, pkt 103 — Katalog Podmiotów
-Publicznych i strony instytucji w jego miejsce). `pobierz_drzewo.py` i pokrewne
-to martwy kod do usunięcia po scaleniu (`NARZEDZIA-RECZNE.md`, lista C).
+Pierwsze złożenie bazy powstało z drzewa wi.lex.pl; to źródło jest komercyjne
+i **porzucone** (Operator 19.09.2026, pkt 103 — Katalog Podmiotów Publicznych
+i strony instytucji w jego miejsce). Kod tamtej koncepcji usunięto (pkt 106);
+historię zachowuje git.
 
 ## Produkcja i automatyka
 

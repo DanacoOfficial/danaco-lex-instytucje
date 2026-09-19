@@ -16,22 +16,6 @@ requires-python = ">=3.13"
 line-length = 100
 target-version = "py313"
 exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco", "dane"]
-# Lista C (`kod/dokumentacja/NARZEDZIA-RECZNE.md`, pkt 106): martwy kod porzuconej
-# koncepcji, który agent domykający usuwa zaraz po scaleniu. Do tego czasu stoi
-# poza kontrolą — przepis części 8 każe go nie naprawiać. Usunięcie pliku zdejmuje
-# też jego wpis tutaj i w `[tool.mypy] exclude`.
-extend-exclude = [
-    "kod/pobieranie/pobierz_drzewo.py", "kod/pobieranie/karta_drzewa.py",
-    "kod/pobieranie/scal_czesci.py", "kod/pobieranie/nauka.py",
-    "kod/pobieranie/pobierz_wlodarzy.py", "kod/pobieranie/word_drogi_kultura.py",
-    "kod/zasilanie/word_drogi_kultura.py", "kod/zasilanie/wczytaj_zbiory.py",
-    "kod/zasilanie/samorzady_zawodowe.py", "kod/zasilanie/edoreczenia.py",
-    "kod/zasilanie/edoreczenia_dopasowanie.py", "kod/zasilanie/panstwa.py",
-    "kod/zasilanie/przetwarzanie",
-    "kod/kontrola/porownaj_z_katalogiem.py", "kod/kontrola/sprawdz_katalog.py",
-    "kod/kontrola/sprawdz_scalenie.py",
-    "kod/podglad/zbuduj_podglad.py", "kod/podglad/testy/test_zbuduj_podglad.py",
-]
 
 [tool.ruff.lint]
 # Wybór wąski i celowy. Trzon jak dawniej: F — prawdziwe błędy (nieużyte
@@ -66,12 +50,6 @@ check_untyped_defs = true
 warn_unused_ignores = false
 exclude = [
     '(^|/)(robocza|wytwor|dane)/', '(^|/)testy/', '(^|/)test_[^/]*\.py$', 'produkcja/podglad/',
-    # Lista C (pkt 106) — jak w `[tool.ruff] extend-exclude`.
-    '^kod/pobieranie/(pobierz_drzewo|karta_drzewa|scal_czesci|nauka|pobierz_wlodarzy|word_drogi_kultura)\.py$',
-    '^kod/zasilanie/(word_drogi_kultura|wczytaj_zbiory|samorzady_zawodowe|edoreczenia|edoreczenia_dopasowanie|panstwa)\.py$',
-    '^kod/zasilanie/przetwarzanie/',
-    '^kod/kontrola/(porownaj_z_katalogiem|sprawdz_katalog|sprawdz_scalenie)\.py$',
-    '^kod/podglad/zbuduj_podglad\.py$',
 ]
 
 [tool.pytest.ini_options]
@@ -108,7 +86,7 @@ skip_empty = false
 # Bez tego coverage szuka niewykonanych plików wyłącznie w podkatalogach
 # z `__init__.py` (coverage/files.py, find_python_files), więc raport milczał
 # o modułach z katalogów bez `__init__.py` (całe kod/aktualizacja, kontrola,
-# pobieranie, zasilanie/przetwarzanie, dokumentacja, 3 moduły szukaj) —
+# pobieranie, dokumentacja, 3 moduły szukaj) —
 # widać było 57 z 81. Z tą flagą pełny bieg wykazuje wszystkie 81 (pkt 68).
 include_namespace_packages = true
 

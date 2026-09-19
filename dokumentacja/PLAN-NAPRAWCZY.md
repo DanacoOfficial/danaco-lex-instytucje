@@ -168,7 +168,7 @@ scala jako pierwszą — niesie ten zapis planu.
   | `produkcja/podglad/` (zrzut statyczny, 93 MB) | **usunąć** dopiero po sprawdzeniu, że podgląd na żywo odpowiada pod test.danaco-lex.pl |
   | `produkcja/przedsionek/README.md`, `produkcja/kopia-bezpieczenstwa/README.md` | **usunąć** razem z katalogami (opisują stary układ i nieistniejące `--cofnij`) |
 
-- [ ] **106.** **Usunięcie martwego kodu — PIERWSZE zadanie agenta domykającego, zaraz po scaleniu.** Kodem nośnym jest wyłącznie kod pierwszego finalnego wydania; artefakty porzuconej koncepcji do kosza, historię zachowuje git (Operator 19.09.2026; **zastępuje brzmienie pkt 23** „wpiąć albo opisać”). Usunięcie nie mogło nastąpić w trakcie orkiestracji: pliki są w gicie gałęzi głównej, której nie wolno było ruszać.
+- [x] **106.** **Usunięcie martwego kodu — PIERWSZE zadanie agenta domykającego, zaraz po scaleniu.** Kodem nośnym jest wyłącznie kod pierwszego finalnego wydania; artefakty porzuconej koncepcji do kosza, historię zachowuje git (Operator 19.09.2026; **zastępuje brzmienie pkt 23** „wpiąć albo opisać”). Usunięcie nie mogło nastąpić w trakcie orkiestracji: pliki są w gicie gałęzi głównej, której nie wolno było ruszać.
 
   **Na pewno do usunięcia** — nie woła ich nic już dziś:
 
@@ -187,6 +187,8 @@ scala jako pierwszą — niesie ten zapis planu.
   | `kod/podglad/zbuduj_podglad.py` wraz z `kod/podglad/testy/test_zbuduj_podglad.py`, `kod/aktualizacja/podglad_przedsionka.sh` | budowa statycznego zrzutu podglądu — zastępuje go podgląd na żywo (pkt 49) |
 
   Jeżeli scalony kod któregoś z nich jednak używa — nie usuwać, tylko zapisać w raporcie, co go woła i dlaczego. Po usunięciu: pełne testy, `ruff`, `shellcheck`, sprawdzenie, że żaden plik nie odwołuje się do usuniętych nazw (`rg`), usunięcie odwołań z dokumentacji.
+
+  **Wykonane (tor 2 domknięcia, 19.09.2026):** usunięte wszystkie pozycje obu tabel — żadnej nie wołał import, skrypt `.sh`, jednostka systemd ani test; dodatkowo `kod/pobieranie/oczysc_zrodla.py` z testem (materiał wi.lex.pl, poza potokiem). Zdjęte wyłączenia listy C w `pyproject.toml` (ruff, mypy); odwołania w `README.md`, `NARZEDZIA-RECZNE.md` i `kod/korekty/katalog_i_wlodarze.py` poprawione. Szczegóły i dowody: `dokumentacja/naprawa/SCALENIE.md`, sekcja „Tor 2”.
 - [ ] **107.** **Model dwóch repozytoriów** (Operator 19.09.2026). Repozytorium kodu — wyłącznie kod, prywatne na GitHubie. Repozytorium danych `dane/` — własny git, **tylko na serwerze**, z blokadą wypchnięcia (hook `pre-push` odrzucający wszystko) i bez adresu zdalnego. Drzewo robocze `dane/` = wyłącznie stan bieżący (aktualne źródło prawdy, najnowsze pobranie każdego źródła); starsze wersje i pobrania zostają w historii jako dokumentacja. Propozycje biegu i ich pobrania wyłącznie w przedsionku; **akceptacja = jedna rewizja w `dane/` z opisem: co, gdzie, kiedy, dlaczego, kto zatwierdził**. **Cofnięcie jednym poleceniem** przestawia produkcję na wskazane wydanie i przywraca `dane/` do rewizji z manifestu tego wydania (jako rewizja z opisem); zatwierdzenie tak samo w jednym kroku — nigdy dwie osobne czynności. Warta spójności: bramka i usługa przy starcie porównują rewizję `dane/` z manifestem wydania na produkcji; rozjazd zgłaszany natychmiast.
 
   **Pobrania do zdjęcia z drzewa `dane/`** (zostają w historii repozytorium danych jako dokumentacja; nie mogły zejść w trakcie orkiestracji — są w gicie gałęzi głównej, a część 3, 4 i 8 się do nich odwoływały):
@@ -241,7 +243,7 @@ scala jako pierwszą — niesie ten zapis planu.
 - [ ] **20.** → wchłonięty przez pkt 89 (źródło prawdy zamiast wypisu samej warstwy zastanej).
 - [ ] **21.** **Wydanie = kod + baza + podgląd** (decyzja Operatora 19.09.2026). Wydanie to jeden katalog z jednym numerem i manifestem (rewizja kodu, rewizja źródła prawdy, sumy kontrolne); produkcja wskazuje bieżące wydanie. Kandydat w przedsionku zawiera kod i bazę, a bramka testuje je razem. Usługi uruchamiane z kodu wydania, nie z `kod/`. *Dziś 8773 ładuje kod wprost z `kod/szukaj/` z pominięciem przedsionka — zmiana z 18.09 14:45 weszła na produkcję bez testu.* → realizowane w układzie z pkt 104.
 - [ ] **22.** Wpiąć `zbuduj_przedrostki()` do potoku.
-- [ ] **23.** 16 modułów osieroconych: wpiąć w potok albo opisać jako narzędzia ręczne z poleceniem uruchomienia (w tym `kod/podstawy/` — warstwa ELI). → **zastąpione przez pkt 106** (usunięcie martwego kodu zamiast opisywania).
+- [x] **23.** Moduły osierocone (16 wg audytu) — **rozstrzygnięte wedle pkt 106**, nie przez opisywanie: martwy kod porzuconej koncepcji usunięty (lista w `kod/dokumentacja/NARZEDZIA-RECZNE.md`, sekcja „Usunięte”); `sprawdz_swiezosc.py` wpięty w bieg kwartalny (pkt 24); narzędziami ręcznymi z poleceniem uruchomienia zostają `pobierz_prezesow.py`, `geokoduj.py`, `dublety.py` i `kod/podstawy/przypisz_podstawy.py` (warstwa ELI — nowy przebieg wchodzi zestawem zmian do źródła prawdy).
 - [ ] **24.** Wpiąć w bieg kontrolę świeżości źródeł i sprawdzenie kopii.
 - [ ] **25.** Przenieść logikę z heredoców powłoki do plików `.py`.
 - [ ] **26.** Usunąć zaszytą datę w `zloz_baze.sh` (ścieżka pytest — w pkt 4).
