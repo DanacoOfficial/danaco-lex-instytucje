@@ -42,6 +42,66 @@ from typing import Callable, Optional
 
 _dziennik = logging.getLogger("danaco-instytucje-ochrona")
 
+# Kanał powiadomień Operatora — ten sam moduł poczty, co bieg aktualizacji
+# (kod/aktualizacja/powiadom.py). Gdy poczta jest niedostępna, treść i tak
+# powstaje i ląduje w pliku obok stanu ochrony — sygnał nie ginie przez awarię
+# skrzynki. Adresat i ścieżka modułu nadpisywalne środowiskiem.
+POCZTA_LEX = os.environ.get("DANACO_POCZTA_LEX",
+                            "/danaco/projekty/danaco-core/baza-lex-data/dane")
+ADRESAT_OCHRONY = os.environ.get("DANACO_INSTYTUCJE_POCZTA", "support@danaco-core.pl")
+
+
+def _wyslij_poczta(tytul: str, tresc: str) -> bool:
+    """Próba wysyłki listu do Operatora modułem lex_poczta. Zwraca, czy poszedł."""
+    import sys as _sys
+    if POCZTA_LEX not in _sys.path:
+        _sys.path.insert(0, POCZTA_LEX)
+    try:
+        import lex_poczta as poczta  # type: ignore
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        wiadomosc = poczta.zbuduj(
+            klasa=poczta.UWAGA, tytul=tytul, adres=ADRESAT_OCHRONY,
+            sekcje=[{"naglowek": "Ochrona przed pobieraniem — baza instytucji",
+                     "pozycje": tresc.splitlines()}],
+            tekst_alternatywny=tresc,
+            stopka="Powiadomienie warstwy ochrony Danaco LEX — instytucje.")
+        return bool(poczta.wyslij(wiadomosc, ADRESAT_OCHRONY))
+    except Exception:  # noqa: BLE001
+        _dziennik.exception("wysyłka powiadomienia ochrony nie powiodła się")
+        return False
+
+
+def _zbuduj_powiadamiacz(sciezka_zapasu: str) -> Callable[[str, str], None]:
+    """Domyślny kanał: dziennik + poczta do Operatora + zapas do pliku.
+
+    `sciezka_zapasu` leży w katalogu stanu usługi (nigdy w produkcji) — plik
+    dopisywany, żeby Operator znalazł sygnał także wtedy, gdy poczta milczy.
+    """
+    def powiadom(uzytkownik: str, powod: str) -> None:
+        _dziennik.warning("OCHRONA %s: %s", powod, uzytkownik)
+        tytul = "ochrona bazy instytucji — " + powod.split(":")[0].split("(")[0].strip()
+        tresc = (f"Użytkownik/klucz: {uzytkownik}\n"
+                 f"Powód: {powod}\n"
+                 f"Czas: {time.strftime('%Y-%m-%d %H:%M:%S %z')}")
+        poszlo = False
+        try:
+            poszlo = _wyslij_poczta(tytul, tresc)
+        except Exception:  # noqa: BLE001
+            _dziennik.exception("kanał poczty ochrony zawiódł")
+        if not poszlo:
+            try:
+                katalog = os.path.dirname(sciezka_zapasu)
+                if katalog:
+                    os.makedirs(katalog, exist_ok=True)
+                with open(sciezka_zapasu, "a", encoding="utf-8") as plik:
+                    plik.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S %z')}] "
+                               f"{tytul} — {uzytkownik} — {powod}\n")
+            except OSError:
+                _dziennik.exception("zapas powiadomienia ochrony do pliku zawiódł")
+    return powiadom
+
 
 def _sciezka_stanu_domyslna() -> str:
     jawna = os.environ.get("DANACO_INSTYTUCJE_OCHRONA_DB")
@@ -80,6 +140,11 @@ class Nastawy:
     wzorzec_karty_bez_szukania: int = 40
     wzorzec_prog_regularnosci_ms: int = 60
     wzorzec_okno: int = 20
+    # Przechodzenie całych gałęzi (pkt 58): ile różnych kart jednej gałęzi
+    # (grupa/rodzaj) obejrzanych przez jednego człowieka w dobie uznajemy za
+    # systematyczne przeczesywanie gałęzi. Normalny użytkownik otwiera z gałęzi
+    # kilka kart; skrypt bierze ją w całości.
+    wzorzec_galaz_karty: int = 120
     # Powiadomienie Operatora przy zbliżeniu do budżetu — ułamek budżetu 30 dni.
     prog_powiadomienia: float = 0.8
     retry_po_sekundzie_s: int = 2
@@ -94,6 +159,7 @@ class Nastawy:
             limit_sekunda=_liczba_ze_srodowiska("DANACO_OCHRONA_LIMIT_SEK", 8),
             limit_godzina=_liczba_ze_srodowiska("DANACO_OCHRONA_LIMIT_GODZ", 600),
             limit_doba=_liczba_ze_srodowiska("DANACO_OCHRONA_LIMIT_DOBA", 5000),
+            wzorzec_galaz_karty=_liczba_ze_srodowiska("DANACO_OCHRONA_GALAZ_KARTY", 120),
         )
 
 
@@ -110,6 +176,7 @@ CREATE TABLE IF NOT EXISTS karty_widziane (
     uzytkownik   TEXT NOT NULL,
     id_publiczny TEXT NOT NULL,
     ostatnio     REAL NOT NULL,
+    galaz        TEXT,               -- gałąź karty (grupa/rodzaj) do wykrywania przeczesywania
     PRIMARY KEY (uzytkownik, id_publiczny)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS karty_widziane_czas ON karty_widziane (ostatnio);
@@ -147,16 +214,21 @@ class Zadanie:
     sciezka: str                   # ścieżka żądania
     czy_karta: bool                # czy żądanie wyda pełną kartę
     czy_platforma: bool            # czy przyszło tokenem platformy
+    czy_lista: bool = False        # czy żądanie wyda wykaz kart (liczony do budżetu)
     czas: Optional[float] = None   # dla prób; produkcyjnie time.time()
 
     @property
     def klucz(self) -> Optional[str]:
         """Klucz liczenia limitów: człowiek, jeśli znany; inaczej adres.
 
-        Ruch usługowy platformy (token platformy, brak identyfikatora człowieka)
-        nie jest ograniczany — zwraca None.
+        Identyfikatorowi człowieka ufamy **wyłącznie w ruchu platformy** (token
+        platformy). Bez tokenu nagłówek `X-Danaco-Uzytkownik` jest niepewny —
+        skrypt podmieniałby go co żądanie i rozsypywał liczniki na nowe klucze,
+        omijając limit. Dlatego ruch bez tokenu jest zawsze kluczowany adresem.
+        Ruch usługowy platformy (token, brak identyfikatora człowieka) nie jest
+        ograniczany — zwraca None.
         """
-        if self.uzytkownik:
+        if self.czy_platforma and self.uzytkownik:
             return "u:" + self.uzytkownik
         if self.czy_platforma:
             return None
@@ -164,22 +236,25 @@ class Zadanie:
 
 
 def zadanie_z_naglowkow(sciezka: str, adres: str, naglowki, *, czy_karta: bool,
-                        czy_platforma: bool) -> Zadanie:
+                        czy_platforma: bool, czy_lista: bool = False) -> Zadanie:
     """Buduje `Zadanie` z nagłówków — wspólne dla API repozytorium i wyszukiwarki.
 
     `naglowki` to obiekt z metodą `.get` (np. `http.client` / `email.message`).
     Identyfikator zalogowanego człowieka niesie nagłówek `X-Danaco-Uzytkownik`;
     platforma ustawia go po uwierzytelnieniu użytkownika po swojej stronie.
+    Nagłówek honorujemy **tylko** w ruchu platformy (`czy_platforma=True`) —
+    inaczej byłby furtką do omijania limitów przez podmianę tożsamości.
     """
     uzytkownik = None
-    try:
-        surowy = (naglowki.get("X-Danaco-Uzytkownik") or "").strip()
-        # Ucinamy do rozsądnej długości — identyfikator, nie ładunek.
-        uzytkownik = surowy[:120] or None
-    except Exception:  # noqa: BLE001
-        uzytkownik = None
+    if czy_platforma:
+        try:
+            surowy = (naglowki.get("X-Danaco-Uzytkownik") or "").strip()
+            # Ucinamy do rozsądnej długości — identyfikator, nie ładunek.
+            uzytkownik = surowy[:120] or None
+        except Exception:  # noqa: BLE001
+            uzytkownik = None
     return Zadanie(uzytkownik=uzytkownik, adres=adres or "?", sciezka=sciezka,
-                   czy_karta=czy_karta, czy_platforma=czy_platforma)
+                   czy_karta=czy_karta, czy_platforma=czy_platforma, czy_lista=czy_lista)
 
 
 # Szerokość okien liczenia zapytań w sekundach.
@@ -194,15 +269,22 @@ class Ochrona:
                  powiadamiacz: Optional[Callable[[str, str], None]] = None):
         self.nastawy = nastawy or Nastawy.ze_srodowiska()
         self.sciezka_stanu = sciezka_stanu or _sciezka_stanu_domyslna()
-        self._powiadamiacz = powiadamiacz or self._powiadom_do_dziennika
-        self._zamek = threading.Lock()
         katalog = os.path.dirname(self.sciezka_stanu)
+        zapas = os.path.join(katalog or ".", "powiadomienia-ochrona.log")
+        self._powiadamiacz = powiadamiacz or _zbuduj_powiadamiacz(zapas)
+        self._zamek = threading.Lock()
         if katalog:
             os.makedirs(katalog, exist_ok=True)
         self._db = sqlite3.connect(self.sciezka_stanu, check_same_thread=False)
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMAT)
+        # Migracja starej bazy stanu bez kolumny gałęzi (dodana dla pkt 58,
+        # wykrywanie przechodzenia całych gałęzi).
+        try:
+            self._db.execute("ALTER TABLE karty_widziane ADD COLUMN galaz TEXT")
+        except sqlite3.OperationalError:
+            pass  # kolumna już jest
         self._db.commit()
 
     # ── narzędzia czasu ────────────────────────────────────────────────
@@ -211,9 +293,6 @@ class Ochrona:
         if zadanie is not None and zadanie.czas is not None:
             return zadanie.czas
         return time.time()
-
-    def _powiadom_do_dziennika(self, uzytkownik: str, powod: str) -> None:
-        _dziennik.warning("OCHRONA %s: %s", powod, uzytkownik)
 
     # ── główne wejście ─────────────────────────────────────────────────
     def sprawdz(self, zadanie: Zadanie):
@@ -229,7 +308,11 @@ class Ochrona:
             odmowa = self._limity_zapytan(klucz, teraz)
             if odmowa is not None:
                 return odmowa
-            if zadanie.czy_karta:
+            # Budżet różnych kart obejmuje też wykazy: lista wydaje dane wielu
+            # kart naraz, więc jej pominięcie otwierałoby drogę do pobrania
+            # całości listami (pkt 58). Rekordy listy dolicza `odnotuj_karte`
+            # po wydaniu; tu odmawiamy, gdy budżet jest już wyczerpany.
+            if zadanie.czy_karta or zadanie.czy_lista:
                 odmowa = self._budzet_kart(klucz, teraz)
                 if odmowa is not None:
                     return odmowa
@@ -381,25 +464,45 @@ class Ochrona:
         except Exception:  # noqa: BLE001
             _dziennik.exception("powiadamiacz ochrony zawiódł")
 
+    # ── warstwa: przechodzenie całych gałęzi ───────────────────────────
+    def _sprawdz_galezie(self, klucz: str, galaz: Optional[str], teraz: float) -> None:
+        """Sygnalizuje przeczesywanie jednej gałęzi (grupa/rodzaj) przez człowieka.
+
+        Skrypt bierze gałąź w całości; człowiek otwiera z niej kilka kart.
+        Liczymy różne karty tej gałęzi widziane w dobie; po przekroczeniu progu
+        idzie powiadomienie (bez blokady — od blokowania jest budżet i limity).
+        """
+        if not galaz:
+            return
+        ile = self._db.execute(
+            "SELECT COUNT(*) FROM karty_widziane WHERE uzytkownik=? AND galaz=? AND ostatnio>=?",
+            (klucz, galaz, teraz - 86400)).fetchone()[0]
+        if ile >= self.nastawy.wzorzec_galaz_karty:
+            self._powiadom(klucz, f"przechodzenie całej gałęzi: {galaz} ({ile} kart w dobie)", teraz)
+
     # ── zapis wydanej karty ────────────────────────────────────────────
-    def odnotuj_karte(self, uzytkownik: Optional[str], id_publiczny) -> None:
-        """Po wydaniu karty: zapamiętanie do budżetu różnych kart.
+    def odnotuj_karte(self, uzytkownik: Optional[str], id_publiczny,
+                      galaz: Optional[str] = None) -> None:
+        """Po wydaniu karty (lub rekordu wykazu): zapamiętanie do budżetu.
 
         `uzytkownik` to ten sam klucz, co w `Zadanie.klucz`. Wywołujący podaje go
         wprost (zna go z żądania). Ruch usługowy platformy (klucz None) pomijamy.
+        `galaz` (grupa/rodzaj karty) zasila wykrywanie przechodzenia gałęzi.
         """
         if not uzytkownik or id_publiczny is None:
             return
         teraz = time.time()
         with self._zamek:
             self._db.execute(
-                "INSERT INTO karty_widziane (uzytkownik, id_publiczny, ostatnio) VALUES (?,?,?) "
-                "ON CONFLICT(uzytkownik, id_publiczny) DO UPDATE SET ostatnio=excluded.ostatnio",
-                (uzytkownik, str(id_publiczny), teraz))
+                "INSERT INTO karty_widziane (uzytkownik, id_publiczny, ostatnio, galaz) VALUES (?,?,?,?) "
+                "ON CONFLICT(uzytkownik, id_publiczny) DO UPDATE SET ostatnio=excluded.ostatnio, "
+                "galaz=COALESCE(excluded.galaz, karty_widziane.galaz)",
+                (uzytkownik, str(id_publiczny), teraz, galaz))
             # Sprzątanie okresowe: karty starsze niż 30 dni nie liczą się już
             # do żadnego budżetu.
             self._db.execute("DELETE FROM karty_widziane WHERE ostatnio < ?",
                             (teraz - 30 * 86400,))
+            self._sprawdz_galezie(uzytkownik, galaz, teraz)
             self._db.commit()
 
     def zamknij(self) -> None:
@@ -426,5 +529,5 @@ def sprawdz(zadanie: Zadanie):
     return domyslna().sprawdz(zadanie)
 
 
-def odnotuj_karte(uzytkownik: Optional[str], id_publiczny) -> None:
-    domyslna().odnotuj_karte(uzytkownik, id_publiczny)
+def odnotuj_karte(uzytkownik: Optional[str], id_publiczny, galaz: Optional[str] = None) -> None:
+    domyslna().odnotuj_karte(uzytkownik, id_publiczny, galaz)

@@ -25,9 +25,12 @@ def zbuduj(**nadpisz):
                      powiadamiacz=lambda k, p: zdarzenia.append((k, p))), zdarzenia
 
 
-def zad(czas, *, karta=False, user="jan", platforma=False, sciezka="/jednostka"):
+def zad(czas, *, karta=False, user="jan", platforma=True, sciezka="/jednostka",
+        lista=False):
+    # Domyślnie ruch platformy z identyfikatorem człowieka (klucz „u:<user>") —
+    # tak wygląda żądanie karty przez most po uwierzytelnieniu użytkownika.
     return o.Zadanie(uzytkownik=user, adres="1.2.3.4", sciezka=sciezka,
-                     czy_karta=karta, czy_platforma=platforma, czas=czas)
+                     czy_karta=karta, czy_platforma=platforma, czy_lista=lista, czas=czas)
 
 
 def test_ruch_uslugowy_platformy_bez_ograniczen():
@@ -155,3 +158,93 @@ def test_zadanie_z_naglowkow_czyta_identyfikator():
                               czy_karta=True, czy_platforma=True)
     assert z.uzytkownik == "klient-42"
     assert z.klucz == "u:klient-42"
+
+
+def test_naglowek_tozsamosci_ignorowany_bez_tokenu_platformy():
+    """Zarzut 3: bez tokenu platformy nagłówek X-Danaco-Uzytkownik nie tworzy klucza.
+
+    Podmiana nagłówka co żądanie nie rozsypuje liczników — ruch bez tokenu jest
+    zawsze kluczowany adresem, więc limit i budżet działają.
+    """
+    class N:
+        def __init__(self, d): self.d = d
+        def get(self, k, dom=None): return self.d.get(k, dom)
+
+    oc, _ = zbuduj(limit_sekunda=2, limit_godzina=100000, limit_doba=100000, budzet_doba=3)
+    odmowy = 0
+    for i in range(50):
+        z = o.zadanie_z_naglowkow("/jednostka", "127.0.0.1",
+                                  N({"X-Danaco-Uzytkownik": f"falszywy-{i}"}),
+                                  czy_karta=True, czy_platforma=False)
+        assert z.uzytkownik is None            # nagłówek zignorowany
+        assert z.klucz == "a:127.0.0.1"        # klucz po adresie
+        if oc.sprawdz(z) is not None:
+            odmowy += 1
+    assert odmowy > 0                          # limit zadziałał mimo zmiennego nagłówka
+
+
+def test_naglowek_tozsamosci_honorowany_z_tokenem_platformy():
+    class N:
+        def __init__(self, d): self.d = d
+        def get(self, k, dom=None): return self.d.get(k, dom)
+
+    z = o.zadanie_z_naglowkow("/jednostka", "127.0.0.1",
+                              N({"X-Danaco-Uzytkownik": "klient-7"}),
+                              czy_karta=True, czy_platforma=True)
+    assert z.uzytkownik == "klient-7"
+    assert z.klucz == "u:klient-7"
+
+
+def test_budzet_obejmuje_wykazy():
+    """Zarzut 5/58: rekordy wykazu też liczą się do budżetu różnych kart."""
+    oc, _ = zbuduj(budzet_doba=3, budzet_30dni=1000, limit_sekunda=1000,
+                   limit_godzina=100000, limit_doba=100000)
+    t = 1000.0
+    # Wykaz oddał 3 karty — dopisujemy je do budżetu jak po wydaniu listy.
+    assert oc.sprawdz(zad(t, lista=True, sciezka="/przegladaj")) is None
+    for i in range(3):
+        oc.odnotuj_karte("u:jan", 700 + i, "sad/rejonowy")
+    # Budżet dobowy 3 wyczerpany listą — kolejne żądanie karty odrzucone.
+    wynik = oc.sprawdz(zad(t + 1, karta=True))
+    assert wynik is not None and wynik[0] == 429
+
+
+def test_wykrywanie_przechodzenia_galezi():
+    """Zarzut 7/58: przeczesanie całej gałęzi przez jednego człowieka powiadamia."""
+    oc, zdarzenia = zbuduj(wzorzec_galaz_karty=5, budzet_doba=100000, budzet_30dni=100000,
+                           limit_sekunda=100000, limit_godzina=100000, limit_doba=100000)
+    for i in range(5):
+        oc.odnotuj_karte("u:jan", 800 + i, "prokuratura/rejonowy")
+    assert any("przechodzenie całej gałęzi" in p for _, p in zdarzenia)
+    # Inna gałąź liczona osobno — kilka kart nie wyzwala.
+    oc.odnotuj_karte("u:jan", 900, "sad/apelacyjny")
+    galezie = [p for _, p in zdarzenia if "przechodzenie całej gałęzi" in p and "sad/apelacyjny" in p]
+    assert not galezie
+
+
+def test_powiadamiacz_domyslny_zapas_do_pliku():
+    """Zarzut 6/58: bez poczty powiadomienie ląduje w pliku obok stanu (nie ginie)."""
+    katalog = tempfile.mkdtemp()
+    sciezka = os.path.join(katalog, "stan.db")
+    # Wymuszamy brak poczty: pusta ścieżka modułu lex_poczta.
+    stara = os.environ.get("DANACO_POCZTA_LEX")
+    os.environ["DANACO_POCZTA_LEX"] = os.path.join(katalog, "brak-poczty")
+    try:
+        import importlib
+        importlib.reload(o)
+        oc = o.Ochrona(sciezka_stanu=sciezka,
+                       nastawy=o.Nastawy(wzorzec_galaz_karty=2, budzet_doba=100000,
+                                         budzet_30dni=100000, limit_sekunda=100000,
+                                         limit_godzina=100000, limit_doba=100000))
+        for i in range(2):
+            oc.odnotuj_karte("u:jan", 600 + i, "sad/rejonowy")
+        zapas = os.path.join(katalog, "powiadomienia-ochrona.log")
+        assert os.path.exists(zapas)
+        assert "przechodzenie całej gałęzi" in Path(zapas).read_text(encoding="utf-8")
+    finally:
+        if stara is None:
+            os.environ.pop("DANACO_POCZTA_LEX", None)
+        else:
+            os.environ["DANACO_POCZTA_LEX"] = stara
+        import importlib
+        importlib.reload(o)

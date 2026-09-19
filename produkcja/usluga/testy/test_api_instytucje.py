@@ -164,3 +164,45 @@ def test_429_zliczane_w_stanie(usluga):
     # Licznik 429 rośnie — kod jest wdrożony i widoczny w /zdrowie.
     zdrowie = usluga("/zdrowie")["tresc"]
     assert zdrowie["liczniki"].get("429", 0) >= 1
+
+
+# ── zarzut 5/58: wykazy bez kontaktów, liczone do budżetu, płytkie stronicowanie ──
+def _rekordy(tresc):
+    for klucz in ("wyniki", "urzedy", "kancelarie"):
+        if klucz in (tresc or {}):
+            return tresc[klucz]
+    return []
+
+
+def test_wykaz_bez_kontaktow(usluga):
+    for sciezka in ("/przegladaj?limit=5", "/urzedy?limit=5"):
+        rekordy = _rekordy(usluga(sciezka)["tresc"])
+        assert rekordy, f"pusty wykaz dla {sciezka}"
+        for r in rekordy:
+            assert "telefon" not in r and "email" not in r and "www" not in r, \
+                f"kontakt w wykazie {sciezka}: {r}"
+            assert "adres" not in r and "ulica" not in r
+
+
+def test_karta_nadal_ma_kontakty(usluga):
+    tresc = usluga("/jednostka?id=" + SAD_REJONOWY)["tresc"]
+    # Pełna karta pojedynczej instytucji wydaje kontakt (i liczy się do budżetu).
+    assert any(k in tresc for k in ("telefon", "email", "www"))
+
+
+def test_wykaz_liczy_sie_do_budzetu(usluga):
+    _reset_ochrony(usluga._tmp.mktemp("lista-bud"),
+                   limit_sekunda=100000, limit_godzina=100000, limit_doba=100000,
+                   budzet_doba=10, budzet_30dni=100000)
+    naglowki = {"X-Danaco-Uzytkownik": "zbieracz-list"}
+    # Jeden wykaz na 25 kart przekracza budżet dobowy 10 → następne żądanie 429.
+    k1 = usluga("/przegladaj?limit=25", naglowki)["kod"]
+    assert k1 == 200
+    k2 = usluga("/przegladaj?limit=25&offset=25", naglowki)["kod"]
+    assert k2 == 429
+
+
+def test_plytkie_stronicowanie(usluga):
+    tresc = usluga("/przegladaj?offset=100000&limit=5")["tresc"]
+    # Offset przycięty do sufitu płytkiego stronicowania (pkt 58).
+    assert tresc["offset"] <= 200
