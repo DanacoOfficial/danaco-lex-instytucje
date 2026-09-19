@@ -16,14 +16,20 @@ def polozenie_domyslne():
     """Domyślne położenie listy odrzuconych podmian.
 
     Bieg czyta ją i bez jawnego `--odrzucone`, żeby raz odrzucona wartość nie
-    wracała co kwartał (pkt 97, zarzut Z9). Lista jest pamięcią decyzji człowieka,
-    więc leży w warstwie roboczej (`ROBOCZE`), nie w wytworze pojedynczego biegu.
+    wracała co kwartał (pkt 97, zarzut Z9). Lista jest pamięcią decyzji człowieka
+    i **ma przetrwać wydania**, więc leży w repozytorium danych
+    (`polozenia.katalog_danych()`), nie w warstwie roboczej, z której powstaje
+    pojedyncze wydanie (zarzut R9). Zmienna `DANACO_INSTYTUCJE_ODRZUCONE`
+    wskazuje listę wprost — do izolacji w testach.
     """
+    z_srodowiska = os.environ.get("DANACO_INSTYTUCJE_ODRZUCONE")
+    if z_srodowiska:
+        return Path(z_srodowiska)
     _tu = os.path.dirname(os.path.abspath(__file__))
     if _tu not in sys.path:
         sys.path.insert(0, _tu)
     import polozenia
-    return polozenia.robocze() / "odrzucone-podmian.jsonl"
+    return polozenia.katalog_danych() / "aktualizacja" / "odrzucone-podmian.jsonl"
 
 
 def _klucz(tabela, klucz, pole, po):

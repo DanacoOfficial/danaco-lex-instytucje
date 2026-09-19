@@ -2,16 +2,22 @@
 
     python3 kod/aktualizacja/przygotuj_podmiany.py --bieg <nr> --wyjscie <katalog>
 
-Program pobiera źródła otwarte (Katalog Podmiotów Publicznych, rejestr TERYT —
-automatyka zależna), dopasowuje karty do katalogu (pkt 103, wchłania 28), liczy
-podmiany pól kontaktowych, adresowych i identyfikacyjnych (NIP i REGON w zakresie)
-wobec źródła prawdy — nie wobec kopii produkcji (pkt 95) — wedle reguły pól
-wielokrotnych (pkt 87), pomija podmiany wcześniej odrzucone (pkt 97), po czym
-zapisuje zestaw zmian (JSONL) i wykaz. Niczego nie zapisuje do bazy ani do źródła
-prawdy: zestaw stosuje część 4 po ręcznym zatwierdzeniu, pokazuje część 2.
+Program pobiera Katalog Podmiotów Publicznych (automatyka zależna), dopasowuje
+karty do katalogu (pkt 103, wchłania 28), liczy podmiany pól kontaktowych,
+adresowych i identyfikacyjnych (NIP i REGON w zakresie) wobec źródła prawdy —
+nie wobec kopii produkcji (pkt 95) — wedle reguły pól wielokrotnych (pkt 87),
+pomija podmiany wcześniej odrzucone (pkt 97), po czym zapisuje zestaw zmian
+(JSONL) i wykaz. Niczego nie zapisuje do bazy ani do źródła prawdy: zestaw
+stosuje część 4 po ręcznym zatwierdzeniu, pokazuje część 2.
 
-Kod wyjścia 0 — policzono; inny — awaria (np. nieudane pobranie, którego automatyka
-zależna nie naprawiła). `bieg_kwartalny.sh` (część 2) woła wyłącznie ten program.
+Rejestru TERYT bieg NIE pobiera i NIE używa: to źródło kontroli w bramce (warta
+części 1), nie źródło podmian. Pobranie i kontrolę niesie `kod/zrodla_otwarte/teryt.py`
+(`zapewnij_rejestr`, `sprawdz_baze`); część 1 woła je z datą wersji bieżącej —
+patrz „Zmiany wymagane u innych" w `dokumentacja/naprawa/CZESC-3.md` (zarzut R10).
+
+Kod wyjścia 0 — policzono; inny — awaria (np. nieudane pobranie KPP, którego
+automatyka zależna nie naprawiła). `bieg_kwartalny.sh` (część 2) woła wyłącznie
+ten program.
 """
 
 import argparse

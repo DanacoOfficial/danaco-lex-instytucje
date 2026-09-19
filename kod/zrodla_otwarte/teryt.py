@@ -5,10 +5,14 @@ Plik źródłowy z datą, w repozytorium danych, w postaci CSV (XML wyklucza
 nazwa gminy się zgadza, województwo i powiat zgodne z kartą — dziś 22 446 kodów
 siedzib nigdy nie porównanych.
 
-Tu mieszka wczytanie rejestru i sama kontrola karty; wpięcie kontroli w bramkę
-należy do części 1 (funkcja `sprawdz_karte` gotowa do wywołania). Pobranie pełnego
-pliku z eteryt.stat.gov.pl wymaga wskazania adresu (zmienne środowiskowe albo
-`kod/ustawienia.py`) — patrz `pobierz`.
+Tu mieszka wczytanie rejestru, pobranie i sama kontrola karty; wpięcie kontroli
+w bramkę należy do części 1 (funkcje `zapewnij_rejestr`, `sprawdz_baze` gotowe do
+wywołania z datą wersji bieżącej). Pobranie pełnego pliku z eteryt.stat.gov.pl nie
+wymaga wskazania adresu — `pobierz` używa domyślnie publicznej strony eTeryt;
+zmienna `DANACO_TERYT_ETERYT_URL` nadpisuje adres.
+
+Bieg podmian (`kod/aktualizacja/przygotuj_podmiany.py`) tego rejestru NIE woła:
+TERYT jest źródłem kontroli w bramce, nie źródłem podmian (zarzut R10).
 """
 
 import csv

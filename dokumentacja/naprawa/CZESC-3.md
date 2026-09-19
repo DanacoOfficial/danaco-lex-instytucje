@@ -132,9 +132,15 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
   wierszy dopisania kart (pkt 38, format K4), do ręcznego zatwierdzenia.
 
 ## Zmiany wymagane u innych
-1. **Część 1 (bramka).** Wpiąć wartę TERYT (pkt 29): w `bramka_bazy.py` wywołać
-   `kod.zrodla_otwarte.teryt.wczytaj_terc/…` i `sprawdz_baze(karty, terc)`; każdy
-   zwrócony zarzut = zarzut bramki. Rejestr czytać z `dane/…/teryt/<data>/`.
+1. **Część 1 (bramka).** Wpiąć wartę TERYT (pkt 29, zarzut R10): w `bramka_bazy.py`
+   wywołać `kod.zrodla_otwarte.teryt.zapewnij_rejestr(katalog_calosc, data)` (pobiera
+   rejestr, gdy go brak — automatyka zależna), potem `wczytaj_terc/wczytaj_simc`
+   i `sprawdz_baze(karty, terc)`; każdy zwrócony zarzut = zarzut bramki. Rejestr
+   leży w `dane/pobrania/_calosc/teryt/<data>/`. **Data wersji bieżącej** to
+   `STAN_NA` z ostatnio pobranego TERC (kolumna GUS, zwracana przez `wczytaj_terc`
+   jako `stan_na`); bramka bierze najnowszy katalog `teryt/<data>/` z repozytorium
+   danych, a przy pierwszym biegu pobiera bieżący plik. Bieg podmian TERYT-u nie
+   woła — to źródło kontroli, nie podmian.
 2. **Część 2 (`wejscie_na_produkcje.ostempluj`).** Zapisać liczbę pominiętych kart
    (pkt 8) do `biegi_aktualizacji` — brać `pominietych_kart` z podsumowania biegu
    (`podsumowanie-<bieg>.json`) i wstawić do kolumny `uwagi` albo dołożyć kolumnę.
@@ -146,8 +152,11 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
    `zastosuj_zestaw` przyjmujący format K4 wytwarzany tutaj. Potwierdzenie wartości
    per pole (pkt 87/102) ma nieść źródło prawdy w polu `potwierdzone`
    = {pole: [wartości]} przy karcie; `przygotuj_podmiany` to pole odczytuje
-   (`_potwierdzone_pola`), a przy jego braku bierze potwierdzenie z daty
-   `potwierdzono` całej karty (pomost). Komórki i osoby niech niosą `id`.
+   (`_potwierdzone_pola`). **Potwierdzenie jest wyłącznie jawne**: data rodowodu
+   karty `potwierdzono` NIE jest potwierdzeniem przez stronę (zarzut R3) — bez
+   pola `potwierdzone` wartość jest niepotwierdzona i podlega zastąpieniu. Jeśli
+   reguła „najdłużej niepotwierdzona" ma rozstrzygać datą, `potwierdzone` niech
+   niesie datę per wartość. Komórki i osoby niech niosą `id`.
 5. **Część 2 (weryfikacja przedsionka / `odrzucone`).** Przy odrzuceniu podmiany
    wołać `kod.zrodla_otwarte.odrzucone.dopisz(polozenie_domyslne(), [wpis])` — bieg
    czyta tę listę z położenia domyślnego bez `--odrzucone` (pkt 97, Z9), więc raz

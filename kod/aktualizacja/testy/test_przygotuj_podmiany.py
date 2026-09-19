@@ -451,3 +451,41 @@ def test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg(tmp_path):
         capture_output=True, text=True, check=False, env=srodowisko)
     assert proces.returncode != 0
     assert "nieistniejacy_modul_wewnetrzny" in proces.stderr
+
+
+# --- Lista odrzuconych z położenia domyślnego, bez --odrzucone (zarzut R9) ---
+
+def test_odrzucona_z_polozenia_domyslnego_bez_flagi(tmp_path):
+    """Bieg bez `--odrzucone` czyta listę z położenia domyślnego (zarzut R9).
+
+    Położenie wskazane zmienną `DANACO_INSTYTUCJE_ODRZUCONE` — lista tymczasowa,
+    izolowana od katalogu pracy; ROBOCZE także izolowane zmienną środowiskową.
+    """
+    import os
+    plik_kpp = tmp_path / "export_gov.csv"
+    plik_kpp.write_text("\n".join([
+        NAGLOWEK,
+        _wiersz_kpp("KPP1", "Urząd Gminy Biała", "000111222", "5213199092",
+                    "ul. Nowa", "5"),
+    ]), encoding="utf-8")
+    baza = tmp_path / "zrodlo.db"
+    _baza_pomost(baza)
+    odrzucone = tmp_path / "odrzucone.jsonl"
+    odrzucone.write_text(json.dumps(
+        {"tabela": "karty", "klucz": "1", "pole": "ulica", "po": "Nowa 5"},
+        ensure_ascii=False) + "\n", encoding="utf-8")
+    wyjscie = tmp_path / "wyj"
+    srodowisko = dict(os.environ,
+                      DANACO_INSTYTUCJE_ODRZUCONE=str(odrzucone),
+                      DANACO_INSTYTUCJE_ROBOCZE=str(tmp_path / "rob"),
+                      DANACO_INSTYTUCJE_DANE=str(tmp_path / "dane"))
+    proces = subprocess.run(
+        [sys.executable, str(PROGRAM), "--bieg", "TEST1", "--wyjscie", str(wyjscie),
+         "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania"],
+        capture_output=True, text=True, check=False, env=srodowisko)
+    assert proces.returncode == 0, proces.stderr
+    podsumowanie = json.loads(proces.stdout)
+    ulica = [w for w in _zestaw(wyjscie) if w["pole"] == "ulica"]
+    assert ulica == []
+    assert podsumowanie["podmian_pominietych_odrzuconych"] >= 1
+    assert podsumowanie["lista_odrzucen"] == str(odrzucone)
