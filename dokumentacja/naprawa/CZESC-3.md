@@ -31,7 +31,7 @@ kontrakt K2 pkt 4).
 
 ## Stan pozycji
 
-### 103 — dane kontaktowe i bieg na źródłach otwartych (KPP) — wykonane; poprawki runda 1 (R1, R2, R3, R6, R8) w „Poprawki zakresowe — runda 1"
+### 103 — dane kontaktowe i bieg na źródłach otwartych (KPP) — częściowo (bieg i dopasowanie gotowe; komórki i osoby sądów gotowe, pozostałe rodzaje po ustaleniu źródeł); poprawki runda 1 (R1, R2, R3, R6, R8) i runda 2 (R2, R3, R4) w sekcjach „Poprawki zakresowe”
 `kod/zrodla_otwarte/kpp.py`: pobranie jednego pliku CSV z dane.gov.pl (zbiór 3520,
 CC0), oryginał nietknięty z sumą kontrolną w `pobrania/_calosc/kpp/<data>/`,
 wczytanie do pól karty w zapisie bazy, indeks po NIP i REGON. `dopasowanie.py`:
@@ -40,10 +40,14 @@ dopasowanie po NIP, po REGON, a w braku po nazwie i obszarze.
 aktywnych podmiotów, 18 088 kart dopasowanych (NIP 10 120, REGON 1 551, nazwa
 6 409, nazwa+obszar 8) w rundzie 1. **Po poprawkach rundy 2** (konflikty Z3/Z4,
 format bazy Z5): 17 938 kart dopasowanych, 149 kart w konfliktach
-(`podsumowanie-proba20260813.json`). **Po poprawkach runda 1** (R1–R8): 17 938
-dopasowanych, 149 konfliktów, 11 361 podmian, 1 157 pól KPP spoza formatu K4
-odłożonych do wykazu; odtworzony zestaw w `.dane-robocze/czesc-3/biegi/proba-r1/`.
-Zestaw i konflikty rundy 2 w `.dane-robocze/czesc-3/biegi/proba-2026-08-13/`.
+(`podsumowanie-proba20260813.json`). **Po poprawkach runda 2** (R2 klucz ulicy,
+R3, R4): 17 938 dopasowanych, 149 konfliktów, **10 980 podmian, 1 328 pól KPP spoza
+formatu K4** odłożonych do wykazu; regenerowany zestaw w
+`.dane-robocze/czesc-3/biegi/proba-r1/` (`podsumowanie-probaR1.json`). Spadek podmian
+z 11 361 do 10 980 i wzrost pól z 1 157 do 1 328 to wprost skutek poprawki R2: 204
+pozorne zmiany „inny przedrostek tej samej ulicy” i 10 „al. Aleje…” przestały być
+podmianami, a 155 numerów zniekształconych przez arkusz do daty poszło do wykazu.
+Zestaw i konflikty wcześniejszej rundy w `.dane-robocze/czesc-3/biegi/proba-2026-08-13/`.
 
 Uwaga do terminu: zdanie z rundy 1 „bieg z zegara nie przerwie się na kroku 1"
 było przedwczesne. Bieg pobiera KPP sam (automatyka zależna), więc przy dostępnej
@@ -84,8 +88,10 @@ przez `--komorki-zrodlo`, które wytwarza czytnik sądów `pobierz_prezesow.py
 `przygotuj_podmiany.podmiany_osoby`: klucz `osoby.id` (Z11), podmiana imienia,
 nazwiska, telefonu i e-maila — dla wszystkich funkcji, nie tylko kierownictwa.
 Zakres 27.12 (decyzja): wydziały i osoby funkcyjne SĄDÓW; pozostałe rodzaje po
-ustaleniu źródeł. Czytnik `pobierz_prezesow.py --wydzialy` daje przewodniczącego,
-kierownika sekretariatu i pozostałe osoby wydziału; nieznalezione → wykaz.
+ustaleniu źródeł. Czytnik `pobierz_prezesow.py --wydzialy` daje przewodniczącego
+wydziału (pole komórki) oraz — gdy strona je podaje — kierownika sekretariatu; te
+osoby idą do wykazu z opisem, bo baza nie ma dla nich funkcji (`pozostali` pozostaje
+w praktyce pusty). Nieznalezione komórki i funkcje → wykaz.
 
 ### 95 — podmiany wobec źródła prawdy — wykonane (pomost do części 4)
 `przygotuj_podmiany.py` liczy podmiany wobec stanu wczytanego przez
@@ -103,15 +109,16 @@ bieg pomija podmiany wcześniej odrzucone. `przygotuj_podmiany` przyjmuje
 Podsumowanie biegu podaje `pominietych_kart`. **Zapis do `biegi_aktualizacji`
 robi część 2** (`wejscie_na_produkcje.ostempluj`) — patrz „Zmiany wymagane u innych”.
 
-### 38 — adwokaci i radcowie jako kancelarie — wykonane (projekt karty i zestaw dopisania); poprawki runda 1 (R5) w „Poprawki zakresowe — runda 1"
+### 38 — adwokaci i radcowie jako kancelarie — częściowo (projekt karty i zestaw dopisania gotowe; odświeżenie adresów z rejestrów — R5 — czeka na decyzję Operatora); poprawki runda 1 (R5) i runda 2 (R5) w sekcjach „Poprawki zakresowe”
 `kod/zrodla_otwarte/kancelarie.py` + `przygotuj_kancelarie.py`: karta kancelarii
 z miejscem wykonywania zawodu; adwokaci grupowani w kancelarie **bez izby w kluczu**
 (spółka spod jednego adresu łączy członków z różnych izb — Z14). Radca nie dostaje
 miasta siedziby izby jako miejscowości (pola adresowe puste, nie zgadujemy — Z14);
 grupowanie spółek radców tą samą regułą adresu. Wiersz dopisania w formacie K4
-(id_zmiany, klucz, ustalono). Wytworzono **zestaw dopisania 71 419 kart**
-(27 072 adwokackie, 44 347 radcowskie — tylko wykonujący zawód) w
-`.dane-robocze/czesc-3/kancelarie/`. **Kart nie dopisano** — dopisanie wyłącznie
+(id_zmiany, klucz, ustalono). Wytworzono **zestaw dopisania 71 585 kart**
+(27 238 adwokackie, 44 347 radcowskie — tylko wykonujący zawód; 0 powtórzonych
+`id_zmiany`) w `.dane-robocze/czesc-3/kancelarie-r5/` (`podsumowanie.json`).
+**Kart nie dopisano** — dopisanie wyłącznie
 ręcznie po zatwierdzeniu. **Pomiar wydajności silnika przy ok. 99 tys. kart**
 (kopia produkcji rozszerzona próbnie, obecny silnik) — liczby w „Poprawki
 zakresowe — runda 1" (R5): przebudowa indeksu 14,3 s, zapytanie 4,6–41 ms,
@@ -127,14 +134,17 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
 
 ## Wytworzone zestawy zmian (w `.dane-robocze/czesc-3/`)
 - `pobrania/_calosc/kpp/2026-08-13/export_gov.csv` (+ `.sha256`) — oryginał KPP.
-- `biegi/proba-2026-08-13/zestaw-zmian-proba20260813.jsonl` — 12 159 podmian (K4;
-  runda 2), obok `konflikty-…jsonl` (140), `niedopasowane-…jsonl`, `wykaz-…jsonl`.
+- `biegi/proba-r1/zestaw-zmian-probaR1.jsonl` — **10 980 podmian** (K4, po poprawkach
+  R2/R3 rundy 2), obok `konflikty-probaR1.jsonl` (149), `niedopasowane-probaR1.jsonl`,
+  `wykaz-probaR1.jsonl` (1 328 pól spoza formatu K4); `podsumowanie-probaR1.json`.
 - `pobrania/<grupa>/…/kpp/2026-08-13/wyciag.jsonl` (+ `.zrodlo` z sumą) — 144 wyciągi
   KPP według gałęzi drzewa (Z6).
 - `pobrania/_calosc/teryt/2026-01-01/` — TERC/SIMC z sumą (Z13).
-- `biegi/proba-wydzialy/` — próbny odczyt wydziałów sądów (Z10).
-- `kancelarie/kancelarie-adwokackie.jsonl`, `kancelarie-radcowskie.jsonl` — 71 419
-  wierszy dopisania kart (pkt 38, format K4), do ręcznego zatwierdzenia.
+- `biegi/proba-wydzialy-r4/` — odczyt wydziałów sądów po poprawce R4 (SO Katowice,
+  SR dla m.st. Warszawy): 36 komórek z danymi kontaktowymi, `wykaz-wydzialow.jsonl` (42).
+- `kancelarie-r5/kancelarie-adwokackie.jsonl`, `kancelarie-radcowskie.jsonl` — **71 585**
+  wierszy dopisania kart (27 238 adwokackich, 44 347 radcowskich; pkt 38, format K4),
+  do ręcznego zatwierdzenia; `podsumowanie.json`.
 
 ## Zmiany wymagane u innych
 1. **Część 1 (bramka).** Wpiąć wartę TERYT (pkt 29, zarzut R10): w `bramka_bazy.py`
@@ -190,13 +200,18 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
   `ROBOCZE` z `polozenia.robocze()` (nie z samej zmiennej środowiskowej).
 
 ## Kroki wymagające decyzji Operatora
-- **Adres kancelarii radców (pkt 38, Z14).** Masowy wykaz KIRP, którym dysponujemy,
-  nie zawiera adresu, telefonu ani e-maila kancelarii radcy — jedynie nazwisko,
-  numer wpisu, izbę i miasto siedziby izby (kolumna `strona` = „1", to znacznik, nie
-  adres). Dlatego karty radcowskie mają puste pola adresowe (miasta izby nie
-  wpisujemy — to byłoby zgadywanie). Odświeżenie realnego miejsca wykonywania
-  wymaga wejścia na profil każdego radcy w rejestrradcow.pl (ok. 44 tys. wejść) —
-  do decyzji, czy uruchomić to osobno przed dopisaniem kart.
+- **Adres kancelarii radców (pkt 38, Z14, R5).** Adresu nie brak w KIRP — brak go
+  w **masowym wykazie**, którym dysponujemy: ten niesie tylko nazwisko, numer wpisu,
+  izbę i miasto siedziby izby (kolumna `strona` = „1", znacznik posiadania profilu,
+  nie adres). Publiczna wyszukiwarka KIRP (rejestrradcow.pl) na profilu każdego radcy
+  **podaje adres wykonywania zawodu** — tyle że profil po profilu, nie zbiorczo.
+  Dlatego karty radcowskie mają dziś puste pola adresowe (miasta izby nie wpisujemy —
+  to byłoby zgadywanie), a odświeżenie realnego miejsca wymaga wejścia na profil
+  każdego radcy w rejestrradcow.pl (ok. 44 tys. wejść) i analogicznie na profile
+  adwokatów w rejestradwokatow.pl. To osobny bieg pobrania (koszt, tempo, obciążenie
+  rejestrów) — **do decyzji Operatora**, czy uruchomić go przed wytworzeniem zestawu
+  kancelarii. Do czasu tej decyzji zestaw `kancelarie-r5` powstaje z danych już
+  w bazie, bez odświeżenia (zarzut R5 pozostaje otwarty — patrz nagłówek 38).
 - **Dopisanie kart kancelarii (pkt 38).** Karty adwokackie i radcowskie wchodzą
   wyłącznie ręcznie, po zatwierdzeniu (WYMAGANIA-STALE 2.1) — zestaw K4 gotowy,
   nie wprowadzam ich sam.
@@ -541,10 +556,10 @@ siedziby izby jako miejscowości — pola adresowe puste
 radcowskich, **0 z niepustą miejscowością**. Grupowanie spółek radców tą samą
 regułą adresu (`test_spolka_radcow_grupuje_po_adresie`). Wiersz dopisania w
 formacie K4 (id_zmiany, klucz, ustalono — `test_zestaw_ma_format_k4`).
-Wydajność: `przygotuj_kancelarie` na pełnej bazie — 71 419 kart (27 072 adwokackie,
-44 347 radcowskie) w **0,75 s**; z 27 460 kartami bazy daje ok. 99 tys. kart, przy
-których generacja jest sub-sekundowa. Sprawdzony brak danych o miejscu wykonywania
-radców udokumentowany w „Kroki wymagające decyzji Operatora".
+Wydajność: `przygotuj_kancelarie` na pełnej bazie — **71 585 kart (27 238 adwokackich,
+44 347 radcowskich)**, sub-sekundowo; z 27 460 kartami bazy daje ok. 99 tys. kart.
+Zestaw kanoniczny: `.dane-robocze/czesc-3/kancelarie-r5/`. Brak adresu radców dotyczy
+**masowego wykazu**, nie KIRP — patrz „Kroki wymagające decyzji Operatora" (R5).
 
 ### Z15 (103) — źródła rodzaj po rodzaju w raporcie
 Karty niedopasowane (9 373 w biegu) i wszystkie e-maile idą ze **strony instytucji**
@@ -933,3 +948,71 @@ instytucji i plików `lex-drzewo`.
   Sekcja „Wytworzone zestawy zmian” wskazuje `proba-r1`, `proba-wydzialy-r4` i
   `kancelarie-r5`. Sekcja 94 nie może twierdzić, że czytnik czyta pozostałe osoby.
   Nagłówki 38 i 103 mają brzmieć „częściowo”, dopóki R5 i R6 są otwarte.
+
+## Poprawki zakresowe — runda 2
+
+Zakres: zarzuty R2, R3, R4, R5, R6, R11 z weryfikacji zakresowej rundy 1. Numer
+zarzutu → co zrobiono → polecenie i wynik. Kopia bazy do biegów wykonana wg K1
+(sqlite backup ze źródła `mode=ro`) do `.dane-robocze/czesc-3/kopia/`.
+
+- **R2** (`kod/zrodla_otwarte/kpp.py` `_adres`, `kod/zasilanie/wspolne.py`
+  `_PODWOJONY_PRZEDROSTEK`, `kod/aktualizacja/przygotuj_podmiany.py` `_ulica_klucz`).
+  (a) `_ulica_klucz` zdejmuje przedrostek rodzaju drogi także pełnym słowem
+  („Plac", „Aleja", „Aleje"), rozwija zapis przecinkowy i zdejmuje diakrytyki —
+  „Plac Niepodległości 1" i „pl. Niepodległości 1" to jeden adres. (b) „aleje"
+  dodane do podwojonego przedrostka. (c) numer zniekształcony przez arkusz do daty
+  idzie do wykazu, nie do podmiany. Regenerowany zestaw `Z = biegi/proba-r1`.
+  - `Z=…/biegi/proba-r1/zestaw-zmian-probaR1.jsonl`; polecenia (a)/(b)/(c) z zarzutu
+    → **0 / 0 / 0** (przed: 204 / 10 / 155). Karta 138 i 9147 bez podmiany ulicy;
+    karta 9 („Nowy Świat 6.gru") w `wykaz-probaR1.jsonl` jako pole spoza formatu.
+  - Testy: `test_kpp.py` (aleje, numer-data), `test_przygotuj_podmiany.py`
+    (pełne słowo, przecinek, diakrytyki, kontrola różnego numeru).
+- **R3** (`przygotuj_podmiany._potwierdzone_pola`, `pola_wielokrotne._wybierz_do_zastapienia`).
+  Pole `potwierdzone` niesie datę potwierdzenia każdej wartości (słownik wartość→data
+  albo lista `{wartosc,data}`; sama lista = bez daty). Przy braku podobieństwa
+  zastępowana jest wartość potwierdzona najdawniej (najstarsza data; brak daty =
+  najdawniej), nie pierwsza w komórce.
+  - Test `test_brak_podobienstwa_zastepuje_potwierdzona_najdawniej` (daty w odwrotnej
+    kolejności niż pozycje) i `test_potwierdzone_pola_czyta_daty` → przechodzą.
+- **R4** (`kod/pobieranie/pobierz_prezesow.py`, testy na zapisanych prawdziwych stronach).
+  `zbadaj_wydzialy` bierze spis wydziałów z odnośnika strony głównej (BIP sądów
+  okręgowych trzyma go pod adresem z przecinkami) i dobiera dane kontaktowe
+  z podstron wydziałów; komórka wymieniona na stronie (po numerze albo nazwie) nie
+  idzie do wykazu jako „nieobecna", choćby dopasowanie przypadło jej duplikatowi.
+  Fikcyjne strony `sad-so-katowice.html` i `sad-bez-numeru.html` usunięte; testy
+  stoją na zapisanych prawdziwych stronach SO Katowice i SR dla m.st. Warszawy.
+  - `python3 kod/pobieranie/pobierz_prezesow.py --baza <kopia>
+    --wyjscie …/biegi/proba-wydzialy-r4/komorki-wydzialow.jsonl --wydzialy
+    --tylko 8795,9807` → 36 komórek, 20 z ulicą (SO Katowice), 0 skażeń ze stopki
+    (0 wystąpień „informacja@katowice", 0 „Biuro Obsługi"); VIII Wydział SO Katowice
+    (id 432) ma dane i **nie** jest już w wykazie jako „nieobecna na stronie"
+    (XXI/XXIII, których strona nie wymienia, w wykazie zostają — poprawnie).
+  - Testy: `test_wydzialy_sadow.py` (7 testów na prawdziwych stronach dwóch sądów).
+- **R5** (odświeżenie kancelarii z rejestrów). Zdanie „KIRP adresu nie wydaje"
+  poprawione w raporcie (nagłówek 38, „Kroki wymagające decyzji Operatora") i w
+  docstringu `kancelarie.py`: adresu brak w **masowym wykazie**, nie w KIRP —
+  publiczna wyszukiwarka KIRP (rejestrradcow.pl) i rejestradwokatow.pl podają adres
+  wykonywania zawodu na profilu, profil po profilu. **Odświeżenie z rejestrów
+  (ok. 71 tys. wejść na profile) to osobny bieg pobrania — poza zasięgiem tej rundy;
+  wymaga decyzji Operatora** (koszt, tempo, obciążenie rejestrów). Do czasu decyzji
+  zestaw `kancelarie-r5` powstaje bez odświeżenia — zarzut R5 pozostaje otwarty,
+  nagłówek 38 brzmi „częściowo".
+- **R6**: nagłówek 103 zmieniony na „częściowo".
+  - `grep -n '^### 103' dokumentacja/naprawa/CZESC-3.md` → wiersz z „częściowo".
+- **R11**: liczby raportu sprowadzone do zestawów kanonicznych. Nagłówek 103 i sekcja
+  103: **10 980 podmian, 1 328 pól** (`biegi/proba-r1/podsumowanie-probaR1.json`).
+  Sekcja 38 i „Wytworzone zestawy zmian”: **71 585 kart (27 238 adwokackich,
+  44 347 radcowskich), 0 powtórzonych `id_zmiany`** (`kancelarie-r5/podsumowanie.json`).
+  „Wytworzone zestawy zmian” wskazuje `proba-r1`, `proba-wydzialy-r4`, `kancelarie-r5`.
+  Sekcja 94 nie twierdzi już, że czytnik daje pozostałe osoby (`pozostali` pusty).
+  Nagłówki 38 i 103 brzmią „częściowo".
+  - `jq '{podmian,pol_kpp_spoza_formatu}' biegi/proba-r1/podsumowanie-probaR1.json`
+    → `{"podmian":10980,"pol_kpp_spoza_formatu":1328}`.
+  - `jq '{razem,kart_adwokackich}' kancelarie-r5/podsumowanie.json`
+    → `{"razem":71585,"kart_adwokackich":27238}`.
+
+Uwaga do liczb (R2 ↔ R11): spadek podmian z 11 359 (proba-r1 sprzed rundy 2) do
+10 980 i wzrost pól z 1 159 do 1 328 to bezpośredni skutek poprawki R2 — zestaw
+`proba-r1` regenerowano fixowanym kodem, żeby polecenia kontrolne R2 dawały 0 na
+zestawie `Z`. Raport podaje liczby regenerowanego pliku (wymóg R11: zgodność z
+`podsumowanie-probaR1.json`).

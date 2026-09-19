@@ -11,14 +11,15 @@ niesie miejsce wykonywania zawodu; kancelarie wieloosobowe i spółki grupują c
 pod jednym adresem — **bez względu na izbę** (członkowie spółki bywają z różnych izb;
 zarzut Z14).
 
-Brak danych radców o miejscu wykonywania zawodu (zarzut Z14): masowy wykaz KIRP,
-którym dysponujemy, podaje przy radcy wyłącznie nazwisko, numer wpisu, izbę i miasto
-**siedziby izby** (19 wartości = 19 izb, wszystkie karty równe siedzibie izby) oraz
-znacznik posiadania strony (kolumna `strona` = „1", nie adres). Adresu, telefonu ani
-e-maila kancelarii wykaz nie zawiera; nie ma też odnośnika do profilu, z którego dało
-by się je odświeżyć. Dlatego miasta izby **nie wpisujemy jako miejsca wykonywania**
-(to byłoby zgadywanie, WYMAGANIA-STALE 1.2) — pola adresowe zostają puste do czasu
-ustalenia z profilu radcy (do decyzji Operatora, „Kroki wymagające decyzji").
+Brak danych radców o miejscu wykonywania zawodu (zarzut Z14, R5): adresu nie brak
+w KIRP, brak go w **masowym wykazie**, którym dysponujemy — ten podaje przy radcy
+wyłącznie nazwisko, numer wpisu, izbę i miasto **siedziby izby** (19 wartości = 19 izb,
+wszystkie karty równe siedzibie izby) oraz znacznik posiadania profilu (kolumna
+`strona` = „1", nie adres). Publiczna wyszukiwarka KIRP (rejestrradcow.pl) na profilu
+radcy adres wykonywania zawodu podaje — tyle że profil po profilu, nie zbiorczo.
+Dlatego miasta izby **nie wpisujemy jako miejsca wykonywania** (to byłoby zgadywanie,
+WYMAGANIA-STALE 1.2) — pola adresowe zostają puste do czasu odświeżenia z profilu radcy
+(osobny bieg pobrania, do decyzji Operatora, „Kroki wymagające decyzji").
 Grupowanie spółek radców działa tą samą regułą adresu co u adwokatów — daje spółki,
 gdy tylko pojawi się adres (dziś, przy pustych adresach, każdy radca to osobna karta).
 """
