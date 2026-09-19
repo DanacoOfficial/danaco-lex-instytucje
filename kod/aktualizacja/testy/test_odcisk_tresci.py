@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import test_bazy  # noqa: E402
+import bramka_bazy  # noqa: E402
 
 
 def _baza(nazwa):
@@ -26,15 +26,15 @@ def _baza(nazwa):
 def test_odcisk_lapie_zmiane_wartosci(tmp_path):
     a = _baza(tmp_path / "a.db")
     b = _baza(tmp_path / "b.db")
-    assert test_bazy.odcisk_tresci(a) == test_bazy.odcisk_tresci(b)
+    assert bramka_bazy.odcisk_tresci(a) == bramka_bazy.odcisk_tresci(b)
     b.execute("UPDATE karty SET nazwa = 'Urząd Miasta', ulica = 'Podzamek 28' WHERE id = 1")
     b.commit()
-    assert test_bazy.odcisk_tresci(a) != test_bazy.odcisk_tresci(b)
+    assert bramka_bazy.odcisk_tresci(a) != bramka_bazy.odcisk_tresci(b)
 
 
 def test_odcisk_milczy_bez_tabeli(tmp_path):
     """Baza bez kart nie wywraca porównania — zwraca pusty znak."""
-    assert test_bazy.odcisk_tresci(sqlite3.connect(tmp_path / "c.db")) == ""
+    assert bramka_bazy.odcisk_tresci(sqlite3.connect(tmp_path / "c.db")) == ""
 
 
 def test_odcisk_obejmuje_warstwy_poza_kartami(tmp_path):
@@ -45,7 +45,7 @@ def test_odcisk_obejmuje_warstwy_poza_kartami(tmp_path):
                      " organ_nazwa TEXT)")
         baza.execute("INSERT INTO sciezki_odwolawcze VALUES (1, 'Urząd Wojewódzki')")
         baza.commit()
-    assert test_bazy.odcisk_tresci(a) == test_bazy.odcisk_tresci(b)
+    assert bramka_bazy.odcisk_tresci(a) == bramka_bazy.odcisk_tresci(b)
     b.execute("UPDATE sciezki_odwolawcze SET organ_nazwa = 'Wojewoda'")
     b.commit()
-    assert test_bazy.odcisk_tresci(a) != test_bazy.odcisk_tresci(b)
+    assert bramka_bazy.odcisk_tresci(a) != bramka_bazy.odcisk_tresci(b)
