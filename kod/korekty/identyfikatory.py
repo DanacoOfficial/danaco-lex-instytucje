@@ -24,7 +24,10 @@ import sys
 
 sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rodzaje"))
+from normalizacja import bez_znakow
+from rejestr import TYP_KPP as RODZAJ_NA_TYP
 
 # Wykaz jest pobierany, nie trzymany w repozytorium — 40 MB materiału
 # odtwarzalnego poleceniem z `kod/aktualizacja/zrodla.tsv`.
@@ -37,20 +40,11 @@ def _cyfry(tekst):
     return "".join(znak for znak in (tekst or "") if znak.isdigit())
 
 
-# Odwzorowanie rodzaju karty na typ podmiotu w wykazie. Tam, gdzie oba wykazy
-# nazywają tę samą klasę jednostek, wolno wiązać po samym terytorium — nazwy
-# różnią się formą („Urząd Gminy Gromadka" u nas, „URZĄD GMINY W GROMADCE"
-# w wykazie), a gmina i powiat są w obu wykazach ustalone tak samo.
-RODZAJ_NA_TYP = {
-    "Urzędy gmin": "urzędy miast i gmin",
-    "Urzędy miast na prawach powiatu": "urzędy miast i gmin",
-    "Urzędy miast": "urzędy miast i gmin",
-    "Ośrodki pomocy społecznej": "ośrodki pomocy społecznej",
-    "Domy pomocy społecznej": "domy pomocy społecznej",
-    "Placówki opiekuńczo-wychowawcze": "placówki opiekuńczo-wychowawcze",
-    "Środowiskowe domy samopomocy": "ośrodki wsparcia",
-    "Straże gminne i miejskie": "straże gminne i miejskie",
-}
+# Odwzorowanie rodzaju karty na typ podmiotu w wykazie mieszka w rejestrze
+# rodzajów (`kod/rodzaje`, jako TYP_KPP). Tam, gdzie oba wykazy nazywają tę samą
+# klasę jednostek, wolno wiązać po samym terytorium — nazwy różnią się formą
+# („Urząd Gminy Gromadka" u nas, „URZĄD GMINY W GROMADCE" w wykazie), a gmina
+# i powiat są w obu wykazach ustalone tak samo.
 
 
 def _wykaz_po_terytorium(tekst):
@@ -60,7 +54,8 @@ def _wykaz_po_terytorium(tekst):
     danego rodzaju — a tak jest z urzędem gminy, ośrodkiem pomocy społecznej
     i strażą miejską. Gdzie wykaz ma ich kilka, pomijamy klucz w całości.
     """
-    wykaz, dwuznaczne = {}, set()
+    wykaz: dict[tuple, tuple] = {}
+    dwuznaczne: set[tuple] = set()
     for wiersz in csv.DictReader(io.StringIO(tekst), delimiter=";"):
         typ = (wiersz.get("Typ podmiotu") or "").strip()
         if typ not in set(RODZAJ_NA_TYP.values()):
@@ -89,9 +84,12 @@ def _wczytaj_wykaz(sciezka):
         return None
     # Wykaz bywa zapisany z pojedynczymi bajtami spoza UTF-8; jeden zepsuty
     # znak w nazwie nie może przerwać odczytu pięćdziesięciu tysięcy wierszy.
-    tekst = open(sciezka, "rb").read().decode("utf-8", errors="replace")
-    po_gminie, po_miescie = {}, {}
-    dwuznaczne_gmina, dwuznaczne_miasto = set(), set()
+    with open(sciezka, "rb") as plik:
+        tekst = plik.read().decode("utf-8", errors="replace")
+    po_gminie: dict[tuple, tuple] = {}
+    po_miescie: dict[tuple, tuple] = {}
+    dwuznaczne_gmina: set[tuple] = set()
+    dwuznaczne_miasto: set[tuple] = set()
     for wiersz in csv.DictReader(io.StringIO(tekst), delimiter=";"):
         nip = _cyfry(wiersz.get("NIP"))
         regon = _cyfry(wiersz.get("REGON"))
@@ -101,7 +99,7 @@ def _wczytaj_wykaz(sciezka):
         if not nazwa:
             continue
         wartosc = (nip if len(nip) == 10 else "", regon)
-        klucz_gminy = (nazwa, bez_znakow(wiersz.get("Gmina siedziby") or "").strip())  # noqa: E501
+        klucz_gminy = (nazwa, bez_znakow(wiersz.get("Gmina siedziby") or "").strip())
         klucz_miasta = (nazwa, bez_znakow(wiersz.get("Miasto siedziby") or "").strip())
         for klucz, wykaz, dwuznaczne in (
             (klucz_gminy, po_gminie, dwuznaczne_gmina),

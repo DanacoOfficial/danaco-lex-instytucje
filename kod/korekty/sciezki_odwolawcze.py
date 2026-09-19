@@ -26,6 +26,8 @@ budowane są z tych właśnie powiązań, żeby dwa moduły nie orzekały o tym 
 osobno.
 """
 
+import sqlite3
+
 PEWNOSC_PRZEPIS = "z przepisu"
 PEWNOSC_ZALEZNA = "zależne od rodzaju sprawy"
 PEWNOSC_BRAK = "nieustalona"
@@ -256,7 +258,7 @@ _UWAGA_SZCZEGOLNA = (
 # krok to (tryb, organ, podstawa prawna, uwaga). Organ „wsa", „sko", „wojewoda",
 # „winb", „wsse", „ias" rozstrzyga się terytorialnie; „nsa", „sn", „ginb", „gis"
 # to organy krajowe; „ten_sam" to organ, który wydał rozstrzygnięcie.
-REGULY = {
+REGULY: dict[str, tuple] = {
     "Urzędy gmin": (
         (
             "sprawa indywidualna należąca do właściwości gminy, rozstrzygana w trybie k.p.a.",
@@ -585,7 +587,7 @@ REGULY["Miejskie Ośrodki Pomocy Społecznej/Miejskie Ośrodki Pomocy Rodzinie"]
 # Ścieżki sądów budowane z powiązań instancyjnych. Klucz to rodzaj sądu niższego,
 # wartość — warianty: (warunek, tryb zaskarżenia, podstawa, tryb kasacyjny,
 # organ kasacyjny, podstawa kasacyjna).
-REGULY_SADOWE = {
+REGULY_SADOWE: dict[str, tuple] = {
     "Sądy rejonowe": (
         ("sprawa cywilna", "apelacja_cywilna", "art. 367 § 2 k.p.c.",
          "skarga_kasacyjna_sn", "sn", "art. 398[1] § 1 k.p.c."),
@@ -638,7 +640,7 @@ def _organy_wojewodzkie(baza, rodzaj):
     o rodzaju „województwo" jest jednoznaczny i pochodzi od wydawcy danych.
     """
     wynik = {}
-    for kod, kartoteka, nazwa in baza.execute(
+    for kod_surowy, kartoteka, nazwa in baza.execute(
         """
         SELECT w.teryt, k.id, k.nazwa
           FROM wlasciwosc AS w JOIN karty AS k ON k.id = w.instytucja_id
@@ -646,7 +648,7 @@ def _organy_wojewodzkie(baza, rodzaj):
         """,
         (rodzaj,),
     ):
-        kod = (kod or "").strip()[:2]
+        kod = (kod_surowy or "").strip()[:2]
         if len(kod) == 2 and kod not in wynik:
             wynik[kod] = (kartoteka, nazwa)
     return wynik
@@ -660,7 +662,7 @@ def _organ_krajowy(baza, rodzaj):
 
 def _powiaty_bazy(baza):
     """Kod powiatu → nazwa powiatu, wedle przewagi wystąpień w kartach."""
-    licznik = {}
+    licznik: dict = {}
     for kod, nazwa, ile in baza.execute(
         """
         SELECT substr(COALESCE(NULLIF(teryt_jednostki, ''), teryt_siedziby), 1, 4),
@@ -687,7 +689,7 @@ def _sko_wg_powiatu(baza):
     i przypisanie mogłoby po cichu wypaść.
     """
     powiaty = _powiaty_bazy(baza)
-    wedle_wojewodztwa = {}
+    wedle_wojewodztwa: dict = {}
     for kod, nazwa in powiaty.items():
         klucz = ALIASY_POWIATOW.get(nazwa, nazwa)
         wedle_wojewodztwa.setdefault(kod[:2], {}).setdefault(klucz.casefold(), kod)
@@ -821,7 +823,7 @@ def zastosuj(baza):
         kod = _teryt(teryt_jednostki, teryt_siedziby)[:4]
         ma_sciezke = False
         for numer, (warunek, pewnosc, kroki) in enumerate(warianty, start=1):
-            ustalone = []
+            ustalone: list = []
             for krok, (tryb, klucz, podstawa, uwaga) in enumerate(kroki, start=1):
                 cel = organ(klucz, kod, kartoteka, nazwa)
                 if cel is None:
@@ -865,12 +867,12 @@ def zastosuj(baza):
         """,
         (ROLA_ODWOLAWCZA,),
     ):
-        warianty = REGULY_SADOWE.get(rodzaj)
-        if not warianty or cel_nazwa is None:
+        warianty_sadowe = REGULY_SADOWE.get(rodzaj)
+        if not warianty_sadowe or cel_nazwa is None:
             continue
-        pewnosc = PEWNOSC_ZALEZNA if len(warianty) > 1 else PEWNOSC_PRZEPIS
+        pewnosc = PEWNOSC_ZALEZNA if len(warianty_sadowe) > 1 else PEWNOSC_PRZEPIS
         for numer, (warunek, tryb, podstawa, tryb_kas, klucz_kas, podstawa_kas) in enumerate(
-            warianty, start=1
+            warianty_sadowe, start=1
         ):
             wiersze.append(
                 (kartoteka, numer, 1, warunek, tryb, cel_id, cel_nazwa, podstawa, pewnosc,
@@ -897,10 +899,10 @@ def zastosuj(baza):
     # warunku jednoznaczności przerywało cały łańcuch.
     klucze = set()
     for wiersz in wiersze:
-        klucz = (wiersz[0], wiersz[1], wiersz[2], wiersz[4])
-        if klucz in klucze:
+        odcisk = (wiersz[0], wiersz[1], wiersz[2], wiersz[4])
+        if odcisk in klucze:
             liczby["zbiegi_regul"] = liczby.get("zbiegi_regul", 0) + 1
-        klucze.add(klucz)
+        klucze.add(odcisk)
     baza.executemany(
         """
         INSERT OR REPLACE INTO sciezki_odwolawcze
@@ -925,7 +927,7 @@ def sprawdz(baza):
     zastrzezenia = []
     try:
         baza.execute("SELECT 1 FROM sciezki_odwolawcze LIMIT 1").fetchone()
-    except Exception:
+    except sqlite3.OperationalError:
         return ["tablica sciezki_odwolawcze nie powstała"]
 
     braki = baza.execute(

@@ -20,10 +20,18 @@ cp kod/warty/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
 Katalog `.git/hooks` nie jest częścią repozytorium, więc wzorzec warty leży tutaj.
 
 `sprzatanie.sh` — kasuje obiekty LFS, do których nic już nie sięga, i pakuje
-luźne obiekty Gita. Pobrania źródeł idą przez LFS, więc po kilku odświeżeniach
-katalog `.git` trzyma wszystkie pokolenia plików — po jednym dniu pracy urosło
-to do 4,6 GB przy 357 MB faktycznie potrzebnych. Uruchamiaj po większej serii
-pobrań.
+luźne obiekty Gita. **Nie wpinać** (pkt 82): dotyczy wyłącznie repozytorium
+danych, a po podziale kod/dane (pkt 75) w repozytorium kodu nie ma danych do
+sprzątania. W repozytorium danych nie wolno kasować obiektów LFS bez
+potwierdzonej kopii poza serwerem — starsze pokolenia pobrań istnieją tylko
+w `.git/lfs/objects`. Skrypt uruchamia się wyłącznie ręcznie, żąda **jawnego
+celu** (`--repo <dane/>`) i jawnego potwierdzenia
+(`--rozumiem-ryzyko-kopia-jest`). Celu nie wylicza z własnego położenia, więc
+nie ruszy repozytorium kodu, w którym leży; odmawia pracy (kod ≠ 0) dla katalogu
+bez `.git` albo z podkatalogiem `kod/`. Nie ma go w pre-commit, w CI
+ani w potoku. Pobrania źródeł idą przez LFS, więc po kilku odświeżeniach katalog
+`.git` trzyma wszystkie pokolenia plików — po jednym dniu pracy urosło to do
+4,6 GB przy 357 MB faktycznie potrzebnych.
 
 `wlacz_procesy.sh` — przenosi wzorzec jednostki usługi wyszukiwania na miejsce
 i wznawia ją w postaci wieloprocesowej. Zmierzone: 86 → 205 zadań na sekundę

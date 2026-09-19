@@ -81,7 +81,7 @@ def _teryt_z_miejscowosci(baza):
     powiatu, a tylko ten poziom jest tu potrzebny — organem wyższego stopnia
     jest kolegium właściwe dla powiatu.
     """
-    licznik = {}
+    licznik: dict = {}
     for miejscowosc, teryt, ile in baza.execute(
         "SELECT miejscowosc, substr(COALESCE(NULLIF(teryt_jednostki, ''),"
         " teryt_siedziby), 1, 4), COUNT(*) FROM karty"
@@ -113,7 +113,8 @@ def _kroki(baza):
     zespoly = _wedle_wojewodztwa(baza, WOJEWODZKI)
     z_miejscowosci = _teryt_z_miejscowosci(baza)
 
-    wiersze, bez_organu = [], {}
+    wiersze: list = []
+    bez_organu: dict = {}
 
     def karty(rodzaj):
         """Karty rodzaju wraz z kodem TERYT; gdy karta go nie ma — z miejscowości."""

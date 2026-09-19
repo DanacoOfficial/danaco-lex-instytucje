@@ -22,6 +22,8 @@ którego nie umie rozebrać — zostawia go, jak był.
 
 import re
 
+from pola_tekstowe import kanoniczny_telefon
+
 # Arkusz zapisuje „2/4/6" jako „2.04.2006": dzień, miesiąc dwucyfrowo, rok 200N.
 # Wzorzec jest wąski celowo — „18/2.19" ma zostać nietknięte.
 DATA_W_ADRESIE = re.compile(r"\b(\d{1,2})\.0(\d)\.200(\d)\b")
@@ -115,8 +117,10 @@ def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
     czlony = [c.strip() for c in CZLON_TELEFONU.split(wartosc) if c.strip()]
     if not czlony:
         return ""
-    wyniki, nierozebrane = [], []
-    for czlon in czlony:
+    wyniki: list = []
+    nierozebrane: list = []
+    for czlon_zrodlo in czlony:
+        czlon = czlon_zrodlo
         if ZAKRES.match(czlon):
             if not wyniki:
                 return ""
@@ -158,8 +162,6 @@ def _telefon_z_objasnieniem(wartosc, kanoniczny_telefon):
 
 
 def zastosuj(baza):
-    from pola_tekstowe import kanoniczny_telefon
-
     liczby = {
         "adres_z_daty": 0,
         "zwiniete_biale_znaki": 0,

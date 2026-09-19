@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from teryt_i_dublety import _kolumny, _scal_karty  # noqa: E402
+from teryt_i_dublety import _kolumny, _scal_karty
 
 SKROTY_ULIC = (
     (r"\bal\.?\b", "aleja"),
@@ -102,7 +102,7 @@ def _pary(baza):
          WHERE kod_pocztowy <> '' AND miejscowosc_norm <> ''
          ORDER BY id
     """
-    wedle_gniazda = {}
+    wedle_gniazda: dict = {}
     for wiersz in baza.execute(zapytanie):
         wedle_gniazda.setdefault((wiersz[2], wiersz[4], wiersz[5]), []).append(wiersz)
 

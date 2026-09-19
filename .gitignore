@@ -1,6 +1,13 @@
 # Wytwór — wszystko w `wytwor/` powstaje jednym biegiem z `robocza/`.
 wytwor/
 
+# Repozytorium danych i produkty wydań (pkt 75, 104). Repozytorium kodu na
+# GitHubie jest wyłącznie kopią kodu — dane, warstwa robocza i gotowe wydania
+# mają własne miejsce na serwerze, nigdy w gicie kodu.
+dane/
+robocze/
+wydania/
+
 # Stan maszyny, nie materiał do wersjonowania.
 produkcja/biezaca/
 produkcja/przedsionek/*
@@ -20,6 +27,12 @@ __pycache__/
 # Pamięć podręczna narzędzi.
 .ruff_cache/
 .pytest_cache/
+.mypy_cache/
+
+# Pomiar pokrycia testów — stan biegu, nie materiał do wersjonowania.
+.coverage
+.coverage.*
+htmlcov/
 
 # Wykazy urzędowe pobierane w całości — odtwarzalne jednym poleceniem,
 # a ważą dziesiątki megabajtów. W repozytorium zostaje to, co z nich wynika.

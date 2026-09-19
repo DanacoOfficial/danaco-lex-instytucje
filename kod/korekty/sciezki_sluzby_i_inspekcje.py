@@ -17,6 +17,8 @@ przenosi sprawę do sądu rejonowego (art. 99 k.p.w.) — i tylko to wpisujemy,
 bo droga administracyjna tu nie biegnie.
 """
 
+from typing import Any
+
 from sciezki_odwolawcze import RODZAJ_NSA, RODZAJ_WSA, _organ_krajowy, _organy_wojewodzkie
 
 PEWNOSC_PRZEPIS = "z przepisu"
@@ -29,7 +31,7 @@ PODSTAWA_MANDAT = "art. 99 k.p.w."
 # rodzaj karty → (wzorzec nazwy organu wojewódzkiego, wzorce nazw kart, które
 # same są organem wojewódzkim albo krajowym i ścieżki nie dostają, podstawa,
 # tryb, pewność)
-REGULY = (
+REGULY: tuple[dict[str, Any], ...] = (
     {
         "rodzaj": "Inspektoraty weterynarii",
         "wojewodzki": "Wojewódzki Inspektorat Weterynarii%",
@@ -75,7 +77,7 @@ REGULY = (
 # Szczebel wojewódzki sam też rozstrzyga, a organem wyższego stopnia jest wtedy
 # organ krajowy. Wzorzec nazwy wskazuje karty, których reguła dotyczy, i kartę
 # organu krajowego.
-REGULY_KRAJOWE = (
+REGULY_KRAJOWE: tuple[dict[str, Any], ...] = (
     {
         "rodzaj": "Inspektoraty weterynarii",
         "wzorzec": "Wojewódzki Inspektorat Weterynarii%",
@@ -141,7 +143,8 @@ def _kroki(baza):
     nsa = _organ_krajowy(baza, RODZAJ_NSA)
     rejonowe = _sady_rejonowe(baza)
 
-    wiersze, bez_organu = [], {}
+    wiersze: list = []
+    bez_organu: dict = {}
 
     for regula in REGULY:
         wojewodzkie = _wojewodzkie(baza, regula["wojewodzki"]) if regula["wojewodzki"] else {}

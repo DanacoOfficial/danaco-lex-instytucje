@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "szukaj"))
 
-import sciezki_sluzby_i_inspekcje as k  # noqa: E402
+import sciezki_sluzby_i_inspekcje as k
 
 
 def _baza(tmp_path):

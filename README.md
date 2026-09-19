@@ -22,21 +22,21 @@ jest wysyłane.
 | `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
 | `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
-| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu | tak |
+| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu (<!--liczba:moduly-korekt-->30<!--/liczba--> modułów; kontrakt: `kod/korekty/README.md`) | tak |
+| `kod/rodzaje/` | rejestr rodzajów — grupa, typ w Katalogu Podmiotów Publicznych, kod gałęzi | tak |
 | `kod/aktualizacja/` | bieg kwartalny, bramka testu, wejście na produkcję, cofanie | tak |
-| `dokumentacja/` | układ projektu, opis wyszukiwarki, stan zleceń, weryfikacja, audyt licencji | tak |
-| `robocza/zrodla/` | materiał źródłowy, katalog na dzień pobrania | tak (Git LFS) |
+| `dokumentacja/` | wymagania stałe, plan naprawczy, układ projektu, opis wyszukiwarki, stan prac | tak |
+| `dane/` | repozytorium danych (własny `.git`, tylko serwer): pobrania, źródło prawdy, rejestry — po podziale kod/dane (pkt 75) | nie — osobne repozytorium |
 | `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
-| `wytwor/szukaj/` | warstwa katalogowa, wykazy TSV, raporty kontrolne | nie — odtwarzalne |
-| `wytwor/scalona/` | baza scalona i kontrola scalenia | nie — odtwarzalna |
-| `wytwor/raporty/` | raport zmian wykazu i kontrola dubletów | nie — odtwarzalne |
-| `wytwor/podglad/` | podgląd zbudowany przez `zloz_baze.sh`, przed przeniesieniem na produkcję | nie — odtwarzalny |
-| `produkcja/podglad/` | zbudowany podgląd, który wydaje brama | nie — odtwarzalny |
+| `robocze/` | warstwa robocza — tu powstaje nowe wydanie; to pokazuje podgląd (pkt 104) | nie — stan |
+| `wydania/<data>-<nr>/` | nienaruszalne wydanie: kod, baza, podgląd, `MANIFEST.json`, dziennik (pkt 104) | nie — stan |
 | `produkcja/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat, jednostki | tak |
-| `produkcja/przedsionek/` | baza kandydująca i wynik testu, przed wejściem | nie — stan |
-| `produkcja/biezaca/` | `instytucje.db` serwowana przez usługę | nie — stan |
-| `produkcja/aktualizacje/` | źródła aktualizacji przyjętych i cofniętych, dziennik | nie — stan |
-| `produkcja/kopia-bezpieczenstwa/` | kopia gotowego produktu do cofnięcia | nie — stan |
+| `przedsionek`, `produkcja` | wskaźniki na wydania (pkt 104) | nie — stan |
+
+Katalog `wytwor/` został usunięty w całości jako nieaktualny; jego rolę przejmuje
+`robocze/` (Operator 19.09.2026, pkt 104). Docelowy układ — nienaruszalne wydania
+ze wskaźnikami `przedsionek`/`produkcja` wzorem Vercela — jest w przebudowie:
+`dokumentacja/UKLAD.md` i `dokumentacja/PLAN-NAPRAWCZY.md` (pkt 104).
 
 ## Stan
 
@@ -49,36 +49,47 @@ jest wysyłane.
 <!--liczba:powiazania-->136 394<!--/liczba--> powiązań, 0 zerwanych.
 Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
-Podgląd wydaje cały zasób scalony. Indeks pełnotekstowy bez znaków diakrytycznych.
+Podgląd jest **oknem Operatora na pracę w toku** — pokazuje stan roboczy bazy na
+żywo, kartę po karcie, wyłącznie Operatorowi; nie wydaje zrzutu całości (Operator
+19.09.2026, `WYMAGANIA-STALE.md` 5.5 i 6, pkt 49, 58). Indeks pełnotekstowy bez
+znaków diakrytycznych.
 
 Liczby powyżej pochodzą wprost z bazy — odświeża je
 `kod/dokumentacja/odswiez_liczby.py`, a bramka wdrożeniowa sprawdza je biegiem
 `--na-sucho`. Wpisywane ręcznie rozjeżdżały się po każdej korekcie i trzy
 kolejne audyty zgłaszały ten sam zarzut.
 
-Pokrycie pól: `wytwor/szukaj/KONTROLA-POKRYCIA.md`.
+Pokrycie pól liczy `kod/kontrola/` przy składaniu bazy do `robocze/`.
 
 ### Warstwa katalogowa i wyszukiwarka
 
-Jedna baza, dwie warstwy w jednym pliku. Warstwa zastana (`jednostki`, `urzedy`,
-`wydzialy`, …) zostaje nietknięta — API repozytorium na porcie 8772 pracuje na niej
-jak dotąd. Warstwa scalona (`karty`, `komorki`, `osoby`, `wlasciwosc`, `katalog`)
-układa instytucje wedle drzewa katalogowego (10 grup głównych, 119 rodzajów, plus
-grupa na rodzaje spoza drzewa) i dokłada wszystko, co niesie warstwa zastana:
+Jedna baza, dwie warstwy w jednym pliku. Warstwa scalona (`karty`, `komorki`,
+`osoby`, `wlasciwosc`, `katalog`) układa instytucje wedle drzewa katalogowego
+(10 grup głównych, 119 rodzajów, plus grupa na rodzaje spoza drzewa) i niesie
 identyfikatory, właściwość miejscową, wydziały, osoby funkcyjne, jednostkę
 nadrzędną i wydział odwoławczy.
 
+*Stan dotychczasowy — do zmiany wg `WYMAGANIA-STALE.md` 2.2 i pkt 90:* dziś API
+repozytorium na porcie 8772 czyta warstwę zastaną (`jednostki`, `urzedy`,
+`wydzialy`, …) **niezależnie** od warstwy scalonej, więc te same instytucje są
+opisane w bazie dwa razy. Docelowo obie usługi są pochodną **tych samych wierszy
+źródła prawdy** — żadna tabela nie jest niezależną kopią danych innej (pkt 89–91).
+
 Nad warstwą scaloną stoi **osobny silnik wyszukiwania** — własny indeks słowny
-i własna usługa na porcie 8773. Każde słowo zapytania jest osobnym kluczem:
-*sądy* zwraca wykaz sądów, *wrocław* wszystkie instytucje z Wrocławia.
+i własna usługa na porcie 8773. Okno bez filtrów szuka **wyłącznie po nazwie**
+instytucji; każde słowo musi pasować do nazwy, a słowo niepasujące daje „brak
+pozycji w bazie" (Operator 19.09.2026, `WYMAGANIA-STALE.md` 5.2). Miejsce
+wskazuje filtr obszaru, nie okno — *Wrocław* w oknie daje instytucje z Wrocławiem
+w nazwie, wszystkie instytucje miasta zwraca filtr obszaru.
 
 Opis warstwy: `dokumentacja/WYSZUKIWARKA.md`.
 
 Warstwa dla asystenta rozmawiającego z użytkownikiem stoi na platformie
-docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`,
-`/slownik` i `/otwarcia`, tablica `opisy_rodzajow` (188 rodzajów opisanych
-sprawami i nazwami potocznymi) oraz wyjaśnienie pustego wyniku w odpowiedzi
-`/szukaj`. Opis: `dokumentacja/ASYSTENT.md`.
+docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`
+i `/otwarcia` oraz wyjaśnienie pustego wyniku w odpowiedzi `/szukaj`. Słownik
+nazw potocznych i trasa `/slownik` zostały wycofane (Operator 19.09.2026,
+pkt 42): model na platformie rozumie polszczyznę sam, a fakty bierze wyłącznie
+z bazy. Opis: `dokumentacja/ASYSTENT.md`.
 
 **Przejmujesz projekt? Zacznij od `dokumentacja/WYMAGANIA-STALE.md`** — wiążące
 wymagania Operatora, nadrzędne wobec każdego innego dokumentu — **i od
@@ -87,13 +98,22 @@ wymagania Operatora, nadrzędne wobec każdego innego dokumentu — **i od
 Stan prac planu naprawczego — co wykonane, co nie: `dokumentacja/STAN-PRAC.md`. Licencja
 każdego źródła stoi w kolumnie `licencja` wykazu `kod/aktualizacja/zrodla.tsv`.
 
+Narzędzia uruchamiane ręcznie, poza potokiem (pobrania, geokodowanie, kontrola
+dubletów), oraz moduły czekające na wpięcie: `kod/dokumentacja/NARZEDZIA-RECZNE.md`.
+
+Baza jest zawsze budowana **ze źródła prawdy** (`dane/zrodlo-prawdy/…`) do
+warstwy roboczej `robocze/`, a wydanie powstaje z niej (pkt 89–91, 104). Nic nie
+jest cofnięciem w czasie: przebudowa daje dzisiejszy stan źródła prawdy.
+
 ```
-python3 kod/pobieranie/pobierz_drzewo.py --wyjscie robocza/zrodla/<dzień>-lex-drzewo
-kod/scalanie/zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo
+kod/scalanie/zloz_baze.sh          # buduje robocze/ ze źródła prawdy (pkt 90)
 ```
 
-## Jak odtworzyć wytwór
-
+*Stan dotychczasowy — do zdjęcia po założeniu źródła prawdy (pkt 89):* pierwsze
+złożenie bazy powstało z drzewa wi.lex.pl (`pobierz_drzewo.py`); to źródło jest
+komercyjne i **porzucone** (Operator 19.09.2026, pkt 103 — Katalog Podmiotów
+Publicznych i strony instytucji w jego miejsce). `pobierz_drzewo.py` i pokrewne
+to martwy kod do usunięcia po scaleniu (`NARZEDZIA-RECZNE.md`, lista C).
 
 ## Produkcja i automatyka
 
@@ -118,34 +138,49 @@ września i grudnia, 04:00**, `Persistent=true`, więc bieg pominięty przy wył
 serwerze wykonuje się po starcie. Okno nocne jest wspólne z bazą prawa, dlatego
 instytucje stoją w jego drugiej połowie.
 
-**Bieg odświeża wyłącznie treść pól**: adres, telefon, faks, pocztę elektroniczną,
-stronę, skrytkę ePUAP, adres do e-Doręczeń oraz obsadę stanowisk kierowniczych.
-**Nie zakłada kart i nie kasuje kart** — jednostki dodaje i wykreśla człowiek.
-Kandydat powstaje z kopii bazy serwowanej, nie z pustego miejsca, więc bieg nie
-może zgubić niczego, czego nie dotknął. Pola wielokrotne (poczta, strony, skrytki)
-są łączone, nie nadpisywane.
+**Bieg odświeża wyłącznie dane kontaktowe, adresowe i identyfikacyjne** instytucji
+i wydziałów oraz wszystkie osoby funkcyjne: adres, telefon, faks, pocztę
+elektroniczną, stronę, skrytkę ePUAP, adres do e-Doręczeń, **NIP i REGON**
+(Operator 19.09.2026, `WYMAGANIA-STALE.md` 3.3) oraz obsadę stanowisk. Nie nazwy,
+nie strukturę, nie warstwy prawne. **Nie zakłada kart i nie kasuje kart** —
+jednostki dodaje i wykreśla człowiek.
 
-Łańcuch: pobranie źródeł → odczyt kierownictwa → kopia bazy do przedsionka →
-odświeżenie pól → przebudowa indeksu → wejście przez przedsionek → powiadomienie.
+**Pola wielokrotne** (kilka e-maili, telefonów, stron, skrytek): liczba wartości
+nigdy nie maleje; nowa wartość ze strony instytucji najpierw **zastępuje** wartość
+przez stronę niepotwierdzoną (najbardziej podobną), a dopiero gdy takiej nie ma —
+jest **dopisywana** (`WYMAGANIA-STALE.md` 3.5, pkt 87). Nieaktualny adres nie
+zostaje obok nowego na zawsze.
+
+Bieg liczy podmiany **wobec źródła prawdy**, nie wobec kopii produkcji (pkt 95).
+Łańcuch: pobranie źródeł → odczyt → liczenie podmian wobec źródła prawdy →
+kandydat w przedsionku (werdykt pomarańczowy) → ręczna weryfikacja → zatwierdzenie
+zapisuje do źródła prawdy i wydaje bazę na produkcję (pkt 83–84, 95–97).
 
 ### Raport zmian w wykazie
 
 `danaco-instytucje-raport.timer` — ta sama ostatnia niedziela kwartału, 06:00.
 Osobny bieg, który **niczego nie zapisuje do bazy**: zestawia wykaz wydawcy
 z kartami i wypisuje, co u wydawcy przybyło, czego już nie ma i komu zmieniono
-nazwę. Wynik w `wytwor/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał do decyzji
-człowieka o założeniu albo wykreśleniu karty.
+nazwę. Wynik w `robocze/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał do decyzji
+człowieka o założeniu albo wykreśleniu karty (`wytwor/` usunięty, pkt 104).
 
 **Wyłącznik awaryjny:** plik `produkcja/STOP` wstrzymuje bieg przed pobraniem.
 
 ### Wejście przez przedsionek
 
-`kod/aktualizacja/wejscie_na_produkcje.py` — kolejność twarda i w środku
-nieodwracalna:
+Docelowo (`WYMAGANIA-STALE.md` 3.6 i 4.2, pkt 83–84): **bieg z zegara kończy się
+najwyżej werdyktem pomarańczowym** — kandydat czeka w przedsionku, produkcja bez
+zmian. Werdykt zielony i wydanie na produkcję nadaje **wyłącznie człowiek**,
+ręcznie, po weryfikacji pozycja po pozycji (`zatwierdz_bieg.sh <nr>`). Automat
+nie przestawia produkcji nigdy.
+
+*Stan dotychczasowy — narusza 3.6 i 4.2, do zmiany w części 2 (pkt 83–84):*
+`kod/aktualizacja/wejscie_na_produkcje.py` przy werdykcie **zielonym** sam
+podmienia produkcję:
 
 1. kandydat do `produkcja/przedsionek/`, produkcja jeszcze nietknięta;
 2. `test_bazy.py` — werdykt **zielony**, **pusty** albo **czerwony**;
-3. kopia bezpieczeństwa — **tylko przy zielonym**, tuż przed podmianą;
+3. kopia bezpieczeństwa — tylko przy zielonym, tuż przed podmianą;
 4. podmiana bazy pod zatrzymaną usługą;
 5. potwierdzenie na bazie już serwowanej; niepowodzenie cofa z kopii;
 6. źródło do `aktualizacje/dodane/<bieg>` albo `cofniete/<bieg>` i wiersz
@@ -163,25 +198,51 @@ Bieg, który nic nie wniósł, nie robi kopii i nie rusza produkcji.
 
 ### Kopia bezpieczeństwa
 
-`kod/aktualizacja/kopia_bezpieczenstwa.py` — jedna kopia, nadpisywana, z datą
-i liczbami w manifeście. Sprawdzenie odtworzeniem jest częścią biegu: kopia,
-której nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
+W układzie wzorem Vercela (pkt 104) kopią bezpieczeństwa jest **poprzednie
+wydanie**: trzy ostatnie sprawne wydania stoją gotowe do natychmiastowej
+podmiany wskaźnika, a cofnięcie przestawia `produkcja` na poprzednie wydanie —
+kod i baza razem, bez kopiowania. Osobny byt kopii (`kopia_bezpieczenstwa.py`)
+znika wraz z `wytwor/`; szczegóły w `dokumentacja/UKLAD.md` (część 2 planu).
 
-## Zdalna synchronizacja
+## Kod i dane osobno, zdalna synchronizacja
 
-Repozytorium ma ustawione zdalne `git@github.com:DanacoGroup/DanacoLexInstytucje.git`
-i jest gotowe do wypchnięcia: `kod/aktualizacja/zsynchronizuj_zdalne.sh`.
+Wymaganie stałe (Operator 19.09.2026, pkt 75): **repozytorium na GitHubie jest
+wyłącznie prywatną kopią kodu** — kod, jednostki systemd, dokumentacja i pliki
+konfiguracyjne, **bez żadnych danych instytucji**. Dane, kopie i punkty
+cofnięcia zostają na tym serwerze (docelowo także na drugim), w osobnym
+repozytorium danych `dane/` z własną historią, wykluczonym z repozytorium kodu
+przez `.gitignore`.
 
-**Brakuje jednego kroku po stronie GitHuba** — repozytorium tam jeszcze nie
-istnieje. Klucz SSH `~/.ssh/id_ed25519_github` uwierzytelnia się jako
-`DanacoGroup` i wystarcza do wypchnięcia, ale samo SSH nie zakłada repozytoriów,
-a `gh` (`/danaco/programy/narzedzia/gh`) nie jest zalogowany i nie ma tokenu API. Po
-założeniu pustego repozytorium (bez README i bez `.gitignore`) jedno uruchomienie
-skryptu domyka sprawę.
+**Podział jeszcze nie wykonany.** Dopóki dane nie są oddzielone, **nic nie jest
+wypychane** — pierwszy `git clone` dawałby dziś komplet bazy i omijał ochronę
+przed pobieraniem. Kolejność podziału i jej próba na klonie: procedura
+`kod/dokumentacja/PODZIAL-KOD-DANE.md` (pkt 75). Repozytorium
+`DanacoGroup/DanacoLexInstytucje` należy założyć jako **prywatne**; wypchnięcie
+kodu wykonuje agent scalający po podziale, nie wcześniej.
 
 Uwaga techniczna: `git-lfs` leży w `/danaco/programy/narzedzia`, poza domyślną
-ścieżką. Filtry LFS mają w konfiguracji repozytorium ścieżkę bezwzględną, a hooki
-dokładają katalog do `PATH` — bez tego wypchnięcie przerwałoby się na braku programu.
+ścieżką. Filtry LFS mają w konfiguracji repozytorium ścieżkę bezwzględną, a warta
+`kod/warty/pre-commit` dokłada katalog do `PATH` — bez tego commit zapisałby duży
+plik surowo zamiast wskaźnika LFS.
+
+## Kontrola
+
+Przed uznaniem zmiany za gotową uruchom komplet bramek. Testy potrzebują kopii
+bazy wg K1 (`dokumentacja/naprawa/KONTRAKTY.md`).
+
+| Bramka | Polecenie | Oczekiwane |
+|---|---|---|
+| testy | `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` | zielono, bez pominięć |
+| kontrola kodu | `ruff check kod produkcja` | brak trafień reguł włączonych |
+| typy | `mypy` | konfiguracja bierze cel z `[tool.mypy] files` |
+| literówki | `typos` | 0 |
+| sekrety | `gitleaks dir .` | „no leaks found" |
+| skrypty powłoki | `shellcheck kod/warty/*.sh kod/warty/pre-commit` | 0 |
+
+Reguły `ruff` i `mypy` są w `pyproject.toml`; obowiązują całe repozytorium.
+Reguła `E501` (długość wiersza) jest świadomie wyłączona — decyzja o włączeniu
+należy do Operatora (`dokumentacja/naprawa/CZESC-8.md`, „Kroki wymagające decyzji
+Operatora").
 
 ## Czego brakuje
 
