@@ -1,62 +1,86 @@
 ---
 name: ASYSTENT
-description: Kontrakt dla asystenta na platformie docelowej — manifest narzędzi, słownik spraw, otwarcia rozmowy i zasada gruntowania odpowiedzi
+description: Kontrakt dla asystenta na platformie — manifest narzędzi, zasada nadrzędna (fakty z bazy), wzorzec rozmowy bez słownika, otwarcia, wersjonowanie
 product: Danaco LEX — instytucje
-version: 1.0.0
-date: 17.09.2026
-mark: obowiązujący
+version: 2.0.0
+date: 19.09.2026
+mark: wiedza językowa do ułożenia zapytania, fakty wyłącznie z bazy
 ---
 
 # Asystent nad repozytorium instytucji — kontrakt
 
-## Podział pracy: co jest tutaj, a co na platformie
+Zasady nadrzędne: `dokumentacja/WYMAGANIA-STALE.md` → `dokumentacja/PLAN-NAPRAWCZY.md`.
+Kontrakt zmieniony po ustaleniach Operatora z 19.09.2026 (pkt 42).
+
+## 1. Podział pracy: platforma i baza
 
 Asystent rozmawiający z człowiekiem stoi **na platformie** (e-kancelaria,
-danaco-lex.pl). Tam jest okno czatu, historia rozmowy, klucz do modelu,
-uwierzytelnienie użytkownika, rozliczanie zużycia i obowiązki wobec danych
-osobowych. Tego wszystkiego w bazie nie ma i mieć nie powinna: są to rzeczy
-sesyjne i zmienne, a baza jest aktywem zbywalnym, którego nie wolno związać
-z jedną platformą ani z jednym dostawcą modelu.
+danaco-lex.pl): okno czatu, historia rozmowy, klucz do modelu, uwierzytelnienie
+użytkownika, rozliczanie zużycia. Tego w bazie nie ma i mieć nie powinna — są to
+rzeczy sesyjne, a baza jest aktywem, którego nie wiąże się z jedną platformą ani
+z jednym dostawcą modelu.
 
 W bazie leży **kontrakt**, z którego asystent korzysta:
 
 | co | gdzie | po co |
 |---|---|---|
 | manifest narzędzi | `GET /narzedzia` | definicje funkcji do podania modelowi |
-| słownik spraw | `GET /slownik`, tablica `opisy_rodzajow` | 188 rodzajów opisanych tym, co się w nich załatwia, wraz z nazwami potocznymi |
-| otwarcia rozmowy | `GET /otwarcia` | powitanie i propozycje, zanim użytkownik cokolwiek napisze |
-| wyjaśnienie pustki | pola `przyczyna`, `podpowiedzi`, `bliskie_nazwy` w odpowiedzi `/szukaj` | dlaczego nie ma wyniku i czym zapytać dalej |
+| otwarcia rozmowy | `GET /otwarcia` | powitanie i propozycje na start |
+| drzewo katalogowe | `GET /katalog` | rodzaje i grupy — do doboru rodzaju |
+| wyjaśnienie pustki | pola `przyczyna`, `podpowiedzi`, `slowa_niepasujace`, `bliskie_nazwy` w odpowiedzi `/szukaj` | dlaczego nie ma wyniku i czym zapytać dalej |
 
-## Zasada nadrzędna: model nie odpowiada z siebie
+## 2. Zasada nadrzędna: wiedza językowa do zapytania, fakty z bazy
 
-Model **woła narzędzia i streszcza to, co zwróciła baza**. Nie uzupełnia
-odpowiedzi własną wiedzą o polskiej administracji i nie zgaduje adresów ani
-właściwości. Przy każdej wskazanej instytucji podaje `id` karty — po to, żeby
-człowiek mógł sprawdzić źródło, a platforma zbudować odnośnik.
+Model używa **wiedzy językowej wyłącznie do ułożenia zapytania**: rozumie
+polszczyznę, przekłada słowa użytkownika (potoczne i opisowe) na oficjalny rodzaj
+instytucji z `/katalog` i rozkłada pytanie na filtry. **Fakty — adres, telefon,
+NIP, termin, organ właściwy — bierze wyłącznie z bazy**, przez wynik narzędzia.
+Gdy nie jest pewien (jaki rodzaj, która gmina) — **dopytuje użytkownika**, nie
+zgaduje.
 
-Druga zasada: **nie wkładaj zdania w parametr `q`**. Wyszukiwarka pracuje na
-słowach nazwy, miejscowości i rodzaju. Pytanie „gdzie wyrobię dowód osobisty
-w Poznaniu" rozkłada się na `slownik_rodzajow(q="dowód")` → `Urzędy gmin`,
-a potem `szukaj_instytucji(rodzaj="Urzędy gmin", miejscowosc="Poznań")`.
-Gdy model tego nie zrobi, baza mu to powie w polu `przyczyna`.
+Słownik nazw potocznych został wycofany z silnika i z kontraktu: nie ma trasy
+`/slownik` ani narzędzia `slownik_rodzajow`. Przekład „skarbówka" → „Urzędy
+skarbowe" prowadzi model, sięgając do `/katalog`.
 
-## Wzorzec rozmowy
+Druga zasada: **nie wkładaj zdania w parametr `q`**. Okno szuka po słowach nazwy.
+Pytanie „gdzie wyrobię dowód osobisty w Poznaniu" rozkłada się na dobór rodzaju
+z `/katalog` (→ „Urzędy gmin") i `szukaj_instytucji(rodzaj="Urzędy gmin",
+miejscowosc="Poznań")`. Gdy model tego nie zrobi, baza powie mu to w polu
+`przyczyna`.
+
+## 3. Okno po nazwie i jawne filtry
+
+- **Okno bez filtru szuka wyłącznie po nazwie instytucji.** Nazwa potoczna nie
+  znajduje niczego; słowo niepasujące do żadnej nazwy wraca w `slowa_niepasujace`
+  — to nie jest zaproszenie do zmyślania, tylko sygnał, że słowa nie ma w nazwach.
+- **Każde inne kryterium podaje się jawnie.** NIP, REGON, telefon, e-mail, TERYT
+  i nazwisko przez `pole=` z wpisem w formacie zapisu bazy; obszar i rodzaj przez
+  `wojewodztwo`, `powiat`, `miejscowosc`, `rodzaj`. Usługa nie przekształca wpisu:
+  wpis niezgodny ze wzorem daje komunikat o wzorze (400), nie „brak pozycji".
+- **Nazwisko jest dozwolonym filtrem** (`pole=imie_nazwisko`; trasa 8772
+  `/komornicy?nazwisko=` to ten sam filtr): kancelaria bywa nazwana nazwiskiem,
+  a komornik, notariusz czy adwokat szuka się po nazwisku. To jawny filtr, nie
+  wyszukiwanie po nazwisku w oknie.
+- **Miejsce wskazuje filtr obszaru.** Na nazwę powtórzoną w wielu miastach
+  odpowiedź niesie `podpowiedz_obszar` — zawęź filtrem, nie przewijaj stron.
+
+## 4. Wzorzec rozmowy
 
 ```
 1.  otwarcie             GET /otwarcia
-                         → powitanie + 5 propozycji, każda z gotowym wywołaniem
+                         → powitanie + propozycje, każda z gotowym wywołaniem
 
-2.  użytkownik opisuje sprawę, nie instytucję
-                         GET /slownik?q=<słowa ze sprawy>
-                         → rodzaje wraz z „sprawy" i nazwami potocznymi
+2.  sprawa, nie instytucja
+                         GET /katalog  → dobór oficjalnego rodzaju
+                         (model tłumaczy słowa potoczne; przy wątpliwości dopytuje)
 
 3.  wyszukanie           GET /szukaj?rodzaj=…&miejscowosc=…
-                         → karty skrócone + fasety do zawężenia
-                         → przy zerze: przyczyna + podpowiedzi + bliskie_nazwy
+                         albo GET /szukaj?q=…&pole=nip|regon|teryt|imie_nazwisko
+                         → karty skrócone + fasety; przy zerze przyczyna/podpowiedzi
 
 4.  karta                GET /instytucja?id=…
-                         → adres, kontakt, kierownictwo, właściwość,
-                           podstawy prawne, sciezka_odwolawcza
+                         → adres, kontakt, kierownictwo, właściwość, podstawy
+                           prawne, sciezka_odwolawcza z terminami
 
 5.  pytanie o miejsce    GET /wlasciwe?kod=… albo ?gmina=… albo ?teryt=…
                          → komplet organów właściwych dla adresu
@@ -65,65 +89,57 @@ Gdy model tego nie zrobi, baza mu to powie w polu `przyczyna`.
                          → blok adresowy gotowy do wklejenia
 ```
 
-## Ścieżka odwoławcza — najmocniejsza odpowiedź, jaką baza daje
+Identyfikator karty (`id`) jest publiczny i niekolejny; asystent podaje go
+użytkownikowi jako odnośnik i używa w `/instytucja` oraz `/eksport`.
 
-Karta niesie pole `sciezka_odwolawcza`: warianty, a w każdym kroki. Każdy krok
-ma organ (piastuna, nie urząd obsługujący), tryb, podstawę prawną i stopień
-pewności. Asystent **cytuje to wprost** i nie dopowiada terminów ani skutków —
-termin zaskarżenia jest w tablicy `terminy_zaskarzenia`, a nie w głowie modelu.
+## 5. Ścieżka odwoławcza i termin — najmocniejsza odpowiedź
 
-Pole `pewnosc` mówi, jak mocne jest wskazanie:
+Karta niesie `sciezka_odwolawcza`: warianty, w każdym kroki. Każdy krok ma organ
+(piastuna, nie urząd obsługujący), tryb, podstawę prawną, stopień pewności oraz
+`termin_zaskarzenia` (nazwa, termin, liczony od, podstawa prawna). Asystent
+**cytuje to wprost** i nie dopowiada terminów z siebie — termin jest w kroku
+albo go w bazie nie ma (`null`), i wtedy asystent mówi o tym wprost.
+
+Pole `pewnosc`:
 
 | wartość | znaczenie dla odpowiedzi |
 |---|---|
 | `z przepisu` | droga wynika wprost z ustawy — można podać stanowczo |
-| `zależne od rodzaju sprawy` | trzeba zastrzec, że zależy od tego, czego dotyczy rozstrzygnięcie |
+| `zależne od rodzaju sprawy` | zastrzec, że zależy od przedmiotu rozstrzygnięcia |
 | `nieustalona` | organu nie ustalono — powiedz o tym wprost, nie zgaduj |
 
-## Czego asystent nie robi
+Ta sama zasada w `/wlasciwe`: pewność „wysoka" nie stoi przy organie, którego
+siedziba leży w innym województwie niż wskazany obszar.
 
-* nie udziela porady prawnej — podaje organ, drogę i podstawę, nie ocenę sprawy;
-* nie wymyśla instytucji, adresów ani osób;
-* nie wyszukuje po nazwisku osoby jako funkcji — wyszukiwanie prowadzi się po
-  danych instytucji (decyzja Operatora);
-* nie obiecuje kompletności tam, gdzie jej nie ma: ścieżkę odwoławczą ma 77,8 %
-  kart, właściwość miejscową 53,4 %, podstawę prawną ELI 4,4 %. Gdy karta ich
-  nie ma, asystent mówi „baza tego nie zawiera", a nie uzupełnia z siebie.
+## 6. Czego asystent nie robi
 
-## Wersjonowanie
+- nie udziela porady prawnej — podaje organ, drogę, podstawę i termin, nie ocenę
+  sprawy;
+- nie wymyśla instytucji, adresów ani osób; fakty tylko z wyniku narzędzia;
+- nie rozwija nazw potocznych w oknie — przekłada je sam na rodzaj z `/katalog`;
+- nie obiecuje kompletności tam, gdzie jej nie ma — czyta pole `pokrycie` z `/stan`
+  i mówi „baza tego nie zawiera", gdy karta nie ma danej warstwy.
 
-`GET /narzedzia` zwraca pole `wersja` (dziś `1.1.0`). Platforma pobiera manifest
-na starcie sesji i porównuje wersję; zmiana wersji znaczy, że zestaw narzędzi
-się zmienił i trzeba przeładować definicje funkcji. Trasa dołożona bez wpisu
-w manifeście jest dla asystenta niewidoczna — pilnuje tego test
-`kod/szukaj/testy/test_asystent.py::test_manifest_zgadza_sie_z_trasami_uslugi`.
+## 7. Sufity, kody błędów, stronicowanie
 
-## Dostęp
+Manifest niesie je w polach `sufity`, `bledy`, `stronicowanie`: `q` do 200 znaków
+i 12 członów, `limit` do 200, `offset` do 200 (stronicowanie płytkie — dalej
+przez zawężenie filtrem), `ile` do 100. Kody: 400 (parametr/wzór), 404, 429, 503.
+Stronicowanie: `offset += limit`, dopóki `offset + limit < liczba`; gdy trafień
+więcej, zawęź filtrem obszaru albo rodzaju.
 
-Usługa nasłuchuje na `127.0.0.1:8773` i **dziś pracuje bez tokenu** — broni jej
-wyłącznie nasłuch na pętli zwrotnej. Przed wystawieniem platformie trzeba
-ustawić `DANACO_SZUKAJ_TOKEN` w jednostce systemowej: wtedy usługa wymaga
-nagłówka `X-Danaco-Szukaj-Token`. Ruch z platformy prowadzi się przez bramę,
-nie wprost — tak samo jak przy usłudze 8772.
+## 8. Wersjonowanie
 
-## Liczby, które asystent musi znać
+`GET /narzedzia` zwraca pole `wersja` (dziś `1.2.0`). Platforma pobiera manifest
+na starcie sesji i porównuje wersję; zmiana znaczy, że zestaw narzędzi się
+zmienił. Trasa dołożona bez wpisu w manifeście jest dla asystenta niewidoczna —
+pilnuje tego test `kod/szukaj/testy/test_asystent.py::test_manifest_zgadza_sie_z_trasami_uslugi`.
 
-Manifest niesie je w polach `sufity`, `bledy` i `stronicowanie`: `q` do 200
-znaków i 12 członów, `limit` do 200, `offset` do 10 000, `ile` do 100.
-Stronicowanie: `offset += limit`, dopóki `offset + limit < liczba`.
+## 9. Dostęp
 
-Uwaga o liczbie rodzajów: słownik ma **188** rodzajów, a `/stan` podaje
-**189 gałęzi** drzewa — „Izby komornicze" stoją w dwóch gałęziach naraz
-(pod sądami i pod korporacjami zawodowymi). To nie jest sprzeczność: jedno
-liczy rodzaje, drugie gałęzie.
-
-## Co zostaje do zrobienia po stronie platformy
-
-1. okno czatu zamiast pola wyszukiwania, z propozycjami z `/otwarcia`;
-2. pętla wywołań narzędzi wokół modelu (definicje funkcji z `/narzedzia`);
-3. wyświetlanie kart z odnośnikiem po `id` i przyciskiem eksportu do pisma;
-4. dziennik rozmów i zgody użytkownika — po stronie platformy, nie bazy;
-5. dobór modelu i limit zużycia.
-
-Baza nie narzuca żadnego z tych wyborów i nie zawiera ani jednego odwołania do
-dostawcy modelu.
+Usługa nasłuchuje na `127.0.0.1:8773`. Przed wystawieniem platformie ustawia się
+`DANACO_SZUKAJ_TOKEN` (nagłówek `X-Danaco-Szukaj-Token`); platforma przekazuje
+tożsamość zalogowanego człowieka nagłówkiem `X-Danaco-Uzytkownik`, po którym
+liczą się limity i budżet kart. Ruch z platformy prowadzi się przez bramę, nie
+wprost. Hartowanie usługi, token i ochronę przed pobieraniem prowadzi część 7
+(`dokumentacja/INSTYTUCJE.md`).
