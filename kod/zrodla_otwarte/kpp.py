@@ -219,17 +219,25 @@ def indeksuj(rekordy):
     po_regon = {}
     nip_id = {}
     regon_id = {}
+    # Pełne listy rekordów pod identyfikatorem — do wykazu konfliktów z KPPID
+    # i numerem wiersza oryginału każdego z nich (zarzuty Z4, R8).
+    nip_wszystkie = {}
+    regon_wszystkie = {}
     for rekord in rekordy:
         kppid = rekord.get("kpp_id") or ""
         if rekord["nip"]:
             po_nip.setdefault(rekord["nip"], rekord)
             nip_id.setdefault(rekord["nip"], set()).add(kppid)
+            nip_wszystkie.setdefault(rekord["nip"], []).append(rekord)
         if rekord["regon"]:
             po_regon.setdefault(rekord["regon"], rekord)
             regon_id.setdefault(rekord["regon"], set()).add(kppid)
+            regon_wszystkie.setdefault(rekord["regon"], []).append(rekord)
     return {
         "nip": po_nip,
         "regon": po_regon,
+        "nip_wszystkie": nip_wszystkie,
+        "regon_wszystkie": regon_wszystkie,
         "nip_wiele": {n for n, ident in nip_id.items() if len(ident) > 1},
         "regon_wiele": {r for r, ident in regon_id.items() if len(ident) > 1},
     }

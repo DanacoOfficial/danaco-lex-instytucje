@@ -115,3 +115,27 @@ def test_rekord_przypisany_kilku_kartom_to_konflikt():
     dopasowania, _, _, konflikty = dopasowanie.dopasuj(karty, indeks)
     assert dopasowania == {}
     assert {k["karta_id"] for k in konflikty} == {1, 2}
+
+
+def test_konflikt_niesie_kppid_i_wiersz():
+    """Zarzut R8: każdy konflikt niesie KPPID (przy wspólnym — wszystkie) i numer
+
+    wiersza oryginału, żeby weryfikacja mogła go rozstrzygnąć.
+    """
+    import kpp
+    rekordy = [dict(r, wiersz_zrodla=i + 2) for i, r in enumerate(REKORDY_JST)]
+    indeks = kpp.indeksuj(rekordy)
+    karty = [
+        {"id": 5921, "nip": "6130004850", "regon": "000528586",
+         "nazwa": "Urząd Miejski w Leśnej", "wojewodztwo": "dolnośląskie",
+         "powiat": "lubański", "gmina": "", "miejscowosc": ""},
+        {"id": 6207, "nip": "7991458033", "nazwa": "Urząd Gminy Wierzbica",
+         "wojewodztwo": "lubelskie", "powiat": "chełmski", "gmina": "Wierzbica",
+         "miejscowosc": ""},
+    ]
+    _, _, _, konflikty = dopasowanie.dopasuj(karty, indeks)
+    assert konflikty and all("kpp_id" in k for k in konflikty)
+    wspolny = [k for k in konflikty if k["karta_id"] == 5921][0]
+    assert set(wspolny["kpp_id"]) == {"A", "B"}
+    obszar = [k for k in konflikty if k["karta_id"] == 6207][0]
+    assert obszar["kpp_id"] == "C" and obszar["wiersz_oryginalu"] == 4

@@ -127,13 +127,60 @@ def dopasuj_karte(karta, indeks, indeks_nazw=None):
     return None, "brak"
 
 
+def _cyfry(wartosc):
+    return "".join(ch for ch in (wartosc or "") if ch.isdigit())
+
+
+def _rekordy_konfliktu(karta, indeks, metoda):
+    """Rekordy KPP, których dotyczy konflikt karty — do wykazu z KPPID i numerem
+
+    wiersza oryginału (zarzut R8). Przy identyfikatorze wspólnym kilku rekordom
+    zwracamy wszystkie; przy dopasowaniu z innego obszaru albo pod jednostkę
+    samorządu — ten jeden rekord, który zawinił.
+    """
+    nip = _cyfry(karta.get("nip"))
+    regon = _cyfry(karta.get("regon"))
+    if metoda.endswith("NIP wspólny kilku rekordom KPP"):
+        return indeks.get("nip_wszystkie", {}).get(nip, [])
+    if metoda.endswith("REGON wspólny kilku rekordom KPP"):
+        return indeks.get("regon_wszystkie", {}).get(regon, [])
+    if "po NIP" in metoda:
+        rekord = indeks["nip"].get(nip)
+        return [rekord] if rekord else []
+    if "po REGON" in metoda:
+        rekord = indeks["regon"].get(regon)
+        return [rekord] if rekord else []
+    if "jednostki samorządu" in metoda:
+        rekord = indeks["nip"].get(nip) or indeks["regon"].get(regon)
+        return [rekord] if rekord else []
+    return []
+
+
+def _opisz_kpp(konflikt, rekordy):
+    """Dokłada do wpisu konfliktu KPPID i numer wiersza oryginału (zarzut R8).
+
+    Jeden rekord — pola pojedyncze; kilka (identyfikator wspólny) — listy, żeby
+    weryfikacja widziała wszystkie rekordy, które trzeba rozstrzygnąć.
+    """
+    rekordy = [r for r in rekordy if r]
+    kpp_id = [r.get("kpp_id") for r in rekordy]
+    wiersze = [r.get("wiersz_zrodla") for r in rekordy]
+    if len(rekordy) == 1:
+        konflikt["kpp_id"] = kpp_id[0]
+        konflikt["wiersz_oryginalu"] = wiersze[0]
+    else:
+        konflikt["kpp_id"] = kpp_id
+        konflikt["wiersze_oryginalu"] = wiersze
+    return konflikt
+
+
 def dopasuj(karty, indeks, indeks_nazw=None):
     """Dopasowuje wiele kart.
 
     Zwraca (dopasowania, niedopasowane, licznik_metod, konflikty). `konflikty` to
-    lista słowników {karta_id, powod, kpp_id?} — kart, których nie wolno
-    automatycznie podmieniać. Rekord przypisany kilku kartom jest przenoszony
-    z podmian do konfliktów po przejściu wszystkich kart.
+    lista słowników {karta_id, powod, kpp_id, wiersz(e)_oryginalu} — kart, których
+    nie wolno automatycznie podmieniać (zarzut R8). Rekord przypisany kilku kartom
+    jest przenoszony z podmian do konfliktów po przejściu wszystkich kart.
     """
     dopasowania = {}
     niedopasowane = []
@@ -145,7 +192,9 @@ def dopasuj(karty, indeks, indeks_nazw=None):
         licznik[metoda] = licznik.get(metoda, 0) + 1
         if rekord is None:
             if metoda.startswith("konflikt"):
-                konflikty.append({"karta_id": karta.get("id"), "powod": metoda})
+                konflikt = {"karta_id": karta.get("id"), "powod": metoda}
+                _opisz_kpp(konflikt, _rekordy_konfliktu(karta, indeks, metoda))
+                konflikty.append(konflikt)
             else:
                 niedopasowane.append(karta.get("id"))
             continue
@@ -157,10 +206,12 @@ def dopasuj(karty, indeks, indeks_nazw=None):
     for kpp_id, karty_id in rekord_do_kart.items():
         if len(karty_id) > 1:
             for kid in karty_id:
+                rekord = (dopasowania.get(kid) or {}).get("kpp") or {}
                 dopasowania.pop(kid, None)
                 konflikty.append({"karta_id": kid, "powod":
                                   "konflikt: rekord KPP przypisany kilku kartom",
-                                  "kpp_id": kpp_id})
+                                  "kpp_id": kpp_id,
+                                  "wiersz_oryginalu": rekord.get("wiersz_zrodla")})
                 licznik["konflikt: rekord KPP przypisany kilku kartom"] = \
                     licznik.get("konflikt: rekord KPP przypisany kilku kartom", 0) + 1
     return dopasowania, niedopasowane, licznik, konflikty
