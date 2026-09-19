@@ -31,9 +31,12 @@ async function wczytajStan() {
       'stan na: ' + bezp(s.stan_na || '—'),
     ];
     if (!r.bez_produkcji) {
-      czesci.push('<span class="dodane-etk">+' + Number(r.dodane || 0) + '</span>/'
+      let pasekRoznic = '<span class="dodane-etk">+' + Number(r.dodane || 0) + '</span>/'
         + '<span class="zniknione-etk">−' + Number(r.zniknione || 0) + '</span>/'
-        + '~' + Number(r.zmienione || 0) + ' wobec produkcji');
+        + '~' + Number(r.zmienione || 0) + ' kart wobec produkcji';
+      const km = Number(r.komorki_zmienione || 0), os = Number(r.osoby_zmienione || 0);
+      if (km || os) pasekRoznic += ' · komórki ~' + km + ' · osoby ~' + os;
+      czesci.push(pasekRoznic);
     } else {
       czesci.push('bez porównania z produkcją');
     }
@@ -201,10 +204,29 @@ async function pokazZmiany() {
   const l = z.liczby || {};
   const h = document.createElement('h2');
   h.innerHTML = 'Zmiany względem produkcji '
-    + '<span class="plakietka">+' + Number(l.dodane || 0) + ' / −' + Number(l.zniknione || 0)
+    + '<span class="plakietka">karty +' + Number(l.dodane || 0) + ' / −' + Number(l.zniknione || 0)
     + ' / ~' + Number(l.zmienione || 0) + '</span>';
+  if (Number(l.komorki_zmienione || 0) || Number(l.osoby_zmienione || 0)) {
+    h.innerHTML += ' <span class="plakietka">komórki ~' + Number(l.komorki_zmienione || 0)
+      + ' · osoby ~' + Number(l.osoby_zmienione || 0) + '</span>';
+  }
   tresc.append(h);
   const bufor = document.createElement('div');
+  const grupaPodrzednych = (tytul, dane) => {
+    if (!dane || !(dane.zmienione || []).length) return '';
+    let s = '<div class="grupa-zmian"><h3>' + tytul + '</h3><ul class="wykaz">';
+    dane.zmienione.forEach(m => {
+      s += '<li>' + bezp(m.nazwa);
+      Object.keys(m.pola).forEach(pole => {
+        const w = m.pola[pole];
+        s += '<span class="zmiana-pole">' + bezp(pole) + ': '
+          + '<span class="przed">' + bezp(w.przed || '∅') + '</span> → '
+          + '<span class="po">' + bezp(w.po || '∅') + '</span></span>';
+      });
+      s += '</li>';
+    });
+    return s + '</ul></div>';
+  };
   if ((z.zmienione || []).length) {
     let s = '<div class="grupa-zmian"><h3>Zmienione</h3><ul class="wykaz">';
     z.zmienione.forEach(m => {
@@ -230,6 +252,8 @@ async function pokazZmiany() {
       + z.zniknione.map(d => '<li>' + bezp(d.nazwa) + ' <span class="liczba">#'
         + Number(d.id) + '</span></li>').join('') + '</ul></div>';
   }
+  bufor.innerHTML += grupaPodrzednych('Zmienione komórki (wydziały)', z.komorki);
+  bufor.innerHTML += grupaPodrzednych('Zmienione osoby funkcyjne', z.osoby);
   tresc.append(bufor);
   bufor.querySelectorAll('a[data-karta]').forEach(a =>
     a.onclick = z2 => { z2.preventDefault(); pokazKarte(Number(a.dataset.karta)); });
