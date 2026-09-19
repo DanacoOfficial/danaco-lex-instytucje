@@ -152,3 +152,29 @@ def test_nie_ma_trasy_wydajacej_calosc(podglad):
     # Podgląd nie wystawia zrzutu całości — brak takiej trasy (pkt 58/62).
     assert podglad("/api/wszystko")["kod"] == 404
     assert podglad("/dane/skroty.json")["kod"] == 404
+
+
+def test_pasek_stanu_rowny_widokowi_zmian(podglad):
+    """Zarzut 8: /api/stan.roznice ma te same liczby, co /api/zmiany.liczby."""
+    stan = podglad("/api/stan")["tresc"]["roznice"]
+    zmiany = podglad("/api/zmiany")["tresc"]["liczby"]
+    assert stan == zmiany
+    assert stan["dodane"] == 1 and stan["zmienione"] == 1
+    # Pasek nie pokazuje już zawsze zera:
+    assert (stan["dodane"] or stan["zmienione"] or stan["zniknione"]) != 0
+
+
+def test_szukanie_wykaz_bez_kontaktow(podglad):
+    """Zarzut 10: wykaz podglądu daje tylko id, nazwę i miejscowość."""
+    from urllib.parse import quote
+    odp = podglad("/api/szukaj?q=" + quote("Bolesławiec"))["tresc"]
+    assert odp["wyniki"], "pusty wykaz"
+    for w in odp["wyniki"]:
+        assert set(w.keys()) <= {"id", "nazwa", "miejscowosc"}
+        assert "telefon" not in w and "email" not in w and "www" not in w
+
+
+def test_plytkie_stronicowanie_podgladu(podglad):
+    from urllib.parse import quote
+    odp = podglad("/api/szukaj?q=" + quote("Sąd") + "&offset=100000")["tresc"]
+    assert odp["offset"] <= 200

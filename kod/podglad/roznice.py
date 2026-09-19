@@ -2,12 +2,14 @@
 """Różnice między roboczą wersją bazy a produkcją — dla podglądu Operatora (pkt 49).
 
 Podgląd pokazuje pracę w toku i „co zmieniło się względem produkcji". Ta warstwa
-liczy różnicę po polach użytkowych karty: instytucje dodane, zniknięte i zmienione,
-z wykazem pól przed/po. Obie bazy czytane wyłącznie do odczytu.
+liczy różnicę po polach użytkowych: instytucje (karty) dodane, zniknięte i zmienione,
+a także zmiany w komórkach (wydziałach) i osobach funkcyjnych — bo to one zmieniają
+się w biegu kwartalnym (WYMAGANIA-STALE 3.3, pkt 93–94), a sam widok kart by ich
+nie pokazał. Obie bazy czytane wyłącznie do odczytu.
 
-Porównanie jest po polach widocznych dla użytkownika (nazwa, adres, kontakt,
-identyfikatory), nie po polach technicznych — Operator ma widzieć zmianę treści,
-nie przetasowania indeksu.
+Liczby są zawsze pełne (nie zależą od `limit_wykazu`); wykaz kart jest przycinany,
+żeby odpowiedź podglądu nie rosła do rozmiaru całego zasobu — to też element
+ochrony: podgląd nie wydaje kompletu jednym strzałem.
 """
 
 from __future__ import annotations
@@ -21,6 +23,13 @@ POLA = ("nazwa", "rodzaj", "ulica", "kod_pocztowy", "miejscowosc", "wojewodztwo"
         "powiat", "gmina", "telefon", "faks", "email", "www", "epuap",
         "edoreczenia", "nip", "regon", "teryt_siedziby")
 
+# Pola komórek (wydziałów) i osób z zakresu biegu (WYMAGANIA-STALE 3.3).
+POLA_KOMORKI = ("numer", "nazwa", "rodzaj_spraw", "rodzaj_spraw_nazwa", "ulica",
+                "kod_pocztowy", "miejscowosc", "telefon", "faks", "email", "www",
+                "przewodniczacy", "uwagi")
+POLA_OSOBY = ("funkcja", "kieruje", "tytul", "imie", "nazwisko", "od_kiedy",
+              "telefon", "email")
+
 
 @dataclass
 class Zmiana:
@@ -30,15 +39,43 @@ class Zmiana:
 
 
 @dataclass
-class Roznice:
-    dodane: list = field(default_factory=list)     # [{"id","nazwa"}]
-    zniknione: list = field(default_factory=list)  # [{"id","nazwa"}]
-    zmienione: list = field(default_factory=list)  # [Zmiana]
-    bez_produkcji: bool = False                     # nie podano/nieczytelna baza produkcji
+class RoznicaTabeli:
+    """Różnica jednej tabeli: pełne liczby + przycięty wykaz zmienionych."""
+
+    dodane_razem: int = 0
+    zniknione_razem: int = 0
+    zmienione_razem: int = 0
+    dodane: list = field(default_factory=list)     # [{"id","nazwa"}] (przycięte)
+    zniknione: list = field(default_factory=list)  # [{"id","nazwa"}] (przycięte)
+    zmienione: list = field(default_factory=list)  # [Zmiana] (przycięte)
 
     def liczby(self) -> dict:
-        return {"dodane": len(self.dodane), "zniknione": len(self.zniknione),
-                "zmienione": len(self.zmienione), "bez_produkcji": self.bez_produkcji}
+        return {"dodane": self.dodane_razem, "zniknione": self.zniknione_razem,
+                "zmienione": self.zmienione_razem}
+
+
+@dataclass
+class Roznice:
+    karty: RoznicaTabeli = field(default_factory=RoznicaTabeli)
+    komorki: RoznicaTabeli = field(default_factory=RoznicaTabeli)
+    osoby: RoznicaTabeli = field(default_factory=RoznicaTabeli)
+    bez_produkcji: bool = False    # nie podano/nieczytelna baza produkcji
+
+    def liczby(self) -> dict:
+        """Pełne liczby różnic — te same, których używa pasek stanu i widok zmian.
+
+        Zgodność `_/api/stan_` z `/api/zmiany` (zarzut 8): oba biorą liczby stąd.
+        """
+        return {
+            "dodane": self.karty.dodane_razem,
+            "zniknione": self.karty.zniknione_razem,
+            "zmienione": self.karty.zmienione_razem,
+            "komorki_zmienione": (self.komorki.dodane_razem + self.komorki.zniknione_razem
+                                  + self.komorki.zmienione_razem),
+            "osoby_zmienione": (self.osoby.dodane_razem + self.osoby.zniknione_razem
+                                + self.osoby.zmienione_razem),
+            "bez_produkcji": self.bez_produkcji,
+        }
 
 
 def _otworz_ro(sciezka: str) -> sqlite3.Connection:
@@ -47,22 +84,56 @@ def _otworz_ro(sciezka: str) -> sqlite3.Connection:
     return c
 
 
-def _wczytaj(baza: sqlite3.Connection) -> dict:
-    kolumny = ", ".join(("id", *POLA))
+def _ma_tabele(baza: sqlite3.Connection, nazwa: str) -> bool:
+    return baza.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (nazwa,)).fetchone() is not None
+
+
+def _wczytaj(baza: sqlite3.Connection, tabela: str, pola: tuple[str, ...],
+             klucz: str = "id") -> dict:
+    if not _ma_tabele(baza, tabela):
+        return {}
+    kolumny = ", ".join(dict.fromkeys((klucz, "nazwa" if "nazwa" in pola else klucz, *pola)))
     wynik = {}
-    for w in baza.execute(f"SELECT {kolumny} FROM karty"):
-        wynik[w["id"]] = w
+    for w in baza.execute(f"SELECT {kolumny} FROM {tabela}"):
+        wynik[w[klucz]] = w
+    return wynik
+
+
+def _roznica_tabeli(r: dict, p: dict, pola: tuple[str, ...], limit_wykazu: int,
+                    etykieta_pole: Optional[str]) -> RoznicaTabeli:
+    wynik = RoznicaTabeli()
+    id_r, id_p = set(r), set(p)
+    dodane_ids = sorted(id_r - id_p)
+    zniknione_ids = sorted(id_p - id_r)
+    wynik.dodane_razem = len(dodane_ids)
+    wynik.zniknione_razem = len(zniknione_ids)
+
+    def _nazwa(w) -> str:
+        if etykieta_pole and etykieta_pole in w.keys():
+            return w[etykieta_pole]
+        return str(w["id"])
+
+    wynik.dodane = [{"id": i, "nazwa": _nazwa(r[i])} for i in dodane_ids[:limit_wykazu]]
+    wynik.zniknione = [{"id": i, "nazwa": _nazwa(p[i])} for i in zniknione_ids[:limit_wykazu]]
+    for ident in sorted(id_r & id_p):
+        wr, wp = r[ident], p[ident]
+        zmiany = {}
+        for pole in pola:
+            if pole not in wr.keys() or pole not in wp.keys():
+                continue
+            if (wr[pole] or None) != (wp[pole] or None):
+                zmiany[pole] = {"przed": wp[pole], "po": wr[pole]}
+        if zmiany:
+            wynik.zmienione_razem += 1
+            if len(wynik.zmienione) < limit_wykazu:
+                wynik.zmienione.append(Zmiana(id=ident, nazwa=_nazwa(wr), pola=zmiany))
     return wynik
 
 
 def policz(sciezka_robocza: str, sciezka_produkcja: Optional[str],
            limit_wykazu: int = 500) -> Roznice:
-    """Różnice roboczej wobec produkcji. Bez bazy produkcji — sam znacznik.
-
-    `limit_wykazu` ogranicza wykaz kart zmienionych/dodanych/zniekniętych (liczby
-    zawsze pełne), żeby odpowiedź podglądu nie rosła do rozmiaru całego zasobu —
-    to też element ochrony: podgląd nie wydaje kompletu jednym strzałem.
-    """
+    """Różnice roboczej wobec produkcji. Bez bazy produkcji — sam znacznik."""
     if not sciezka_produkcja:
         return Roznice(bez_produkcji=True)
     robocza = _otworz_ro(sciezka_robocza)
@@ -72,49 +143,43 @@ def policz(sciezka_robocza: str, sciezka_produkcja: Optional[str],
         except sqlite3.Error:
             return Roznice(bez_produkcji=True)
         try:
-            r = _wczytaj(robocza)
-            p = _wczytaj(produkcja)
+            wynik = Roznice()
+            wynik.karty = _roznica_tabeli(
+                _wczytaj(robocza, "karty", POLA), _wczytaj(produkcja, "karty", POLA),
+                POLA, limit_wykazu, "nazwa")
+            wynik.komorki = _roznica_tabeli(
+                _wczytaj(robocza, "komorki", POLA_KOMORKI),
+                _wczytaj(produkcja, "komorki", POLA_KOMORKI),
+                POLA_KOMORKI, limit_wykazu, "nazwa")
+            wynik.osoby = _roznica_tabeli(
+                _wczytaj(robocza, "osoby", POLA_OSOBY),
+                _wczytaj(produkcja, "osoby", POLA_OSOBY),
+                POLA_OSOBY, limit_wykazu, "nazwisko")
+            return wynik
         finally:
             produkcja.close()
     finally:
         robocza.close()
 
-    wynik = Roznice()
-    id_robocza, id_produkcja = set(r), set(p)
-    # Liczby zawsze pełne; wykaz przycinany do limit_wykazu — podgląd nie wydaje
-    # kompletu jednym strzałem (element ochrony), a Operator widzi „X (pokazano N)".
-    dodane_ids = sorted(id_robocza - id_produkcja)
-    zniknione_ids = sorted(id_produkcja - id_robocza)
-    wynik.dodane = [{"id": i, "nazwa": r[i]["nazwa"]} for i in dodane_ids[:limit_wykazu]]
-    wynik.zniknione = [{"id": i, "nazwa": p[i]["nazwa"]} for i in zniknione_ids[:limit_wykazu]]
-    wynik._dodane_razem = len(dodane_ids)          # type: ignore[attr-defined]
-    wynik._zniknione_razem = len(zniknione_ids)    # type: ignore[attr-defined]
 
-    zmienione_razem = 0
-    for ident in sorted(id_robocza & id_produkcja):
-        wr, wp = r[ident], p[ident]
-        pola = {}
-        for pole in POLA:
-            if (wr[pole] or None) != (wp[pole] or None):
-                pola[pole] = {"przed": wp[pole], "po": wr[pole]}
-        if pola:
-            zmienione_razem += 1
-            if len(wynik.zmienione) < limit_wykazu:
-                wynik.zmienione.append(Zmiana(id=ident, nazwa=wr["nazwa"], pola=pola))
-    wynik._zmienione_razem = zmienione_razem       # type: ignore[attr-defined]
-    return wynik
+def _tabela_na_slownik(t: RoznicaTabeli) -> dict:
+    return {
+        "liczby": t.liczby(),
+        "dodane": t.dodane,
+        "zniknione": t.zniknione,
+        "zmienione": [{"id": z.id, "nazwa": z.nazwa, "pola": z.pola} for z in t.zmienione],
+    }
 
 
 def na_slownik(r: Roznice) -> dict:
     """Postać JSON dla klienta podglądu."""
     return {
         "bez_produkcji": r.bez_produkcji,
-        "liczby": {
-            "dodane": getattr(r, "_dodane_razem", len(r.dodane)),
-            "zniknione": getattr(r, "_zniknione_razem", len(r.zniknione)),
-            "zmienione": getattr(r, "_zmienione_razem", len(r.zmienione)),
-        },
-        "dodane": r.dodane,
-        "zniknione": r.zniknione,
-        "zmienione": [{"id": z.id, "nazwa": z.nazwa, "pola": z.pola} for z in r.zmienione],
+        "liczby": r.liczby(),
+        # Zgodność wstecz: klucze dodane/zniknione/zmienione = karty (jak dotąd).
+        "dodane": r.karty.dodane,
+        "zniknione": r.karty.zniknione,
+        "zmienione": [{"id": z.id, "nazwa": z.nazwa, "pola": z.pola} for z in r.karty.zmienione],
+        "komorki": _tabela_na_slownik(r.komorki),
+        "osoby": _tabela_na_slownik(r.osoby),
     }

@@ -15,7 +15,7 @@ Silnik wyszukiwania to ten sam, co w usłudze (`kod/szukaj/silnik.py`) — podgl
 i produkcja odpowiadają tak samo.
 
 Zmienne środowiskowe:
-    DANACO_PODGLAD_DB            baza robocza (domyślnie produkcja/biezaca/instytucje.db)
+    DANACO_PODGLAD_DB            baza robocza (domyślnie robocze/baza z kod/ustawienia.py)
     DANACO_PODGLAD_PRODUKCJA_DB  baza produkcji do widoku różnic (opcjonalna)
     DANACO_PODGLAD_KATALOG       katalog plików statycznych (domyślnie produkcja/podglad)
     DANACO_PODGLAD_ADRES         adres nasłuchu (domyślnie 127.0.0.1)
@@ -35,20 +35,48 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
-KORZEN = os.path.abspath(os.path.join(KATALOG, ".."))
+KORZEN = os.path.abspath(os.path.join(KATALOG, ".."))          # katalog kod/
+KORZEN_PROJEKTU = os.path.dirname(KORZEN)
 sys.path.insert(0, os.path.join(KORZEN, "szukaj"))
+sys.path.insert(0, KORZEN)
 sys.path.insert(0, KATALOG)
 import silnik  # noqa: E402
 import roznice  # noqa: E402
 
-SCIEZKA_BAZY = os.environ.get(
-    "DANACO_PODGLAD_DB",
-    os.path.join(os.path.dirname(KORZEN), "produkcja", "biezaca", "instytucje.db"))
+
+def _domyslne_sciezki() -> tuple[str, str]:
+    """Domyślna baza robocza i produkcyjna z `kod/ustawienia.py` (część 2, K4).
+
+    Import warunkowy z zapasem — do czasu scalenia części 2 bierzemy układ
+    bieżący. Warstwą roboczą podglądu jest ZAWSZE `robocze/` (praca w toku),
+    nigdy produkcja; produkcja służy tylko widokowi różnic.
+    """
+    try:
+        import ustawienia  # noqa: PLC0415
+        robocza = str(ustawienia.ROBOCZE / "baza" / "instytucje.db")
+        produkcja = str(ustawienia.PRODUKCJA / "baza" / "instytucje.db")
+        return robocza, produkcja
+    except Exception:  # noqa: BLE001
+        robocza = os.path.join(KORZEN_PROJEKTU, "robocze", "baza", "instytucje.db")
+        produkcja = os.path.join(KORZEN_PROJEKTU, "produkcja", "biezaca", "instytucje.db")
+        return robocza, produkcja
+
+
+_DOMYSLNA_ROBOCZA, _DOMYSLNA_PRODUKCJA = _domyslne_sciezki()
+SCIEZKA_BAZY = os.environ.get("DANACO_PODGLAD_DB", _DOMYSLNA_ROBOCZA)
+# Produkcja do widoku różnic: jawna zmienna, inaczej ścieżka produkcji z ustawień;
+# gdy tej bazy nie ma, różnice zgłaszają „bez produkcji", zamiast mylić danymi.
 SCIEZKA_PRODUKCJI = os.environ.get("DANACO_PODGLAD_PRODUKCJA_DB", "")
+if not SCIEZKA_PRODUKCJI and os.path.exists(_DOMYSLNA_PRODUKCJA):
+    SCIEZKA_PRODUKCJI = _DOMYSLNA_PRODUKCJA
 KATALOG_STATYCZNY = os.environ.get(
     "DANACO_PODGLAD_KATALOG",
-    os.path.join(os.path.dirname(KORZEN), "produkcja", "podglad"))
+    os.path.join(KORZEN_PROJEKTU, "produkcja", "podglad"))
 ZETON = os.environ.get("DANACO_PODGLAD_ZETON", "")
+
+# Płytkie stronicowanie w podglądzie (pkt 58): głębiej nie da się przejść listą —
+# element ochrony na wypadek wycieku hasła Operatora.
+MAKS_OFFSET_PODGLAD = 200
 
 NAGLOWKI_OCHRONNE = (
     ("X-Content-Type-Options", "nosniff"),
@@ -101,8 +129,10 @@ def _roznice_liczby() -> dict:
     teraz = time.time()
     if wpis and teraz - wpis[0] < OKRES_ROZNIC_S:
         return wpis[1]
+    # limit_wykazu=0 ucina wykaz, ale liczby są pełne (roznice.liczby) — pasek
+    # stanu pokazuje te same liczby, co /api/zmiany (zarzut 8).
     r = roznice.policz(SCIEZKA_BAZY, SCIEZKA_PRODUKCJI or None, limit_wykazu=0)
-    liczby = {"bez_produkcji": r.bez_produkcji, **r.liczby()}
+    liczby = r.liczby()
     _roznice_pamiec["liczby"] = (teraz, liczby)
     return liczby
 
@@ -203,13 +233,20 @@ class Obsluga(BaseHTTPRequestHandler):
         if not fraza.strip() and not filtry:
             raise ValueError("podaj q albo co najmniej jeden filtr")
         limit = min(int(parametry.get("limit", ["25"])[0] or 25), silnik.MAKS_LIMIT)
-        offset = min(int(parametry.get("offset", ["0"])[0] or 0), silnik.MAKS_OFFSET)
+        # Płytkie stronicowanie — dalej tylko przez zawężenie filtrem (pkt 58).
+        offset = min(int(parametry.get("offset", ["0"])[0] or 0), MAKS_OFFSET_PODGLAD)
         baza = silnik.polacz(SCIEZKA_BAZY)
         try:
             ile, wiersze, fasety = silnik.szukaj(baza, fraza, limit=limit, offset=offset, **filtry)
         finally:
             baza.close()
-        return {"liczba": ile, "limit": limit, "offset": offset, "wyniki": wiersze, "fasety": fasety}
+        # Wykaz bez kontaktów — klient podglądu używa z listy tylko id, nazwy
+        # i miejscowości; karta z kompletem idzie osobnym żądaniem /api/instytucja.
+        # Bez tego przejście gałęzi oddawało telefon, e-mail, www i adres całej bazy.
+        skrocone = [{"id": w.get("id"), "nazwa": w.get("nazwa"),
+                     "miejscowosc": w.get("miejscowosc")} for w in wiersze]
+        return {"liczba": ile, "limit": limit, "offset": offset, "wyniki": skrocone,
+                "fasety": fasety}
 
     def _instytucja(self, parametry):
         ident = parametry.get("id", [None])[0]
