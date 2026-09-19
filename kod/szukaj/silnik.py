@@ -33,7 +33,6 @@ import queue
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from odmiana_miejscowosci import mianownik as mianownik_miejscowosci  # noqa: E402
 import wzory  # noqa: E402
 from normalizacja import (  # noqa: E402
     DLUGOSC_KLUCZA,
@@ -43,7 +42,6 @@ from normalizacja import (  # noqa: E402
     WERSJA_REGUL,
     bez_znakow,
     klucz,
-    przedrostki,
     rdzen,
     slowa,
     zakres,
@@ -97,28 +95,16 @@ MAKS_LIMIT = 200
 MAKS_OFFSET = 200
 SUFIT_KANDYDATOW = 20000
 SUFIT_DOKLADNYCH = 400
-PROG_POSPOLITOSCI = 0.30
-WAGA_POLA_SMIECIOWEGO = 2
 
 MNOZNIK_DOKLADNY = 3.0
 MNOZNIK_RDZENIA = 1.0
-MNOZNIK_PRZEDROSTKA = 0.3
 PREMIA_WARIANTU = 1.2
 
 PREMIA_POCZATEK_NAZWY = 14.0
 PREMIA_PELNA_NAZWA = 26.0
 PREMIA_KOMPLET_W_NAZWIE = 10.0
-# Premii za pokrycie nazwy zapytaniem tu NIE ma i to jest decyzja, nie
-# przeoczenie. Pomysł był taki, żeby krótsza nazwa wyczerpana zapytaniem biła
-# dłuższą („ZUS Kraków" ma oddać Oddział w Krakowie, nie jego inspektoraty).
-# Zmierzone: MRR spada z 96,6 % na 96,0 %, a rodzina zapytań o miejscowość
-# ze 100 % na 90 % — krótkie nazwy zaczynają wygrywać same z siebie. Jedno
-# zapytanie naprawione kosztem pięciu zepsutych to strata, więc premii nie ma.
-WAGA_FTS = 12.0
-# Udział toru pełnotekstowego w ocenie zapytania słownego. Dobierany miernikiem,
-# nie na oko: zbyt wysoki psuje rodzinę zapytań oczekujących ciszy.
+# Premia za kolejność członów liczona na rdzeniach (pkt 45).
 PREMIA_KOLEJNOSCI = 0.35
-GLEBOKOSC_FTS = 300
 
 WAGI_POL_DOKLADNYCH = {"nazwa_norm": 9.0, "miejscowosc_norm": 7.0, "rodzaj": 5.0, "ulica": 4.0}
 
@@ -534,95 +520,6 @@ def polacz(sciezka):
     return Polaczenie(sciezka)
 
 
-def _po_kluczu(baza, kl, dokladnie):
-    """Karty spod klucza indeksu: dokładnie albo zakresem przedrostkowym."""
-    if not kl:
-        return {}
-    if dokladnie:
-        wiersze = baza.execute(
-            "SELECT instytucja_id, waga FROM slowa WHERE klucz = ?", (kl,)
-        )
-    else:
-        granice = zakres(kl)
-        if granice is None:
-            return {}
-        wiersze = baza.execute(
-            "SELECT instytucja_id, MAX(waga) FROM slowa WHERE klucz >= ? AND klucz < ? GROUP BY instytucja_id",
-            granice,
-        )
-    wynik = {}
-    for ident, waga in wiersze:
-        if waga > wynik.get(ident, 0):
-            wynik[ident] = waga
-    return wynik
-
-
-def _po_pelnym(baza, slowo):
-    """Karty, na których pada dokładnie to słowo — bez skracania rdzenia."""
-    return {
-        w[0]: 1
-        for w in baza.execute("SELECT instytucja_id FROM slowa_pelne WHERE slowo = ?", (slowo,))
-    }
-
-
-def _dopasuj_slowo(baza, slowo):
-    """Trzy tory dopasowania jednego słowa. Zwraca (punkty kart, najwyższa waga pola)."""
-    dlugosc = baza.dlugosc_klucza()
-    kl = klucz(slowo, dlugosc)
-    punkty = {}
-    najwyzsza = 0
-
-    def dodaj(trafienia, mnoznik):
-        wierzch = 0
-        for ident, waga in trafienia.items():
-            ocena = waga * mnoznik
-            if ocena > punkty.get(ident, 0.0):
-                punkty[ident] = ocena
-            wierzch = max(wierzch, waga)
-        return wierzch
-
-    dokladnie = len(kl) < NAJKROTSZY_PRZEDROSTEK or len(kl) >= dlugosc
-    najwyzsza = max(najwyzsza, dodaj(_po_kluczu(baza, kl, dokladnie), MNOZNIK_RDZENIA))
-
-    for ident in _po_pelnym(baza, slowo):
-        punkty[ident] = max(punkty.get(ident, 0.0), 8 * MNOZNIK_DOKLADNY)
-        najwyzsza = max(najwyzsza, 8)
-
-    if not punkty:
-        # Czwarty tor, najtańszy i najwęższy: nieregularna odmiana nazwy
-        # miejscowej. „Łodzi" nie sprowadza się regułą do „Łódź", więc bez
-        # tego kroku „sąd w Łodzi" mijał się z całym miastem.
-        prosto = mianownik_miejscowosci(slowo)
-        if prosto:
-            trafienia = _po_pelnym(baza, prosto)
-            for ident in trafienia:
-                punkty[ident] = max(punkty.get(ident, 0.0), 6 * MNOZNIK_DOKLADNY)
-                najwyzsza = max(najwyzsza, 6)
-
-    if not punkty:
-        for przedrostek in przedrostki(kl):
-            krotsze = _po_kluczu(baza, przedrostek, dokladnie=False)
-            if krotsze:
-                najwyzsza = max(najwyzsza, dodaj(krotsze, MNOZNIK_PRZEDROSTKA))
-                break
-    return punkty, najwyzsza
-
-
-class Czlon:
-    """Jeden człon zapytania wraz z wariantami rozwinięcia skrótu."""
-
-    def __init__(self, tekst):
-        self.tekst = tekst
-        self.karty = {}
-        self.najwyzsza_waga = 0
-        self.pospolity = False
-        self.smieciowy = False
-
-    def dolicz(self, karty, wspolczynnik):
-        for ident, punkty in karty.items():
-            self.karty[ident] = self.karty.get(ident, 0.0) + punkty * wspolczynnik
-
-
 def _sasiadujace(nazwa, rdzenie_rozwiniecia):
     """Czy rdzenie rozwinięcia stoją w nazwie obok siebie, w tej kolejności?
 
@@ -642,38 +539,6 @@ def _sasiadujace(nazwa, rdzenie_rozwiniecia):
     return False
 
 
-def _zloz_czlon(baza, tekst, skroty):
-    czlon = Czlon(tekst)
-    warianty = [([tekst], 1.0)]
-    for rozwiniecie in skroty.get(tekst, []):
-        if rozwiniecie and rozwiniecie != [tekst]:
-            warianty.append((rozwiniecie, PREMIA_WARIANTU))
-
-    for skladniki, premia in warianty:
-        czesciowe = None
-        for slowo in skladniki:
-            punkty, najwyzsza = _dopasuj_slowo(baza, slowo)
-            czlon.najwyzsza_waga = max(czlon.najwyzsza_waga, najwyzsza)
-            if czesciowe is None:
-                czesciowe = punkty
-            else:
-                czesciowe = {i: czesciowe[i] + p for i, p in punkty.items() if i in czesciowe}
-            if not czesciowe:
-                break
-        if czesciowe and premia != 1.0 and len(skladniki) > 1:
-            # Rozwinięcie skrótu uznajemy wyłącznie tam, gdzie jego człony
-            # stoją w nazwie obok siebie — patrz `_sasiadujace`.
-            rdzenie_rozw = [rdzen(s) for s in skladniki]
-            nazwy = baza.nazwy(list(czesciowe))
-            czesciowe = {
-                i: p for i, p in czesciowe.items()
-                if _sasiadujace(nazwy.get(i, ""), rdzenie_rozw)
-            }
-        if czesciowe:
-            czlon.dolicz(czesciowe, premia / max(1, len(skladniki)))
-    return czlon
-
-
 def przytnij_zapytanie(zapytanie):
     """Zapytanie sprowadzone do rozmiaru, który wolno policzyć.
 
@@ -690,92 +555,6 @@ def przytnij_zapytanie(zapytanie):
         if len(czlony) >= MAKS_CZLONOW:
             break
     return tekst, czlony
-
-
-def _oceny_zapytania(baza, zapytanie):
-    """Zwraca słownik karta → ocena wstępna albo None, gdy zapytanie puste."""
-    _, czlony_przyciete = przytnij_zapytanie(zapytanie)
-    czlony_tekstu = [s for s in czlony_przyciete if len(s) >= 2]
-    if not czlony_tekstu:
-        return None, []
-
-    skroty = baza.skroty()
-    wszystkie = baza.liczba_kart()
-    czlony = [_zloz_czlon(baza, tekst, skroty) for tekst in czlony_tekstu]
-    for czlon in czlony:
-        czlon.pospolity = len(czlon.karty) > wszystkie * PROG_POSPOLITOSCI
-        # Człon pospolity, który pada wyłącznie w polu `tekst` albo w adresie,
-        # to resztka indeksu — `https`, `www`, `com`, prefiks telefoniczny `48`.
-        czlon.smieciowy = czlon.pospolity and czlon.najwyzsza_waga <= WAGA_POLA_SMIECIOWEGO
-    if all(c.smieciowy for c in czlony if c.karty) and any(c.karty for c in czlony):
-        return {}, czlony_tekstu
-    czlony = [c for c in czlony if not c.smieciowy]
-    if not czlony:
-        return {}, czlony_tekstu
-
-    zawezajace = [c for c in czlony if c.karty and not c.pospolity]
-    if not zawezajace:
-        zawezajace = [c for c in czlony if c.karty]
-    if not zawezajace:
-        return {}, czlony_tekstu
-
-    zbior = None
-    for czlon in sorted(zawezajace, key=lambda c: len(c.karty)):
-        zbior = set(czlon.karty) if zbior is None else (zbior & set(czlon.karty))
-        if not zbior:
-            break
-    if not zbior:
-        # Literówka albo człon spoza zasobu: schodzimy do najliczniejszego
-        # podzbioru, zamiast oddawać pustkę.
-        licznik = {}
-        for czlon in zawezajace:
-            for ident in czlon.karty:
-                licznik[ident] = licznik.get(ident, 0) + 1
-        if not licznik:
-            return _po_fts(baza, " AND ".join('"%s"*' % c for c in czlony_tekstu)), czlony_tekstu
-        najlepsze = max(licznik.values())
-        if najlepsze < 2 and len(zawezajace) > 1:
-            return {}, czlony_tekstu
-        zbior = {i for i, n in licznik.items() if n == najlepsze}
-
-    if len(zbior) > SUFIT_KANDYDATOW:
-        zbior = set(sorted(zbior, key=lambda i: -sum(c.karty.get(i, 0) for c in czlony))[:SUFIT_KANDYDATOW])
-
-    oceny = dict.fromkeys(zbior, 0.0)
-    for czlon in czlony:
-        waga_czlonu = baza.idf(czlon.tekst, len(czlon.karty) or wszystkie)
-        for ident in zbior:
-            punkty = czlon.karty.get(ident)
-            if punkty:
-                oceny[ident] += punkty * waga_czlonu
-
-    # Tor pełnotekstowy jako stały, trzeci sygnał — nie tylko awaryjny.
-    # Indeks słowny nie zna kolejności słów, a `karty_szukaj` ją zna; to ta
-    # klasa różnic, która dzieli „Sąd Rejonowy w Pile" od „Sąd Rejonowy
-    # Pilski". Waga jest ułamkiem wagi toru głównego i domieszka nie wprowadza
-    # kart spoza zbioru — podnosi tylko te, które już przeszły dobór; inaczej
-    # rodzina zapytań oczekujących ciszy zaczęłaby coś zwracać.
-    if len(czlony_tekstu) >= 2 and zbior:
-        fraza = " ".join('"%s"' % c for c in czlony_tekstu)
-        for ident, punkty in _po_fts(baza, "NEAR(%s, 6)" % fraza, GLEBOKOSC_FTS).items():
-            if ident in oceny:
-                oceny[ident] += punkty * PREMIA_KOLEJNOSCI
-    return oceny, czlony_tekstu
-
-
-def _oceny_frazy(baza, fraza):
-    """Dobór po frazie w podanej kolejności — wyłącznie torem pełnotekstowym.
-
-    Fraza idzie do indeksu w całości, z jednoliterowymi członami włącznie:
-    w polskich nazwach urzędowych „w" jest częścią frazy („Sąd Rejonowy w Pile"),
-    a jego pominięcie daje ciąg, który w treści nie występuje i nie znajduje nic.
-    Człony krótkie odsiewa się przy zapytaniu słownym, nie przy frazie.
-    """
-    czlony = slowa(fraza)
-    if not czlony:
-        return None, []
-    znaczace = [s for s in czlony if len(s) >= 2]
-    return _po_fts(baza, '"%s"' % " ".join(czlony), SUFIT_DOKLADNYCH), znaczace or czlony
 
 
 def sprawdz_zgodnosc_indeksu(baza):
@@ -837,25 +616,6 @@ def _premie_dokladne(wiersz, czlony, oczekiwana_nazwa):
     if nazwa_norm == oczekiwana_nazwa:
         punkty += PREMIA_PELNA_NAZWA
     return punkty
-
-
-def _po_fts(baza, wyrazenie, glebokosc=GLEBOKOSC_FTS):
-    """Karty z indeksu pełnotekstowego, w porządku BM25.
-
-    `karty_szukaj` był zbudowany i nigdy nieodpytywany. Umie to, czego indeks
-    słowny nie umie: dopasować frazę w podanej kolejności. Silnik sięga po
-    niego w dwóch miejscach — przy zapytaniu ujętym w cudzysłów i wtedy, gdy
-    tor słowny nie dobrał niczego.
-    """
-    try:
-        wiersze = baza.execute(
-            "SELECT rowid FROM karty_szukaj WHERE karty_szukaj MATCH ? "
-            "ORDER BY bm25(karty_szukaj, 10.0, 6.0, 4.0, 3.0, 1.0) LIMIT ?",
-            (wyrazenie, glebokosc),
-        ).fetchall()
-    except sqlite3.Error:
-        return {}
-    return {w[0]: WAGA_FTS / (1.0 + miejsce / 12.0) for miejsce, w in enumerate(wiersze, 1)}
 
 
 def _fraza_w_cudzyslowie(zapytanie):
