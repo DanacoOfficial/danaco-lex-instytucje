@@ -13,7 +13,7 @@ niezgodności oddział↔macierz do wykazu — nie zmienia ich, bo część inst
 Wartości w pliku wejściowym `wejscie/pkt11-edoreczenia.jsonl` (poza kodem, K2.4).
 
 Uruchomienie:
-    python3 kod/poprawki/gen_edoreczenia.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_edoreczenia <baza> <katalog_wyjscia>
 """
 
 import json
@@ -21,8 +21,8 @@ import os
 import sqlite3
 import sys
 
-from kontrola_skrzynki import niezgodnosci
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.kontrola_skrzynki import niezgodnosci
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 
 def _wczytaj(katalog):
@@ -91,5 +91,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

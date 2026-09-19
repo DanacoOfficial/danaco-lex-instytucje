@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-import kierownictwo_sadow as k
+from kod.korekty import kierownictwo_sadow as k
 
 
 def test_uprosc_i_znormalizuj_funkcje():

@@ -25,7 +25,7 @@ Zakres (za planem): telefony, e-maile, osoby kierujące, właściwość, rachunk
 * **Rachunki.** Różnice między warstwami → wykaz (nie usuwać wartości).
 
 Uruchomienie:
-    python3 kod/poprawki/gen_rozjazdy.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_rozjazdy <baza> <katalog_wyjscia>
 """
 
 import csv
@@ -34,8 +34,8 @@ import os
 import sqlite3
 import sys
 
-from telefon import rozbierz, znormalizowane_pole
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.telefon import rozbierz, znormalizowane_pole
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 KPP = ("/danaco/projekty/danaco-lex-instytucje/robocza/zrodla/2026-09-17-kpp/"
        "export_gov.csv")
@@ -261,5 +261,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

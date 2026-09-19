@@ -682,9 +682,7 @@ def stale_normalizacji():
     Jedno źródło reguły dla usługi i dla podglądu. Wcześniej skrypt podglądu
     niósł ręcznie przepisaną kopię, która rozjechała się z oryginałem.
     """
-    sys.path.insert(0, os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-    import normalizacja as norm
+    from kod.szukaj import normalizacja as norm
 
     diakrytyki = {chr(z): chr(n) for z, n in norm.DIAKRYTYKI.items() if chr(z).islower()}
     return "\n".join((

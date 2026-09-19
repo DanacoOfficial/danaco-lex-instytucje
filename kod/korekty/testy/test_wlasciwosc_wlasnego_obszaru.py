@@ -10,9 +10,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import wlasciwosc_wlasnego_obszaru as ww
+from kod.korekty import wlasciwosc_wlasnego_obszaru as ww
 
 
 def _baza(tmp_path):

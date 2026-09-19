@@ -33,9 +33,8 @@ import sys
 import queue
 import threading
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import wzory  # noqa: E402
-from normalizacja import (  # noqa: E402
+from kod.szukaj import wzory
+from kod.szukaj.normalizacja import (  # noqa: E402
     DLUGOSC_KLUCZA,
     KONCOWKI,
     NIETYKALNE,
@@ -48,7 +47,7 @@ from normalizacja import (  # noqa: E402
     slowa_oboczne,
     zakres,
 )
-from odmiana_miejscowosci import mianownik  # noqa: E402
+from kod.szukaj.odmiana_miejscowosci import mianownik
 
 KOLUMNY_SKROTU = (
     "id",

@@ -19,15 +19,13 @@ import os
 import sys
 
 _KATALOG = os.path.dirname(os.path.abspath(__file__))
-if _KATALOG not in sys.path:
-    sys.path.insert(0, _KATALOG)
 
-from buduj import zbuduj_baze as _zbuduj_baze  # noqa: E402
-from odcisk import odcisk as _odcisk  # noqa: E402
-from odcisk import odcisk_tabeli, odcisk_wierszy  # noqa: E402
-from wczytaj import wczytaj as _wczytaj  # noqa: E402
-from wypis_zrodla import wypisz  # noqa: E402
-from zestaw import zastosuj_zestaw as _zastosuj_zestaw  # noqa: E402
+from kod.zrodlo.buduj import zbuduj_baze as _zbuduj_baze
+from kod.zrodlo.odcisk import odcisk as _odcisk
+from kod.zrodlo.odcisk import odcisk_tabeli, odcisk_wierszy
+from kod.zrodlo.wczytaj import wczytaj as _wczytaj
+from kod.zrodlo.wypis_zrodla import wypisz
+from kod.zrodlo.zestaw import zastosuj_zestaw as _zastosuj_zestaw
 
 __all__ = [
     "korzen", "wczytaj", "zbuduj_baze", "zastosuj_zestaw", "odcisk",
@@ -38,8 +36,7 @@ __all__ = [
 def korzen():
     """Katalog źródła prawdy wedle ustawień, zmiennej środowiskowej lub domyślny."""
     try:
-        sys.path.insert(0, os.path.dirname(_KATALOG))
-        from ustawienia import ZRODLO_PRAWDY  # noqa: PLC0415
+        from kod.ustawienia import ZRODLO_PRAWDY  # noqa: PLC0415
         return str(ZRODLO_PRAWDY)
     except Exception:
         pass

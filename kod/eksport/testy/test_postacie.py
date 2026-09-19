@@ -5,9 +5,8 @@ import io
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from postacie import ZNAK, blok_adresowy, wizytowka, wykaz_csv  # noqa: E402
+from kod.eksport.postacie import ZNAK, blok_adresowy, wizytowka, wykaz_csv
 
 KARTA_TRUDNA = {
     "id": 1,

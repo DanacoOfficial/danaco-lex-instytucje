@@ -13,11 +13,9 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "scalanie"))
-sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
 
-import scal_bazy  # noqa: E402
-import zbuduj_indeks  # noqa: E402
+from kod.scalanie import scal_bazy
+from kod.szukaj import zbuduj_indeks
 
 
 def _katalogowa(sciezka):

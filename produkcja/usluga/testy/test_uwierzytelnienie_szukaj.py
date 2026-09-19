@@ -18,10 +18,9 @@ from pathlib import Path
 import pytest
 
 KORZEN = Path(__file__).resolve().parents[3]
-for pod in ("kod/szukaj", "kod/scalanie", "kod/eksport", "kod/zasilanie"):
-    sys.path.insert(0, str(KORZEN / pod))
 
-API = KORZEN / "produkcja" / "usluga" / "api_szukaj.py"
+# Usługa startuje jako moduł pakietu z katalogu projektu — tak jak w jednostce systemd.
+API = [sys.executable, "-m", "produkcja.usluga.api_szukaj"]
 
 
 def _wolny_port():
@@ -33,9 +32,9 @@ def _wolny_port():
 
 
 def _zbuduj_baze(sciezka):
-    import scal_bazy
-    from normalizacja import bez_znakow
-    from wspolne import zaindeksuj
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
+    from kod.zasilanie.wspolne import zaindeksuj
     c = sqlite3.connect(sciezka)
     c.executescript(scal_bazy.SCHEMAT)
     c.execute(
@@ -67,8 +66,10 @@ def usluga_z_tokenem(tmp_path):
         "DANACO_SZUKAJ_PORT": str(port),
         "DANACO_SZUKAJ_PROCESOW": "1",
     })
-    proces = subprocess.Popen([sys.executable, str(API)], env=srodowisko,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    dziennik = tmp_path / "usluga-8773.log"
+    with dziennik.open("wb") as wyjscie_bledow:
+        proces = subprocess.Popen(API, env=srodowisko, cwd=KORZEN,
+                                  stdout=subprocess.DEVNULL, stderr=wyjscie_bledow)
     # Czekamy, aż wstanie (kontrola zdrowia bez tokenu).
     zywa = False
     for _ in range(50):
@@ -84,7 +85,9 @@ def usluga_z_tokenem(tmp_path):
             time.sleep(0.1)
     if not zywa:
         proces.terminate()
-        pytest.skip("usługa 8773 nie wstała w próbie")
+        proces.wait(timeout=5)
+        pytest.fail("usługa 8773 nie wstała w próbie: %s"
+                    % dziennik.read_text(encoding="utf-8", errors="replace")[-500:])
 
     def pytaj(sciezka, token=None):
         naglowki = {"X-Danaco-Szukaj-Token": token} if token else {}

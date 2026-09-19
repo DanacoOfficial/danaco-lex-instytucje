@@ -22,10 +22,8 @@ zmiana szła w jednym miejscu. Tu zostaje sam bieg korekty.
 import os
 import sys
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rodzaje"))
-from rejestr import GRUPA as PRZYPISANIE
-from rejestr import WOREK
+from kod.rodzaje.rejestr import GRUPA as PRZYPISANIE
+from kod.rodzaje.rejestr import WOREK
 
 
 def zastosuj(baza):

@@ -8,10 +8,8 @@ taki błąd wraca przy pierwszej zmianie doboru — trzy audyty z rzędu zgłasz
 import os
 import sys
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-import silnik  # noqa: E402
+from kod.szukaj import silnik
 
 
 def polacz(baza):

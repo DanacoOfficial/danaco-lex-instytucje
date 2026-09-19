@@ -2,7 +2,7 @@
 
 import pytest
 
-import geokoduj
+from kod.geokodowanie import geokoduj
 
 
 def odpowiedz_adresowa(**pola):

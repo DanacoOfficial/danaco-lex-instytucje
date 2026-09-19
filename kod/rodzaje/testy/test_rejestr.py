@@ -4,9 +4,9 @@
 w `[tool.pytest.ini_options]` (pkt 66) — bez wstawek do `sys.path`.
 """
 
-import identyfikatory
-import rejestr
-import taksonomia
+from kod.korekty import identyfikatory
+from kod.rodzaje import rejestr
+from kod.korekty import taksonomia
 
 
 def test_grupa_zwraca_worek_dla_rodzaju_bez_przypisania():

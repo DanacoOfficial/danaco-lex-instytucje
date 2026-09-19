@@ -151,7 +151,7 @@ ręcznie; orkiestracja nie dotyka `/etc` ani działających usług).
 
 ```bash
 systemctl status danaco-instytucje-api danaco-instytucje-szukaj danaco-instytucje-podglad
-python3 kod/aktualizacja/systemd/sprawdz_jednostki.py        # repo ↔ /etc
+python3 -m kod.aktualizacja.systemd.sprawdz_jednostki        # repo ↔ /etc
 # (w powłoce roota — sudo na tym serwerze zablokowane)
 TOK=$(grep -oP '^DANACO_INSTYTUCJE_TOKEN=\K.*' /etc/danaco/instytucje-api.env)
 curl -s -H "X-Danaco-Instytucje-Token: $TOK" http://127.0.0.1:8772/zdrowie

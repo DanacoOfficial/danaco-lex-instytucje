@@ -17,18 +17,16 @@ Wants=network-online.target
 Type=simple
 User=danaco-serwis
 Group=danaco-user
-WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/kod/podglad
-# Baza robocza pokazywana na żywo i baza produkcji do widoku różnic. ROBOCZE i
-# PRODUKCJA wskazuje układ wydań (kod/ustawienia.py); tu ścieżki bieżące.
-Environment=DANACO_PODGLAD_DB=/danaco/projekty/danaco-lex-instytucje/robocze/baza/instytucje.db
-Environment=DANACO_PODGLAD_PRODUKCJA_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/biezaca/instytucje.db
-Environment=DANACO_PODGLAD_KATALOG=/danaco/projekty/danaco-lex-instytucje/produkcja/podglad
+# Kod jest pakietem (pkt 66): usługa startuje jako moduł z katalogu projektu.
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje
+# Baza robocza (ROBOCZE/baza) i baza produkcji do widoku różnic (PRODUKCJA/baza)
+# pochodzą z kod/ustawienia.py — układ wydań (część 2); zmiennych ścieżek tu nie ma.
 Environment=DANACO_PODGLAD_ADRES=127.0.0.1
 Environment=DANACO_PODGLAD_PORT=8774
 # Żeton sesji (DANACO_PODGLAD_ZETON) z chronionego pliku poświadczeń — druga
 # zapora po stronie usługi; brama dokłada go w nagłówku X-Podglad-Zeton (pkt 62).
 EnvironmentFile=/etc/danaco/podglad-instytucje.env
-ExecStart=/usr/bin/python3 -u /danaco/projekty/danaco-lex-instytucje/kod/podglad/serwer_podglad.py
+ExecStart=/usr/bin/python3 -u -m kod.podglad.serwer_podglad
 Restart=always
 RestartSec=5
 

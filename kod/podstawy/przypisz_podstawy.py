@@ -20,9 +20,8 @@ import sqlite3
 import sys
 import unicodedata
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import eli  # noqa: E402
-import wypis  # noqa: E402
+from kod.podstawy import eli
+from kod.podstawy import wypis
 
 SCHEMAT = """
 CREATE TABLE IF NOT EXISTS podstawy_prawne (

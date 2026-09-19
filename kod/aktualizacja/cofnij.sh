@@ -10,4 +10,4 @@ set -uo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN" || exit 1
 
-python3 kod/aktualizacja/cofniecie.py "$@"
+python3 -m kod.aktualizacja.cofniecie "$@"

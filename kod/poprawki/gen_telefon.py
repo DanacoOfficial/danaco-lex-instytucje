@@ -17,14 +17,14 @@ wymagane u innych").
 zestaw (pkt 16 podmienia wartość numeru); zapobiega kolizji między zestawami.
 
 Uruchomienie:
-    python3 kod/poprawki/gen_telefon.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_telefon <baza> <katalog_wyjscia>
 """
 
 import sqlite3
 import sys
 
-import telefon
-from zestaw import Wykaz, Zestaw
+from kod.poprawki import telefon
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 # (tabela, kolumna klucza, pola telefoniczne)
 CELE = [
@@ -91,5 +91,4 @@ def main():
 
 if __name__ == "__main__":
     import os
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

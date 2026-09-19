@@ -12,9 +12,8 @@ from pathlib import Path
 
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "produkcja" / "usluga"))
 
-import ochrona as o  # noqa: E402
+from produkcja.usluga import ochrona as o
 
 
 def zbuduj(**nadpisz):

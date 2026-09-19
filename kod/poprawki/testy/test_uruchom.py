@@ -2,7 +2,7 @@
 
 import json
 
-from uruchom import _waliduj
+from kod.poprawki.uruchom import _waliduj
 
 
 def test_walidator_wykrywa_pusta_wartosc_i_brak_dowodu(tmp_path):

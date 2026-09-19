@@ -21,12 +21,11 @@ import sys
 import pytest
 
 KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, KATALOG_KODU)
 
-from buduj import zbuduj_baze  # noqa: E402
-from odcisk import odcisk_tabeli, odcisk_wierszy  # noqa: E402
-from uklad import POLA_UJEDNOLICONE, ZASTANA_KORZENIE  # noqa: E402
-from wypis_zrodla import wypisz  # noqa: E402
+from kod.zrodlo.buduj import zbuduj_baze
+from kod.zrodlo.odcisk import odcisk_tabeli, odcisk_wierszy
+from kod.zrodlo.uklad import POLA_UJEDNOLICONE, ZASTANA_KORZENIE
+from kod.zrodlo.wypis_zrodla import wypisz
 
 KORZEN_PROJEKTU = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

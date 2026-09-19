@@ -12,10 +12,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "podglad"))
-sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
 
-import zbuduj_podglad as zp  # noqa: E402
+from kod.podglad import zbuduj_podglad as zp
 
 
 def _baza(sciezka):

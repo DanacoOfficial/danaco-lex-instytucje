@@ -1,8 +1,8 @@
 """Zapis podstaw prawnych do bazy: wiązanie po nazwie, luki i akt nie w mocy."""
 
-import przypisz_podstawy
+from kod.podstawy import przypisz_podstawy
 import pytest
-from przybory_podstaw import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
+from kod.podstawy.testy.przybory_podstaw import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
 
 METRYKI = {
     "DU/2026/492": {

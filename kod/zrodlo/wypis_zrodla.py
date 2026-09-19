@@ -19,9 +19,9 @@ import os
 import shutil
 import sqlite3
 
-import kodek
-from schemat_bazy import kolumny_cienia, tabele_do_zapisania, zapisz_schemat
-from uklad import (
+from kod.zrodlo import kodek
+from kod.zrodlo.schemat_bazy import kolumny_cienia, tabele_do_zapisania, zapisz_schemat
+from kod.zrodlo.uklad import (
     DZIECI_KARTY, KATALOG, KATALOG_KARTY, RODZAJ_RZECZOWA, WLASCIWOSC_RZECZOWA,
     ZASTANA_BEZ_KARTY, ZASTANA_DZIECI, ZASTANA_KLUCZ, ZASTANA_KORZENIE,
     ZASTANA_OSOBY, ZASTANA_OSOBY_KLUCZ, ZASTANA_OSOBY_TABELA, ZASTANA_TABELE,

@@ -59,11 +59,10 @@ exclude = ['(^|/)(robocza|wytwor|dane)/', '(^|/)testy/', '(^|/)test_[^/]*\.py$',
 # prób warstwy HTTP — nagłówki, wstrzyknięcia, brak śladu stosu — a to ten sam
 # bieg, którym bramka potwierdza jakość przed wejściem na produkcję.
 testpaths = ["kod", "produkcja"]
-# `pythonpath` zastępuje `sys.path.insert` w testach części 8 (pkt 66): testy
-# rejestru rodzajów i modułów korekt widzą swoje moduły przez tę ścieżkę, bez
-# wstawek w plikach testowych. Docelowy układ pakietowy (znosi 88 wstawek w
-# całym repozytorium) opisany w raporcie — to zmiana ponad częściami.
-pythonpath = ["kod/rodzaje", "kod/korekty", "kod/szukaj"]
+# Układ pakietowy (pkt 66): `kod` i `produkcja.usluga` są pakietami, testy
+# przywożą moduły pełną ścieżką (`from kod.szukaj import silnik`). Jedyną
+# ścieżką jest katalog projektu — bez wstawek `sys.path` w plikach.
+pythonpath = ["."]
 
 [tool.coverage.run]
 # Pomiar pokrycia obejmuje wszystkie moduły, także nietknięte przez żaden test

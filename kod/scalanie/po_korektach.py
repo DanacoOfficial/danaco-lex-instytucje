@@ -11,12 +11,9 @@ import sqlite3
 import sys
 
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "zasilanie"))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "szukaj"))
-sys.path.insert(0, KATALOG_KODU)
 
-import scal_bazy  # noqa: E402
-from wspolne import zaindeksuj  # noqa: E402
+from kod.scalanie import scal_bazy
+from kod.zasilanie.wspolne import zaindeksuj
 
 
 def wykonaj(sciezka_bazy):

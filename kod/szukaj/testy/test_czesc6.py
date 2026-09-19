@@ -12,10 +12,8 @@ import pytest
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "scalanie"))
 
-import silnik  # noqa: E402
+from kod.szukaj import silnik
 
 # id, nazwa, rodzaj, miejscowosc, nip, regon, teryt_siedziby, telefon, wojewodztwo
 KARTY = (
@@ -39,8 +37,8 @@ KARTY = (
 
 
 def _baza(tmp_path, ze_sciezka=False):
-    import scal_bazy
-    from normalizacja import bez_znakow
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "c6.db"
     b = sqlite3.connect(sciezka)
@@ -141,11 +139,11 @@ def test_filtr_email_nie_przeksztalca_wpisu_a_szuka_bez_wielkosci(tmp_path):
     `wzory.sprawdz` zwraca adres tak, jak go podano; silnik zestawia go z bazą po
     małych literach, więc wpis wielkimi literami trafia w adres zapisany małymi.
     """
-    import wzory
+    from kod.szukaj import wzory
     assert wzory.sprawdz("email", "SEKRETARIAT@Wroclaw.SR.GOV.PL") \
         == "SEKRETARIAT@Wroclaw.SR.GOV.PL"
-    import scal_bazy
-    from normalizacja import bez_znakow
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
     sciezka = tmp_path / "mail.db"
     b = sqlite3.connect(sciezka)
     b.executescript(scal_bazy.SCHEMAT)
@@ -185,8 +183,8 @@ def test_podpowiedz_obszaru_przy_nazwie_w_wielu_miastach(tmp_path):
 
 
 def _baza_wlasciwa_woj(tmp_path):
-    import scal_bazy
-    from normalizacja import bez_znakow
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
     sciezka = tmp_path / "w.db"
     b = sqlite3.connect(sciezka)
     b.executescript(scal_bazy.SCHEMAT)
@@ -212,7 +210,7 @@ def _baza_wlasciwa_woj(tmp_path):
 
 
 def test_pewnosc_schodzi_przy_niezgodnym_wojewodztwie(tmp_path):
-    import wlasciwosc
+    from kod.szukaj import wlasciwosc
     baza = _baza_wlasciwa_woj(tmp_path)
     wynik = wlasciwosc.wlasciwe(baza, "0201022")
     us = wynik["organy"]["Urzędy skarbowe"][0]

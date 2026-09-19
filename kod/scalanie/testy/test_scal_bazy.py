@@ -11,10 +11,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "scalanie"))
-sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
 
-import scal_bazy  # noqa: E402
+from kod.scalanie import scal_bazy
 
 # Kolumny, po których pyta warstwa późniejsza: silnik, trasa właściwości,
 # korekty i eksport. Brak którejkolwiek znaczy wywrót na „no such column”

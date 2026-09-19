@@ -1,6 +1,6 @@
 """Dopasowanie kart do KPP: po NIP, po REGON, po nazwie i obszarze (pkt 103, 28)."""
 
-import dopasowanie
+from kod.zrodla_otwarte import dopasowanie
 
 REKORDY = [
     {"nazwa": "Urząd Gminy Biała", "nip": "5213199092", "regon": "000111222",
@@ -13,7 +13,7 @@ REKORDY = [
 
 
 def indeksy():
-    import kpp
+    from kod.zrodla_otwarte import kpp
     return kpp.indeksuj(REKORDY), dopasowanie.indeks_po_nazwie(REKORDY)
 
 
@@ -84,7 +84,7 @@ def test_nip_wspolny_kilku_rekordom_to_konflikt():
 
     nie dostaje REGON-u jednostki samorządu.
     """
-    import kpp
+    from kod.zrodla_otwarte import kpp
     indeks = kpp.indeksuj(REKORDY_JST)
     karta = {"id": 5921, "nip": "6130004850", "regon": "000528586",
              "wojewodztwo": "dolnośląskie", "powiat": "lubański"}
@@ -94,7 +94,7 @@ def test_nip_wspolny_kilku_rekordom_to_konflikt():
 
 def test_dopasowanie_po_nip_z_innego_obszaru_to_konflikt():
     """Zarzut Z4: ten sam NIP nosi inna gmina o tej samej nazwie — inny obszar."""
-    import kpp
+    from kod.zrodla_otwarte import kpp
     indeks = kpp.indeksuj(REKORDY_JST)
     karta = {"id": 6207, "nip": "7991458033", "wojewodztwo": "lubelskie",
              "powiat": "chełmski", "gmina": "Wierzbica"}
@@ -104,7 +104,7 @@ def test_dopasowanie_po_nip_z_innego_obszaru_to_konflikt():
 
 def test_rekord_przypisany_kilku_kartom_to_konflikt():
     """Zarzut Z4: jeden rekord KPP dopasowany do dwóch kart — obie do konfliktu."""
-    import kpp
+    from kod.zrodla_otwarte import kpp
     rekordy = [{"kpp_id": "X", "nazwa": "Sąd", "nip": "1111111111", "regon": "",
                 "wojewodztwo": "mazowieckie", "powiat": "Warszawa", "gmina": "", "miejscowosc": ""}]
     indeks = kpp.indeksuj(rekordy)
@@ -122,7 +122,7 @@ def test_konflikt_niesie_kppid_i_wiersz():
 
     wiersza oryginału, żeby weryfikacja mogła go rozstrzygnąć.
     """
-    import kpp
+    from kod.zrodla_otwarte import kpp
     rekordy = [dict(r, wiersz_zrodla=i + 2) for i, r in enumerate(REKORDY_JST)]
     indeks = kpp.indeksuj(rekordy)
     karty = [

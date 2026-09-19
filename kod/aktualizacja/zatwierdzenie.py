@@ -31,13 +31,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bramka  # noqa: E402
-import przelaczanie  # noqa: E402
-import wydania  # noqa: E402
+from kod.aktualizacja import bramka
+from kod.aktualizacja import przelaczanie
+from kod.aktualizacja import wydania
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 
 def _plik_odrzuconych() -> Path:
@@ -88,15 +86,11 @@ def zapisz_odrzucone(odrzucone: list[str], zatwierdzajacy: str, bieg: str | None
 
 
 def wczytaj_zrodlo():
-    """Moduł źródła prawdy części 4, jeśli już istnieje (``kod/zrodlo``)."""
+    """Moduł źródła prawdy części 4 (``kod.zrodlo``) albo None, gdy nie daje się wczytać."""
     try:
-        return importlib.import_module("zrodlo")
+        return importlib.import_module("kod.zrodlo")
     except Exception:  # noqa: BLE001
-        try:
-            sys.path.insert(0, str(ust.KORZEN / "kod" / "zrodlo"))
-            return importlib.import_module("zrodlo")
-        except Exception:  # noqa: BLE001
-            return None
+        return None
 
 
 def zestaw_bez_odrzuconych(zestaw: Path, odrzucone: list[str]) -> Path:

@@ -48,9 +48,6 @@ KOLEJNOSC = (
     ("placowki_nierezydujace", "placówki akredytowane z siedzibą poza Polską"),
     ("organ_nie_urzad", "w ścieżce odwoławczej organ, nie urząd obsługujący"),
     ("taksonomia", "rozdzielenie gałęzi zbiorczej na grupy właściwe"),
-    # Na końcu, bo czyta gotową taksonomię: słownik spraw dla asystenta
-    # musi opisać rodzaje w brzmieniu, w jakim zostały po wszystkich korektach.
-    ("slownik_asystenta", "opis spraw i nazw potocznych przy każdym rodzaju"),
     # Na samym końcu: ujednolicenie wartości słownikowych i porządek schematu.
     # Obie korekty czytają stan po wszystkich pozostałych, więc muszą je widzieć
     # domknięte — inaczej sprzątałyby po sobie nawzajem.
@@ -62,14 +59,13 @@ KOLEJNOSC = (
 
 
 def nanies(sciezka_bazy, tylko=()):
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
     baza = sqlite3.connect(sciezka_bazy)
     dziennik = {}
     zastrzezenia = {}
     for nazwa, opis in KOLEJNOSC:
         if tylko and nazwa not in tylko:
             continue
-        modul = importlib.import_module(nazwa)
+        modul = importlib.import_module(f"kod.korekty.{nazwa}")
         liczby = modul.zastosuj(baza)
         baza.commit()
         uwagi = modul.sprawdz(baza)

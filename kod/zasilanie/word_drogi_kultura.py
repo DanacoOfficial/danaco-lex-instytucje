@@ -19,11 +19,9 @@ import sqlite3
 import sys
 
 KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "szukaj"))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
 
-import wspolne  # noqa: E402
+from kod.zasilanie import wspolne
 
 GRUPA_SPOZA = "Instytucje spoza drzewa katalogowego"
 ZRODLA_KARTY = "zbiór word_drogi_kultura"

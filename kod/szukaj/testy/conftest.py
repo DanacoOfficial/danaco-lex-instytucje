@@ -14,8 +14,6 @@ import pytest
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "scalanie"))
 
 KARTY = (
     # id, tree, nazwa, rodzaj, grupa, miejscowosc, ulica
@@ -38,8 +36,8 @@ KARTY = (
 
 @pytest.fixture
 def baza(tmp_path):
-    import scal_bazy
-    from normalizacja import bez_znakow
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "proba.db"
     polaczenie = sqlite3.connect(sciezka)
@@ -141,8 +139,8 @@ def baza_wlasciwa(tmp_path):
     TERYT. Trzymanie obu przypadków w jednej bazie zaciemniałoby, która kolumna
     czemu służy.
     """
-    import scal_bazy
-    from normalizacja import bez_znakow
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
 
     sciezka = tmp_path / "wlasciwa.db"
     polaczenie = sqlite3.connect(sciezka)

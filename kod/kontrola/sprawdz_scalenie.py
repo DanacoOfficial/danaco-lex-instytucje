@@ -10,8 +10,7 @@ import sqlite3
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
-import silnik  # noqa: E402
+from kod.szukaj import silnik
 
 PROBY = (
     ("sądy", "Sądy rejonowe"),

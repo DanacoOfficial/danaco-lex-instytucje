@@ -15,11 +15,10 @@ import pytest
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
 
-import silnik  # noqa: E402
-import wydawane  # noqa: E402
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj import silnik
+from kod.szukaj import wydawane
+from kod.szukaj.normalizacja import bez_znakow
 
 BAZA = os.path.join(KORZEN, "produkcja", "biezaca", "instytucje.db")
 ZAPYTANIA = os.path.join(KORZEN, "kod", "szukaj", "zapytania_kontrolne.jsonl")

@@ -8,10 +8,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scalanie"))
 
-import silnik  # noqa: E402
+from kod.szukaj import silnik
 
 
 def _baza(tmp_path):

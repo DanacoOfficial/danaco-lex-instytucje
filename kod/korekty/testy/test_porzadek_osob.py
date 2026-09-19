@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import porzadek_osob as k
+from kod.korekty import porzadek_osob as k
 
 
 def test_odpad_rozpoznaje_elementy_strony():

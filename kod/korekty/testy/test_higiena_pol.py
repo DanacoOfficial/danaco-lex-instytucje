@@ -1,6 +1,6 @@
 """Testy higieny pól: poczta, witryna, adres, zwijanie białych znaków."""
 
-import higiena_pol as k
+from kod.korekty import higiena_pol as k
 
 
 def test_zwin_scala_biale_znaki_do_jednej_spacji():

@@ -32,12 +32,12 @@ if [ ${#ARGS[@]} -eq 0 ]; then
   exit 2
 fi
 
-python3 kod/aktualizacja/zatwierdzenie.py "${ARGS[@]}"
+python3 -m kod.aktualizacja.zatwierdzenie "${ARGS[@]}"
 KOD=$?
 
 # List po zatwierdzeniu — ten sam głos, co po biegu. Bez numeru biegu pomijamy.
 if [ -n "$BIEG" ]; then
-  python3 kod/aktualizacja/powiadom.py --bieg "$BIEG" --kod "$KOD" >/dev/null 2>&1 \
+  python3 -m kod.aktualizacja.powiadom --bieg "$BIEG" --kod "$KOD" >/dev/null 2>&1 \
     || echo "powiadomienie zakończone kodem $?" >&2
 fi
 exit "$KOD"

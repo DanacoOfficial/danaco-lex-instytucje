@@ -84,6 +84,14 @@ i Operator.
 katalog wydania jest **pierwszym** krokiem migracji żywego układu (patrz niżej),
 przed samym przeniesieniem katalogów.
 
+**Uruchamianie jako moduł (pkt 66).** Kod jest pakietem (`kod`, `produkcja.usluga`),
+bez wstawek do `sys.path`, więc usługi startują poleceniem
+`python3 -u -m produkcja.usluga.api_szukaj` (i `…api_instytucje`,
+`kod.podglad.serwer_podglad`) z `WorkingDirectory` równym katalogowi drzewa kodu —
+dziś katalogowi projektu, po migracji katalogowi wydania albo wskaźnikowi
+`produkcja` (wtedy `-m kod.usluga.api_szukaj`). Wzorce w `kod/aktualizacja/systemd/`
+mają już tę postać.
+
 ## Trzy stany werdyktu i stop w przedsionku
 
 Bieg z zegara pracuje w warstwie roboczej, buduje wydanie i **stawia je w
@@ -179,8 +187,8 @@ natychmiastowego przełączenia; ze starszych i z odrzuconych na zawsze zostają
 i źródła prawdy — może zejść. Sprawdzenie wydania wobec jego manifestu:
 
 ```
-kod/aktualizacja/kopia_bezpieczenstwa.py --wydanie 2026-09-18-01
-kod/aktualizacja/kopia_bezpieczenstwa.py --wszystkie
+python3 -m kod.aktualizacja.kopia_bezpieczenstwa --wydanie 2026-09-18-01
+python3 -m kod.aktualizacja.kopia_bezpieczenstwa --wszystkie
 ```
 
 ## Zgodność kodu z bazą przy starcie
@@ -219,8 +227,9 @@ Tryby:
 
 **Kolejność przełączenia żywego układu (wiążąca):**
 
-1. Przestaw jednostki systemd na katalog wydania: `ExecStart` z
-   `wydania/<nr>/kod/usluga/api_*.py` (albo przez wskaźnik `produkcja/kod/usluga`)
+1. Przestaw jednostki systemd na katalog wydania: `WorkingDirectory` =
+   `wydania/<nr>` (albo wskaźnik `produkcja`), `ExecStart` =
+   `python3 -u -m kod.usluga.api_*` (moduł pakietu, pkt 66)
    i `DANACO_SZUKAJ_DB` z `wydania/<nr>/baza/instytucje.db` (albo
    `produkcja/baza/instytucje.db`), potem `systemctl daemon-reload`. Bez tego po
    restarcie usługi wskazywałyby ścieżki, które migracja właśnie przeniosła.

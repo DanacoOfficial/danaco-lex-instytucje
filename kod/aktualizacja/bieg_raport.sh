@@ -24,7 +24,7 @@ cd "$KORZEN" || exit 1
 DZIEN="$(date -u +%Y-%m-%d)"
 ZRODLA="${1:-robocza/zrodla/$DZIEN-lex-drzewo}"
 # ROBOCZE z kod/ustawienia.py (K4), nie wprost ze zmiennej — jedno źródło ścieżek.
-ROBOCZE="$(python3 -c 'import sys; sys.path.insert(0, "kod/zrodla_otwarte"); import polozenia; print(polozenia.robocze())')"
+ROBOCZE="$(python3 -c 'from kod.zrodla_otwarte import polozenia; print(polozenia.robocze())')"
 RAPORTY="$ROBOCZE/raporty"
 mkdir -p "$RAPORTY"
 
@@ -33,7 +33,7 @@ if [ ! -d "$ZRODLA" ]; then
   exit 1
 fi
 
-python3 kod/aktualizacja/raport_zmian.py \
+python3 -m kod.aktualizacja.raport_zmian \
   --baza produkcja/biezaca/instytucje.db \
   --zrodla "$ZRODLA" \
   --raport "$RAPORTY/RAPORT-ZMIAN-$DZIEN.md" \

@@ -1,8 +1,8 @@
 """Wypis organów z treści aktu — na składzie takim, jaki wychodzi z PDF-u."""
 
-import eli
-import wypis
-from przybory_podstaw import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
+from kod.podstawy import eli
+from kod.podstawy import wypis
+from kod.podstawy.testy.przybory_podstaw import AKT_PROKURATURY, AKT_SADY, AKT_SKARBOWE
 
 
 def test_pagina_i_przeniesienie_nie_psuja_nazwy():

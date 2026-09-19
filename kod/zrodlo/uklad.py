@@ -17,8 +17,7 @@ import re
 import sys
 import unicodedata
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
 
 # Tabele odtwarzane regułami — nie trafiają do źródła prawdy jako dane (pkt 89).
 # Indeks słowny, oba indeksy pełnotekstowe (nad kartami `karty_szukaj` i nad

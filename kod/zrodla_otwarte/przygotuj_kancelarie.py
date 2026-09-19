@@ -1,6 +1,6 @@
 """Wytwarza zestaw dopisania kart kancelarii adwokackich i radcowskich (pkt 38).
 
-    python3 kod/zrodla_otwarte/przygotuj_kancelarie.py --baza <db> --wyjscie <katalog>
+    python3 -m kod.zrodla_otwarte.przygotuj_kancelarie --baza <db> --wyjscie <katalog>
 
 Czyta tabele `adwokaci` i `radcowie_prawni` (dane z rejestrów otwartych), grupuje
 adwokatów w kancelarie (wieloosobowe i spółki — pod jednym adresem) i zapisuje
@@ -17,11 +17,9 @@ import sys
 from pathlib import Path
 
 _TU = os.path.dirname(os.path.abspath(__file__))
-if _TU not in sys.path:
-    sys.path.insert(0, _TU)
 
-import kancelarie  # noqa: E402
-import polozenia  # noqa: E402
+from kod.zrodla_otwarte import kancelarie
+from kod.zrodla_otwarte import polozenia
 
 
 def _wiersze(baza, tabela):

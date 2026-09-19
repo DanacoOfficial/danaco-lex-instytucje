@@ -50,9 +50,9 @@ Uruchamiane świadomie z ręki, przy pozyskaniu nowego materiału albo do kontro
 
 | Moduł | Do czego | Uruchomienie |
 |---|---|---|
-| `kod/pobieranie/pobierz_prezesow.py` | kierownictwo sądów ze stron i BIP (źródło dla korekty `kierownictwo_sadow`) | `python3 kod/pobieranie/pobierz_prezesow.py` |
-| `kod/geokodowanie/geokoduj.py` | współrzędne kart po adresie (PRG GUGiK) | `python3 kod/geokodowanie/geokoduj.py --baza <db>` |
-| `kod/kontrola/dublety.py` | wskazanie par kart o tym samym podmiocie | `python3 kod/kontrola/dublety.py --baza <db>` |
+| `kod/pobieranie/pobierz_prezesow.py` | kierownictwo sądów ze stron i BIP (źródło dla korekty `kierownictwo_sadow`) | `python3 -m kod.pobieranie.pobierz_prezesow` |
+| `kod/geokodowanie/geokoduj.py` | współrzędne kart po adresie (PRG GUGiK) | `python3 -m kod.geokodowanie.geokoduj --baza <db>` |
+| `kod/kontrola/dublety.py` | wskazanie par kart o tym samym podmiocie | `python3 -m kod.kontrola.dublety --baza <db>` |
 
 ## Czekają na wpięcie w potok — przepis dla agenta scalającego
 

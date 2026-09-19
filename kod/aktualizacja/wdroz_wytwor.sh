@@ -14,7 +14,7 @@ KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN" || exit 1
 
 ROBOCZE="${DANACO_INSTYTUCJE_ROBOCZE:-robocze}"
-BAZA="$ROBOCZE/scalona/instytucje.db"
+BAZA="$ROBOCZE/baza/instytucje.db"
 TRYB=""
 ZMIANA_SKLADU=""
 POWOD_SKLADU=""
@@ -78,13 +78,13 @@ DZIENNIK="$DZIENNIKI/wdrozenie-$BIEG.log"
 mkdir -p "$DZIENNIKI"
 
 if [ "$TRYB" = "na-sucho" ]; then
-  python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$BAZA" --na-sucho \
+  python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat "$BAZA" --na-sucho \
     --tryb wydanie "${ZGODA[@]}" 2>&1 | tee -a "$DZIENNIK"
   exit "${PIPESTATUS[0]}"
 fi
 
 # Postawienie kandydata w przedsionku (werdykt pomarańczowy).
-python3 kod/aktualizacja/wejscie_na_produkcje.py --kandydat "$BAZA" --bieg "$BIEG" \
+python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat "$BAZA" --bieg "$BIEG" \
   --tryb wydanie "${ZGODA[@]}" 2>&1 | tee -a "$DZIENNIK"
 KOD="${PIPESTATUS[0]}"
 if [ "$KOD" -ne 0 ]; then
@@ -93,12 +93,12 @@ if [ "$KOD" -ne 0 ]; then
 fi
 
 # Ręczne wydanie na produkcję (pkt 84) — z zatwierdzającym (zarzut 5b).
-python3 kod/aktualizacja/zatwierdzenie.py --bieg "$BIEG" --zatwierdzajacy "$ZATWIERDZAJACY" \
+python3 -m kod.aktualizacja.zatwierdzenie --bieg "$BIEG" --zatwierdzajacy "$ZATWIERDZAJACY" \
   --powod "wdrożenie pełnego złożenia z warstwy roboczej" 2>&1 | tee -a "$DZIENNIK"
 KOD="${PIPESTATUS[0]}"
 echo "zatwierdzenie zakończone kodem $KOD" | tee -a "$DZIENNIK"
 
-python3 kod/aktualizacja/powiadom.py --bieg "$BIEG" --kod "$KOD" >>"$DZIENNIK" 2>&1 \
+python3 -m kod.aktualizacja.powiadom --bieg "$BIEG" --kod "$KOD" >>"$DZIENNIK" 2>&1 \
   || echo "powiadomienie zakończone kodem $?" | tee -a "$DZIENNIK"
 
 exit "$KOD"

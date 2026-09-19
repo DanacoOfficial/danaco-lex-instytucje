@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from gen_sady_teryt import _wczytaj, generuj
+from kod.poprawki.gen_sady_teryt import _wczytaj, generuj
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import odwolawczosc as k
+from kod.korekty import odwolawczosc as k
 
 
 def test_w_gore_tylko_w_jednej_drabinie():

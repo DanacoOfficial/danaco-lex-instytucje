@@ -5,8 +5,8 @@ import sqlite3
 
 import pytest
 
-from gen_edoreczenia import generuj
-from kontrola_skrzynki import macierz, niezgodnosci
+from kod.poprawki.gen_edoreczenia import generuj
+from kod.poprawki.kontrola_skrzynki import macierz, niezgodnosci
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

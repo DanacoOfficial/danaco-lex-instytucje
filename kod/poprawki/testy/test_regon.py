@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from gen_regon import _wczytaj, generuj
-from walidatory import regon_ok
+from kod.poprawki.gen_regon import _wczytaj, generuj
+from kod.poprawki.walidatory import regon_ok
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

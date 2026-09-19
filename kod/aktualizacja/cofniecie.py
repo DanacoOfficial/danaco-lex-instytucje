@@ -17,12 +17,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import powiadom  # noqa: E402
-import przelaczanie  # noqa: E402
+from kod.aktualizacja import powiadom
+from kod.aktualizacja import przelaczanie
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 
 def teraz() -> str:

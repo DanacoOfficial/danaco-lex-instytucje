@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import wielokrotny_katalog as k
+from kod.korekty import wielokrotny_katalog as k
 
 
 def test_identyfikator_skraca_regon_lokalny():

@@ -5,9 +5,9 @@ import os
 
 import pytest
 
-from gen_gminy import _karty, generuj
-from kpp import _rdzen_nazwy
-from walidatory import nip_ok, regon_ok
+from kod.poprawki.gen_gminy import _karty, generuj
+from kod.poprawki.kpp import _rdzen_nazwy
+from kod.poprawki.walidatory import nip_ok, regon_ok
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

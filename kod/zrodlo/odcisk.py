@@ -8,8 +8,8 @@ przed zliczeniem skrótu.
 
 import hashlib
 
-import kodek
-from wczytaj import wczytaj
+from kod.zrodlo import kodek
+from kod.zrodlo.wczytaj import wczytaj
 
 
 def odcisk_wierszy(wiersze):

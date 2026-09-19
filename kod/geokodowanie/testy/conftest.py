@@ -10,6 +10,3 @@ import sys
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "scalanie"))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "geokodowanie"))

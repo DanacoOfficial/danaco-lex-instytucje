@@ -6,10 +6,10 @@ import sqlite3
 import sys
 import types
 
-from przybory_wydania import mala_baza, srodowisko  # noqa: F401
+from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
-import wydania
-import zatwierdzenie
+from kod.aktualizacja import wydania
+from kod.aktualizacja import zatwierdzenie
 
 
 def _przygotuj(srodowisko, tmp_path, przy_produkcji, *, stan_na="2026-09-27"):  # noqa: F811
@@ -33,7 +33,7 @@ def _falszywy_zrodlo(tmp_path, monkeypatch, dziennik: dict):
     naprawdę trafiło do źródła prawdy), ``zbuduj_baze`` składa świeżą małą bazę —
     bez stempla, żeby test sprawdził, że zatwierdzenie ją ostempluje (pkt 17).
     """
-    mod = types.ModuleType("zrodlo")
+    mod = types.ModuleType("kod.zrodlo")
 
     def zastosuj_zestaw(sciezka, zatwierdzajacy, powod):
         dziennik["zestaw"] = sciezka
@@ -47,11 +47,21 @@ def _falszywy_zrodlo(tmp_path, monkeypatch, dziennik: dict):
 
     mod.zastosuj_zestaw = zastosuj_zestaw
     mod.zbuduj_baze = zbuduj_baze
-    monkeypatch.setitem(sys.modules, "zrodlo", mod)
+    monkeypatch.setitem(sys.modules, "kod.zrodlo", mod)
     return dziennik
 
 
+def _bez_modulu_zrodla(monkeypatch):
+    """Droga zastępcza zatwierdzenia (moduł części 4 niedostępny, pkt 3 decyzji Operatora).
+
+    Po scaleniu `kod.zrodlo` jest w drzewie, więc próby promocji tego samego kandydata
+    odcinają moduł jawnie — sprawdzają mechanikę wydania, nie zapis do źródła prawdy.
+    """
+    monkeypatch.setattr(zatwierdzenie, "wczytaj_zrodlo", lambda: None)
+
+
 def test_zatwierdzenie_promuje_kandydata(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    _bez_modulu_zrodla(monkeypatch)
     w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
     monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
                         lambda *a, **k: ("zielony", {"zarzuty": []}))
@@ -69,7 +79,8 @@ def test_zatwierdzenie_promuje_kandydata(srodowisko, tmp_path, monkeypatch):  # 
 
 def test_wejscie_potem_zatwierdzenie_bez_recznego_manifestu(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     """Wejście → zatwierdzenie bez ręcznego ustawiania przy_produkcji (zarzut Z1)."""
-    import wejscie_na_produkcje as wp
+    _bez_modulu_zrodla(monkeypatch)
+    from kod.aktualizacja import wejscie_na_produkcje as wp
     # Produkcja: sprawne wydanie w0.
     w0 = wydania.zbuduj_wydanie(mala_baza(tmp_path / "prod.db"), werdykt="zielony",
                                 data="2026-09-01", zatwierdzajacy="operator")
@@ -217,7 +228,7 @@ def test_bez_podwojnego_zapisu_zrodla_przy_ponowieniu(srodowisko, tmp_path, monk
     zestaw.write_text(json.dumps({"id_zmiany": "zm-1", "tabela": "karty"}) + "\n",
                       encoding="utf-8")
     licznik = {"zastosuj": 0}
-    mod = types.ModuleType("zrodlo")
+    mod = types.ModuleType("kod.zrodlo")
 
     def zastosuj_zestaw(sciezka, zatwierdzajacy, powod):
         licznik["zastosuj"] += 1
@@ -232,7 +243,7 @@ def test_bez_podwojnego_zapisu_zrodla_przy_ponowieniu(srodowisko, tmp_path, monk
 
     mod.zastosuj_zestaw = zastosuj_zestaw
     mod.zbuduj_baze = zbuduj_baze
-    monkeypatch.setitem(sys.modules, "zrodlo", mod)
+    monkeypatch.setitem(sys.modules, "kod.zrodlo", mod)
     monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
                         lambda *a, **k: ("zielony", {"zarzuty": []}))
     # Pierwsze wejście: podmiana zawodzi PO zapisie do źródła prawdy.
@@ -315,7 +326,7 @@ def test_odmowa_na_niezmigrowanym_ukladzie_bez_zapisu_zrodla(srodowisko, tmp_pat
     assert not srodowisko.uklad_zmigrowany()  # układ NIE zmigrowany — podmiana i tak odmówi
     # Atrapa części 4 licząca wywołania zastosuj_zestaw.
     licznik = {"zastosuj": 0}
-    mod = types.ModuleType("zrodlo")
+    mod = types.ModuleType("kod.zrodlo")
 
     def zastosuj_zestaw(sciezka, zatwierdzajacy, powod):
         licznik["zastosuj"] += 1
@@ -323,7 +334,7 @@ def test_odmowa_na_niezmigrowanym_ukladzie_bez_zapisu_zrodla(srodowisko, tmp_pat
 
     mod.zastosuj_zestaw = zastosuj_zestaw
     mod.zbuduj_baze = lambda cel, rewizja=None: mala_baza(cel, user_version=0)
-    monkeypatch.setitem(sys.modules, "zrodlo", mod)
+    monkeypatch.setitem(sys.modules, "kod.zrodlo", mod)
     monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
                         lambda *a, **k: ("zielony", {"zarzuty": []}))
     monkeypatch.setattr("sys.argv",
@@ -339,6 +350,7 @@ def test_odmowa_na_niezmigrowanym_ukladzie_bez_zapisu_zrodla(srodowisko, tmp_pat
 def test_zgoda_skladu_z_manifestu_idzie_do_bramki(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     """Zgoda na zmianę składu zapisana w manifeście kandydata trafia do ponownej bramki
     przy zatwierdzeniu (zarzut 5c, pkt 84)."""
+    _bez_modulu_zrodla(monkeypatch)
     w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
     m = wydania.czytaj_manifest(wc)
     m["zmiana_skladu"] = {"zgoda": True, "powod": "scalenie dubletów"}

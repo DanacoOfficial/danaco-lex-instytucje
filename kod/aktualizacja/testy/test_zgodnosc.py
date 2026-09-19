@@ -1,9 +1,9 @@
 """Testy zgodności kodu z bazą przy starcie usługi (pkt 98)."""
 from __future__ import annotations
 
-from przybory_wydania import mala_baza
+from kod.aktualizacja.testy.przybory_wydania import mala_baza
 
-import zgodnosc
+from kod.aktualizacja import zgodnosc
 
 
 def test_zgodne_gdy_wersje_rowne(tmp_path):

@@ -23,7 +23,7 @@ import json
 import re
 import sqlite3
 
-from word_drogi_kultura import nazwa_wlasna, strona, telefon
+from kod.pobieranie.word_drogi_kultura import nazwa_wlasna, strona, telefon
 
 GRUPA = "Nauka i szkolnictwo wyższe"
 

@@ -23,11 +23,8 @@ import sys
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
-for _p in (os.path.join(_KOD, "szukaj"),):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
 
 
 def _norm(tekst):

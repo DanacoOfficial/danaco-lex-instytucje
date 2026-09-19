@@ -11,17 +11,18 @@ set -euo pipefail
 KORZEN="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$KORZEN"
 
-ROBOCZE="$(python3 kod/scalanie/polozenia.py robocze)"
-ZRODLO_PRAWDY="${1:-$(python3 kod/scalanie/polozenia.py zrodlo_prawdy)}"
+ROBOCZE="$(python3 -m kod.scalanie.polozenia robocze)"
+ZRODLO_PRAWDY="${1:-$(python3 -m kod.scalanie.polozenia zrodlo_prawdy)}"
 REWIZJA="${2:-}"
-DZIEN="$(date -u +%Y-%m-%d)"
+BAZA="$ROBOCZE/baza/instytucje.db"
 
-mkdir -p "$ROBOCZE/scalona"
+mkdir -p "$ROBOCZE/baza"
 
-# Budowa bazy ze źródła prawdy (jeden plik DDL: produkcja/usluga/schemat.sql).
-python3 kod/zrodlo/buduj.py --korzen "$ZRODLO_PRAWDY" \
-        --baza "$ROBOCZE/scalona/instytucje.db" --rewizja "$REWIZJA"
-
-# Podgląd roboczy z tej samej bazy (pkt 49 — podgląd pokazuje stan roboczy).
-python3 kod/podglad/zbuduj_podglad.py --baza "$ROBOCZE/scalona/instytucje.db" \
-        --wyjscie "$ROBOCZE/podglad" --pobrano "$DZIEN"
+# Budowa bazy ze źródła prawdy (jeden plik DDL: produkcja/usluga/schemat.sql) obok
+# bazy roboczej i podmiana jednym `mv`: podgląd na żywo (pkt 49) czyta `$BAZA` przy
+# każdym żądaniu, więc nie może zobaczyć bazy w połowie budowy. Statycznego zrzutu
+# podglądu już nie składamy — podgląd jest usługą (8774), nie plikami.
+python3 -m kod.zrodlo.buduj --korzen "$ZRODLO_PRAWDY" \
+        --baza "$BAZA.budowa" --rewizja "$REWIZJA"
+mv -f "$BAZA.budowa" "$BAZA"
+echo "baza robocza: $BAZA"

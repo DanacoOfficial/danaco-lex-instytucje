@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import wlasciwosc_kolegiow as k
+from kod.korekty import wlasciwosc_kolegiow as k
 
 
 def _baza(z_terytem=True):

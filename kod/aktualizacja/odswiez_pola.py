@@ -19,18 +19,13 @@ import sqlite3
 import sys
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scalanie"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
-from scal_bazy import klucz_nazwy, rozbierz_skrzynki, wersja_regul, zindeksuj  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
+from kod.scalanie.scal_bazy import klucz_nazwy, rozbierz_skrzynki, wersja_regul, zindeksuj
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "korekty"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zasilanie"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zrodla_otwarte"))
-from pola_tekstowe import kanoniczny_telefon  # noqa: E402
-from higiena_pol import _telefon_z_objasnieniem as telefon_z_objasnieniem  # noqa: E402
-from wspolne import ulica_bez_przedrostka  # noqa: E402
-from pola_wielokrotne import scal_ciagi  # noqa: E402
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.korekty.higiena_pol import _telefon_z_objasnieniem as telefon_z_objasnieniem
+from kod.zasilanie.wspolne import ulica_bez_przedrostka
+from kod.zrodla_otwarte.pola_wielokrotne import scal_ciagi
 
 POLA_ODSWIEZANE = (
     "ulica",

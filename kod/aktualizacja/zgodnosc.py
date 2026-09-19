@@ -17,8 +17,7 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import wydania  # noqa: E402
+from kod.aktualizacja import wydania
 
 
 def wersja_schematu_kodu(od: Path | None = None) -> str | None:

@@ -24,8 +24,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 # Ile wydań trzyma swoją ciężką bazę gotową do natychmiastowego przełączenia.
 # Reszta jest odtwarzalna z rewizji kodu i źródła prawdy (pkt 99, 104).
@@ -96,14 +95,15 @@ def wersja_danych(baza: Path) -> int:
 
 
 def wersja_schematu(baza: Path) -> str | None:
-    """Wersja schematu z tabeli ``metryka`` (klucz wpisywany przez część 4, pkt 36).
+    """Wersja schematu z tabeli ``metryka`` (pkt 36).
 
-    Dopóki część 4 nie doda klucza ``wersja_schematu``, sięgamy po ``indeks_wersja``
-    jako miarę zastępczą — dowolny stały odcisk stanu bazy, z którym kod się zgadza.
+    Część 4 wpisuje ją pod kluczem ``schemat_wersja`` (budowa ze źródła prawdy
+    i import). Baza starsza, bez tego klucza, ma zastępczo ``indeks_wersja`` —
+    stały odcisk stanu bazy, z którym kod się zgadza.
     """
     pol = _polaczenie_ro(baza)
     try:
-        for klucz in ("wersja_schematu", "indeks_wersja"):
+        for klucz in ("schemat_wersja", "indeks_wersja"):
             try:
                 wiersz = pol.execute(
                     "SELECT wartosc FROM metryka WHERE klucz = ?", (klucz,)).fetchone()

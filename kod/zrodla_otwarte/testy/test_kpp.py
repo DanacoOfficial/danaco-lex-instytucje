@@ -1,6 +1,6 @@
 """Wczytanie Katalogu Podmiotów Publicznych z małego pliku CSV o układzie GUS."""
 
-import kpp
+from kod.zrodla_otwarte import kpp
 
 NAGLOWEK = ("KPPID;Nazwa podmiotu;Status;Kategoria podmiotu;Typ podmiotu;"
             "Podtyp podmiotu;REGON;NIP;KRS;Kod PKD;Dodatkowe kody PKD;Forma prawna;"

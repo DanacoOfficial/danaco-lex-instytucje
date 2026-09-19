@@ -5,18 +5,18 @@ Zestaw zmian ma format K4, respektuje regułę pól wielokrotnych i listę odrzu
 """
 
 import json
+import os
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-PROGRAM = KORZEN / "kod" / "aktualizacja" / "przygotuj_podmiany.py"
+PROGRAM = [sys.executable, "-m", "kod.aktualizacja.przygotuj_podmiany"]
 
-sys.path.insert(0, str(KORZEN / "kod" / "zrodla_otwarte"))
-sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
 
-import przygotuj_podmiany as pp  # noqa: E402
+from kod import zrodlo as kod_zrodlo
+from kod.aktualizacja import przygotuj_podmiany as pp
 
 NAGLOWEK = ("KPPID;Nazwa podmiotu;Status;Kategoria podmiotu;Typ podmiotu;"
             "Podtyp podmiotu;REGON;NIP;KRS;Kod PKD;Dodatkowe kody PKD;Forma prawna;"
@@ -62,6 +62,46 @@ def _baza_pomost(sciezka):
     polaczenie.close()
 
 
+def _zrodlo_z_bazy(baza, katalog_danych):
+    """Najmniejsze źródło prawdy (K4) z bazy-pomostu: jedna gałąź, karty z dziećmi.
+
+    Po scaleniu części 4 bieg czyta stan wyłącznie ze źródła prawdy (`kod.zrodlo`),
+    więc próby stawiają je z tych samych wierszy, które niesie baza-pomost.
+    """
+    zrodlo = Path(katalog_danych) / "zrodlo-prawdy"
+    galaz = zrodlo / "proba"
+    galaz.mkdir(parents=True, exist_ok=True)
+    polaczenie = sqlite3.connect(baza)
+    polaczenie.row_factory = sqlite3.Row
+    tabele = {w[0] for w in polaczenie.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    dzieci: dict[tuple[str, int], list[dict]] = {}
+    for tabela in ("komorki", "osoby"):
+        if tabela in tabele:
+            for w in polaczenie.execute("SELECT * FROM %s ORDER BY id" % tabela):
+                dzieci.setdefault((tabela, w["instytucja_id"]), []).append(dict(w))
+    with (galaz / "instytucje.jsonl").open("w", encoding="utf-8") as plik:
+        for w in polaczenie.execute("SELECT * FROM karty ORDER BY id"):
+            obiekt = {"karta": dict(w),
+                      "komorki": dzieci.get(("komorki", w["id"]), []),
+                      "osoby": dzieci.get(("osoby", w["id"]), [])}
+            plik.write(json.dumps(obiekt, ensure_ascii=False) + "\n")
+    polaczenie.close()
+    (zrodlo / "katalog.json").write_text(
+        json.dumps({"galezie": [{"sciezka": "proba", "tree": "proba"}]}), encoding="utf-8")
+    return zrodlo
+
+
+def _program(tmp_path, argumenty, baza=None, srodowisko=None):
+    """Bieg jako moduł pakietu (pkt 66) ze źródłem prawdy postawionym z bazy-pomostu."""
+    srodowisko = dict(os.environ if srodowisko is None else srodowisko)
+    srodowisko.setdefault("DANACO_INSTYTUCJE_DANE", str(tmp_path / "dane"))
+    srodowisko.setdefault("DANACO_INSTYTUCJE_ROBOCZE", str(tmp_path / "rob"))
+    if baza is not None:
+        _zrodlo_z_bazy(baza, srodowisko["DANACO_INSTYTUCJE_DANE"])
+    return subprocess.run([*PROGRAM, *argumenty], capture_output=True, text=True,
+                          check=False, cwd=KORZEN, env=srodowisko)
+
+
 def _uruchom(tmp_path, extra=None):
     plik_kpp = tmp_path / "export_gov.csv"
     plik_kpp.write_text("\n".join([
@@ -73,12 +113,11 @@ def _uruchom(tmp_path, extra=None):
     baza = tmp_path / "zrodlo.db"
     _baza_pomost(baza)
     wyjscie = tmp_path / "wyj"
-    polecenie = [sys.executable, str(PROGRAM), "--bieg", "TEST1",
-                 "--wyjscie", str(wyjscie), "--kpp", str(plik_kpp),
+    argumenty = ["--bieg", "TEST1", "--wyjscie", str(wyjscie), "--kpp", str(plik_kpp),
                  "--baza", str(baza), "--bez-pobierania"]
     if extra:
-        polecenie += extra
-    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
+        argumenty += extra
+    proces = _program(tmp_path, argumenty, baza=baza)
     assert proces.returncode == 0, proces.stderr
     return wyjscie, json.loads(proces.stdout)
 
@@ -190,7 +229,7 @@ def test_podmiany_osoby_ta_sama_obsada_bez_zmian():
     assert pp.podmiany_osoby(przed, ze_strony, "B", "d", "sad.gov.pl") == []
 
 
-def test_dwaj_wiceprezesi_bez_zmian_zero_podmian(tmp_path):
+def test_dwaj_wiceprezesi_bez_zmian_zero_podmian(tmp_path, monkeypatch):
     """Zarzut Z11: dwóch wiceprezesów bez zmian na stronie → 0 podmian.
 
     Klucz po `id` osoby, nie po (instytucja_id, funkcja), więc dwie osoby o tej
@@ -206,7 +245,10 @@ def test_dwaj_wiceprezesi_bez_zmian_zero_podmian(tmp_path):
               " funkcja TEXT, imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
     p.execute("INSERT INTO osoby VALUES (1,5,'Wiceprezes Sądu','Jan','Kowalski','','')")
     p.execute("INSERT INTO osoby VALUES (2,5,'Wiceprezes Sądu','Anna','Nowak','','')")
+    p.execute("INSERT INTO karty (id) VALUES (5)")
     p.commit(); p.close()
+    zrodlo = _zrodlo_z_bazy(baza, tmp_path / "dane")
+    monkeypatch.setattr(kod_zrodlo, "korzen", lambda: str(zrodlo))
     zrodlo_osob = [
         {"id": 1, "funkcja": "Wiceprezes Sądu", "imie": "Jan", "nazwisko": "Kowalski"},
         {"id": 2, "funkcja": "Wiceprezes Sądu", "imie": "Anna", "nazwisko": "Nowak"},
@@ -215,7 +257,7 @@ def test_dwaj_wiceprezesi_bez_zmian_zero_podmian(tmp_path):
     assert wiersze == []
 
 
-def test_komorki_z_pustym_numerem_sie_nie_zlewaja(tmp_path):
+def test_komorki_z_pustym_numerem_sie_nie_zlewaja(tmp_path, monkeypatch):
     """Zarzut Z11: komórki z pustym numerem nie mogą trafiać pod jeden klucz."""
     baza = tmp_path / "z.db"
     p = sqlite3.connect(baza)
@@ -227,7 +269,10 @@ def test_komorki_z_pustym_numerem_sie_nie_zlewaja(tmp_path):
               " funkcja TEXT, imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
     p.execute("INSERT INTO komorki (id,instytucja_id,numer,telefon) VALUES (10,5,'','11 111')")
     p.execute("INSERT INTO komorki (id,instytucja_id,numer,telefon) VALUES (11,5,'','22 222')")
+    p.execute("INSERT INTO karty (id) VALUES (5)")
     p.commit(); p.close()
+    zrodlo = _zrodlo_z_bazy(baza, tmp_path / "dane")
+    monkeypatch.setattr(kod_zrodlo, "korzen", lambda: str(zrodlo))
     zrodlo_kom = [{"id": 10, "telefon": "11 999 99 99"}]
     wiersze, _ = pp.policz_komorki_osoby(str(baza), zrodlo_kom, [], "B", set())
     # Podmiana dotyczy wyłącznie komórki 10 — 11 nie została z nią zlana.
@@ -274,11 +319,12 @@ def test_wejscie_wciaga_komorki_i_osoby(tmp_path):
     plik_kpp = tmp_path / "export_gov.csv"
     plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
     wyjscie = tmp_path / "w"
-    proces = subprocess.run(
-        [sys.executable, str(PROGRAM), "--bieg", "TEST1", "--wyjscie", str(wyjscie),
+    proces = _program(
+        tmp_path,
+        ["--bieg", "TEST1", "--wyjscie", str(wyjscie),
          "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania",
          "--komorki-zrodlo", str(kom), "--osoby-zrodlo", str(os_)],
-        capture_output=True, text=True, check=False)
+        baza=baza)
     assert proces.returncode == 0, proces.stderr
     wiersze = _zestaw(wyjscie)
     tabele = {w["tabela"] for w in wiersze}
@@ -368,7 +414,7 @@ def test_potwierdzone_z_datami_wybiera_najdawniej(tmp_path):
     assert www and www[0]["po"] == "https://a.pl; https://nowa-strona.gov.pl"
 
     # To samo wprost przez scal_ciagi, z datami w odwrotnej kolejności niż pozycje.
-    from pola_wielokrotne import scal_ciagi
+    from kod.zrodla_otwarte.pola_wielokrotne import scal_ciagi
     nowy, zmiany = scal_ciagi(
         "https://a.pl; https://b.pl", ["https://nowa-strona.gov.pl"], rodzaj="url",
         potwierdzone={"a.pl": "2025-01-01", "b.pl": "2019-01-01"})
@@ -396,53 +442,38 @@ def test_dowod_niesie_kppid_i_wiersz(tmp_path):
     assert "wiersz oryginału 42" in wiersze[0]["dowod"]
 
 
-# --- Źródło prawdy w sys.path, bez cichego przełączenia na bazę (zarzut Z7) ---
+# --- Źródło prawdy (kod.zrodlo), bez cichego przełączenia na bazę (zarzut Z7) ---
 
-def _zrodlo_symulowane(tmp_path, tresc):
-    kat = tmp_path / "symulowane_zrodlo"
-    kat.mkdir()
-    (kat / "zrodlo.py").write_text(tresc, encoding="utf-8")
-    return kat
-
-
-def test_wejscie_z_symulowanym_zrodlem_konczy_sie_kodem_0(tmp_path):
-    """Z symulowanym kod/zrodlo bieg czyta karty przez zrodlo.wczytaj i daje kod 0."""
-    kat = _zrodlo_symulowane(tmp_path, (
-        "def wczytaj(tabela):\n"
-        "    if tabela == 'karty':\n"
-        "        return [{'id': 1, 'nazwa': 'X', 'www': 'https://stara.example'}]\n"
-        "    return []\n"))
+def test_wejscie_ze_zrodlem_prawdy_konczy_sie_kodem_0(tmp_path):
+    """Bieg czyta karty przez `kod.zrodlo.wczytaj` ze źródła prawdy i daje kod 0."""
+    zrodlo = tmp_path / "dane" / "zrodlo-prawdy"
+    (zrodlo / "proba").mkdir(parents=True)
+    (zrodlo / "katalog.json").write_text(
+        json.dumps({"galezie": [{"sciezka": "proba", "tree": "proba"}]}), encoding="utf-8")
+    (zrodlo / "proba" / "instytucje.jsonl").write_text(json.dumps(
+        {"karta": {"id": 1, "nazwa": "X", "www": "https://stara.example"}}) + "\n",
+        encoding="utf-8")
     plik_kpp = tmp_path / "export_gov.csv"
     plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
-    wyjscie = tmp_path / "w"
-    import os
-    srodowisko = dict(os.environ, PYTHONPATH=str(kat),
-                      DANACO_INSTYTUCJE_ROBOCZE=str(tmp_path / "rob"))
-    proces = subprocess.run(
-        [sys.executable, str(PROGRAM), "--bieg", "T", "--wyjscie", str(wyjscie),
-         "--kpp", str(plik_kpp), "--bez-pobierania"],
-        capture_output=True, text=True, check=False, env=srodowisko)
+    proces = _program(tmp_path, ["--bieg", "T", "--wyjscie", str(tmp_path / "w"),
+                                 "--kpp", str(plik_kpp), "--bez-pobierania"])
     assert proces.returncode == 0, proces.stderr
     assert '"kart_w_zrodle": 1' in proces.stdout
 
 
 def test_blad_zrodla_nie_przelacza_po_cichu_na_baze(tmp_path):
-    """Błąd wnętrza źródła prawdy przerywa bieg, a nie przełącza go na bazę (Z7)."""
-    kat = _zrodlo_symulowane(tmp_path, (
-        "def wczytaj(tabela):\n"
-        "    raise RuntimeError('źródło prawdy niesprawne')\n"))
+    """Niesprawne źródło prawdy (brak `katalog.json`) przerywa bieg, choć jest
+    baza-pomost — bieg nie przełącza się po cichu na bazę (Z7)."""
+    (tmp_path / "dane" / "zrodlo-prawdy").mkdir(parents=True)
     plik_kpp = tmp_path / "export_gov.csv"
     plik_kpp.write_text(NAGLOWEK + "\n", encoding="utf-8")
     baza = tmp_path / "zrodlo.db"
     _baza_pomost(baza)
-    import os
-    srodowisko = dict(os.environ, PYTHONPATH=str(kat),
-                      DANACO_INSTYTUCJE_ROBOCZE=str(tmp_path / "rob"))
-    proces = subprocess.run(
-        [sys.executable, str(PROGRAM), "--bieg", "T", "--wyjscie", str(tmp_path / "w"),
-         "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania"],
-        capture_output=True, text=True, check=False, env=srodowisko)
+    proces = _program(tmp_path, ["--bieg", "T", "--wyjscie", str(tmp_path / "w"),
+                                 "--kpp", str(plik_kpp), "--baza", str(baza),
+                                 "--bez-pobierania"])
     assert proces.returncode != 0
+    assert "katalog.json" in proces.stderr
 
 
 # --- Ulica: porównanie bez względu na wielkość liter i przedrostek (zarzut R2) ---
@@ -501,9 +532,8 @@ def test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg(tmp_path):
     """`kod/zrodlo` z uszkodzonym importem wewnętrznym: bez PYTHONPATH bieg
 
     zawodzi (kod ≠ 0), zamiast po cichu czytać bazę (zarzut R7). Moduł leży
-    w skopiowanym `kod/zrodlo/`, więc sprawdza poprawkę `sys.path`, nie PYTHONPATH.
+    w skopiowanym drzewie `kod/`, uruchamianym jako pakiet z katalogu kopii.
     """
-    import os
     import shutil
     kod_kopia = tmp_path / "kod"
     shutil.copytree(KORZEN / "kod", kod_kopia,
@@ -519,10 +549,9 @@ def test_blad_wewnetrzny_zrodla_bez_pythonpath_przerywa_bieg(tmp_path):
     srodowisko = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     srodowisko["DANACO_INSTYTUCJE_ROBOCZE"] = str(tmp_path / "rob")
     proces = subprocess.run(
-        [sys.executable, str(kod_kopia / "aktualizacja" / "przygotuj_podmiany.py"),
-         "--bieg", "T", "--wyjscie", str(tmp_path / "w"), "--kpp", str(plik_kpp),
+        [*PROGRAM, "--bieg", "T", "--wyjscie", str(tmp_path / "w"), "--kpp", str(plik_kpp),
          "--baza", str(baza), "--bez-pobierania"],
-        capture_output=True, text=True, check=False, env=srodowisko)
+        capture_output=True, text=True, check=False, env=srodowisko, cwd=tmp_path)
     assert proces.returncode != 0
     assert "nieistniejacy_modul_wewnetrzny" in proces.stderr
 
@@ -535,7 +564,6 @@ def test_odrzucona_z_polozenia_domyslnego_bez_flagi(tmp_path):
     Położenie wskazane zmienną `DANACO_INSTYTUCJE_ODRZUCONE` — lista tymczasowa,
     izolowana od katalogu pracy; ROBOCZE także izolowane zmienną środowiskową.
     """
-    import os
     plik_kpp = tmp_path / "export_gov.csv"
     plik_kpp.write_text("\n".join([
         NAGLOWEK,
@@ -553,10 +581,11 @@ def test_odrzucona_z_polozenia_domyslnego_bez_flagi(tmp_path):
                       DANACO_INSTYTUCJE_ODRZUCONE=str(odrzucone),
                       DANACO_INSTYTUCJE_ROBOCZE=str(tmp_path / "rob"),
                       DANACO_INSTYTUCJE_DANE=str(tmp_path / "dane"))
-    proces = subprocess.run(
-        [sys.executable, str(PROGRAM), "--bieg", "TEST1", "--wyjscie", str(wyjscie),
+    proces = _program(
+        tmp_path,
+        ["--bieg", "TEST1", "--wyjscie", str(wyjscie),
          "--kpp", str(plik_kpp), "--baza", str(baza), "--bez-pobierania"],
-        capture_output=True, text=True, check=False, env=srodowisko)
+        baza=baza, srodowisko=srodowisko)
     assert proces.returncode == 0, proces.stderr
     podsumowanie = json.loads(proces.stdout)
     ulica = [w for w in _zestaw(wyjscie) if w["pole"] == "ulica"]

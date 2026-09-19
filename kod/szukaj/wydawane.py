@@ -23,7 +23,7 @@ odpowiedzi z usługi:
 import contextlib
 from urllib.parse import urlsplit
 
-import identyfikatory
+from kod.szukaj import identyfikatory
 
 # Pola skrócone wydawane w wyniku wyszukiwania i w podpowiedziach. Zbiór
 # zamknięty — nowe pole techniczne nie wycieknie, bo nie ma go na liście.

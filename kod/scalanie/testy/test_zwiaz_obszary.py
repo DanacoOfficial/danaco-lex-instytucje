@@ -15,9 +15,8 @@ import pytest
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "scalanie"))
 
-import scal_bazy  # noqa: E402
+from kod.scalanie import scal_bazy
 
 KARTY = (
     (1, "Urząd Gminy Bolesławiec", "Urzędy gmin", "0201022"),

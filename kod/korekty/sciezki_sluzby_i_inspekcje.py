@@ -19,7 +19,7 @@ bo droga administracyjna tu nie biegnie.
 
 from typing import Any
 
-from sciezki_odwolawcze import RODZAJ_NSA, RODZAJ_WSA, _organ_krajowy, _organy_wojewodzkie
+from kod.korekty.sciezki_odwolawcze import RODZAJ_NSA, RODZAJ_WSA, _organ_krajowy, _organy_wojewodzkie
 
 PEWNOSC_PRZEPIS = "z przepisu"
 PEWNOSC_ZALEZNA = "zależne od rodzaju sprawy"

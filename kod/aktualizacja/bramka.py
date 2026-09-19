@@ -1,9 +1,9 @@
 """Wywołanie bramki bazy — jedno miejsce, spod którego woła je wejście i zatwierdzenie.
 
-Bramkę utrzymuje część 1: docelowo ``bramka_bazy.py`` z przełącznikiem ``--tryb``
-(kontrakt K4), dziś ``test_bazy.py``. Piszemy pod nowy interfejs, a gdy pliku
-jeszcze nie ma, sięgamy po dawny — jeden i drugi zwraca ten sam werdykt, różnią
-się tylko nazwą stanu „bez zmian”/„pusty”, który tutaj sprowadzamy do jednego.
+Bramkę utrzymuje część 1: moduł ``kod.aktualizacja.bramka_bazy`` z obowiązkowym
+przełącznikiem ``--tryb`` (kontrakt K4), uruchamiany jako moduł pakietu z katalogu
+drzewa kodu (pkt 66). Stan „pusty” dawnej bramki ``test_bazy.py`` sprowadzamy do
+„bez zmian”, żeby reszta potoku nie rozgałęziała się na dwie pisownie.
 """
 from __future__ import annotations
 
@@ -12,20 +12,15 @@ import subprocess
 import sys
 from pathlib import Path
 
-KATALOG = Path(__file__).resolve().parent
+# Katalog drzewa kodu (ten, w którym leży `kod/`) — z niego bramka startuje jako moduł.
+KORZEN = Path(__file__).resolve().parents[2]
 
-# Stan „nic się nie zmieniło” bramka część 1 nazywa „bez zmian”, dawny test —
-# „pusty”. Na zewnątrz posługujemy się jedną nazwą, żeby reszta potoku nie
-# rozgałęziała się na dwie pisownie tego samego.
 BEZ_ZMIAN = "bez zmian"
 
 
-def sciezka_bramki() -> tuple[Path, bool]:
-    """Zwraca plik bramki i informację, czy to nowa bramka (przyjmuje ``--tryb``)."""
-    nowa = KATALOG / "bramka_bazy.py"
-    if nowa.exists():
-        return nowa, True
-    return KATALOG / "test_bazy.py", False
+def polecenie_bramki() -> list[str]:
+    """Polecenie uruchamiające bramkę części 1 jako moduł pakietu."""
+    return [sys.executable, "-m", "kod.aktualizacja.bramka_bazy"]
 
 
 def uruchom(kandydat: Path, biezaca: Path, *, tryb: str, wynik: Path,
@@ -33,21 +28,18 @@ def uruchom(kandydat: Path, biezaca: Path, *, tryb: str, wynik: Path,
             bez_testow: bool = False) -> tuple[str, dict]:
     """Uruchamia bramkę na kandydacie wobec bazy odniesienia.
 
-    ``tryb`` to ``bieg`` albo ``wydanie`` (kontrakt K4). Dawna bramka nie zna
-    tego przełącznika — wtedy go pomijamy. Werdykt „pusty” sprowadzamy do
-    „bez zmian”. Brak czytelnego wyniku traktujemy jak werdykt czerwony, żeby
-    milczenie bramki nigdy nie otwierało drogi na produkcję.
+    ``tryb`` to ``bieg`` albo ``wydanie`` (kontrakt K4). Werdykt „pusty”
+    sprowadzamy do „bez zmian”. Brak czytelnego wyniku traktujemy jak werdykt
+    czerwony, żeby milczenie bramki nigdy nie otwierało drogi na produkcję.
     """
-    plik, nowa = sciezka_bramki()
-    polecenie = [sys.executable, str(plik), "--kandydat", str(kandydat),
-                 "--biezaca", str(biezaca), "--wynik", str(wynik)]
-    if nowa:
-        polecenie += ["--tryb", tryb]
+    polecenie = [*polecenie_bramki(), "--kandydat", str(kandydat),
+                 "--biezaca", str(biezaca), "--wynik", str(wynik), "--tryb", tryb]
     if zmiana_skladu:
         polecenie += ["--zmiana-skladu", "--powod-skladu", powod_skladu]
     if bez_testow:
         polecenie.append("--bez-testow")
-    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False,
+                            cwd=KORZEN)
     try:
         dane = json.loads(proces.stdout)
     except ValueError:

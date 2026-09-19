@@ -16,8 +16,8 @@ Kody wyjścia (pkt 1): 0 dla „pomarańczowy” i „bez zmian”, 2 dla „cze
 i awarii — żeby systemd nie meldował awarii co kwartał, a nieudany bieg nie
 meldował sukcesu.
 
-    python3 wejscie_na_produkcje.py --kandydat robocze/instytucje.db --bieg 20260927
-    python3 wejscie_na_produkcje.py --kandydat … --na-sucho
+    python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat robocze/instytucje.db --bieg 20260927
+    python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat … --na-sucho
 """
 from __future__ import annotations
 
@@ -28,13 +28,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bramka  # noqa: E402
-import przelaczanie  # noqa: E402
-import wydania  # noqa: E402
+from kod.aktualizacja import bramka
+from kod.aktualizacja import przelaczanie
+from kod.aktualizacja import wydania
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 
 def teraz() -> str:
@@ -92,7 +90,17 @@ def policz_zmiany_pol(sciezka: str | None) -> int:
         return sum(1 for wiersz in plik if wiersz.strip())
 
 
-def ostempluj(baza: Path, bieg: str, zmian_pol: int) -> dict:
+def pominiete_karty(sciezka: str | None) -> int | None:
+    """Liczba kart pominiętych w biegu (bez dopasowania do źródła) z podsumowania części 3 (pkt 8)."""
+    if not sciezka or not Path(sciezka).exists():
+        return None
+    try:
+        return int(json.loads(Path(sciezka).read_text(encoding="utf-8"))["pominietych_kart"])
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def ostempluj(baza: Path, bieg: str, zmian_pol: int, pominietych: int | None = None) -> dict:
     """Nadaje kandydatowi ``user_version`` i ``stan_na`` (pkt 17) oraz wiersz biegu.
 
     Numerem wersji jest data biegu (``YYYYMMDD``); ``stan_na`` w tabeli ``metryka``
@@ -108,14 +116,18 @@ def ostempluj(baza: Path, bieg: str, zmian_pol: int) -> dict:
     pol.execute(f"pragma user_version = {wersja}")
     pol.execute("INSERT INTO metryka(klucz, wartosc) VALUES('stan_na', ?)"
                 " ON CONFLICT(klucz) DO UPDATE SET wartosc = excluded.wartosc", (stan_na,))
+    uwagi = "bieg kwartalny — wyłącznie treść pól; kart nie zakładano i nie kasowano"
+    if pominietych is not None:
+        # Karty bez dopasowania do źródła bieg pomija — liczba musi być widoczna (pkt 8).
+        uwagi += f"; pominiętych kart (bez dopasowania do źródła): {pominietych}"
     pol.execute(
         "INSERT INTO biegi_aktualizacji (id, rodzaj, start, koniec, nowe, zmienione,"
         " usuniete, blad, uwagi) VALUES (?,?,?,?,?,?,?,?,?)",
-        (bieg, "odswiezenie-pol", teraz(), teraz(), "0", str(zmian_pol), "0", "",
-         "bieg kwartalny — wyłącznie treść pól; kart nie zakładano i nie kasowano"))
+        (bieg, "odswiezenie-pol", teraz(), teraz(), "0", str(zmian_pol), "0", "", uwagi))
     pol.commit()
     pol.close()
-    return {"user_version": wersja, "stan_na": stan_na, "zmian_pol": zmian_pol}
+    return {"user_version": wersja, "stan_na": stan_na, "zmian_pol": zmian_pol,
+            "pominietych_kart": pominietych}
 
 
 def main() -> int:
@@ -136,6 +148,8 @@ def main() -> int:
     ap.add_argument("--podglad", default=None, help="katalog podglądu do migawki wydania")
     ap.add_argument("--zestaw", default=None,
                     help="zestaw-zmian.jsonl biegu — trafia do dziennika wydania (do zatwierdzenia)")
+    ap.add_argument("--podsumowanie", default=None,
+                    help="podsumowanie biegu części 3 — liczba pominiętych kart (pkt 8)")
     a = ap.parse_args()
 
     if a.zmiana_skladu and not a.powod_skladu.strip():
@@ -196,7 +210,8 @@ def main() -> int:
 
     # Werdykt bramki „zielony” (albo pierwsze wydanie) — automat stawia kandydata
     # w przedsionku z werdyktem pomarańczowym. Zielony nadaje wyłącznie człowiek.
-    stempel = ostempluj(kandydat, bieg, policz_zmiany_pol(a.zmiany_pol))
+    stempel = ostempluj(kandydat, bieg, policz_zmiany_pol(a.zmiany_pol),
+                        pominiete_karty(a.podsumowanie))
     kandydat_wydanie = wydania.zbuduj_wydanie(
         kandydat, werdykt="pomaranczowy", bieg=bieg,
         kod_zrodlo=Path(a.kod_zrodlo) if a.kod_zrodlo else None,

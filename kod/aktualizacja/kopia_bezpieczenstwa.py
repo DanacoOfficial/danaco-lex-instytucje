@@ -6,9 +6,9 @@ narzędzie nie kopiuje niczego — sprawdza, czy baza wydania zgadza się z tym,
 mówi jego ``MANIFEST.json`` (SHA-256, liczby tabel, ``integrity_check``). Kopia,
 której nikt nie otworzył, nie jest kopią, tylko plikiem tej samej wielkości.
 
-    python3 kopia_bezpieczenstwa.py                 # sprawdź wydanie produkcyjne
-    python3 kopia_bezpieczenstwa.py --wydanie 2026-09-18-01
-    python3 kopia_bezpieczenstwa.py --wszystkie     # każde wydanie z bazą na miejscu
+    python3 -m kod.aktualizacja.kopia_bezpieczenstwa                 # sprawdź wydanie produkcyjne
+    python3 -m kod.aktualizacja.kopia_bezpieczenstwa --wydanie 2026-09-18-01
+    python3 -m kod.aktualizacja.kopia_bezpieczenstwa --wszystkie     # każde wydanie z bazą na miejscu
 """
 from __future__ import annotations
 
@@ -17,11 +17,9 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import wydania  # noqa: E402
+from kod.aktualizacja import wydania
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 
 def sprawdz_wydanie(wydanie: Path) -> tuple[bool, dict]:

@@ -1,6 +1,6 @@
 """Testy normalizacji telefonów (pkt 101)."""
 
-from telefon import kanoniczny, litery, rozbierz, znormalizowane_pole
+from kod.poprawki.telefon import kanoniczny, litery, rozbierz, znormalizowane_pole
 
 
 def test_stacjonarny_do_postaci_3_2_2():

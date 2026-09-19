@@ -32,9 +32,9 @@ Kolejność jest wiążąca: **najpierw** przestaw jednostki systemd na katalog 
 dopiero potem migracja — inaczej po restarcie usługi wskazywałyby ścieżki, które
 migracja właśnie przeniosła. Pełna procedura: ``dokumentacja/UKLAD.md``.
 
-    python3 migracja_ukladu.py --korzen /ścieżka/do/kopii            # tylko plan
-    python3 migracja_ukladu.py --korzen /ścieżka/do/kopii --wykonaj --rozumiem-ze-to-kopia
-    python3 migracja_ukladu.py --korzen <główny> --wykonaj --zywy-uklad   # po decyzji Operatora
+    python3 -m kod.aktualizacja.migracja_ukladu --korzen /ścieżka/do/kopii            # tylko plan
+    python3 -m kod.aktualizacja.migracja_ukladu --korzen /ścieżka/do/kopii --wykonaj --rozumiem-ze-to-kopia
+    python3 -m kod.aktualizacja.migracja_ukladu --korzen <główny> --wykonaj --zywy-uklad   # po decyzji Operatora
 """
 from __future__ import annotations
 
@@ -46,8 +46,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import wydania  # noqa: E402
+from kod.aktualizacja import wydania
 
 # Główny katalog projektu na serwerze — na nim skrypt nie ruszy nawet z --wykonaj.
 GLOWNY_KATALOG = Path("/danaco/projekty/danaco-lex-instytucje")

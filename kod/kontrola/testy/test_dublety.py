@@ -11,10 +11,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "kontrola"))
-sys.path.insert(0, str(KORZEN / "kod" / "korekty"))
 
-import dublety  # noqa: E402
+from kod.kontrola import dublety
 
 
 def _baza(tmp_path):

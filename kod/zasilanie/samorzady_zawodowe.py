@@ -21,11 +21,9 @@ import sqlite3
 import sys
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, KATALOG)
-sys.path.insert(0, os.path.join(os.path.dirname(KATALOG), "szukaj"))
 
-import wspolne  # noqa: E402
-from normalizacja import bez_znakow  # noqa: E402
+from kod.zasilanie import wspolne
+from kod.szukaj.normalizacja import bez_znakow
 
 TABELA_ZASTANA = "samorzady_zawodowe"
 KATEGORIA = "samorzady_zawodowe"

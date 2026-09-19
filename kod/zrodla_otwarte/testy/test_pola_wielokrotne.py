@@ -3,7 +3,7 @@
 import itertools
 
 import pytest
-from pola_wielokrotne import scal, scal_ciagi, tozsamosc
+from kod.zrodla_otwarte.pola_wielokrotne import scal, scal_ciagi, tozsamosc
 
 
 def wartosci(nowe):

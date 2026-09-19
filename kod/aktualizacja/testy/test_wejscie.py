@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import sqlite3
 
-from przybory_wydania import mala_baza, srodowisko  # noqa: F401
+from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
-import wejscie_na_produkcje as wp
-import wydania
+from kod.aktualizacja import wejscie_na_produkcje as wp
+from kod.aktualizacja import wydania
 
 
 def _kod(tmp_path):

@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import adres_z_nazwy as k
+from kod.korekty import adres_z_nazwy as k
 
 
 def _baza():

@@ -10,7 +10,7 @@ produkcja — warunek pkt 90 (8772 i 8773 czytają te same tabele) i pkt 91
 import json
 import os
 
-from uklad import ODTWARZANE
+from kod.zrodlo.uklad import ODTWARZANE
 
 
 def _kategoria(nazwa, sql):

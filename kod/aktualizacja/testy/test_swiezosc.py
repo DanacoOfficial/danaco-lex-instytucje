@@ -8,9 +8,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
 
-import sprawdz_swiezosc  # noqa: E402
+from kod.aktualizacja import sprawdz_swiezosc
 
 NAGLOWEK = "zrodlo\twydawca\tlicencja\tformat\tpozycji\tpola\tstan_danych\tpobrano\tuzycie\tadres\n"
 

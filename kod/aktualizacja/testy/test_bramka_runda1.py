@@ -10,9 +10,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
 
-import bramka_bazy  # noqa: E402
+from kod.aktualizacja import bramka_bazy
 
 
 def _db(sciezka: Path, *polecenia: str) -> Path:

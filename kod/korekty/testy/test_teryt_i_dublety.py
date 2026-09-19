@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-import teryt_i_dublety as k
+from kod.korekty import teryt_i_dublety as k
 
 
 def test_bez_ogonkow_i_zgodne_pole():

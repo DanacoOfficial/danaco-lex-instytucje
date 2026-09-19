@@ -3,7 +3,7 @@
 import io
 import zipfile
 
-import teryt
+from kod.zrodla_otwarte import teryt
 
 TERC = "\n".join([
     "WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA",

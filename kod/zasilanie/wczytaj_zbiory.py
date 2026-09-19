@@ -19,13 +19,10 @@ import sys
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 KORZEN = os.path.dirname(os.path.dirname(KATALOG))
-sys.path.insert(0, KATALOG)
-sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "korekty"))
 
-from normalizacja import bez_znakow  # noqa: E402
-from pola_tekstowe import kanoniczny_telefon  # noqa: E402
-from wspolne import (  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.zasilanie.wspolne import (  # noqa: E402
     dopisz_karte,
     przelicz_liczniki,
     uporzadkuj,

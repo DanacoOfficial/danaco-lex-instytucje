@@ -6,6 +6,7 @@ od korzenia repozytorium. Dzięki temu bieg działa dziś, a po scaleniu częśc
 sam podłączy się pod jej ustawienia bez zmiany kodu (kontrakt K4).
 """
 
+import importlib
 import os
 import sys
 from pathlib import Path
@@ -16,17 +17,12 @@ KORZEN = Path(__file__).resolve().parents[2]
 def _z_ustawien(nazwa):
     """Zwraca atrybut z `kod/ustawienia.py`, gdy moduł istnieje; inaczej None.
 
-    `kod/ustawienia.py` powstaje w części 2. Repozytorium nie jest pakietem,
-    więc szukamy modułu `ustawienia` z katalogiem `kod/` na ścieżce.
+    Moduł czytany przy każdym wywołaniu (`importlib.import_module`), żeby próby
+    przestawiające `kod.ustawienia` widziały bieżące położenia.
     """
-    katalog_kod = str(KORZEN / "kod")
-    if katalog_kod not in sys.path:
-        sys.path.insert(0, katalog_kod)
     try:
-        import importlib
-
-        ustawienia = importlib.import_module("ustawienia")
-    except Exception:
+        ustawienia = importlib.import_module("kod.ustawienia")
+    except ImportError:
         return None
     wartosc = getattr(ustawienia, nazwa, None)
     return Path(wartosc) if wartosc is not None else None

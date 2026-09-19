@@ -10,9 +10,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "pobieranie"))
 
-import oczysc_zrodla as oz  # noqa: E402
+from kod.pobieranie import oczysc_zrodla as oz
 
 
 def test_nota_cudzego_wydawcy_znika():

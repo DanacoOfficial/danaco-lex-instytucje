@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import pytest
-from przybory_wydania import mala_baza, srodowisko  # noqa: F401
+from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
-import przelaczanie
-import wydania
+from kod.aktualizacja import przelaczanie
+from kod.aktualizacja import wydania
 
 
 def _wydanie(tmp_path, srodowisko, werdykt, data):  # noqa: F811
@@ -175,3 +175,17 @@ def test_nieudana_podmiana_zdejmuje_zielony_i_cofa(srodowisko, tmp_path, monkeyp
     w2 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-28")
     przelaczanie.podmien_produkcje(w2, zatwierdzajacy="op", powod="2", restartuj=False)
     assert wydania.poprzednie_sprawne(w2).resolve() == w0.resolve()
+
+
+def test_podmiana_odmawia_gdy_kopia_niezgodna_z_manifestem(srodowisko, tmp_path):  # noqa: F811
+    """R12 części 1 / pkt 24: wydanie produkcyjne (kopia) sprawdzane przed podmianą."""
+    w1 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-18")
+    przelaczanie.podmien_produkcje(w1, zatwierdzajacy="op", powod="1", restartuj=False)
+    m = wydania.czytaj_manifest(w1)
+    m["baza"]["sha256"] = "0" * 64
+    wydania.zapisz_manifest(w1, m)
+    w2 = _wydanie(tmp_path, srodowisko, "zielony", "2026-09-19")
+    with pytest.raises(RuntimeError, match="niezgodne z manifestem"):
+        przelaczanie.podmien_produkcje(w2, zatwierdzajacy="op", powod="2", restartuj=False)
+    assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w1.resolve()
+    # Cofnięcie kopii nie sprawdza — cofa się właśnie z wydania, które zawiodło.

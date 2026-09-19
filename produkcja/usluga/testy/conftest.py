@@ -19,11 +19,6 @@ from pathlib import Path
 import pytest
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
-sys.path.insert(0, str(KORZEN / "kod" / "scalanie"))
-sys.path.insert(0, str(KORZEN / "kod" / "eksport"))
-sys.path.insert(0, str(KORZEN / "kod" / "zasilanie"))
-sys.path.insert(0, str(KORZEN / "produkcja" / "usluga"))
 
 KARTY = (
     (1, "sr_1", "Sąd Rejonowy w Bolesławcu", "Sądy rejonowe", "Sądy i komornicy",
@@ -36,9 +31,9 @@ KARTY = (
 
 
 def _zbuduj_baze(sciezka):
-    import scal_bazy
-    from normalizacja import bez_znakow
-    from wspolne import zaindeksuj
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
+    from kod.zasilanie.wspolne import zaindeksuj
 
     polaczenie = sqlite3.connect(sciezka)
     polaczenie.executescript(scal_bazy.SCHEMAT)
@@ -75,7 +70,7 @@ def usluga(tmp_path_factory):
     os.environ["DANACO_SZUKAJ_DB"] = str(sciezka)
     os.environ.pop("DANACO_SZUKAJ_TOKEN", None)
 
-    api = importlib.import_module("api_szukaj")
+    api = importlib.import_module("produkcja.usluga.api_szukaj")
     importlib.reload(api)
 
     from http.server import ThreadingHTTPServer

@@ -16,7 +16,7 @@ Pozostałe wiersze z tym samym kodem współdzielonym na wyższych instancjach
 rozporządzenia o obszarach właściwości sądów, do rozstrzygnięcia sąd po sądzie.
 
 Uruchomienie:
-    python3 kod/poprawki/gen_sady_teryt.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_sady_teryt <baza> <katalog_wyjscia>
 """
 
 import json
@@ -24,7 +24,7 @@ import os
 import sqlite3
 import sys
 
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 # kody współdzielone, które wskazywały obcy obszar (do wykazu na wyższych instancjach)
 KODY = ["0414063", "0414064", "0662011", "1464011", "1465108", "1608062", "3216022"]
@@ -99,5 +99,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

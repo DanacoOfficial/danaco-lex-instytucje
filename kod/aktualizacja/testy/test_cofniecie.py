@@ -1,11 +1,11 @@
 """Test cofnięcia z wiersza poleceń — powrót do poprzedniego sprawnego wydania (pkt 30)."""
 from __future__ import annotations
 
-from przybory_wydania import mala_baza, srodowisko  # noqa: F401
+from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
-import cofniecie
-import przelaczanie
-import wydania
+from kod.aktualizacja import cofniecie
+from kod.aktualizacja import przelaczanie
+from kod.aktualizacja import wydania
 
 
 def test_cofnij_main(srodowisko, tmp_path, monkeypatch):  # noqa: F811

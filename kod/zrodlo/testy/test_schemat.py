@@ -10,13 +10,10 @@ import sqlite3
 import sys
 
 KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, KATALOG_KODU)
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "scalanie"))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "szukaj"))
 
-from buduj import SCIEZKA_SCHEMATU, zbuduj_baze
-from test_round_trip import _syntetyczna_baza
-from wypis_zrodla import wypisz
+from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, zbuduj_baze
+from kod.zrodlo.testy.test_round_trip import _syntetyczna_baza
+from kod.zrodlo.wypis_zrodla import wypisz
 
 
 def _pusta_ze_schematu(sciezka):

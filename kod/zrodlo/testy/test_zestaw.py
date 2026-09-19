@@ -6,16 +6,13 @@ import subprocess
 import sys
 
 KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, KATALOG_KODU)
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "scalanie"))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "szukaj"))
 
 import sqlite3
 
-from buduj import zbuduj_baze
-from test_round_trip import _syntetyczna_baza
-from wypis_zrodla import wypisz
-from zestaw import zastosuj_zestaw
+from kod.zrodlo.buduj import zbuduj_baze
+from kod.zrodlo.testy.test_round_trip import _syntetyczna_baza
+from kod.zrodlo.wypis_zrodla import wypisz
+from kod.zrodlo.zestaw import zastosuj_zestaw
 
 
 def _zrodlo(tmp_path):
@@ -88,7 +85,7 @@ def test_zmiana_telefonu_karty_widoczna_w_urzedy(tmp_path):
     # 8772 i 8773 podają te same dane: zmiana telefonu karty przez zestaw musi
     # być widoczna w warstwie zastanej (`urzedy`) po zbuduj_baze (pkt 90).
     korzen = _zrodlo(tmp_path)
-    from test_round_trip import TELEFON_KARTY  # noqa: PLC0415
+    from kod.zrodlo.testy.test_round_trip import TELEFON_KARTY  # noqa: PLC0415
     zestaw = str(tmp_path / "z.jsonl")
     _zapisz_zestaw(zestaw, [
         {"id_zmiany": "t1", "tabela": "karty", "klucz": 1, "pole": "telefon",

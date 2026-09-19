@@ -24,8 +24,7 @@ siedzibie kosztowałoby użytkownika termin.
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
 
 KOLUMNY_ORGANU = (
     "id",

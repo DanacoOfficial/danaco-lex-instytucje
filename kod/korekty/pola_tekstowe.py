@@ -39,8 +39,7 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-from normalizacja import bez_znakow
+from kod.szukaj.normalizacja import bez_znakow
 
 LITERA = re.compile(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]")
 CYFRA = re.compile(r"[0-9]")

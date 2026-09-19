@@ -13,14 +13,14 @@ w `rejestry/` (moduł `rejestry.py`). Dwa kierunki:
   → wykaz z kandydatami (nie zgadujemy).
 
 Uruchomienie:
-    python3 kod/poprawki/gen_teryt.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_teryt <baza> <katalog_wyjscia>
 """
 
 import sqlite3
 import sys
 
-import rejestry
-from zestaw import Wykaz, Zestaw
+from kod.poprawki import rejestry
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 
 def generuj(baza, katalog):
@@ -111,5 +111,4 @@ def main():
 
 if __name__ == "__main__":
     import os
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

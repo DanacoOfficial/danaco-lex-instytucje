@@ -11,9 +11,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "zrodla_otwarte"))
 
-import przygotuj_kancelarie as pk  # noqa: E402
+from kod.zrodla_otwarte import przygotuj_kancelarie as pk
 
 
 def _baza(tmp_path):

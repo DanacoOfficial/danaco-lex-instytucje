@@ -22,12 +22,8 @@ import io
 import os
 import sys
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rodzaje"))
-from normalizacja import bez_znakow
-from rejestr import TYP_KPP as RODZAJ_NA_TYP
+from kod.szukaj.normalizacja import bez_znakow
+from kod.rodzaje.rejestr import TYP_KPP as RODZAJ_NA_TYP
 
 # Wykaz jest pobierany, nie trzymany w repozytorium — 40 MB materiału
 # odtwarzalnego poleceniem z `kod/aktualizacja/zrodla.tsv`.

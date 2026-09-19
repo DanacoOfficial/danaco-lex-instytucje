@@ -5,9 +5,8 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import wzory  # noqa: E402
+from kod.szukaj import wzory
 
 
 def test_nip_poprawny_przechodzi():

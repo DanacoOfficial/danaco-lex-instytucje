@@ -25,9 +25,9 @@ import sqlite3
 import subprocess
 import time
 
-import kodek
-from uklad import ZASTANA_BEZ_KARTY, ZASTANA_KORZENIE, ZASTANA_OSOBY
-from wczytaj import wczytaj_katalog_json
+from kod.zrodlo import kodek
+from kod.zrodlo.uklad import ZASTANA_BEZ_KARTY, ZASTANA_KORZENIE, ZASTANA_OSOBY
+from kod.zrodlo.wczytaj import wczytaj_katalog_json
 
 # Dzieci karty z własnym identyfikatorem wiersza (lokowane po `id`).
 DZIECI_Z_ID = ("komorki", "osoby", "sciezki_odwolawcze")

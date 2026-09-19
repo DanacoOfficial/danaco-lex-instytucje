@@ -9,20 +9,19 @@ Poczta wychodzi modułem `lex_poczta` bazy prawa (klasa pilności w temacie).
 Gdy moduł albo przenośnik jest niedostępny, treść listu **i tak powstaje**
 i ląduje w `dzienniki/poczta-<bieg>.txt`.
 
-    python3 powiadom.py --bieg 20260927 --dziennik <log> --kod 0
+    python3 -m kod.aktualizacja.powiadom --bieg 20260927 --dziennik <log> --kod 0
 """
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 POCZTA_LEX = Path("/danaco/projekty/danaco-core/baza-lex-data/dane")
 ADRESAT = os.environ.get("DANACO_INSTYTUCJE_POCZTA", "support@danaco-core.pl")
@@ -115,6 +114,16 @@ def tekst_listu(bieg: str, pozycje: list[str]) -> str:
     return "\n".join([f"Bieg aktualizacji bazy instytucji {bieg}", "", *pozycje])
 
 
+def _lex_poczta():
+    """Moduł poczty `lex_poczta` spoza projektu, wczytany z pliku bez wstawki do `sys.path`."""
+    opis = importlib.util.spec_from_file_location("lex_poczta", POCZTA_LEX / "lex_poczta.py")
+    if opis is None or opis.loader is None:
+        raise ImportError(f"brak modułu poczty w {POCZTA_LEX}")
+    modul = importlib.util.module_from_spec(opis)
+    opis.loader.exec_module(modul)
+    return modul
+
+
 def wyslij(klasa: str, tytul: str, podtytul: str, pozycje: list[str], tekst: str) -> bool:
     # Tryb na sucho: nie sięgamy po `lex_poczta`, który wysyła listy przez
     # `sudo -n msmtp`. Testy części 2 ustawiają tę zmienną (K2 pkt 3: żadnego sudo,
@@ -122,9 +131,8 @@ def wyslij(klasa: str, tytul: str, podtytul: str, pozycje: list[str], tekst: str
     # dziennika (kopię zapisuje wołający), więc pomijamy wyłącznie samą wysyłkę.
     if os.environ.get("DANACO_INSTYTUCJE_POCZTA_NA_SUCHO"):
         return False
-    sys.path.insert(0, str(POCZTA_LEX))
     try:
-        import lex_poczta as poczta
+        poczta = _lex_poczta()
     except Exception as blad:  # noqa: BLE001
         print(f"poczta niedostępna ({blad}) — treść zapisana obok dziennika")
         return False

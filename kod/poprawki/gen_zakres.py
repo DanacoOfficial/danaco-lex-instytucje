@@ -25,7 +25,7 @@ Trzy podpunkty planu:
 Klucz zmiany jednoznacznie wskazuje wiersz: {instytucja_id, rodzaj_obszaru, obszar}.
 
 Uruchomienie:
-    python3 kod/poprawki/gen_zakres.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_zakres <baza> <katalog_wyjscia>
 """
 
 import json
@@ -34,7 +34,7 @@ import re
 import sqlite3
 import sys
 
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 _TABLICA = re.compile(r"^(.*?)\s*(\[.*\])\s*$", re.S)
 ROZP = ("rozporządzenie Ministra Sprawiedliwości z 28.12.2018 w sprawie ustalenia "
@@ -184,5 +184,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

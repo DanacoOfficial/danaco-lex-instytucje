@@ -22,8 +22,7 @@ import sqlite3
 import sys
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "zasilanie"))
-from wspolne import identyfikator  # noqa: E402
+from kod.zasilanie.wspolne import identyfikator
 
 POLA_ROZNICE = ("telefon", "email", "www", "nip", "regon", "ulica", "rodzaj")
 

@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import placowki_nierezydujace as k
+from kod.korekty import placowki_nierezydujace as k
 
 
 def test_nierezydujaca_rozpoznaje_brak_polskiego_adresu():

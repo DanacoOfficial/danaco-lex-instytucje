@@ -31,6 +31,7 @@ stanu usługi (STATE_DIRECTORY nadany przez systemd) albo katalog tymczasowy.
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 import sqlite3
@@ -51,13 +52,21 @@ POCZTA_LEX = os.environ.get("DANACO_POCZTA_LEX",
 ADRESAT_OCHRONY = os.environ.get("DANACO_INSTYTUCJE_POCZTA", "support@danaco-core.pl")
 
 
+def _lex_poczta():
+    """Moduł poczty `lex_poczta` spoza projektu, wczytany z pliku bez wstawki do `sys.path`."""
+    opis = importlib.util.spec_from_file_location(
+        "lex_poczta", os.path.join(POCZTA_LEX, "lex_poczta.py"))
+    if opis is None or opis.loader is None:
+        raise ImportError(f"brak modułu poczty w {POCZTA_LEX}")
+    modul = importlib.util.module_from_spec(opis)
+    opis.loader.exec_module(modul)
+    return modul
+
+
 def _wyslij_poczta(tytul: str, tresc: str) -> bool:
     """Próba wysyłki listu do Operatora modułem lex_poczta. Zwraca, czy poszedł."""
-    import sys as _sys
-    if POCZTA_LEX not in _sys.path:
-        _sys.path.insert(0, POCZTA_LEX)
     try:
-        import lex_poczta as poczta  # type: ignore
+        poczta = _lex_poczta()
     except Exception:  # noqa: BLE001
         return False
     try:

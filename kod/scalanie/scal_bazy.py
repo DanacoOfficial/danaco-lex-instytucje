@@ -20,10 +20,8 @@ import re
 import sqlite3
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zrodlo"))
-from normalizacja import bez_znakow  # noqa: E402
-from uklad import rozdziel_zakres  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
+from kod.zrodlo.uklad import rozdziel_zakres
 
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo)\b")
@@ -1199,7 +1197,7 @@ def smiec(slowo, pole):
 
 def zindeksuj(baza):
     """Indeks słowny i pełnotekstowy nad scalonymi kartami."""
-    from normalizacja import klucz, slowa  # noqa: PLC0415
+    from kod.szukaj.normalizacja import klucz, slowa  # noqa: PLC0415
 
     wagi_slow = {}
     pelne = set()
@@ -1265,7 +1263,7 @@ def zindeksuj(baza):
 
 
 def wersja_regul():
-    from normalizacja import DLUGOSC_KLUCZA, KONCOWKI, NIETYKALNE, WERSJA_REGUL
+    from kod.szukaj.normalizacja import DLUGOSC_KLUCZA, KONCOWKI, NIETYKALNE, WERSJA_REGUL
 
     odcisk = hashlib.sha256(
         ("%s|%d|%s|%s" % (WERSJA_REGUL, DLUGOSC_KLUCZA,
@@ -1391,7 +1389,7 @@ def zbuduj_przedrostki(baza):
     czy słowo zaczyna nazwę, czy zaczyna miejscowość, jak długa jest nazwa.
     Im wyższa, tym wyżej pozycja.
     """
-    from normalizacja import bez_znakow, slowa  # noqa: PLC0415
+    from kod.szukaj.normalizacja import bez_znakow, slowa  # noqa: PLC0415
 
     baza.executescript(SCHEMAT_PODPOWIEDZI)
     baza.execute("DELETE FROM przedrostki_nazw")
@@ -1441,7 +1439,7 @@ def zasil_skroty_z_katalogu(baza):
     Nie nadpisuje skrótów wpisanych ręcznie: te są rozstrzygnięciem
     redakcyjnym i wygrywają z akronimem wyliczonym.
     """
-    from normalizacja import bez_znakow  # noqa: PLC0415
+    from kod.szukaj.normalizacja import bez_znakow  # noqa: PLC0415
 
     istniejace = {w[0] for w in baza.execute("SELECT skrot FROM skroty")}
     dodane = 0
@@ -1459,8 +1457,7 @@ def zasil_skroty_z_katalogu(baza):
 
 def zasil_skroty(baza):
     """Przenosi wykaz skrótów z silnika do bazy, żeby nie było dwóch prawd."""
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
-    from silnik import SKROTY_WBUDOWANE  # noqa: PLC0415
+    from kod.szukaj.silnik import SKROTY_WBUDOWANE  # noqa: PLC0415
 
     baza.executemany("INSERT OR IGNORE INTO skroty VALUES (?,?,'')", SKROTY_WBUDOWANE)
 

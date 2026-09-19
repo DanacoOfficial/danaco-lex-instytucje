@@ -11,16 +11,13 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "zasilanie"))
-sys.path.insert(0, str(KORZEN / "kod" / "scalanie"))
-sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
 
-import wspolne  # noqa: E402
-from normalizacja import bez_znakow  # noqa: E402
+from kod.zasilanie import wspolne
+from kod.szukaj.normalizacja import bez_znakow
 
 
 def _baza(tmp_path):
-    import scal_bazy
+    from kod.scalanie import scal_bazy
     b = sqlite3.connect(tmp_path / "z.db")
     b.executescript(scal_bazy.SCHEMAT)
     return b

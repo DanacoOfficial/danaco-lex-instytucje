@@ -17,16 +17,13 @@ import sys
 from pathlib import Path
 
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "scalanie"))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "szukaj"))
-sys.path.insert(0, KATALOG_KODU)
 
-import scal_bazy  # noqa: E402
-from uklad import (  # noqa: E402
+from kod.scalanie import scal_bazy
+from kod.zrodlo.uklad import (  # noqa: E402
     DZIECI_KARTY, KATALOG, KATALOG_KARTY, POLA_UJEDNOLICONE, WLASCIWOSC_RZECZOWA,
     ZASTANA_DZIECI, ZASTANA_KORZENIE, ZASTANA_OSOBY, postac_indeksu,
 )
-from wczytaj import (  # noqa: E402
+from kod.zrodlo.wczytaj import (  # noqa: E402
     czytaj_karty, czytaj_zastane_bez_karty, wczytaj, wczytaj_katalog_json,
 )
 

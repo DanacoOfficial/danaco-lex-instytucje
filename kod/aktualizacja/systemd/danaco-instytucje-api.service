@@ -17,13 +17,14 @@ Type=simple
 # prawa zapisu grupie do produkcja/biezaca — pkt 63); baza otwierana i tak ro.
 User=danaco-serwis
 Group=danaco-user
-WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/produkcja/usluga
+# Kod jest pakietem (pkt 66): usługa startuje jako moduł z katalogu projektu.
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje
 EnvironmentFile=/etc/danaco/instytucje-api.env
 # Stan ochrony przed pobieraniem (budżet kart, liczniki, blokady) — zapisywalny
 # katalog poza produkcją, wspólny z wyszukiwarką, żeby budżet liczył się na
 # człowieka niezależnie od tego, którą usługę odpytuje.
 Environment=DANACO_INSTYTUCJE_OCHRONA_DB=/var/lib/danaco-instytucje/ochrona.db
-ExecStart=/usr/bin/python3 -u /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/api_instytucje.py
+ExecStart=/usr/bin/python3 -u -m produkcja.usluga.api_instytucje
 Restart=always
 RestartSec=3
 

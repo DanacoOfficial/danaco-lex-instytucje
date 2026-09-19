@@ -9,9 +9,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import bramka_bazy  # noqa: E402
+from kod.aktualizacja import bramka_bazy
 
 
 def _baza(nazwa):

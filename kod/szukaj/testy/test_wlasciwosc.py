@@ -11,11 +11,9 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-import silnik  # noqa: E402
-import wlasciwosc  # noqa: E402
+from kod.szukaj import silnik
+from kod.szukaj import wlasciwosc
 
 TERYT_BOLESLAWIEC = "0201022"
 TERYT_WROCLAW = "0264011"

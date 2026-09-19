@@ -6,7 +6,10 @@ Podmiana produkcji nie jest kopiowaniem: przestawiamy dowiązanie na inne wydani
 * brak człowieka zatwierdzającego, albo wydanie nie ma werdyktu zielonego z zapisem
   zatwierdzenia (sam napis ``zatwierdzajacy`` niczego nie otwiera — ``PermissionError``);
 * układ nie jest zmigrowany na wydania (``produkcja/`` to zwykły katalog) — odmowa
-  zapada **przed** zatrzymaniem usług (``RuntimeError``), żeby nie zostawić ich w dół.
+  zapada **przed** zatrzymaniem usług (``RuntimeError``), żeby nie zostawić ich w dół;
+* wydanie produkcyjne — kopia i droga cofnięcia (pkt 104) — nie zgadza się ze swoim
+  ``MANIFEST.json`` (suma, liczby tabel, ``integrity_check``; R12 części 1, pkt 24).
+  Cofnięcie tej kontroli nie robi: cofa się właśnie z wydania, które zawiodło.
 
 Przy podmianie:
 
@@ -23,12 +26,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import uslugi as U  # noqa: E402
-import wydania  # noqa: E402
+from kod.aktualizacja import kopia_bezpieczenstwa
+from kod.aktualizacja import uslugi as U
+from kod.aktualizacja import wydania
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import ustawienia as ust  # noqa: E402
+from kod import ustawienia as ust
 
 
 def postaw_przedsionek(wydanie: Path) -> dict:
@@ -90,7 +92,7 @@ def _sprawdz_zgode(wydanie: Path, zatwierdzajacy: str) -> None:
 
 
 def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
-                      restartuj: bool = True) -> dict:
+                      restartuj: bool = True, sprawdz_kopie: bool = True) -> dict:
     """Przestawia produkcję na wydanie. Wymaga ręcznego zatwierdzenia (pkt 83).
 
     Osłony przed zatrzymaniem usług (pkt 104): odmowa, gdy układ nie jest jeszcze
@@ -105,6 +107,12 @@ def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
             f"({ust.PRODUKCJA} jest katalogiem, nie wskaźnikiem); uruchom migrację (pkt 104)")
 
     poprzednie = wydania.wskazywane(ust.PRODUKCJA)
+    if sprawdz_kopie and poprzednie is not None:
+        zgodne, szczegoly = kopia_bezpieczenstwa.sprawdz_wydanie(poprzednie)
+        if not zgodne:
+            raise RuntimeError(
+                f"podmiana odmówiona przed zatrzymaniem usług — wydanie produkcyjne "
+                f"{poprzednie.name} (kopia i droga cofnięcia) niezgodne z manifestem: {szczegoly}")
     wynik = {
         "zdarzenie": "produkcja",
         "wydanie": wydanie.name,
@@ -204,7 +212,8 @@ def cofnij(*, zatwierdzajacy: str, powod: str, do: Path | None = None,
         return {"udane": False, "decyzja": "brak poprzedniego sprawnego wydania do cofnięcia",
                 "biezace": biezace.name if biezace else None}
     wynik = podmien_produkcje(cel, zatwierdzajacy=zatwierdzajacy,
-                              powod=f"cofnięcie: {powod}", restartuj=restartuj)
+                              powod=f"cofnięcie: {powod}", restartuj=restartuj,
+                              sprawdz_kopie=False)
     wynik["zdarzenie"] = "cofnięcie"
     # Wydanie zdjęte cofnięciem nie jest już sprawne (pkt 30, 99): zdejmujemy z niego
     # „zielony” dopiero po UDANYM cofnięciu i tylko gdy różni się od celu.

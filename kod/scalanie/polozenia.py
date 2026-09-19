@@ -15,10 +15,8 @@ KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 def _z_ustawien(nazwa):
     import sys
     sciezka = os.path.join(KORZEN, "kod")
-    if sciezka not in sys.path:
-        sys.path.insert(0, sciezka)
     try:
-        import ustawienia  # noqa: PLC0415
+        from kod import ustawienia  # noqa: PLC0415
         wartosc = getattr(ustawienia, nazwa, None)
         return str(wartosc) if wartosc else None
     except Exception:

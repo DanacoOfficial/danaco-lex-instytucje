@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from gen_zakres import _TABLICA, _przytnij, generuj
+from kod.poprawki.gen_zakres import _TABLICA, _przytnij, generuj
 
 # Nagłówek kolejnego punktu, paragraf, przypis, adres Dz. U. albo zakończenie
 # dwukropkiem — brzmienie zakresu jednego sądu nie może zawierać tych fragmentów.

@@ -70,8 +70,7 @@ def kanoniczny_telefon(wartosc):
     numeru), a rozdzielnik ujednolicamy do średnika — wzór wyszukiwarki i zapis
     w bazie muszą mówić tym samym.
     """
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "korekty"))
-    from pola_tekstowe import kanoniczny_telefon as _kanoniczny  # noqa: PLC0415
+    from kod.korekty.pola_tekstowe import kanoniczny_telefon as _kanoniczny  # noqa: PLC0415
     wynik = _kanoniczny(wartosc)
     if not wynik:
         return ""

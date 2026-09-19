@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import pytest
-from przybory_wydania import mala_baza
+from kod.aktualizacja.testy.przybory_wydania import mala_baza
 
-import migracja_ukladu as m
-import wydania
+from kod.aktualizacja import migracja_ukladu as m
+from kod.aktualizacja import wydania
 
 
 def _stary_uklad(tmp_path):

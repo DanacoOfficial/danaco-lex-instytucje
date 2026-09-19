@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import wlasciwosc_nadrzednych as k
+from kod.korekty import wlasciwosc_nadrzednych as k
 
 
 def _baza():

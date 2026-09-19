@@ -1,6 +1,6 @@
 """Jedno wejście biegu kwartalnego: policz podmiany wobec źródła prawdy (kontrakt K4).
 
-    python3 kod/aktualizacja/przygotuj_podmiany.py --bieg <nr> --wyjscie <katalog>
+    python3 -m kod.aktualizacja.przygotuj_podmiany --bieg <nr> --wyjscie <katalog>
 
 Program pobiera Katalog Podmiotów Publicznych (automatyka zależna), dopasowuje
 karty do katalogu (pkt 103, wchłania 28), liczy podmiany pól kontaktowych,
@@ -34,15 +34,12 @@ _KOD = os.path.dirname(_TU)
 _KORZEN = os.path.dirname(_KOD)
 # `_KOD` na ścieżce, żeby dostępny był pakiet źródła prawdy `kod/zrodlo` (część 4).
 # Bez tego import zawodził, a bieg po cichu przełączał się na bazę (zarzut Z7).
-for _p in (os.path.join(_KOD, "zrodla_otwarte"), _KOD, _KORZEN):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 
-import dopasowanie  # noqa: E402
-import kpp  # noqa: E402
-import odrzucone as modul_odrzucone  # noqa: E402
-import polozenia  # noqa: E402
-from pola_wielokrotne import scal, scal_ciagi, tozsamosc  # noqa: E402
+from kod.zrodla_otwarte import dopasowanie
+from kod.zrodla_otwarte import kpp
+from kod.zrodla_otwarte import odrzucone as modul_odrzucone
+from kod.zrodla_otwarte import polozenia
+from kod.zrodla_otwarte.pola_wielokrotne import scal, scal_ciagi, tozsamosc
 
 # Pola karty w zakresie biegu (WYMAGANIA-STALE 3.3; NIP i REGON — 3.3, decyzja 19.09).
 # Wartość ze źródła (KPP) → pole karty. Rozdział na pojedyncze i wielokrotne
@@ -370,14 +367,14 @@ def _przez_zrodlo():
     """Zwraca moduł źródła prawdy (`kod/zrodlo`, część 4), gdy jest dostępny.
 
     Brak samego modułu to jedyny powód pominięcia go: łapiemy wyłącznie
-    `ImportError` o `name == "zrodlo"`. Błąd zgłoszony z wnętrza `kod/zrodlo`
+    `ImportError` o `name == "kod.zrodlo"`. Błąd zgłoszony z wnętrza `kod/zrodlo`
     (brak zależności, wada modułu) ma inne `name` — przepuszczamy go, bieg
     zawodzi, zamiast po cichu przełączać się na bazę (zarzuty Z7, R7).
     """
     try:
-        import zrodlo
+        from kod import zrodlo  # noqa: PLC0415 — moduł części 4 bywa nieobecny w pomoście
     except ImportError as blad:
-        if blad.name == "zrodlo":
+        if blad.name == "kod.zrodlo":
             return None
         raise
     return zrodlo
@@ -530,7 +527,7 @@ def policz_komorki_osoby(baza, zrodlo_komorek, zrodlo_osob, bieg, odrzucone):
 
 def _slug(*czesci):
     """Nazwa katalogu bez polskich znaków i spacji (układ drzewa, K4/pkt 89)."""
-    from normalizacja import bez_znakow
+    from kod.szukaj.normalizacja import bez_znakow
     tekst = " ".join(c for c in czesci if c)
     tekst = bez_znakow(tekst.strip().lower())
     tekst = re.sub(r"[^a-z0-9]+", "-", tekst).strip("-")

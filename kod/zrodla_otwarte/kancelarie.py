@@ -32,12 +32,9 @@ import time
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
-for _p in (os.path.join(_KOD, "korekty"), os.path.join(_KOD, "zasilanie")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 
-from pola_tekstowe import kanoniczny_telefon  # noqa: E402
-from wspolne import ulica_bez_przedrostka  # noqa: E402
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 # Formy zbiorowe: kilku prawników pod jednym adresem to jedna kancelaria.
 FORMY_ZBIOROWE = {"Spółka", "Oddział spółki", "Zespół adwokacki"}

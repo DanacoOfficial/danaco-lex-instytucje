@@ -9,11 +9,9 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import bramka_bazy  # noqa: E402
-import przybory_bazy as pb  # noqa: E402
+from kod.aktualizacja import bramka_bazy
+from kod.aktualizacja.testy import przybory_bazy as pb
 
 
 def _polacz(sciezka: Path) -> sqlite3.Connection:

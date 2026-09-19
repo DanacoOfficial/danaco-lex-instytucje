@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import dublety_adresowe as k
+from kod.korekty import dublety_adresowe as k
 
 
 def test_numer_i_ulica_uproszczona():

@@ -11,9 +11,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
 
-import asystent  # noqa: E402
+from kod.szukaj import asystent
 
 
 def test_manifest_zgadza_sie_z_trasami_uslugi():

@@ -20,7 +20,6 @@ from pathlib import Path
 import pytest
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "produkcja" / "usluga"))
 
 KOPIA_BAZY = KORZEN / "produkcja" / "biezaca" / "instytucje.db"
 TOKEN = "probny-token-8772-ascii"
@@ -35,7 +34,7 @@ pytestmark = pytest.mark.skipif(
 
 def _reset_ochrony(katalog_stanu, **nastawy):
     """Świeża instancja ochrony z podanymi sufitami, wspólna dla usługi w próbie."""
-    import ochrona
+    from produkcja.usluga import ochrona
     for klucz in list(os.environ):
         if klucz.startswith("DANACO_OCHRONA_"):
             del os.environ[klucz]
@@ -51,7 +50,7 @@ def usluga(tmp_path_factory):
     os.environ["DANACO_INSTYTUCJE_TOKEN"] = TOKEN
     os.environ["DANACO_INSTYTUCJE_OCHRONA_DB"] = str(
         tmp_path_factory.mktemp("ochrona") / "stan.db")
-    api = importlib.import_module("api_instytucje")
+    api = importlib.import_module("produkcja.usluga.api_instytucje")
     importlib.reload(api)
     serwer = ThreadingHTTPServer(("127.0.0.1", 0), api.Obsluga)
     watek = threading.Thread(target=serwer.serve_forever, daemon=True)

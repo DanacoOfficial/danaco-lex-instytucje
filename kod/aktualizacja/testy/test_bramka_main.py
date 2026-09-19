@@ -10,13 +10,11 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import bramka_bazy  # noqa: E402
-import przybory_bazy as pb  # noqa: E402
+from kod.aktualizacja import bramka_bazy
+from kod.aktualizacja.testy import przybory_bazy as pb
 
-SKRYPT = str(KORZEN / "kod" / "aktualizacja" / "bramka_bazy.py")
+SKRYPT = [sys.executable, "-m", "kod.aktualizacja.bramka_bazy"]
 KLUCZE_K4 = {"kandydat", "biezaca", "tryb", "werdykt", "zarzuty",
              "uwagi", "liczby", "testy", "czasy_zapytan_s", "sprawdzono"}
 
@@ -67,8 +65,8 @@ def test_main_tryb_obowiazkowy(tmp_path):
     """Z9b: wywołanie bez --tryb kończy się błędem."""
     kand = pb.zbuduj_pelna(tmp_path / "kand.db")
     proces = subprocess.run(
-        [sys.executable, SKRYPT, "--kandydat", str(kand), "--bez-testow"],
-        capture_output=True, text=True, check=False)
+        [*SKRYPT, "--kandydat", str(kand), "--bez-testow"],
+        capture_output=True, text=True, check=False, cwd=KORZEN)
     assert proces.returncode != 0
     assert "tryb" in (proces.stderr + proces.stdout)
 
@@ -77,9 +75,9 @@ def test_main_brak_kandydata_zapisuje_wynik(tmp_path):
     """Z9a: brak pliku kandydata → powstaje --wynik z werdyktem czerwonym i kluczami K4."""
     wynik = tmp_path / "w.json"
     proces = subprocess.run(
-        [sys.executable, SKRYPT, "--kandydat", str(tmp_path / "nie-ma.db"),
+        [*SKRYPT, "--kandydat", str(tmp_path / "nie-ma.db"),
          "--tryb", "bieg", "--wynik", str(wynik)],
-        capture_output=True, text=True, check=False)
+        capture_output=True, text=True, check=False, cwd=KORZEN)
     assert proces.returncode == 2
     assert wynik.exists()
     dane = json.loads(wynik.read_text(encoding="utf-8"))
@@ -92,9 +90,9 @@ def test_main_bieg_bez_biezacej_czerwony(tmp_path):
     kand = pb.zbuduj_pelna(tmp_path / "kand.db")
     wynik = tmp_path / "w.json"
     proces = subprocess.run(
-        [sys.executable, SKRYPT, "--kandydat", str(kand), "--tryb", "bieg",
+        [*SKRYPT, "--kandydat", str(kand), "--tryb", "bieg",
          "--bez-testow", "--wynik", str(wynik)],
-        capture_output=True, text=True, check=False)
+        capture_output=True, text=True, check=False, cwd=KORZEN)
     assert proces.returncode == 2
     dane = json.loads(wynik.read_text(encoding="utf-8"))
     assert dane["werdykt"] == "czerwony"
@@ -106,9 +104,9 @@ def test_main_bieg_nieistniejaca_biezaca_czerwony(tmp_path):
     kand = pb.zbuduj_pelna(tmp_path / "kand.db")
     wynik = tmp_path / "w.json"
     proces = subprocess.run(
-        [sys.executable, SKRYPT, "--kandydat", str(kand), "--tryb", "bieg",
+        [*SKRYPT, "--kandydat", str(kand), "--tryb", "bieg",
          "--biezaca", str(tmp_path / "nie-ma.db"), "--bez-testow", "--wynik", str(wynik)],
-        capture_output=True, text=True, check=False)
+        capture_output=True, text=True, check=False, cwd=KORZEN)
     assert proces.returncode == 2
     dane = json.loads(wynik.read_text(encoding="utf-8"))
     assert any("bieżąc" in z for z in dane["zarzuty"])

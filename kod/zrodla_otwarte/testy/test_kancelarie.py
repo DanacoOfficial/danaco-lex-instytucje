@@ -2,7 +2,7 @@
 
 import json
 
-import kancelarie
+from kod.zrodla_otwarte import kancelarie
 
 SPOLKA = json.dumps([{"forma": "Spółka", "nazwa": "Kowalski i Wspólnicy sp.k.",
                       "ulica": "Rynek 1", "kod_miejscowosc": "31-042 Kraków",

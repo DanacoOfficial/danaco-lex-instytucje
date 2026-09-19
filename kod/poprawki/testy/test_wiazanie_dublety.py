@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-import gen_dublety
-import gen_wiazanie
+from kod.poprawki import gen_dublety
+from kod.poprawki import gen_wiazanie
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

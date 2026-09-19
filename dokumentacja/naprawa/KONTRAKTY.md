@@ -98,12 +98,12 @@ zachowują nazwy i kolumny — budowane z tych samych wierszy źródła co karty
 `{"id_zmiany","tabela","klucz","pole","przed","po","zrodlo_domena","dowod","ustalono","autor","uwagi"}`.
 `dowod` to adres strony albo rejestru i cytat, z którego wartość ustalono.
 
-**Bieg (część 3).** `python3 kod/aktualizacja/przygotuj_podmiany.py --bieg <nr> --wyjscie <katalog>`
+**Bieg (część 3).** `python3 -m kod.aktualizacja.przygotuj_podmiany --bieg <nr> --wyjscie <katalog>`
 — pobiera źródła (automatyka zależna), liczy podmiany wobec źródła prawdy wedle
 `WYMAGANIA-STALE.md` 3.3–3.5, pomija odrzucone, zapisuje zestaw zmian i wykaz. Kod 0 —
 wykonano, inny — awaria. `bieg_kwartalny.sh` (część 2) woła wyłącznie to.
 
-**Bramka (część 1).** `python3 kod/aktualizacja/bramka_bazy.py --kandydat <baza> --biezaca <baza> --tryb bieg|wydanie --wynik <json>`
+**Bramka (część 1).** `python3 -m kod.aktualizacja.bramka_bazy --kandydat <baza> --biezaca <baza> --tryb bieg|wydanie --wynik <json>`
 → `{"werdykt": "zielony"|"czerwony"|"bez zmian", "zarzuty": [...], "liczby": {...}, "testy": {"srodowisko": "obecne"|"odtworzone", "przebieglo": N}}`.
 Werdykt pomarańczowy nadaje część 2 (wydanie z biegu automatycznego), zielony — tylko
 ręczne zatwierdzenie.

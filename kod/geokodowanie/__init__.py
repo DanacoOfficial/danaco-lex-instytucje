@@ -1,0 +1,1 @@
+"""Współrzędne kart po adresie."""

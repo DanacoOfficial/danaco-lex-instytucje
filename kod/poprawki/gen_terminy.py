@@ -13,14 +13,14 @@ jednolitych przez API eLI Sejmu (isap.sejm.gov.pl). Nowy wiersz zapisany jako
 zestaw zmian keyowany po `tryb`; część 4 zakłada wiersz w źródle prawdy.
 
 Uruchomienie:
-    python3 kod/poprawki/gen_terminy.py <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_terminy <katalog_wyjscia>
 """
 
 import json
 import os
 import sys
 
-from zestaw import Zestaw
+from kod.poprawki.zestaw import Zestaw
 
 POLA = ("nazwa", "termin", "liczony_od", "podstawa_prawna", "uwaga")
 
@@ -53,5 +53,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

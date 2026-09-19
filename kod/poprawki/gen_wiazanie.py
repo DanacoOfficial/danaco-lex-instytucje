@@ -16,7 +16,7 @@ Pary i docelowe kody trzymane są w pliku wejściowym `wejscie/pkt10-pary.jsonl`
 `rejestry/TERC_Urzedowy_*.csv`) oraz wiersz `urzedy` docelowego urzędu.
 
 Uruchomienie:
-    python3 kod/poprawki/gen_wiazanie.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_wiazanie <baza> <katalog_wyjscia>
 """
 
 import json
@@ -24,7 +24,7 @@ import os
 import sqlite3
 import sys
 
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 
 def _pary(katalog):
@@ -96,5 +96,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

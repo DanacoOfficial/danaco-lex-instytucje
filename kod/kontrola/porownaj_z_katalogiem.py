@@ -13,8 +13,7 @@ import re
 import sqlite3
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
 
 SZUM = re.compile(r"\b(w|we|dla|z|siedziba|siedziba|im|imienia|nr)\b")
 

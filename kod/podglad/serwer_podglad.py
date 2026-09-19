@@ -37,11 +37,8 @@ from urllib.parse import parse_qs, urlsplit
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 KORZEN = os.path.abspath(os.path.join(KATALOG, ".."))          # katalog kod/
 KORZEN_PROJEKTU = os.path.dirname(KORZEN)
-sys.path.insert(0, os.path.join(KORZEN, "szukaj"))
-sys.path.insert(0, KORZEN)
-sys.path.insert(0, KATALOG)
-import silnik  # noqa: E402
-import roznice  # noqa: E402
+from kod.szukaj import silnik
+from kod.podglad import roznice
 
 
 def _domyslne_sciezki() -> tuple[str, str]:
@@ -52,7 +49,7 @@ def _domyslne_sciezki() -> tuple[str, str]:
     nigdy produkcja; produkcja służy tylko widokowi różnic.
     """
     try:
-        import ustawienia  # noqa: PLC0415
+        from kod import ustawienia  # noqa: PLC0415
         robocza = str(ustawienia.ROBOCZE / "baza" / "instytucje.db")
         produkcja = str(ustawienia.PRODUKCJA / "baza" / "instytucje.db")
         return robocza, produkcja

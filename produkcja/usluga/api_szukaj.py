@@ -56,29 +56,23 @@ import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-KATALOG = os.path.dirname(os.path.abspath(__file__))
-KOD_SZUKAJ = os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "szukaj"))
-sys.path.insert(0, KOD_SZUKAJ)
-import asystent  # noqa: E402
-import silnik  # noqa: E402
-import wlasciwosc  # noqa: E402
-import wydawane  # noqa: E402
-import wzory  # noqa: E402
-
-sys.path.insert(0, os.path.abspath(os.path.join(KATALOG, "..", "..", "kod", "eksport")))
-import postacie  # noqa: E402
+from kod.aktualizacja import zgodnosc
+from kod.eksport import postacie
+from kod.szukaj import asystent, silnik, wlasciwosc, wydawane, wzory
 
 # Ochrona przed pobieraniem maszynowym pisze część 7 (`produkcja/usluga/ochrona.py`).
 # Import warunkowy wedle kontraktu K4: dopóki modułu nie ma, usługa działa bez
 # ochrony (nasłuch na pętli zwrotnej), a gdy jest — każde żądanie przechodzi
 # przez `sprawdz`, a wydanie karty przez `odnotuj_karte`.
 try:
-    import ochrona  # noqa: E402
+    from . import ochrona
 except ImportError:
     ochrona = None
 
+KATALOG = os.path.dirname(os.path.abspath(__file__))
 SCIEZKA_BAZY = os.environ.get("DANACO_SZUKAJ_DB", os.path.join(KATALOG, "instytucje.db"))
 TOKEN = os.environ.get("DANACO_SZUKAJ_TOKEN", "")
 START = time.time()
@@ -680,6 +674,8 @@ def main():
         raise SystemExit("nasłuch poza 127.0.0.1 wymaga DANACO_SZUKAJ_TOKEN")
     if not os.path.exists(SCIEZKA_BAZY):
         raise SystemExit("brak bazy indeksu: %s" % SCIEZKA_BAZY)
+    # Kod wydania nie serwuje bazy spoza swojego wydania (pkt 98).
+    zgodnosc.wymus_zgodnosc_albo_wyjdz(Path(SCIEZKA_BAZY))
     class Serwer(ThreadingHTTPServer):
         # Domyślne 5 to cała kolejka oczekujących połączeń — przy przepustce
         # RUCH_JEDNOCZESNY kolejka jest zewnętrzna, w gnieździe, więc szóste

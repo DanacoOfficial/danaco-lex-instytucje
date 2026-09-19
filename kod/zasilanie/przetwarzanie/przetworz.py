@@ -15,9 +15,8 @@ import re
 import sys
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, KATALOG)
-from kontrola import sprawdz  # noqa: E402
-from wyluskaj import (  # noqa: E402
+from kod.zasilanie.przetwarzanie.kontrola import sprawdz
+from kod.zasilanie.przetwarzanie.wyluskaj import (  # noqa: E402
     oczysc, wyjmij_adres, wyjmij_email, wyjmij_telefon, wyjmij_www,
 )
 

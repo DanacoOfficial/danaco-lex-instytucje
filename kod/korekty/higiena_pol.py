@@ -22,7 +22,7 @@ którego nie umie rozebrać — zostawia go, jak był.
 
 import re
 
-from pola_tekstowe import kanoniczny_telefon
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
 
 # Arkusz zapisuje „2/4/6" jako „2.04.2006": dzień, miesiąc dwucyfrowo, rok 200N.
 # Wzorzec jest wąski celowo — „18/2.19" ma zostać nietknięte.

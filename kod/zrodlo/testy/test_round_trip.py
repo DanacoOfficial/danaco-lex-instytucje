@@ -14,14 +14,11 @@ import sqlite3
 import sys
 
 KATALOG_KODU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, KATALOG_KODU)
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "scalanie"))
-sys.path.insert(0, os.path.join(KATALOG_KODU, "..", "szukaj"))
 
-import scal_bazy
-from buduj import SCIEZKA_SCHEMATU, _zbuduj_szukaj, zbuduj_baze
-from odcisk import odcisk_tabeli
-from wypis_zrodla import wypisz
+from kod.scalanie import scal_bazy
+from kod.zrodlo.buduj import SCIEZKA_SCHEMATU, _zbuduj_szukaj, zbuduj_baze
+from kod.zrodlo.odcisk import odcisk_tabeli
+from kod.zrodlo.wypis_zrodla import wypisz
 
 # Telefon karty i telefon wiersza zastanego celowo różne — budowa ma ujednolicić
 # je do wartości karty (pkt 90, WYMAGANIA 2.2).
@@ -198,8 +195,7 @@ def test_karta_bez_galezi_glownej_nie_ginie(tmp_path):
     b = sqlite3.connect(odbudowana)
     assert b.execute("SELECT count(*) FROM karty WHERE id=4").fetchone()[0] == 1
     # Zestaw na kartę bez gałęzi głównej nanosi się, nie wywraca (pkt 96).
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from zestaw import zastosuj_zestaw  # noqa: PLC0415
+    from kod.zrodlo.zestaw import zastosuj_zestaw  # noqa: PLC0415
     import json  # noqa: PLC0415
     zestaw = str(tmp_path / "z.jsonl")
     with open(zestaw, "w", encoding="utf-8") as plik:

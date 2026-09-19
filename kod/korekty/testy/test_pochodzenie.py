@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import pochodzenie as k
+from kod.korekty import pochodzenie as k
 
 
 def test_opis_zrodla_mapuje_domeny_na_slowny_opis():

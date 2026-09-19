@@ -15,8 +15,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from teryt_i_dublety import _kolumny, _scal_karty
+from kod.korekty.teryt_i_dublety import _kolumny, _scal_karty
 
 SKROTY_ULIC = (
     (r"\bal\.?\b", "aleja"),

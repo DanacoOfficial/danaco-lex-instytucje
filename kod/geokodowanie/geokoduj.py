@@ -27,8 +27,8 @@ Odpowiedzi usługi zapisujemy do pamięci podręcznej w `robocza/zrodla/`, więc
 powtórny bieg — po przebudowie bazy — nie dotyka sieci.
 
 Wywołanie:
-    python3 kod/geokodowanie/geokoduj.py --baza .danaco/robocze/geo.db
-    python3 kod/geokodowanie/geokoduj.py --baza ... --tylko-z-pamieci
+    python3 -m kod.geokodowanie.geokoduj --baza .danaco/robocze/geo.db
+    python3 -m kod.geokodowanie.geokoduj --baza ... --tylko-z-pamieci
 """
 
 import argparse
@@ -45,9 +45,8 @@ import urllib.parse
 import urllib.request
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(KORZEN, "kod", "szukaj"))
-from normalizacja import bez_znakow  # noqa: E402
-from silnik import odleglosc_km  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
+from kod.szukaj.silnik import odleglosc_km
 
 USLUGA = os.environ.get("DANACO_GEOKODER", "https://services.gugik.gov.pl/uug/")
 ZRODLO = "PRG — punkty adresowe (GUGiK, usługa uniwersalnej geokodacji)"

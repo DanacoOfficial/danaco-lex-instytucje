@@ -5,9 +5,8 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import identyfikatory  # noqa: E402
+from kod.szukaj import identyfikatory
 
 
 def test_odwzorowanie_jest_odwracalne():

@@ -26,9 +26,7 @@ def polozenie_domyslne():
     if z_srodowiska:
         return Path(z_srodowiska)
     _tu = os.path.dirname(os.path.abspath(__file__))
-    if _tu not in sys.path:
-        sys.path.insert(0, _tu)
-    import polozenia
+    from kod.zrodla_otwarte import polozenia
     return polozenia.katalog_danych() / "aktualizacja" / "odrzucone-podmian.jsonl"
 
 

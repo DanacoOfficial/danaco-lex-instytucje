@@ -51,22 +51,25 @@ import threading
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-KATALOG = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, KATALOG)
+from kod.aktualizacja import zgodnosc
+
 # Wyłącznie normalizator, z modułu wspólnego — usługa serwująca nie ładuje już
 # `instytucje_db` (kod zdolny do zapisu schematu) tylko po to, żeby mieć norm().
-from normy import norm  # noqa: E402
+from .normy import norm
 
 # Ochrona przed pobieraniem maszynowym (pkt 58). Import warunkowy: brak modułu
 # nie może wyłączyć prywatnego API — usługa działa dalej bez warstwy ochrony,
 # a fakt jej braku odnotowuje w dzienniku przy starcie.
 try:
-    import ochrona as _ochrona
+    from . import ochrona as _ochrona
 except Exception:  # noqa: BLE001
     _ochrona = None
+
+KATALOG = os.path.dirname(os.path.abspath(__file__))
 
 # Trasy wydające pełną kartę pojedynczej instytucji — liczone do budżetu kart.
 TRASY_KARTY = frozenset({"/jednostka", "/urzad"})
@@ -1139,6 +1142,9 @@ def main() -> None:
                  "Usługa odmawia startu (fail-closed). Ustaw ją w /etc/danaco/instytucje-api.env.")
     if not os.path.exists(SCIEZKA_BAZY):
         sys.exit(f"BŁĄD KONFIGURACJI: brak bazy {SCIEZKA_BAZY}")
+    # Kod wydania nie serwuje bazy spoza swojego wydania (pkt 98) — przy rozjeździe
+    # wersji schematu usługa kończy się kodem 1, zamiast podawać błędne wyniki.
+    zgodnosc.wymus_zgodnosc_albo_wyjdz(Path(SCIEZKA_BAZY))
     # Domyślnie pętla zwrotna — usługa nasłuchuje na 127.0.0.1 (adres 10.66.0.2
     # nie istnieje na tym serwerze i próba nasłuchu na nim kończyła się błędem).
     # Ruch z platformy wchodzi przez most na 127.0.0.1.

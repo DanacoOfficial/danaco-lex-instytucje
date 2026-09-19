@@ -9,9 +9,9 @@ bez karty — z `_tabele/zastana_bez_karty.jsonl`; pozostałe — z plików `_ta
 import json
 import os
 
-import kodek
+from kod.zrodlo import kodek
 
-from uklad import (
+from kod.zrodlo.uklad import (
     DZIECI_KARTY, KATALOG, KATALOG_KARTY, WLASCIWOSC_RZECZOWA, ZASTANA_BEZ_KARTY,
     ZASTANA_KORZENIE, ZASTANA_OSOBY, ZASTANA_TABELE,
 )

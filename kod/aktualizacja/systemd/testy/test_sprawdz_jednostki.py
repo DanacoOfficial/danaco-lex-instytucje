@@ -6,9 +6,8 @@ import sys
 from pathlib import Path
 
 KATALOG_MODULU = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(KATALOG_MODULU))
 
-import sprawdz_jednostki as s  # noqa: E402
+from kod.aktualizacja.systemd import sprawdz_jednostki as s
 
 
 def _zapisz(sciezka: Path, tresc: str):

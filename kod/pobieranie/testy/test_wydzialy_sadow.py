@@ -16,9 +16,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "pobieranie"))
 
-import pobierz_prezesow as pp  # noqa: E402
+from kod.pobieranie import pobierz_prezesow as pp
 
 STRONY = Path(__file__).parent / "strony"
 STRONA = (STRONY / "sad-wydzialy.html").read_text(encoding="utf-8")

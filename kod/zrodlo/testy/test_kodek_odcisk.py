@@ -3,10 +3,9 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import kodek
-from odcisk import odcisk_wierszy
+from kod.zrodlo import kodek
+from kod.zrodlo.odcisk import odcisk_wierszy
 
 
 def test_kodek_odwraca_bajty():

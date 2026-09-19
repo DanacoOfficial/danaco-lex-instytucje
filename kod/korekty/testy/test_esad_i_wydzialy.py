@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import esad_i_wydzialy as k
+from kod.korekty import esad_i_wydzialy as k
 
 
 def test_rozdziel_na_poziomie_pomija_przecinek_w_nawiasie():

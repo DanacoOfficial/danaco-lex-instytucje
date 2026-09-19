@@ -11,23 +11,23 @@ import subprocess
 import sys
 from pathlib import Path
 
-from przybory_aktualizacji import zapisz_zrodla
+from kod.aktualizacja.testy.przybory_aktualizacji import zapisz_zrodla
 
 KORZEN = Path(__file__).resolve().parents[3]
-PROGRAM = KORZEN / "kod" / "aktualizacja" / "odswiez_pola.py"
+PROGRAM = [sys.executable, "-m", "kod.aktualizacja.odswiez_pola"]
 
 
 def odswiez(baza: Path, zrodla: Path, kierownictwo: Path | None = None,
             indeks: bool = False) -> dict:
     """Uruchamia program tak, jak robi to bieg kwartalny — osobnym procesem."""
     dziennik = baza.parent / "zmiany.jsonl"
-    polecenie = [sys.executable, str(PROGRAM), "--baza", str(baza),
+    polecenie = [*PROGRAM, "--baza", str(baza),
                  "--zrodla", str(zrodla), "--dziennik", str(dziennik)]
     if not indeks:
         polecenie.append("--bez-indeksu")
     if kierownictwo is not None:
         polecenie += ["--kierownictwo", str(kierownictwo)]
-    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False, cwd=KORZEN)
     assert proces.returncode == 0, proces.stderr
     wpisy = [json.loads(w) for w in dziennik.read_text(encoding="utf-8").splitlines() if w.strip()]
     return {"podsumowanie": json.loads(proces.stdout), "wpisy": wpisy}

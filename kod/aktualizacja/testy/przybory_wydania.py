@@ -16,8 +16,6 @@ from pathlib import Path
 import pytest
 
 KOD = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(KOD))
-sys.path.insert(0, str(KOD / "aktualizacja"))
 
 # Tabele, których liczebność wchodzi do manifestu — takie same jak w wydania.MIARY.
 TABELE = ("karty", "osoby", "komorki", "wlasciwosc", "katalog", "jednostki",
@@ -51,7 +49,7 @@ def przeladuj_srodowisko(tmp_path: Path):
     os.environ["DANACO_INSTYTUCJE_ROBOCZE"] = str(tmp_path / "robocze")
     os.environ["DANACO_INSTYTUCJE_DANE"] = str(tmp_path / "dane")
     os.environ["DANACO_INSTYTUCJE_DZIENNIKI"] = str(tmp_path / "dzienniki")
-    import ustawienia
+    from kod import ustawienia
     importlib.reload(ustawienia)
     return ustawienia
 

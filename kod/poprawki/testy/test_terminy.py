@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from gen_terminy import POLA, _wczytaj, generuj
+from kod.poprawki.gen_terminy import POLA, _wczytaj, generuj
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

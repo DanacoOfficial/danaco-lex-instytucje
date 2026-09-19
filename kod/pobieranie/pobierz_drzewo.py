@@ -14,8 +14,7 @@ import urllib.error
 import urllib.request
 from html.parser import HTMLParser
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from karta_drzewa import rozbierz  # noqa: E402
+from kod.pobieranie.karta_drzewa import rozbierz
 
 # Adres wykazu, z którego pobieramy drzewo, nie jest wpisany w kod: podaje go
 # Operator przy uruchomieniu (`--zrodlo`) albo zmienna środowiskowa. Repozytorium

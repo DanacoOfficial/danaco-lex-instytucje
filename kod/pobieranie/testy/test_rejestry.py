@@ -9,9 +9,8 @@ import sys
 from pathlib import Path
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "kod" / "pobieranie"))
 
-import pobierz_rejestry as pr  # noqa: E402
+from kod.pobieranie import pobierz_rejestry as pr
 
 STRONY = Path(__file__).parent / "strony" / "rejestry"
 ADW_PROFIL = (STRONY / "adwokat-profil.html").read_text(encoding="utf-8")

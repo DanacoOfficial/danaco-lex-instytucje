@@ -25,7 +25,7 @@ Wytwory:
    tym samym kluczu, brak rozróżnika) — nie scalamy automatycznie.
 
 Uruchomienie:
-    python3 kod/poprawki/gen_dublety.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_dublety <baza> <katalog_wyjscia>
 """
 
 import json
@@ -34,8 +34,8 @@ import re
 import sqlite3
 import sys
 
-from kpp import norm
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.kpp import norm
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 EXACT = {
     "powiazania": ["instytucja_id", "cel_id", "rola", "cel_nazwa"],
@@ -232,5 +232,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

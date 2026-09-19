@@ -3,7 +3,7 @@
 import json
 import sqlite3
 
-import katalog_i_wlodarze as k
+from kod.korekty import katalog_i_wlodarze as k
 
 
 def test_norm_i_rdzen():

@@ -11,7 +11,7 @@ K2.4). (Ustawianie `stan_na` razem z `user_version` to zakres części 2 — pat
 „Zmiany wymagane u innych".)
 
 Uruchomienie:
-    python3 kod/poprawki/gen_regon.py <baza> <katalog_wyjscia>
+    python3 -m kod.poprawki.gen_regon <baza> <katalog_wyjscia>
 """
 
 import json
@@ -19,8 +19,8 @@ import os
 import sqlite3
 import sys
 
-from walidatory import regon_ok
-from zestaw import Wykaz, Zestaw
+from kod.poprawki.walidatory import regon_ok
+from kod.poprawki.zestaw import Wykaz, Zestaw
 
 
 def _wczytaj(katalog):
@@ -64,5 +64,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

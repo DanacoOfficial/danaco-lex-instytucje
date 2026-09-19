@@ -13,9 +13,9 @@ Kod wyjścia 1 przy spadku poniżej progu przekazanego w `--prog-mrr`
 albo `--prog-p5`, kod 2 przy błędzie uruchomienia.
 
 Użycie:
-    python3 kontrola_trafnosci.py --baza produkcja/biezaca/instytucje.db
-    python3 kontrola_trafnosci.py --baza … --zapisz odniesienie.json
-    python3 kontrola_trafnosci.py --baza … --odniesienie odniesienie.json
+    python3 -m kod.szukaj.kontrola_trafnosci --baza produkcja/biezaca/instytucje.db
+    python3 -m kod.szukaj.kontrola_trafnosci --baza … --zapisz odniesienie.json
+    python3 -m kod.szukaj.kontrola_trafnosci --baza … --odniesienie odniesienie.json
 """
 
 import argparse
@@ -25,8 +25,7 @@ import sys
 import time
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, KATALOG)
-import silnik  # noqa: E402
+from kod.szukaj import silnik
 
 GLEBOKOSC = 20
 CZOLOWKA = 5

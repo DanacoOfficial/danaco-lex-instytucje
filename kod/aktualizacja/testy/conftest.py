@@ -28,7 +28,6 @@ def _poczta_na_sucho(monkeypatch):
 
 KORZEN = Path(__file__).resolve().parents[3]
 PRODUKCYJNA = KORZEN / "produkcja" / "biezaca" / "instytucje.db"
-sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
 
 # Tabele warstwy scalonej, których dotykają `odswiez_pola.py` i `raport_zmian.py`.
 TABELE = ("karty", "osoby", "komorki", "wlasciwosc", "katalog",

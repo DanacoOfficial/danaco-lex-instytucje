@@ -7,15 +7,14 @@ inaczej niż kod wklejony do skryptu powłoki.
 Dopóki bieg nie ma wydania (przerwany, „bez zmian”), ślad zostaje w ``dzienniki/``;
 gdy wydanie powstało, ślad wędruje do ``wydania/<nr>/dziennik/`` (pkt 104).
 
-    python3 slad_biegu.py <bieg> <plik-logu> [<plik-listu> …]
+    python3 -m kod.aktualizacja.slad_biegu <bieg> <plik-logu> [<plik-listu> …]
 """
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import wydania  # noqa: E402
+from kod.aktualizacja import wydania
 
 
 def main(argv: list[str] | None = None) -> int:

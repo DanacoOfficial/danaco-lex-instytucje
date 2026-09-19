@@ -9,24 +9,24 @@ Walidacja pilnuje kontraktu K4: komplet pól, brak podmian na wartość pustą,
 poprawny JSON, oraz **brak kolizji między zestawami** — to samo pole tej samej
 pozycji nie może mieć dwóch różnych wartości docelowych w dwóch zestawach.
 
-    python3 kod/poprawki/uruchom.py [<baza>] [<katalog_wyjscia>]
+    python3 -m kod.poprawki.uruchom [<baza>] [<katalog_wyjscia>]
 """
 
 import json
 import os
 import sys
 
-import gen_dublety
-import gen_edoreczenia
-import gen_gminy
-import gen_regon
-import gen_rozjazdy
-import gen_sady_teryt
-import gen_telefon
-import gen_terminy
-import gen_teryt
-import gen_wiazanie
-import gen_zakres
+from kod.poprawki import gen_dublety
+from kod.poprawki import gen_edoreczenia
+from kod.poprawki import gen_gminy
+from kod.poprawki import gen_regon
+from kod.poprawki import gen_rozjazdy
+from kod.poprawki import gen_sady_teryt
+from kod.poprawki import gen_telefon
+from kod.poprawki import gen_terminy
+from kod.poprawki import gen_teryt
+from kod.poprawki import gen_wiazanie
+from kod.poprawki import gen_zakres
 
 BAZA_DOMYSLNA = ("/danaco/projekty/danaco-lex-instytucje/.galezie/czesc-5/"
                  "produkcja/biezaca/instytucje.db")
@@ -124,5 +124,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

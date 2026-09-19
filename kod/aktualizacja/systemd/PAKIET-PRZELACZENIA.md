@@ -225,8 +225,17 @@ curl -s http://127.0.0.1:8774/api/zdrowie                                       
 
 ## Uwaga o katalogu bazy podglądu
 
-Jednostka `danaco-instytucje-podglad` wskazuje `robocze/baza/instytucje.db`
-(układ wydań, część 2). Dopóki `robocze/` nie istnieje, ustaw w niej tymczasowo
+Serwer podglądu bierze bazę roboczą (`ROBOCZE/baza/instytucje.db`) i bazę produkcji
+do widoku różnic (`PRODUKCJA/baza/instytucje.db`) z `kod/ustawienia.py` — po scaleniu
+części 2 jednostka nie ustawia już zmiennych ścieżek. Bazę roboczą składa
+`kod/scalanie/zloz_baze.sh`. Dopóki jej nie ma, wolno w jednostce ustawić tymczasowo
 `DANACO_PODGLAD_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/biezaca/instytucje.db`.
-Serwer podglądu bierze te ścieżki z `kod/ustawienia.py` (część 2) importem
-warunkowym z zapasem — po scaleniu części 2 zmienne w jednostce można zdjąć.
+
+## Uruchamianie usług jako modułów (pkt 66)
+
+Po scaleniu kod jest pakietem: wzorce jednostek mają `WorkingDirectory` równy
+katalogowi projektu i `ExecStart=/usr/bin/python3 -u -m produkcja.usluga.api_instytucje`
+(`…api_szukaj`, `kod.podglad.serwer_podglad`). Jednostki czynne w `/etc` wskazują
+jeszcze pliki `produkcja/usluga/api_*.py` — ich wymiana (krok z wdrożeniem jednostek)
+musi iść razem z przejściem `main` na wynik scalenia, inaczej po restarcie usługa
+nie znajdzie pakietu `kod`.

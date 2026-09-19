@@ -28,14 +28,10 @@ import urllib.request
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
-for _p in (os.path.join(_KOD, "zasilanie"), os.path.join(_KOD, "korekty"),
-           os.path.join(_KOD, "szukaj")):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 
-from normalizacja import bez_znakow  # noqa: E402
-from pola_tekstowe import kanoniczny_telefon  # noqa: E402
-from wspolne import ulica_bez_przedrostka  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
+from kod.korekty.pola_tekstowe import kanoniczny_telefon
+from kod.zasilanie.wspolne import ulica_bez_przedrostka
 
 NAGLOWKI = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) danaco-lex-instytucje/1.0",

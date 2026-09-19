@@ -11,19 +11,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-from przybory_aktualizacji import zapisz_zrodla
+from kod.aktualizacja.testy.przybory_aktualizacji import zapisz_zrodla
 
 KORZEN = Path(__file__).resolve().parents[3]
-PROGRAM = KORZEN / "kod" / "aktualizacja" / "raport_zmian.py"
+PROGRAM = [sys.executable, "-m", "kod.aktualizacja.raport_zmian"]
 
 
 def uruchom(baza: Path, zrodla: Path) -> dict:
     md = baza.parent / "RAPORT.md"
     jsonl = baza.parent / "wykaz.jsonl"
     proces = subprocess.run(
-        [sys.executable, str(PROGRAM), "--baza", str(baza), "--zrodla", str(zrodla),
+        [*PROGRAM, "--baza", str(baza), "--zrodla", str(zrodla),
          "--raport", str(md), "--wykaz", str(jsonl)],
-        capture_output=True, text=True, check=False)
+        capture_output=True, text=True, check=False, cwd=KORZEN)
     assert proces.returncode == 0, proces.stderr
     return {"podsumowanie": json.loads(proces.stdout),
             "md": md.read_text(encoding="utf-8"),

@@ -13,8 +13,7 @@ import re
 import sqlite3
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from normalizacja import bez_znakow, klucz, slowa  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow, klucz, slowa
 
 SCHEMAT = """
 PRAGMA journal_mode=WAL;

@@ -6,7 +6,7 @@ podstawę prawną i oznaczenie pewności, i czy brak danych terytorialnych końc
 się zapisem „nieustalona", a nie podstawieniem organu na oko.
 """
 
-import sciezki_odwolawcze as modul
+from kod.korekty import sciezki_odwolawcze as modul
 
 
 def wiersze(baza, instytucja):

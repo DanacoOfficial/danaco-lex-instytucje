@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-import rejestry
-from gen_teryt import generuj
+from kod.poprawki import rejestry
+from kod.poprawki.gen_teryt import generuj
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

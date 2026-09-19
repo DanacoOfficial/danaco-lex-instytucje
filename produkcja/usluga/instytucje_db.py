@@ -37,7 +37,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 # norm() i teraz() mieszkają teraz w module wspólnym; tutaj je przywozimy i
 # ponownie udostępniamy, żeby dawni odbiorcy `from instytucje_db import norm`
 # działali bez zmiany (pkt 73 planu).
-from normy import norm, teraz  # noqa: F401
+from .normy import norm, teraz  # noqa: F401
 
 KATALOG = os.path.dirname(os.path.abspath(__file__))
 SCIEZKA_BAZY = os.path.join(KATALOG, "instytucje.db")
@@ -187,6 +187,21 @@ class BazaInstytucji:
         except sqlite3.DatabaseError:
             return False
 
+    def _tabele(self) -> set[str]:
+        return {w[0] for w in self.polaczenie.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'")}
+
+    def _nadaj_id(self, tabela: str, rowid: int) -> int:
+        """Id nowego wiersza równe rowid.
+
+        W schemacie wiernym produkcji (`schemat.sql`) `id` to zwykła kolumna, nie
+        alias rowid, więc bez tego nowy wiersz miałby `id` puste i żaden późniejszy
+        `UPDATE … WHERE id=?` by go nie znalazł.
+        """
+        self.polaczenie.execute(
+            f"UPDATE {tabela} SET id = rowid WHERE rowid = ? AND id IS NULL", (rowid,))
+        return rowid
+
     # --- cykl zycia -------------------------------------------------
     def __enter__(self) -> "BazaInstytucji":
         return self
@@ -209,8 +224,15 @@ class BazaInstytucji:
             raise BazaSerwowanaError(
                 f"baza {self.sciezka} jest już zasilona (tabela jednostki niepusta) — "
                 "odmowa wykonania schematu; użyj wymus=True dla świadomej migracji")
-        with open(SCIEZKA_SCHEMATU, "r", encoding="utf-8") as f:
-            self.polaczenie.executescript(f.read())
+        # Jedyny DDL (`schemat.sql`, pkt 36) jest wiernym zapisem produkcji, bez
+        # `IF NOT EXISTS` — wykonujemy go wyłącznie na bazie bez tabel. Upsert słownika
+        # potrzebuje unikatu na `kod`, którego produkcja nie ma; zakładamy go tu.
+        if not self._tabele():
+            with open(SCIEZKA_SCHEMATU, "r", encoding="utf-8") as f:
+                self.polaczenie.executescript(f.read())
+        self.polaczenie.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_slownik_rzeczowej_kod "
+            "ON slownik_wlasciwosci_rzeczowej(kod)")
         self.polaczenie.executemany(
             "INSERT INTO slownik_wlasciwosci_rzeczowej (kod, nazwa, opis) VALUES (?,?,?) "
             "ON CONFLICT(kod) DO UPDATE SET nazwa=excluded.nazwa, opis=excluded.opis",
@@ -224,10 +246,11 @@ class BazaInstytucji:
             "INSERT INTO biegi_aktualizacji (rodzaj, start, uwagi) VALUES (?,?,?)",
             (rodzaj, teraz(), uwagi),
         )
+        bieg_id = self._nadaj_id("biegi_aktualizacji", int(cur.lastrowid))
         self.polaczenie.commit()
         self._licznik = getattr(self, "_licznik", {})
-        self._licznik[cur.lastrowid] = {"nowe": 0, "zmienione": 0, "usuniete": 0}
-        return int(cur.lastrowid)
+        self._licznik[bieg_id] = {"nowe": 0, "zmienione": 0, "usuniete": 0}
+        return bieg_id
 
     def zakoncz_bieg(self, bieg_id: int, blad: Optional[str] = None,
                      uwagi: Optional[str] = None) -> None:
@@ -262,7 +285,7 @@ class BazaInstytucji:
                    f"VALUES ({', '.join('?' for _ in pola)})")
             cur = self.polaczenie.execute(sql, [wartosci[p] for p in pola])
             self._licz(bieg_id, "nowe")
-            return int(cur.lastrowid)
+            return self._nadaj_id(tabela, int(cur.lastrowid))
 
         zmiany = {k: v for k, v in wartosci.items()
                   if k not in POMIJANE_W_POROWNANIU and wiersz[k] != v}

@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from gen_rozjazdy import generuj
-from telefon import rozbierz
+from kod.poprawki.gen_rozjazdy import generuj
+from kod.poprawki.telefon import rozbierz
 
 KORZEN = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))

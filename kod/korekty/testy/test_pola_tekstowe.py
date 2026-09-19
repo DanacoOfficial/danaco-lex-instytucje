@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import pola_tekstowe as k
+from kod.korekty import pola_tekstowe as k
 
 
 def test_kanoniczny_telefon_stacjonarny_i_komorkowy():

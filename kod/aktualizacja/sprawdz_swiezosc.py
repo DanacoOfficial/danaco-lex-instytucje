@@ -9,7 +9,7 @@ dane.gov.pl pyta o najnowszy zasób i porównuje jego datę ze stanem danych w b
 Niczego nie zapisuje poza własnym wynikiem i nie zmienia kodu wyjścia biegu — brak
 sieci albo odmowa API trafiają do wyniku jako błąd pozycji, nie jako awaria.
 
-    python3 sprawdz_swiezosc.py --wynik produkcja/aktualizacje/swiezosc-<bieg>.json
+    python3 -m kod.aktualizacja.sprawdz_swiezosc --wynik produkcja/aktualizacje/swiezosc-<bieg>.json
 """
 from __future__ import annotations
 

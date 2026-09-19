@@ -17,7 +17,7 @@ Dwa tryby (`--tryb`):
 Werdykt: `zielony` (wolno wydać), `czerwony` (wada — nie wydawać),
 `bez zmian` (kandydat nie różni się od bieżącej — nie ma czego wydawać).
 
-    python3 bramka_bazy.py --kandydat produkcja/przedsionek/instytucje.db \
+    python3 -m kod.aktualizacja.bramka_bazy --kandydat produkcja/przedsionek/instytucje.db \
                            --biezaca produkcja/biezaca/instytucje.db --tryb wydanie
 """
 from __future__ import annotations
@@ -47,9 +47,7 @@ def _ustawienia():
     sztywno. Import z zapasem: do czasu scalenia części 2 moduł nie istnieje.
     """
     with contextlib.suppress(Exception):
-        if str(KORZEN / "kod") not in sys.path:
-            sys.path.insert(0, str(KORZEN / "kod"))
-        import ustawienia  # type: ignore
+        from kod import ustawienia  # type: ignore
         return ustawienia
     return None
 
@@ -84,7 +82,7 @@ WYMAGANE = (
 # a produkcja zostawała stara.
 TABELE_TRESCI = (
     "skroty", "przedrostki_nazw", "sciezki_odwolawcze", "podstawy_prawne",
-    "terminy_zaskarzenia", "opisy_rodzajow",
+    "terminy_zaskarzenia",
 )
 
 # Cztery tabele warstwy prawnej spoza `WYMAGANE`. Dotąd żaden próg spadku ich
@@ -295,9 +293,8 @@ def wyswietlanie(pol: sqlite3.Connection) -> tuple[list[str], dict]:
 def wyszukiwarka(kandydat: Path) -> tuple[list[str], dict]:
     """Kontrola przez `silnik.szukaj()` — tą samą drogą, którą idzie usługa 8773."""
     zarzuty, czasy = [], {}
-    sys.path.insert(0, str(KORZEN / "kod" / "szukaj"))
     try:
-        import silnik
+        from kod.szukaj import silnik
     except ImportError as blad:
         return [f"silnik wyszukiwarki nie daje się wczytać: {blad}"], czasy
     try:
@@ -456,11 +453,11 @@ def zarzuty_trafnosci(kandydat: Path) -> list[str]:
     """Miernik trafności jako warta bramki, nie jako narzędzie pomocnicze."""
     if not KONTROLA_TRAFNOSCI.exists():
         return ["brak miernika trafności: %s" % KONTROLA_TRAFNOSCI]
-    polecenie = [sys.executable, str(KONTROLA_TRAFNOSCI), "--baza", str(kandydat),
+    polecenie = [sys.executable, "-m", "kod.szukaj.kontrola_trafnosci", "--baza", str(kandydat),
                  "--prog-mrr", str(PROG_MRR), "--prog-p5", str(PROG_P5)]
     if ODNIESIENIE_TRAFNOSCI.exists():
         polecenie += ["--odniesienie", str(ODNIESIENIE_TRAFNOSCI)]
-    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False)
+    proces = subprocess.run(polecenie, capture_output=True, text=True, check=False, cwd=KORZEN)
     if proces.returncode == 0:
         return []
     ogon = (proces.stdout + proces.stderr).strip().splitlines()
@@ -600,9 +597,9 @@ def zarzuty_dokumentacji(kandydat: Path) -> list[str]:
         return ["brak narzędzia kontroli dokumentacji: %s" % ODSWIEZ_LICZBY]
     pliki = [KORZEN / "README.md", KORZEN / "dokumentacja" / "WYSZUKIWARKA.md"]
     proces = subprocess.run(
-        [sys.executable, str(ODSWIEZ_LICZBY), "--baza", str(kandydat), "--na-sucho",
-         *[str(p) for p in pliki if p.exists()]],
-        capture_output=True, text=True, check=False,
+        [sys.executable, "-m", "kod.dokumentacja.odswiez_liczby", "--baza", str(kandydat),
+         "--na-sucho", *[str(p) for p in pliki if p.exists()]],
+        capture_output=True, text=True, check=False, cwd=KORZEN,
     )
     if proces.returncode == 0:
         return []
@@ -713,7 +710,7 @@ TABELE_ODCISKU = (
     "karty", "osoby", "komorki", "wlasciwosc", "rachunki", "powiazania",
     "jednostki", "urzedy", "wydzialy",
     "sciezki_odwolawcze", "przedrostki_nazw", "podstawy_prawne",
-    "terminy_zaskarzenia", "opisy_rodzajow",
+    "terminy_zaskarzenia",
     "osoby_funkcyjne", "wlasciwosc_miejscowa", "urzedy_wlasciwosc_miejscowa",
     "urzedy_rachunki", "komornicy_dodatkowe", "izby_komornicze",
     "zakres_spraw_jednostki", "jednostki_identyfikatory",
@@ -1322,9 +1319,8 @@ def zarzuty_zrodla_prawdy(kandydat_p: Path, buduj=None) -> tuple[list[str], str 
     if buduj is None:
         if not KATALOG_ZRODLA.exists():
             return [], "źródło prawdy jeszcze nie wpięte (brak %s) — warta pominięta" % KATALOG_ZRODLA
-        sys.path.insert(0, str(KORZEN / "kod"))
         try:
-            from zrodlo import zbuduj_baze as buduj  # type: ignore
+            from kod.zrodlo import zbuduj_baze as buduj  # type: ignore
         except Exception as blad:
             return ["moduł źródła prawdy (kod/zrodlo) nie daje się wczytać: %s" % blad], None
     ROBOCZE.mkdir(parents=True, exist_ok=True)
@@ -1368,9 +1364,8 @@ def zarzuty_kolejnosci_korekt() -> list[str]:
         return []
     infrastruktura = {"__init__", "nanies"}
     pliki = {p.stem for p in korekty.glob("*.py")} - infrastruktura
-    sys.path.insert(0, str(korekty))
     try:
-        import nanies
+        from kod.korekty import nanies
     except Exception as blad:
         return ["nie udało się wczytać wykazu korekt (nanies.py): %s" % blad]
     w_kolejnosci = [nazwa for nazwa, _ in nanies.KOLEJNOSC]

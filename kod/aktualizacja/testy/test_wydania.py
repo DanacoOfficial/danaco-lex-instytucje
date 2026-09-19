@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 import stat
 
-from przybory_wydania import mala_baza, srodowisko  # noqa: F401
+from kod.aktualizacja.testy.przybory_wydania import mala_baza, srodowisko  # noqa: F401
 
-import wydania
+from kod.aktualizacja import wydania
 
 
 def _kod(tmp_path):
@@ -200,3 +200,14 @@ def test_rewizja_danych_odmawia_podkatalogu_repo(srodowisko, tmp_path):  # noqa:
     assert wydania.rewizja_danych(dane) is None
     # Dla korzenia własnego repozytorium — zwraca rewizję.
     assert wydania.rewizja_danych(repo) is not None
+
+
+def test_wersja_schematu_z_klucza_czesci_4(tmp_path):
+    """Część 4 wpisuje wersję schematu pod `schemat_wersja` (pkt 36); ma pierwszeństwo."""
+    import sqlite3
+    baza = mala_baza(tmp_path / "b.db", schemat="stary-odcisk")
+    pol = sqlite3.connect(baza)
+    pol.execute("INSERT INTO metryka VALUES ('schemat_wersja', '2026.09.19')")
+    pol.commit()
+    pol.close()
+    assert wydania.wersja_schematu(baza) == "2026.09.19"

@@ -6,9 +6,8 @@ import sys
 from pathlib import Path
 
 KATALOG = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(KATALOG))
 
-import roznice  # noqa: E402
+from kod.podglad import roznice
 
 
 def _baza(sciezka, wiersze):

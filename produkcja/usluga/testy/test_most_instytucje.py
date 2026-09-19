@@ -19,12 +19,11 @@ from pathlib import Path
 import pytest
 
 KORZEN = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(KORZEN / "produkcja" / "usluga"))
 
 
 @pytest.fixture()
 def most(monkeypatch):
-    import most_instytucje as m
+    from produkcja.usluga import most_instytucje as m
     importlib.reload(m)
     monkeypatch.setattr(m, "TOKEN", "próbny")
     serwer = ThreadingHTTPServer(("127.0.0.1", 0), m.Obsluga)

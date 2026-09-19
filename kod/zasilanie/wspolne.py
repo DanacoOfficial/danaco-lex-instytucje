@@ -207,11 +207,7 @@ def zaindeksuj(baza):
     import os
     import sys
 
-    sys.path.insert(0, os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scalanie"))
-    sys.path.insert(0, os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "szukaj"))
-    import scal_bazy
+    from kod.scalanie import scal_bazy
 
     baza.execute("DELETE FROM slowa")
     baza.execute("DELETE FROM slowa_pelne")

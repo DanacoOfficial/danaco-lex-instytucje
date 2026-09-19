@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import hierarchia_i_teryt as k
+from kod.korekty import hierarchia_i_teryt as k
 
 
 def _baza():

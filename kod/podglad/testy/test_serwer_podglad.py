@@ -19,8 +19,6 @@ from pathlib import Path
 import pytest
 
 KORZEN = Path(__file__).resolve().parents[3]
-for pod in ("kod/szukaj", "kod/scalanie", "kod/eksport", "kod/zasilanie", "kod/podglad"):
-    sys.path.insert(0, str(KORZEN / pod))
 
 KARTY = (
     (1, "sr_1", "Sąd Rejonowy w Bolesławcu", "Sądy rejonowe", "Sądy i komornicy",
@@ -33,9 +31,9 @@ KARTY = (
 
 
 def _zbuduj_baze(sciezka, telefon_karty1="+48 75 111 11 11", pomin_karte=None):
-    import scal_bazy
-    from normalizacja import bez_znakow
-    from wspolne import zaindeksuj
+    from kod.scalanie import scal_bazy
+    from kod.szukaj.normalizacja import bez_znakow
+    from kod.zasilanie.wspolne import zaindeksuj
 
     polaczenie = sqlite3.connect(sciezka)
     polaczenie.executescript(scal_bazy.SCHEMAT)
@@ -75,7 +73,7 @@ def podglad(tmp_path):
     os.environ["DANACO_PODGLAD_ZETON"] = "zeton-proby"
     os.environ["DANACO_PODGLAD_KATALOG"] = str(KORZEN / "produkcja" / "podglad")
 
-    serwer_podglad = importlib.import_module("serwer_podglad")
+    serwer_podglad = importlib.import_module("kod.podglad.serwer_podglad")
     importlib.reload(serwer_podglad)
     serwer = ThreadingHTTPServer(("127.0.0.1", 0), serwer_podglad.Obsluga)
     watek = threading.Thread(target=serwer.serve_forever, daemon=True)

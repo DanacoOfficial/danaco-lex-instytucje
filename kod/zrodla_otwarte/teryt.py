@@ -29,11 +29,8 @@ from pathlib import Path
 
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
-for _p in (os.path.join(_KOD, "szukaj"), _TU):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
 
-from normalizacja import bez_znakow  # noqa: E402
+from kod.szukaj.normalizacja import bez_znakow
 
 # Pełne pliki TERYT wydaje formularz ASP.NET eTeryt (bez logowania). Pobranie to
 # odtworzenie postbacku: GET po pola ukryte, POST z przyciskiem pobrania → zip

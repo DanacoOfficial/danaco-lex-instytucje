@@ -9,11 +9,10 @@ import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import jednostki_lokalne as jl
-import porzadek_schematu as ps
-import ujednolicenie_wartosci as uw
+from kod.korekty import jednostki_lokalne as jl
+from kod.korekty import porzadek_schematu as ps
+from kod.korekty import ujednolicenie_wartosci as uw
 
 
 def _baza(tmp_path):

@@ -2,7 +2,7 @@
 
 import sqlite3
 
-import taksonomia as k
+from kod.korekty import taksonomia as k
 
 
 def _baza_worka():
