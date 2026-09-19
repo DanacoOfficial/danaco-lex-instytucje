@@ -98,6 +98,10 @@ UWAGA_KOMORNIK = (
     "rewir komornika to obszar właściwości sądu rejonowego, przy którym działa;"
     " wierzyciel ma prawo wyboru komornika poza rewirem"
 )
+UWAGA_WOJEWODZTWO = (
+    "siedziba organu leży w innym województwie niż wskazany obszar — sprawdź"
+    " właściwość, przypisanie może być niepełne"
+)
 
 # Rodzaje składające się na „komplet organów dla adresu". Rodzaj z tego wykazu,
 # dla którego nie znaleziono nic, trafia do `brak_danych` wraz z przyczyną —
@@ -404,6 +408,20 @@ def wlasciwe(baza, teryt):
     _komornicy(baza, zebrane)
     _organy_powiatowe(baza, kod, zebrane)
 
+    # Pewność zgodna ze stanem (pkt 41): „wysoka" nie może stać przy organie,
+    # którego siedziba leży w innym województwie niż wskazany obszar — to znak,
+    # że przypisanie z wpisu o właściwości jest niepełne albo omyłkowe.
+    opis_obszaru = opis_gminy(baza, kod)
+    wojewodztwo_obszaru = bez_znakow(opis_obszaru.get("wojewodztwo") or "")
+    if wojewodztwo_obszaru:
+        for wpis in zebrane.values():
+            wojewodztwo_organu = bez_znakow(wpis.get("wojewodztwo") or "")
+            if (wpis["pewnosc"] == PEWNOSC_WYSOKA and wojewodztwo_organu
+                    and wojewodztwo_organu != wojewodztwo_obszaru):
+                wpis["pewnosc"] = PEWNOSC_SREDNIA
+                if UWAGA_WOJEWODZTWO not in wpis["uwagi"]:
+                    wpis["uwagi"].append(UWAGA_WOJEWODZTWO)
+
     organy = {}
     for wpis in zebrane.values():
         organy.setdefault(wpis["rodzaj"], []).append(wpis)
@@ -414,7 +432,7 @@ def wlasciwe(baza, teryt):
     # W mieście na prawach powiatu nie ma urzędu gminy ani starostwa, bo ich
     # zadania wykonuje urząd miasta — czytelnik, któremu powiemy „brak danych",
     # zacznie szukać nieistniejącego organu.
-    opis = opis_gminy(baza, kod)
+    opis = opis_obszaru
     miasto_na_prawach = kod[2:4] >= "61"
     warszawa = kod.startswith("1465")
     nie_dotyczy = {}

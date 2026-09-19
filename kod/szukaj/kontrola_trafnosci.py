@@ -43,11 +43,26 @@ def wczytaj(sciezka):
 
 
 def oceny_zapytania(baza, wpis):
-    """Zwraca miary jednego zapytania wraz z czołówką wyników."""
+    """Zwraca miary jednego zapytania wraz z czołówką wyników.
+
+    Wpis może wskazać jawny filtr (`pole`: nip, regon, teryt, telefon,
+    imie_nazwisko) albo kontrolę podpowiedzi (`kontrola`: "podpowiedz") — miernik
+    obejmuje dziś nie tylko okno po nazwie, lecz i te tory (pkt 48).
+    """
     poczatek = time.perf_counter()
-    ile, wiersze, _ = silnik.szukaj(baza, wpis["zapytanie"], limit=GLEBOKOSC)
-    czas_ms = (time.perf_counter() - poczatek) * 1000
-    identyfikatory = [w["id"] for w in wiersze]
+    if wpis.get("kontrola") == "podpowiedz":
+        podpowiedzi = silnik.podpowiedzi(baza, wpis["zapytanie"], limit=GLEBOKOSC)
+        czas_ms = (time.perf_counter() - poczatek) * 1000
+        identyfikatory = [p["id"] for p in podpowiedzi]
+        ile = len(podpowiedzi)
+        czolo = [p["nazwa"] for p in podpowiedzi[:3]]
+    else:
+        ile, wiersze, _ = silnik.szukaj(
+            baza, wpis["zapytanie"], pole=wpis.get("pole", "nazwa"),
+            limit=GLEBOKOSC, **(wpis.get("filtry") or {}))
+        czas_ms = (time.perf_counter() - poczatek) * 1000
+        identyfikatory = [w["id"] for w in wiersze]
+        czolo = [w["nazwa"] for w in wiersze[:3]]
 
     oczekiwane = set(wpis.get("oczekiwane") or [])
     zakazane = set(wpis.get("zakazane") or [])
@@ -66,7 +81,7 @@ def oceny_zapytania(baza, wpis):
         "liczba": ile,
         "czas_ms": round(czas_ms, 1),
         "ranga": ranga,
-        "czolo": [w["nazwa"] for w in wiersze[:3]],
+        "czolo": czolo,
     }
     if oczekiwane:
         wynik["rr"] = (1.0 / ranga) if ranga else 0.0
