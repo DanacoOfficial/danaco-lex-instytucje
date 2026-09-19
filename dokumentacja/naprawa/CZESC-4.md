@@ -85,3 +85,154 @@ tylko naprawa.
 
 1. **Pełne zniesienie niezależnej kopii warstwy zastanej (ideał pkt 90):** czy `urzedy`/`jednostki` (model 8772) mają stać się pochodną kart, czy pozostać osobną warstwą przechowywaną w źródle prawdy. Dziś obie pochodzą ze źródła, ale są w nim osobno.
 2. **Kolejność wdrożenia pkt 34/14/13** wobec części 6 i 7 — więzy schematu i rozdział właściwości łamią dzisiejszych konsumentów; wymagają skoordynowanej zmiany.
+
+## Weryfikacja — runda 1: do poprawy
+
+Weryfikator części 4, 19.09.2026, rewizja sprawdzana `2c2e71d`. **Werdykt: do poprawy.**
+
+### Co sprawdzono i potwierdzono
+
+- Zakazy K2: `main` = `a4ba596011c505c80ddb22c6ecff8b63c9e11270`, `git status --short` głównego
+  katalogu pusty; SHA-256 produkcji `ea15f534…29fd1` bez zmian; `ExecMainStartTimestamp`
+  obu usług bez zmian (14:48:16 i 14:47:35 UTC). Zmienione pliki (`git diff --name-only
+  a4ba596..HEAD`) należą wyłącznie do części 4 (K3) plus raport; danych instytucji w gicie brak.
+- Testy na świeżej kopii bazy wedle K1: `pytest -q` — **294 passed**, bez pominięć;
+  `ruff check kod produkcja` — czysto; `shellcheck kod/scalanie/zloz_baze.sh` — czysto.
+- Dowód równości (pkt 91) odtworzony niezależnie: świeży wypis produkcji jest identyczny
+  z `.dane-robocze/czesc-4/zrodlo-prawdy` (`diff -rq` bez różnic); baza zbudowana z wypisu
+  różni się od produkcji wyłącznie `przedrostki_nazw` (72 903 → 72 908). Tę samą wartość
+  daje `scal_bazy.zbuduj_przedrostki` puszczone na kopii produkcji, więc różnica wynika
+  z reguły (pkt 22).
+- Zgodne: 19, 22, 26, 91 (mechanizm i dowód; samą wartę wpina część 1), `wytwor/` → `robocze/`.
+
+### Zarzuty
+
+Każdy zarzut da się sprawdzić poleceniem. Ścieżka `ZP` oznacza
+`/danaco/projekty/danaco-lex-instytucje/.dane-robocze/czesc-4/zrodlo-prawdy`.
+
+1. **Pkt 89 — droga odwoławcza poza wierszem instytucji; dane i reguły nierozdzielone.**
+   Wiersz `instytucje.jsonl` ma tylko klucze `karta, komorki, osoby, wlasciwosc, rachunki,
+   powiazania, podstawy_prawne, galezie`. Tabela `sciezki_odwolawcze` (66 393 wiersze,
+   każdy z `instytucja_id` istniejącej karty) leży osobno w `ZP/_tabele/sciezki_odwolawcze.jsonl`.
+   Wynik reguł korekt (drogi odwoławcze i pozostałe warstwy wyliczane) oraz bloby indeksu FTS
+   `szukaj` z 8772 (`ZP/_tabele/szukaj_*.jsonl`, base64) są przechowywane jako dane. To
+   przeczy rozdziałowi „dane w plikach źródła, reguły wyliczające jako kod potoku” z pkt 89
+   i opisowi w `kod/zrodlo/uklad.py`. `katalog.json` wymienia w `tabele_pomocnicze` każdą
+   tabelę `szukaj_*` dwa razy (wzorzec `LIKE ? || '_%'` w `kolumny_cienia`, a do tego tabele
+   cienia trafiają też przez `tabele_do_zapisania`).
+   *Sprawdzenie:* zbiór kluczy wszystkich wierszy `ZP/**/instytucje.jsonl` obejmuje drogę
+   odwoławczą; w `ZP/_tabele/` nie ma `sciezki_odwolawcze.jsonl` ani `szukaj_*.jsonl`;
+   `zbuduj_baze` odtwarza indeks `szukaj` regułą, a warstwy wyliczane — kodem potoku, albo
+   raport wskazuje, która warstwa jest daną i dlaczego; `tabele_pomocnicze` bez powtórzeń.
+2. **Pkt 90 — warstwa zastana nadal jest niezależną kopią; podana przyczyna nieprawdziwa.**
+   Tabele `urzedy`, `jednostki`, `izby_komornicze`, `wydzialy`, `osoby_funkcyjne`,
+   `wlasciwosc_miejscowa`, `urzedy_*`, `jednostki_identyfikatory`, `zakres_spraw_jednostki`
+   i `komornicy_dodatkowe` leżą w osobnych plikach `ZP/_tabele/`. Powiązanie z kartą 1:1
+   już jest w danych: `karty.tabela_zastana`/`id_zastany` obejmuje 19 004 z 19 023 wierszy
+   `urzedy`, 3 306 z 3 306 wierszy `jednostki` i 11 z 11 wierszy `izby_komornicze`.
+   Zbudowanie tabel 8772 z wierszy instytucji, przy zachowaniu ich nazw i kolumn, to praca
+   w `buduj.py` i `wypis_zrodla.py`, czyli w części 4. Nie wymaga ani zmiany modelu 8772
+   (część 7), ani decyzji Operatora — Operator już rozstrzygnął sprawę w
+   `WYMAGANIA-STALE.md` 2.2 i w pkt 90.
+   *Rozjazd odtworzony:* zestaw `{"tabela":"karty","klucz":2213,"pole":"telefon",
+   "przed":"+48 71 365 24 00","po":"+48 22 111 11 11",…}` → w bazie zbudowanej karta 2213
+   ma nowy numer, a `urzedy` o `id='100001'` (ta sama instytucja) nadal stary. 8773 i 8772
+   podają więc różne dane.
+   Ponadto `kod/scalanie/zloz_baze.sh` nadal bierze produkcję jako wejście
+   (`ZASTANA="${2:-produkcja/biezaca/instytucje.db}"`) i drzewo wi.lex.pl — to dokładnie
+   wada „`zloz_baze.sh:7`” z sekcji A1 planu. Potok ma przez to dwa tory budowy.
+   *Sprawdzenie:* po tym samym zestawie `SELECT telefon FROM urzedy WHERE id='100001'`
+   w bazie z `zbuduj_baze` daje `+48 22 111 11 11`. Raport opisuje, co dzieje się z 19
+   urzędami bez karty. `zloz_baze.sh` nie czyta `produkcja/` i buduje przez
+   `kod.zrodlo.zbuduj_baze`, albo raport podaje wprost, który tor jest potokiem i kiedy
+   drugi znika. Z „decyzji Operatora” znika pozycja 1.
+3. **Pkt 96 — zestaw zmian obsługuje wyłącznie pola tabeli `karty`.**
+   - Zmiany `komorki` i `osoby` są odrzucane („wymaga lokatora wiersza”), choć obie tabele mają
+     własny `id INTEGER PRIMARY KEY`. Zmiany warstwy zastanej i tabel pomocniczych również
+     są odrzucane. W ten sposób do źródła prawdy nie trafią podmiany z biegu dla wydziałów
+     i osób funkcyjnych (pkt 93–94, termin 27.12.2026) ani poprawki części 5 (pkt 12, 13, 15,
+     16, 18). Próba: `komorki` id 1 i `osoby` id 6763 → odrzucone.
+   - Pole nieistniejące przechodzi: `{"tabela":"karty","klucz":2213,"pole":"telefonn",
+     "przed":"",…}` → liczone jako „naniesione”, wpisane do `rewizje.jsonl`, a w bazie nie
+     zmienia niczego.
+   - Rewizja to skrót z (czas, zatwierdzający, liczba zmian), a nie rewizja w repozytorium
+     danych, której wymaga pkt 96 („rewizja w repozytorium z datą i zatwierdzającym”). Nie
+     powstaje żadne zatwierdzenie gita, nawet gdy katalog źródła jest repozytorium.
+   - Plik gałęzi jest przepisywany w miejscu (`open(…, "w")`), więc przerwanie w trakcie
+     zapisu niszczy dane gałęzi.
+   *Sprawdzenie:* testy, w których zmiana `komorki`/`osoby` (po `id`) i `urzedy`/`jednostki`
+   (po kluczu) jest naniesiona i widoczna po `zbuduj_baze`; pole spoza kolumn tabeli trafia
+   do odrzuconych z powodem; w repozytorium git `zastosuj_zestaw` tworzy zatwierdzenie
+   z opisem (co, kto, kiedy, powód) i zwraca jego skrót; zapis idzie przez plik tymczasowy
+   i `os.replace`.
+4. **Pkt 18 (schemat) — scalanie dubli i UNIQUE nie działa na torze, którym ma powstać
+   pierwsze wydanie.** `scal_dublety_i_zaloz_unique` działa tylko w `scal_bazy.main`.
+   Baza z `zbuduj_baze(ZP)` ma 31 dubli w `powiazania` i nie ma żadnego indeksu `ux_*`. Sam
+   wypis też przechowuje te dublety (31 w `powiazania`, 2 w `rachunki`). Dla `komorki`
+   i `wlasciwosc` nie założono UNIQUE nigdzie — zdanie raportu „UNIQUE w docelowym
+   `schemat.sql`” jest nieprawdziwe (`grep -n UNIQUE produkcja/usluga/schemat.sql` nie
+   pokazuje nic dla tych tabel). Poza tym 5 527 wierszy `powiazania` ma NULL w kolumnach
+   klucza, więc UNIQUE ich nie chroni.
+   *Sprawdzenie:* w bazie z `zbuduj_baze(ZP)` zapytanie `SELECT sum(n-1) FROM (SELECT
+   count(*) n FROM powiazania GROUP BY instytucja_id,cel_id,rola,cel_nazwa HAVING n>1)` zwraca
+   0 albo NULL; `ux_powiazania_tresc`, `ux_rachunki_tresc` i UNIQUE na kluczach `komorki`
+   i `wlasciwosc` są obecne; NULL-e ujęte przez `IFNULL` (jak w `ux_wlasciwosc`).
+5. **Pkt 36 — `schemat.sql` nie jest jedynym i wiernym DDL-em.** Pusta baza zbudowana ze
+   `schemat.sql` różni się od produkcji w 6 tabelach: `jednostki`, `wydzialy`,
+   `osoby_funkcyjne` (brak kolumny `tabela`), `wlasciwosc_miejscowa`, `biegi_aktualizacji`
+   i `slownik_wlasciwosci_rzeczowej` (typy, NOT NULL). Powodem jest stara sekcja pliku,
+   która definiuje je wcześniej z `IF NOT EXISTS`. W pliku brakuje też `ux_*_tresc`, które
+   zakłada `scal_bazy`. Żaden tor budowy nie korzysta z pliku: `scal_bazy` ma własny
+   `SCHEMAT`, `zbuduj_baze` czyta `ZP/schemat.json`, co daje trzy źródła DDL. Baza
+   z `zbuduj_baze` nie ma `schemat_wersja` w `metryka`, więc sprawdzenie z pkt 98 odrzuci
+   bazę zbudowaną wskazanym torem.
+   *Sprawdzenie:* test porównujący `PRAGMA table_info` i indeksy pustej bazy ze
+   `schemat.sql` z bazą z `zbuduj_baze` (różnice tylko zamierzone, wymienione w raporcie);
+   oba tory budują z jednego pliku; `SELECT wartosc FROM metryka WHERE klucz='schemat_wersja'`
+   w bazie z `zbuduj_baze` daje `WERSJA_SCHEMATU`.
+6. **Pkt 101 — warta obejmuje tylko 6 pól tabeli `karty`.** Poza wartą zostają pola
+   niekanoniczne: `komorki.telefon` 2 100, `komorki.faks` 861, `osoby.telefon` 14,
+   `jednostki.telefon` 6 i `urzedy.telefon` 2. E-mail nie jest sprawdzany wcale (4
+   niezgodne w `karty.email`), choć jest polem filtru wyszukiwarki (pkt 39). Pkt 101
+   wymaga jednego formatu dla każdego pola źródła prawdy.
+   *Sprawdzenie:* `warta_formatow` zgłasza pola z formatem kanonicznym we wszystkich
+   tabelach źródła (karty, komórki, osoby, warstwa zastana), także e-mail; test na te tabele.
+7. **Pkt 25 — heredoki z logiką Pythona zostały w innych skryptach i raport o nich
+   milczy:** `kod/szukaj/bieg_wydajnosci.sh:18` (część 6) i
+   `kod/aktualizacja/podglad_przedsionka.sh:28` (część 7).
+   *Sprawdzenie:* oba pliki są w „Zmianach wymaganych u innych” z właścicielem i dokładną
+   zmianą (albo z adnotacją o planowanym usunięciu `podglad_przedsionka.sh`).
+8. **Pkt 13, 14, 34 — przyczyna niewykonania nieprawdziwa; w plikach części nie zrobiono
+   nic.** W kodzie produkcyjnym pozycyjne `INSERT INTO wlasciwosc VALUES (?,?,?,?,?)` stoi
+   wyłącznie w `kod/scalanie/scal_bazy.py:995,1003`, czyli w pliku części 4. Moduły korekt
+   części 8 wstawiają kolumnami nazwanymi (`wlasciwosc_kolegiow.py:53`,
+   `wlasciwosc_nadrzednych.py:49`, `wlasciwosc_wlasnego_obszaru.py:137`).
+   `kod/podglad/zbuduj_podglad.py` do `wlasciwosc` nie wstawia. W części 6 pozycyjne
+   wstawienie ma tylko fikstura testowa `kod/szukaj/testy/conftest.py:168`. Na zmiany
+   u innych K3 przewiduje zwykłą drogę: własne pliki plus wykaz dla scalającego.
+   Pozycja 14 w meldunku jako „częściowo” w rzeczywistości jest niewykonana. „Kolejność
+   wdrożenia” to sprawa scalającego, nie decyzja Operatora.
+   *Sprawdzenie:* pkt 13 — pole ustrukturyzowane (np. `zakres_dane`) w potoku i w źródle,
+   377 wierszy przeniesionych bez utraty treści, wstawienia nazwane w `scal_bazy.py`, zmiana
+   fikstury części 6 w wykazie. Pkt 14 — rozdział miejscowa/rzeczowa w wierszu źródła
+   i w budowie, zgodny z dzisiejszymi czytelnikami albo z ich zmianami w wykazie. Pkt 34 —
+   docelowe FK, NOT NULL i CHECK w DDL części z testem na bazie zbudowanej ze źródła
+   i wykazem kolizji.
+9. **Testy potoku i prawdziwość raportu.** Nowych prób jest 25, nie 32
+   (`kod/zrodlo/testy` 19, w `kod/scalanie/testy` przybyło 6; 7 istniało wcześniej).
+   Żadna próba nie wychwytuje wad z zarzutów 3–5. Raport podaje nieprawdę w czterech
+   miejscach: „jedna instytucja jeden wiersz z … drogą odwoławczą”, „UNIQUE w docelowym
+   `schemat.sql`”, „tabele czytane przez 8772 … powstają z tych samych plików źródła”
+   (powstają z osobnych plików `_tabele/`) oraz stan „wykonane” przy 89, 96, 101 i 25.
+   Opis modułu `kod/zrodlo/buduj.py` wskazuje nieistniejący `test_rownosc.py`.
+   *Sprawdzenie:* raport ze stanem i liczbami zgodnymi z wynikiem poleceń; próby dla
+   zarzutów 1–6.
+
+### Uwagi drobne (do poprawy przy okazji)
+
+- `wypis_zrodla.py` kładzie kartę bez gałęzi głównej do `_bez_galezi/`, którego
+  `czytaj_karty` nie czyta (tej gałęzi nie ma w `katalog.json`), więc karta po cichu
+  przepada przy budowie. `zestaw._przepisz_galezie` wywraca się na takiej karcie
+  (`TypeError: unhashable type: 'list'`). Dziś takich kart jest 0.
+- `buduj._utworz_pojedynczo` po cichu pomija indeks albo widok, którego nie da się założyć
+  (np. UNIQUE złamane przez dane). Powinien zgłosić błąd, nie przemilczeć go.
