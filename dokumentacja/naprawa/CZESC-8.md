@@ -237,3 +237,161 @@ nie regres — nie robić na nich `git add`; obsługuje je procedura podziału
    na GitHubie (dziś nie istnieje).
 3. **Wypchnięcie kodu** na GitHub — po podziale, decyzją Operatora; część 8 nie
    wypycha.
+
+## Weryfikacja — runda 1: do poprawy
+
+Weryfikator części 8, 19.09.2026, rewizja sprawdzana `daa8a14`. Wszystko
+sprawdzone własnymi poleceniami w `.galezie/czesc-8`.
+
+**Werdykt: DO POPRAWY.**
+
+### Co się potwierdziło
+
+- **Zakazy K2 — dotrzymane.** `git rev-parse main` → `a4ba596011c5…`;
+  `git status --short` w katalogu głównym → pusto; `sha256sum
+  produkcja/biezaca/instytucje.db` → `ea15f534…9029fd1`; obie usługi
+  z czasem startu 18.09 14:48:16 i 14:47:35. `git diff --name-only
+  a4ba596..HEAD` — wyłącznie pliki części 8 wg K3 i raport, bez danych.
+- **Testy:** świeża kopia bazy wg K1, `pytest -q -rs` → **284 passed**, bez
+  pominięć; `kod/korekty kod/rodzaje` → 63 passed. `ruff check` plików części 8
+  → czysto; `mypy kod/korekty kod/rodzaje kod/dokumentacja` → 35 plików czysto;
+  `typos` → 0; `shellcheck kod/warty/*.sh kod/warty/pre-commit` → 0;
+  `gitleaks dir .` → brak.
+- **Próba na klonie:** w `proba/pelny` 473 obiekty LFS, każdy o treści zgodnej
+  z nazwą (sha256sum, 0 rozbieżności); w `proba/kod` 0 blobów `robocza/`/`dane/`,
+  0 wskaźników LFS, `gitleaks git` 143 rewizje bez trafień, drzewa `kod`,
+  `produkcja/usluga`, `dokumentacja`, `pyproject.toml` identyczne z `main`.
+  Zbiór OID wskazywanych w całej historii (`git lfs ls-files --all --long`)
+  = zbiór w `.git/lfs/objects` (471 = 471).
+- Zgodne: 77, 80, 81, 74; wykaz trafień ruff poza częścią 8 zgodny z
+  `ruff check kod produkcja` (59).
+
+### Zarzuty (każdy do sprawdzenia poleceniem)
+
+1. **Pkt 68 — pokrycie nadal nie widzi 24 modułów.** `source` nie wystarcza:
+   coverage szuka niewykonanych plików tylko w podkatalogach z `__init__.py`
+   (`coverage/files.py`, `find_python_files`). Pełny bieg
+   `COVERAGE_FILE=<tmp> pytest -q --cov --cov-report=` i `coverage report` →
+   **57 z 81 modułów**; brak m.in. całych `kod/aktualizacja`, `kod/kontrola`,
+   `kod/pobieranie`, `kod/zasilanie/przetwarzanie`, `kod/dokumentacja`,
+   `kod/szukaj/{kontrola_trafnosci,slownik_rodzajow,zbuduj_indeks}`. Dowód
+   w raporcie działał tylko dlatego, że `kod/korekty` ma `__init__.py`.
+   Poprawka: `[tool.coverage.report] include_namespace_packages = true`
+   (sprawdzone: `pytest kod/rodzaje --cov` wykazuje wtedy 81 modułów, dziś 48).
+   Oczekiwane: raport pełnego biegu wymienia wszystkie 81 modułów spoza testów.
+2. **Pkt 71 — nie włączono reguł spod `noqa`, zamiast tego zdjęto dyrektywy.**
+   Plan: „włączyć reguły, na które powołują się istniejące dyrektywy noqa” —
+   w `a4ba596` to BLE001 (13), E402 (65), PLC0415 (4), N802 (2), E501 (1),
+   F401 (2). Włączono tylko E402 i N802. W `slownik_asystenta.py:50`
+   i `wlasciwosc_kolegiow.py:39` zdjęto `# noqa: BLE001`, zostawiając ślepe
+   `except Exception:`; przepis „`ruff check --fix` zdejmie 38 martwych noqa”
+   skasowałby u innych 9 dyrektyw BLE001 i 4 PLC0415. Poprawka: BLE001 i PLC0415
+   w `select` (w plikach części 8: 3 + 6 trafień — `sciezki_odwolawcze.py:928`,
+   `slownik_asystenta.py:50`, `wlasciwosc_kolegiow.py:39`; `higiena_pol.py:163`,
+   `teryt_i_dublety.py:38,372,484`, `testy/test_rejestr.py:39,40`) — zawęzić
+   wyjątek jak w `pochodzenie.py` albo przywrócić uzasadnione `noqa`; E501
+   (201 trafień w całości, 28 w części 8) włączyć albo przenieść do „Kroków
+   wymagających decyzji Operatora” z liczbami — nie pomijać jednostronnie.
+   Przepis dla scalającego: bez „`--fix` na wszystkim”. Oczekiwane:
+   `ruff check kod produkcja --output-format concise | grep -c non-enabled` → 0,
+   pliki części 8 czyste.
+3. **Pkt 70 — mypy nie jest „włączony do kontroli”.** `mypy` bez argumentów
+   w katalogu pracy → „Missing target module, package, files, or command”.
+   Poprawka: `files = ["kod", "produkcja/usluga"]` w `[tool.mypy]` i opis
+   poleceń kontroli (ruff, mypy, typos, gitleaks, shellcheck) w `README.md`.
+   Przepis „Zmiany wymagane u innych” dla mypy wymienia 6 plików i „i in.” —
+   ma wymienić wszystkie **27 plików** z liczbą niezgodności i właścicielem
+   (K3: plik, właściciel, zmiana; lista: `mypy kod produkcja | cut -d: -f1 |
+   sort | uniq -c`).
+4. **Pkt 75/78 — procedura nie jest tym, co przećwiczono, i nie jest pełna.**
+   - Krok 1 każe `git clone --mirror` (repozytorium gołe), a krok 2
+     `git add --renormalize` i `git commit` — w gołym repozytorium kończy się to
+     „fatal: this operation must be run in a work tree” (odtworzone). Próbę
+     zrobiono zwykłym klonem (`proba/pelny`, gałęzie tylko jako
+     `remotes/origin/*`, migracja objęła wyłącznie `main`). Poprawić procedurę
+     i **powtórzyć próbę dokładnie wg dokumentu**, z dowodem: po migracji
+     `git rev-list --objects --all` → 0 surowych blobów 5 plików JSON i XML we
+     wszystkich gałęziach.
+   - Brak kroku układu drzewa (pkt 89, uwaga do części): pobrania mają trafić do
+     `dane/pobrania/<grupa>/[<podgrupa>/]<rodzaj>/<źródło>/<data>/`, pliki
+     ogólnokrajowe do `_calosc/` z wyciągami. Repozytorium danych z lustra
+     niesie też `kod/`, `produkcja/usluga`, `dokumentacja` — ma zawierać
+     wyłącznie dane. Oczekiwane w próbie: `git -C <dane> ls-files | grep -vE
+     '^(pobrania|zrodlo-prawdy|teryt|kpp)/' | wc -l` → 0, historia zachowana
+     (`git log --follow` na przeniesionym pliku).
+   - Brak kroków docelowego ułożenia: repozytorium danych jako `KORZEN/dane`
+     z drzewem roboczym, repozytorium kodu w miejsce `KORZEN/.git` (z katalogami
+     pracy `.galezie/*`), blokada wypchnięcia danych. Główne repozytorium ma dziś
+     `origin` = `git@github.com:DanacoGroup/DanacoLexInstytucje.git`,
+     a `kod/aktualizacja/zsynchronizuj_zdalne.sh` wykonuje `git lfs push --all
+     origin` i `git push -u origin main` — po założeniu repozytorium na GitHubie
+     jedno uruchomienie wypchnie wszystkie dane. Procedura i przepis muszą to
+     obsłużyć (zdjęcie `origin` z repozytorium danych, przepisanie skryptu na
+     samo repozytorium kodu bez `lfs push --all`, właściciel wg K3 albo
+     scalający).
+   - Sprawdzenie sum: dziś tylko porównanie nazw i `git lfs fsck` (sam HEAD).
+     Dopisać `sha256sum` każdego obiektu = nazwa oraz porównanie ze zbiorem OID
+     wskazywanych w historii (`git lfs ls-files --all --long`).
+   - `.gitignore` (plik części 8) nie wyklucza `dane/`, `robocze/`, `wydania/`,
+     choć `README.md` podaje je jako „nie w repozytorium”: `git check-ignore
+     dane/x robocze/x wydania/x` → nic. Dopisać teraz.
+   - Polecenia instalacji `git-filter-repo` używają `sudo chmod` — zablokowane
+     polityką sudo serwera; podać polecenia do wykonania z konta root, z sumą
+     SHA-256 pobranego pliku i gotowym wpisem do `/context/rejestr`.
+5. **Raport — liczby i zdarzenie nieopisane.** „471 obiektów LFS (rewizja
+   bazowa a4ba596)” jest nieprawdą: historia `a4ba596` wskazuje **467** obiektów
+   (`git rev-list --objects a4ba596 | cut -d' ' -f1 | git cat-file
+   --batch-check='%(objectname) %(objecttype) %(objectsize)' | awk '$2=="blob"
+   && $3<250{print $1}' | git cat-file --batch | grep -a '^oid sha256:' | sort -u
+   | wc -l`). Cztery pozostałe (`4f53cda1…`, `fc9ff4a2…`, `fe7694fe…`,
+   `ba9bb2d8…`) zapisała do `.git/lfs/objects` 19.09 o 03:12:56 rewizja tej
+   gałęzi `a0a6c98` (przypadkowa konwersja 5 plików, cofnięta w `d6b1b98`).
+   `CZESC-8.md` o tym milczy. Poprawić liczby, opisać zdarzenie i wskazać
+   scalającemu scalenie ze zgnieceniem (historia gałęzi dotyka `robocza/`).
+   Tak samo „57 `sys.path.insert`”: `git grep -c sys.path.insert a4ba596 --
+   kod produkcja` → **83** (jak w planie), w `HEAD` → 88.
+6. **Pkt 79 — `README.md` nadal sprzeczny z `WYMAGANIA-STALE.md`** (README nie
+   należy do dokumentów „stanu dotychczasowego”): w. 98–99 budowa z drzewa
+   wi.lex.pl (`pobierz_drzewo.py` → `zloz_baze.sh robocza/zrodla/<dzień>-lex-drzewo`;
+   sprzeczne z 1.3, 2.1 i z w. 101); w. 129–134 dawny zakres biegu i „pola
+   wielokrotne łączone, nie nadpisywane” (3.3, 3.5); w. 136 i 150–160
+   samoczynna podmiana produkcji przy zielonym (3.6, 4.2); w. 144
+   `wytwor/raporty/…` (sprzeczne z w. 36); w. 52 „Podgląd wydaje cały zasób”
+   (5.5, 6); w. 62–65 warstwa zastana czytana przez 8772 niezależnie (2.2).
+   Przepisać wg wymagań albo jawnie oznaczyć jako stan dotychczasowy z
+   odesłaniem do pozycji planu. Do „Zmian wymaganych u innych” dopisać
+   `produkcja/kopia-bezpieczenstwa/README.md:16` — opisuje nieistniejące
+   `--cofnij` (`grep -c cofnij kod/aktualizacja/wejscie_na_produkcje.py` → 0).
+7. **Testy modułów korekt — raport „WYKONANE”, a 15 modułów nadal bez żadnego
+   testu:** `adres_z_nazwy`, `dublety_adresowe`, `esad_i_wydzialy`,
+   `hierarchia_i_teryt`, `katalog_i_wlodarze`, `kierownictwo_sadow`,
+   `odwolawczosc`, `placowki_nierezydujace`, `pola_tekstowe`, `porzadek_osob`,
+   `slownik_asystenta`, `teryt_i_dublety`, `wielokrotny_katalog`,
+   `wlasciwosc_kolegiow`, `wlasciwosc_nadrzednych` (plan 67: 20 modułów; żaden
+   plik w `kod/korekty/testy/` ich nie importuje). Dopisać test każdego
+   (`zastosuj` na bazie syntetycznej, `sprawdz`, bieg powtórzony) albo zmienić
+   stan na „częściowo” z przyczyną.
+8. **Pkt 66 — brak przygotowania, a część 8 dołożyła 5 nowych `sys.path.insert`**
+   (`identyfikatory.py`, `taksonomia.py`, `kod/rodzaje/testy/conftest.py`,
+   `test_rejestr.py` ×2). Własna sekcja `[tool.pytest.ini_options]` pozwala
+   ustawić `pythonpath` zamiast wstawek w testach. Przepis ma być konkretny:
+   wykaz 83/88 miejsc wg właściciela, docelowy układ pakietu, sposób importu
+   w `nanies.py`, kolejność.
+9. **Pkt 23 i 66 wbrew decyzji Operatora z pamięci projektu**
+   (`usuwac-artefakty-starej-koncepcji.md`, `zadania-po-orkiestracji.md`, lista C):
+   `NARZEDZIA-RECZNE.md` każe scalającemu wpiąć w potok `kod/zasilanie/*`
+   (`wczytaj_zbiory`, `samorzady_zawodowe`, `edoreczenia*`, `przetwarzanie/*`),
+   opisuje `kod/pobieranie/{nauka,scal_czesci,pobierz_wlodarzy}.py` jako narzędzia
+   ręczne i twierdzi „żaden moduł nie znika”, a przepis 66 każe ujednolicić dwa
+   `word_drogi_kultura.py` — wszystkie te moduły są martwym kodem do usunięcia po
+   scaleniu („nie proponuj opisania martwego kodu”). Oznaczyć moduły z listy C
+   jako „nie wpinać — do usunięcia (C)”, wpięcie zostawić dla modułów spoza C.
+10. **Pkt 82 — `sprzatanie.sh` działa nie tam, gdzie mówi.** Nagłówek i krok 4
+    procedury: „repozytorium danych”, a skrypt wylicza `KORZEN` z własnego
+    położenia (`kod/warty/../..`) i zawsze czyści repozytorium kodu — dziś pełne
+    repozytorium z historią danych. Poprawka: jawny cel (`--repo <dane/>`),
+    odmowa dla repozytorium z `kod/`; oczekiwane: uruchomienie bez celu albo
+    z `KORZEN` → odmowa, kod ≠ 0.
+11. **Pkt 81 — drobne:** liczby w `kod/korekty/README.md` nie są sprawdzane
+    przez żadną bramkę (`test_bazy.py:543` bierze tylko `README.md`
+    i `WYSZUKIWARKA.md`) — dopisać do „Zmian wymaganych u innych” (część 1).
