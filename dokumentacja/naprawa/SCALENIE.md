@@ -1121,4 +1121,111 @@ python3 .dane-robocze/tor-7/narzedzia/wykaz_weryfikacji.py --wydanie wydania/202
 python3 .dane-robocze/tor-7/narzedzia/wykaz_md.py wydania/2026-09-19-03 .dane-robocze/tor-7/wykaz-dodatki.json
 ```
 
+## Tor 8 — ujednolicenie pkt 90 po poprawkach
+
+Gałąź `naprawa/tor-8` (od `naprawa/scalenie`, `6796fb7`), 19.09.2026. **Decyzja Operatora (19.09.2026):**
+ujednolicenie tabel API 8772 z kartą (pkt 90) zostaje, ale przed przełączeniem produkcji trzeba usunąć
+pogorszenia, które wnosi, i zbudować nowego kandydata. Reguła budowy (`kod/zrodlo/buduj.py`) bez zmian —
+poprawiane są wyłącznie karty, z których ujednolicenie bierze pola 8772. Odniesienie bramki: kopia bazy
+produkcyjnej (sqlite backup `mode=ro`) w `.galezie/tor-8/produkcja/biezaca/instytucje.db`.
+
+**Werdykt: pomarańczowy.** Kandydat `wydania/2026-09-19-04` (bieg `20260919-wydanie-3`, rewizja kodu `6796fb7`,
+niebrudna; rewizja danych `9de3ee2`, drzewo `zrodlo-prawdy` `e5cbab7` — to samo co przy budowie -03; baza sha256
+`c76aab9c…954497`) stoi w przedsionku (`przedsionek → wydania/2026-09-19-04`). Bramka `--tryb wydanie --zestaw …
+--swiadome-zmiany …`: zarzutów 0, 19 deklaracji rozliczonych, warta TERYT przebiegła, testy 963 passed. Wydanie
+`2026-09-19-03` ma status „zastąpiony” (manifest, dziennik i baza zostają). Wykaz do weryfikacji:
+`wydania/2026-09-19-04/dziennik/WYKAZ-DO-WERYFIKACJI.md` (sekcja 4 — ujednolicenie po poprawkach i decyzja
+Operatora) i `wykaz-do-weryfikacji.jsonl`.
+
+### Zestaw poprawek kart p90
+
+`.dane-robocze/tor-8/zestaw-p90.jsonl` (K4, autor `tor-8`, 180 pozycji tylko w `karty`; kopia w dzienniku
+wydania), dopisany za zestawem -03 w `dziennik/zestaw-zmian.jsonl` wydania (sha256 `a09c4df7…be66eb`, 17 335
+pozycji; przy budowie naniesione 16 504, odrzucone regułami 831 — te same co w -03).
+
+| reguła | pozycji | wartość |
+|---|---|---|
+| (a) ten sam numer (te same cyfry albo te same 7 cyfr abonenta) zapisany w karcie niekanonicznie | 83 | zapis kanoniczny K4 równy wartości 8772 (81 telefonów, 2 faksy) |
+| (a) pełna treść źródłowa pola do dopisku | 82 | `telefon_dopisek` 81, `faks_dopisek` 1 — zapis karty bez zmian |
+| (d) NIP i REGON innego podmiotu, karta 7744 | 2 | identyfikatory urzędu z BIP podmiotu i KPP (wartości w wykazie) |
+| (d) NIP i REGON właściwego podmiotu, karta 6412 (puste) | 2 | para zdjęta z karty 7744 — BIP podmiotu i KPP |
+| (d) ten sam wzór: skrytka ePUAP innego podmiotu na kartach p10 | 10 | skrytka podmiotu wg KPP (obca zdjęta) |
+| (d) ten sam wzór: faks innego podmiotu, karta 8232 | 1 | faks podmiotu z KPP |
+
+Dowody: pobrania BIP z sumą i metryką w `.dane-robocze/tor-8/pobrania/`, KPP (`export_gov.csv` 2026-08-13,
+sha256 `2028735f…`) i TERYT z historii `dane/` w `.dane-robocze/tor-8/rejestry/`; dosłowny fragment, adres, data
+i suma w polu `dowod` każdej pozycji (d).
+
+### Pogorszenia 8772 — przed i po
+
+| | -03 | -04 | zostało — dlaczego |
+|---|---|---|---|
+| (a) numer kanoniczny 8772 → niekanoniczny zapis karty | 125 | 42 | inne cyfry niż w 8772 — nie zgadujemy; `wykaz-p90` z obiema wartościami |
+| (b) kierunkowy spoza województwa | 351 | 350 | bez zmian w danych (decyzja); 332 to infolinia KAS w kartach urzędów skarbowych, 18 do sprawdzenia |
+| (c) wartość karty bez źródła zewnętrznego | 7 345 | 7 252 | bez zmian w danych (decyzja); grupy i potwierdzenie w KPP w wykazie |
+| (d) NIP/REGON innego podmiotu | 2 | 0 | — |
+| (d) skrytka ePUAP innego podmiotu (wg KPP) | 24 | 15 | poza kartami p10; sygnał 4 w wykazie |
+| (d) faks innego podmiotu na karcie p10 | 2 | 1 | 7540 — KPP i BIP bez faksu, nieustalony |
+| pola 8772 zmienione ujednoliceniem | 10 078 | 9 986 | 92 pola wróciły do wartości produkcji |
+
+NIP i REGON wszystkich 22 kart p10 oraz wszystkie 641 zmian NIP/REGON z ujednolicenia porównano z KPP — poza
+parą Łagowa innego podmiotu nie ma. Sygnał 4 procedury (identyfikator innego podmiotu wg KPP) liczy teraz wykaz.
+
+### Próba pakietu przełączenia
+
+- `bash K/.galezie/tor-8/kod/aktualizacja/systemd/pakiet_przelaczenia.sh --wydanie 2026-09-19-04 --zatwierdzajacy
+  Operator --zatwierdzam --proba --galaz naprawa/tor-8` — **kod 0**, nic nie zmieniono
+  (`.dane-robocze/tor-8/proba-pakietu.log`).
+- Klon `K/dane` (`.dane-robocze/tor-8/proba-dane`, user.name/email jak w `K/dane`, zdalne zdjęte):
+  `zastosuj_zestaw(zestaw -04, w_git=True)` — 16 504 naniesione, 831 odrzucone, zatwierdzenie `c5b9608` w klonie;
+  `zbuduj_baze` — baza równa bazie -04 we wszystkich 34 tabelach treści (poza `metryka` i `biegi_aktualizacji`),
+  `szukaj` i `karty_szukaj` też równe (`.dane-robocze/tor-8/proba-klon.log`). Klon do kosza.
+
+### Wady i uwagi
+
+- **Warta TERYT pomijana.** Po zdjęciu pobrań z `dane/` (`9de3ee2`) bramka nie znajdowała TERC/SIMC i pomijała
+  wartę pkt 29 (uwaga, nie zarzut). Rejestr położony na czas biegu w `K/robocze/pobrania/_calosc/teryt/2026-01-01`
+  (z historii `dane/`, sumy zgodne) — warta przebiegła bez regresji. Ręczne biegi wydania muszą kłaść rejestr tak
+  samo; bieg kwartalny pobiera go sam.
+- **Deklaracje świadomych zmian** — odciski jednostek repozytorium po przeniesieniu kodu usług do `kod/usluga`
+  (`ae9bc9eb…`, `16c90563…`; działające bez zmian) i liczby pól zaktualizowane.
+- **Wydanie -03 oznaczone „zastąpiony” przed wejściem -04** — inaczej sprzątanie ciężkich baz zdjęłoby jego bazę
+  (werdykt pomarańczowy poza przedsionkiem nie jest chroniony).
+
+### Otwarte
+
+1. Weryfikacja przedsionka (agent wedle `dokumentacja/WERYFIKACJA-PRZEDSIONKA.md`) i decyzje Operatora z sekcji
+   4.7 wykazu: (a) 42 numery, (b) grupa KAS 332 + 18, (c) 7 252 pola, (d) faks 7540 i 15 skrytek z sygnałem 4.
+2. Po nich pakiet przełączenia (Operator, root) — polecenie jak w próbie, bez `--proba`.
+3. Pozostałe z toru 7: 3 415 nazw TERYT (pkt 100), zestawy p12/p13/p15 na nowy układ, wykazy części 5, kancelarie.
+
+### Kontrola (19.09.2026, po pracy)
+
+| sprawdzenie | wynik |
+|---|---|
+| `git rev-parse main` | `a4ba596011c505c80ddb22c6ecff8b63c9e11270` |
+| `git status --short` (główny katalog) | pusto |
+| `sha256sum produkcja/biezaca/instytucje.db` | `ea15f5342614aaf4ffeaeefa9be55f180230dc85d83c09564f2b86c929029fd1` |
+| `dane/` | HEAD `9de3ee2`, `git status` pusto (przed i po każdym pytest i biegu bramki) |
+| pełny pytest `naprawa/tor-8` (piaskownica położeń, kopia bazy) | 963 passed; `ruff check` czysto |
+
+### Polecenia
+
+```
+# zestaw p90 i wykaz p90
+python3 .dane-robocze/tor-8/narzedzia/zestaw_p90.py --wykaz-03 wydania/2026-09-19-03/dziennik/wykaz-do-weryfikacji.jsonl \
+  --baza-03 wydania/2026-09-19-03/baza/instytucje.db --kpp .dane-robocze/tor-8/rejestry/kpp/2026-08-13 \
+  --pobrania .dane-robocze/tor-8/pobrania --wyjscie .dane-robocze/tor-8
+# kandydat: zestaw -03 + zestaw p90
+cat wydania/2026-09-19-03/dziennik/zestaw-zmian.jsonl .dane-robocze/tor-8/zestaw-p90.jsonl > robocze/kandydat-5/zestaw-zmian.jsonl
+python3 -m kod.zrodlo.zbuduj_kandydata --zestaw …/zestaw-zmian.jsonl --cel robocze/kandydat-5/instytucje.db
+# wejście (otoczenie DANACO_INSTYTUCJE_* na katalogi projektu, PRODUKCJA = piaskownica toru 8; TERYT w robocze/pobrania)
+python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat …/instytucje.db --bieg 20260919-wydanie-3 \
+  --tryb wydanie --zestaw …/zestaw-zmian.jsonl --swiadome-zmiany …/swiadome-zmiany.json
+# wykaz
+python3 .dane-robocze/tor-8/narzedzia/wykaz_weryfikacji.py --wydanie wydania/2026-09-19-04 … \
+  --wykaz-p90 … --zestaw-p90 … --wykaz-poprzedni wydania/2026-09-19-03/dziennik/wykaz-do-weryfikacji.jsonl
+python3 .dane-robocze/tor-8/narzedzia/wykaz_md.py wydania/2026-09-19-04 .dane-robocze/tor-8/wykaz-dodatki.json
+```
+
 Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>
