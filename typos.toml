@@ -20,6 +20,11 @@ extend-exclude = [
     "uv.lock",
 ]
 
+[default]
+# Skróty gitowe i sumy SHA (ciągi szesnastkowe z co najmniej jedną cyfrą) nie
+# są słowami — inaczej „a4ba596" dawałoby literówkę „ba".
+extend-ignore-re = ["\\b(?=[0-9a-f]*[0-9])[0-9a-f]{6,}\\b"]
+
 [default.extend-words]
 adres = "adres"
 autor = "autor"
