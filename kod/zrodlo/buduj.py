@@ -74,12 +74,20 @@ def _odduble(wiersze, kolumny):
 
 
 def _ujednolic(wiersz_zastany, karta, kolumny_tabeli):
-    """Pola kontaktowe wiersza zastanego bierze z karty — jedna prawda (2.2)."""
+    """Pola kontaktowe wiersza zastanego bierze z karty — jedna prawda (2.2).
+
+    Pusta wartość karty nie zastępuje wartości wiersza zastanego: budowa nie może
+    zostawić pustej komórki w miejscu wartości (WYMAGANIA-STALE 1.1, pkt 86).
+    Wartość zostaje do ustalenia ze źródła publicznego, nie przepada.
+    """
     if karta is None:
         return wiersz_zastany
     for pole in POLA_UJEDNOLICONE:
         if pole in kolumny_tabeli and pole in karta:
-            wiersz_zastany[pole] = karta.get(pole)
+            wartosc = karta.get(pole)
+            if wartosc is None or str(wartosc).strip() == "":
+                continue
+            wiersz_zastany[pole] = wartosc
     return wiersz_zastany
 
 

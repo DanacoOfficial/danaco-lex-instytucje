@@ -9,6 +9,9 @@ Zestaw zmian to plik JSONL, wiersz:
   po `zbuduj_baze`;
 * pole spoza kolumn tabeli trafia do odrzuconych z powodem;
 * bramka na wartość „przed" — nie nadpisuje, gdy stan już inny;
+* zmiana związku karty z warstwą zastaną (`tabela_zastana`, `id_zastany`) przenosi
+  też blok wiersza zastanego (`kod.zrodlo.przepiecie`), inaczej budowa ujednoliciłaby
+  cudzy wiersz 8772 z tą kartą;
 * zapis pliku gałęzi atomowy (plik tymczasowy + `os.replace`);
 * w repozytorium git źródła powstaje zatwierdzenie (co, kto, kiedy, powód),
   a funkcja zwraca jego skrót; poza repozytorium — skrót nadany lokalnie.
@@ -26,6 +29,7 @@ import subprocess
 import time
 
 from kod.zrodlo import kodek
+from kod.zrodlo.przepiecie import POLA_WIAZANIA, przepnij
 from kod.zrodlo.uklad import ZASTANA_BEZ_KARTY, ZASTANA_KORZENIE, ZASTANA_OSOBY
 from kod.zrodlo.wczytaj import wczytaj_katalog_json
 
@@ -156,7 +160,7 @@ def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod, w_git=True):
             linie_bez_karty = _czytaj_plik_galezi(plik_bez_karty)
         return linie_bez_karty
 
-    naniesione, odrzucone = [], []
+    naniesione, odrzucone, przepiecia = [], [], []
     dotkniete_bez_karty = False
 
     for zmiana in zmiany:
@@ -168,6 +172,9 @@ def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod, w_git=True):
             continue
         if pole not in kolumny[tabela]:
             odrzucone.append({**zmiana, "powod": "pole spoza kolumn tabeli"})
+            continue
+        if tabela == "karty" and pole in POLA_WIAZANIA:
+            przepiecia.append(zmiana)
             continue
         obslugiwana = tabela == "karty" or tabela in DZIECI_Z_ID or tabela in ZASTANA_Z_ID
         if not obslugiwana:
@@ -189,6 +196,22 @@ def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod, w_git=True):
             dotkniete_bez_karty = True
         else:
             dotkniete.add(adres)
+
+    if przepiecia:
+        def znajdz_karte(klucz):
+            for sciezka in sciezki_galezi:
+                for obiekt in galaz(sciezka):
+                    if "karta" in obiekt and _klucz_rowny(obiekt["karta"].get("id"), klucz):
+                        return obiekt, sciezka
+            return None, None
+
+        bez_karty()
+        n_przep, o_przep, sciezki_przep, bez_karty_przep = przepnij(
+            przepiecia, znajdz_karte, linie_bez_karty)
+        naniesione += n_przep
+        odrzucone += o_przep
+        dotkniete |= sciezki_przep
+        dotkniete_bez_karty = dotkniete_bez_karty or bez_karty_przep
 
     rewizja = _nowa_rewizja(naniesione, zatwierdzajacy)
     if naniesione:

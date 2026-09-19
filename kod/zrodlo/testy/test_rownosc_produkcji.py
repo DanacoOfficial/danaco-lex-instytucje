@@ -165,13 +165,27 @@ def test_warstwa_zastana_z_wierszy_z_polami_karty(bazy):
         wybor = ", ".join('"%s"' % c for c in pozostale)
         assert _odcisk_zapytania(p, 'SELECT %s FROM "%s"' % (wybor, tabela)) \
             == _odcisk_zapytania(z, 'SELECT %s FROM "%s"' % (wybor, tabela)), tabela
-        # Pola kontaktowe wierszy z kartą — wzięte z karty (jedna prawda, 2.2).
-        warunek = " OR ".join("IFNULL(u.%s,'')<>IFNULL(k.%s,'')" % (c, c) for c in overlay)
+        # Pola kontaktowe wierszy z kartą — wzięte z karty (jedna prawda, 2.2), o ile
+        # karta ma wartość; pusta wartość karty nie opróżnia pola zastanego (1.1).
+        warunek = " OR ".join(
+            "(IFNULL(k.%s,'')<>'' AND IFNULL(u.%s,'')<>IFNULL(k.%s,''))" % (c, c, c)
+            for c in overlay)
         niezgodne = z.execute(
             'SELECT count(*) FROM "%s" u JOIN karty k ON k.tabela_zastana=? '
             "AND k.id_zastany=u.id WHERE %s" % (tabela, warunek), (tabela,)
         ).fetchone()[0]
         assert niezgodne == 0, tabela
+        # Żadne pole nie przechodzi z wartości w pustkę wobec produkcji (pkt 86).
+        z.execute("ATTACH DATABASE ? AS prod", (KOPIA_PRODUKCJI,))
+        try:
+            oproznione = z.execute(
+                'SELECT count(*) FROM "%s" u JOIN prod."%s" p ON p.id=u.id WHERE %s'
+                % (tabela, tabela, " OR ".join(
+                    "(IFNULL(p.%s,'')<>'' AND IFNULL(u.%s,'')='')" % (c, c) for c in overlay))
+            ).fetchone()[0]
+        finally:
+            z.execute("DETACH DATABASE prod")
+        assert oproznione == 0, tabela
 
 
 def test_metryka_z_wersja_schematu(bazy):
