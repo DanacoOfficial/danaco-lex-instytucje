@@ -34,10 +34,15 @@ KATALOGI_BRAMKI=(
 )
 KLUCZ_TYMCZASOWY="${KLUCZ_TYMCZASOWY:-/danaco/uzytkownik/danaco-root/.config/danaco/mapy-google.env}"
 KLUCZ_DOCELOWY="${KLUCZ_DOCELOWY:-/etc/danaco/mapy-google.env}"
+# Grupa pliku klucza: usługa 8773 działa jako danaco-root (grupa dodatkowa danaco-root),
+# a /etc/danaco to root:danaco-root 750 — katalogu nie zmieniamy.
+GRUPA_KLUCZA="${GRUPA_KLUCZA:-danaco-root}"
 GFR_KATALOG=/danaco/programy/git-filter-repo
 GFR_PLIK="$GFR_KATALOG/git-filter-repo"
 GFR_ADRES=https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo
 GFR_SHA256=67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94
+# Kopia już sprawdzona na serwerze (próba podziału) — instalacja bez pobierania z sieci.
+GFR_ZRODLO="${GFR_ZRODLO:-$KORZEN/.dane-robocze/czesc-8/narzedzia/git-filter-repo}"
 PAKIET="${PAKIET_PRZELACZENIA:-$KORZEN/kod/aktualizacja/systemd/pakiet_przelaczenia.sh}"
 
 PODSUMOWANIE=()
@@ -66,24 +71,30 @@ for k in "${KATALOGI_BRAMKI[@]}"; do
 done
 odnotuj "katalogi bramki: ${KATALOGI_BRAMKI[*]}"
 
-echo "Krok 2: klucz Map Google -> $KLUCZ_DOCELOWY (root:$GRUPA, 640)"
+echo "Krok 2: klucz Map Google -> $KLUCZ_DOCELOWY (root:$GRUPA_KLUCZA, 640)"
 if [[ -f "$KLUCZ_TYMCZASOWY" ]]; then
   if ((!PROBA)) && ! grep -q '^GOOGLE_MAPS_EMBED_KEY=.\+' "$KLUCZ_TYMCZASOWY"; then
     echo "  $KLUCZ_TYMCZASOWY nie zawiera GOOGLE_MAPS_EMBED_KEY — przerwane" >&2
     exit 1
   fi
-  wykonaj install -d -o root -g "$GRUPA" -m 750 "$(dirname "$KLUCZ_DOCELOWY")"
-  wykonaj install -o root -g "$GRUPA" -m 640 "$KLUCZ_TYMCZASOWY" "$KLUCZ_DOCELOWY"
+  if [[ ! -d "$(dirname "$KLUCZ_DOCELOWY")" ]]; then
+    if ((PROBA)); then
+      printf '  [proba] katalog %s musi istnieć (skrypt go nie zakłada ani nie zmienia)\n' "$(dirname "$KLUCZ_DOCELOWY")"
+    else
+      echo "  brak katalogu $(dirname "$KLUCZ_DOCELOWY") — przerwane (katalogu nie zakładamy ani nie zmieniamy)" >&2
+      exit 1
+    fi
+  fi
+  wykonaj install -o root -g "$GRUPA_KLUCZA" -m 640 "$KLUCZ_TYMCZASOWY" "$KLUCZ_DOCELOWY"
   if ((PROBA)); then
-    printf '  [proba] cmp %s %s && rm %s\n' "$KLUCZ_TYMCZASOWY" "$KLUCZ_DOCELOWY" "$KLUCZ_TYMCZASOWY"
+    printf '  [proba] cmp %s %s\n' "$KLUCZ_TYMCZASOWY" "$KLUCZ_DOCELOWY"
   else
     cmp -s "$KLUCZ_TYMCZASOWY" "$KLUCZ_DOCELOWY"
-    rm -f -- "$KLUCZ_TYMCZASOWY"
-    echo "  plik tymczasowy usunięty po sprawdzeniu zgodności"
+    echo "  zgodność z plikiem źródłowym sprawdzona (plik źródłowy, 600, zostaje)"
   fi
   odnotuj "klucz map: $KLUCZ_DOCELOWY"
 elif [[ -f "$KLUCZ_DOCELOWY" ]]; then
-  wykonaj chown root:"$GRUPA" "$KLUCZ_DOCELOWY"
+  wykonaj chown root:"$GRUPA_KLUCZA" "$KLUCZ_DOCELOWY"
   wykonaj chmod 640 "$KLUCZ_DOCELOWY"
   odnotuj "klucz map: już na miejscu, uprawnienia wyrównane"
 else
@@ -97,7 +108,11 @@ if [[ -f "$GFR_PLIK" ]] && [[ "$(sha256sum "$GFR_PLIK" | cut -d' ' -f1)" == "$GF
   odnotuj "git-filter-repo: już był"
 else
   wykonaj install -d -o "$WLASCICIEL" -g "$GRUPA" -m 2775 "$GFR_KATALOG"
-  wykonaj curl -fsSL -o "$GFR_PLIK.nowy" "$GFR_ADRES"
+  if [[ -f "$GFR_ZRODLO" ]] && [[ "$(sha256sum "$GFR_ZRODLO" | cut -d' ' -f1)" == "$GFR_SHA256" ]]; then
+    wykonaj install -o "$WLASCICIEL" -g "$GRUPA" -m 664 "$GFR_ZRODLO" "$GFR_PLIK.nowy"
+  else
+    wykonaj curl -fsSL -o "$GFR_PLIK.nowy" "$GFR_ADRES"
+  fi
   if ((PROBA)); then
     printf '  [proba] sprawdzenie sha256 = %s, potem mv na %s\n' "$GFR_SHA256" "$GFR_PLIK"
   else

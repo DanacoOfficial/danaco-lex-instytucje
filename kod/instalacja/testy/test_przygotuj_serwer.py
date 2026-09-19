@@ -36,7 +36,9 @@ def test_proba_wypisuje_kroki_i_nic_nie_zmienia(tmp_path):
         "/danaco/programy/srodowiska/bramka-testy",
     ):
         assert f"-m 2775 {katalog}\n" in wynik.stdout
-    assert "-g danaco-user -m 640" in wynik.stdout
+    # Klucz: grupa danaco-root (usługa 8773), katalog /etc/danaco bez zmian.
+    assert "-g danaco-root -m 640" in wynik.stdout
+    assert "install -d -o root" not in wynik.stdout
     assert "git-filter-repo" in wynik.stdout
     assert "67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94" in wynik.stdout
     assert "nic nie zmieniono" in wynik.stdout
