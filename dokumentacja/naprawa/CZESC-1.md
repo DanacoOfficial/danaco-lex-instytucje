@@ -19,57 +19,64 @@ Rewizje: `7453a3b` (bramka), `1b444fa` (automatyka zależna), `c26d55c` (testy).
 ## Interfejs bramki (KONTRAKTY K4)
 
 `python3 kod/aktualizacja/bramka_bazy.py --kandydat <baza> --biezaca <baza>
---tryb bieg|wydanie --wynik <json>`. Wynik zawiera `werdykt`
+--tryb bieg|wydanie --wynik <json>`. `--tryb` jest **obowiązkowy** (K4 nie
+przewiduje wartości domyślnej). Wynik zawiera `werdykt`
 (`zielony`|`czerwony`|`bez zmian`), `zarzuty`, `uwagi`, `liczby`, `testy`
-(`{srodowisko, przebieglo}`) i `czasy_zapytan_s`. Dawny werdykt `pusty`
-zmieniony na `bez zmian`; werdykt pomarańczowy nadaje część 2, zielony — tylko
-ręczne zatwierdzenie. Tryb domyślny `wydanie` (zachowuje dotychczasowe wywołanie).
+(`{srodowisko, przebieglo}`) i `czasy_zapytan_s`; zapisywany jest na **każdej**
+ścieżce wyjścia, także przy braku pliku kandydata i przy błędzie wywołania (część 2
+czyta plik). Dawny werdykt `pusty` zmieniony na `bez zmian`; werdykt pomarańczowy
+nadaje część 2, zielony — tylko ręczne zatwierdzenie.
 
 ## Pozycje planu
 
 | nr | stan | dowód |
 |---|---|---|
 | 2 | wykonane | `PODLOGI` i próg 2 % objęły `sciezki_odwolawcze` (≥ 60000), `przedrostki_nazw` (≥ 58000), `podstawy_prawne` (≥ 950), `terminy_zaskarzenia` (≥ 10) — `TABELE_WARSTWY_PRAWNEJ`, `porownanie()`. |
-| 3 | wykonane | Odcisk treści osobno per tabela: `odcisk_tabeli`, `odciski_tabel` (14 tabel). Zakres biegu: `zarzuty_zakresu_biegu` — w trybie `bieg` zmiana nazw, struktury (liczby instytucji/wydziałów) i warstw prawnych to zarzut, wolno tylko pola kontaktowe. W trybie `wydanie` raport tabela po tabeli: `raport_zmian_tabel` → `liczby["zmiany_tabel"]`. Testy: `test_odciski_tabel_rozdzielaja_zmiane`, `test_zakres_biegu_*`, `test_raport_zmian_tabel_wypisuje_liczby`. |
-| 4 | częściowo | `[dependency-groups] test = pytest==9.1.1`, `uv.lock` (requires-python ≥ 3.13). `wynik_testow`/`polecenie_testow`: gotowy interpreter → środowisko „obecne"; jego brak → `uv run --frozen --group test` (środowisko „odtworzone"), pamięć podręczna i interpreter uv pod `/danaco/programy`. Werdykt czerwony wyłącznie przy porażce instalacji. W wyniku `testy.srodowisko` i `testy.przebieglo`. **Ograniczenie:** nie dało się założyć środowiska pod `/danaco/programy` — katalog jest własnością roota, a `sudo` jest zakazane (K2). Ścieżka „odtworzone" jest napisana i sprawdzona jednostkowo (`test_polecenie_testow_odtworzone`), ale nieuruchomiona na żywo. Patrz „Kroki wymagające decyzji Operatora". |
-| 5 | wykonane | Cztery ciche warty zgłaszają zarzut zamiast pustej listy: `zarzuty_warstwy_prawnej` (brak tabeli), `zarzuty_dokumentacji` (brak narzędzia), `rozjazd_licznikow` (katalog nieczytelny → −1), odcisk pełnotekstowy nieczytelny (`porownanie`, `fts_k < 0`). |
-| 24 | częściowo | `sprawdz_swiezosc.py` (świeżość źródeł) gotowe i pokryte testem `test_swiezosc.py` (parser `zrodla.tsv` bez sieci). **Wpięcie w bieg** (`bieg_kwartalny.sh`) i „sprawdzenie kopii" należą do plików części 2 — opisane w „Zmiany wymagane u innych". |
-| 35 | wykonane | `odcisk_schematu` liczony z pełnej treści `sqlite_master.sql` (typ, nazwa, `sql`), obejmuje `CHECK`, klucze obce, wyzwalacze i widoki. Test `test_odcisk_schematu_lapie_zmiane_check`. |
-| 69 | wykonane | `zarzuty_kolejnosci_korekt` — `KOLEJNOSC` z `kod/korekty/nanies.py` zgodna z plikami `*.py` (poza `__init__`, `nanies`), oba kierunki i powtórki. Test `test_kolejnosc_korekt_zgodna_z_repozytorium` (zielony na stanie repozytorium). |
-| 72 | wykonane | `git mv test_bazy.py bramka_bazy.py`; importy w testach własnych przestawione. |
-| 86 | wykonane | `zarzuty_zakazu_usuwania` (tryb `bieg`): żadna tabela nie traci wiersza; żadne pole kontaktowe karty nie przechodzi z wartości w pustkę (porównanie po `id` przez `ATTACH`, obie bazy `mode=ro`). Testy `test_zakaz_usuwania_*`. |
-| 91 | wykonane (atrapa) | `zarzuty_zrodla_prawdy`: buduje bazę ze źródła prawdy (`kod/zrodlo.zbuduj_baze`, część 4) i porównuje treść tabela po tabeli z kandydatem; rozjazd = zarzut. Do wpięcia części 4 zwraca uwagę, nie zarzut. Testy na atrapie `zbuduj_baze`: `test_zrodlo_prawdy_zgodne`, `test_zrodlo_prawdy_rozjazd`. |
-| 29 (warta) | wykonane | `zarzuty_teryt`: kod `teryt_siedziby` karty istnieje w rejestrze SIMC (`dane/teryt/simc.csv`, część 3); brak rejestru — uwaga. Testy na atrapie CSV. Sam rejestr składa część 3. |
-| 61 (warta) | wykonane | `zarzuty_jednostek_systemd`: treść jednostek z `kod/aktualizacja/systemd/` porównana z działającą przez `systemctl cat` — wyłącznie odczyt, nic nie zmienia; jednostka nieobecna — uwaga, inna treść — zarzut. `porownaj_jednostke` pomija komentarze i puste wiersze. Testy z atrapą `cat`. |
-| 101 (warta) | wykonane | `zarzuty_formatow`: NIP (10 cyfr), REGON (9/14 cyfr), TERYT (7 cyfr), telefon kanoniczny (`+48 …`, kilka po `; `). Pole wielokrotne sprawdzane człon po członie. Testy `test_formaty_*`. |
-| testy bramki | wykonane | `kod/aktualizacja/testy/` — 55 testów zielonych; cały `kod/` — 276 zielonych. |
+| 3 | wykonane | Odcisk treści osobno per tabela: `odcisk_tabeli`, `odciski_tabel` (22 tabele — warstwa scalona i zastana). „Bez zmian" ustępuje przy zmianie treści każdej z nich (`porownanie`, pętla po `odciski_tabel`) — sama zmiana `komorki/osoby/osoby_funkcyjne` daje werdykt inny niż „bez zmian" (Z1). Zakres biegu (`zarzuty_zakresu_biegu`) jako lista pól dozwolonych per tabela: zmiana kolumny spoza zakresu (nazwa, numer, rodzaj, drzewo) po kluczu wiersza to zarzut (Z2). W trybie `wydanie` raport tabela po tabeli: `raport_zmian_tabel`. Testy `test_zmiana_*_nie_jest_bez_zmian`, `test_zakres_biegu_*`. |
+| 4 | częściowo | `[dependency-groups] test = pytest==9.1.1`, `uv.lock` zamrożony; `requires-python ≥ 3.13` w `pyproject.toml`, `uv lock --check` zielone także pod serwerowym pythonem 3.14 (sprawdzone). `wynik_testow`/`polecenie_testow`: gotowy interpreter → „obecne"; jego brak → `uv run --frozen --group test` (środowisko „odtworzone") z uv i katalogami z rejestru. Werdykt czerwony wyłącznie przy porażce instalacji. **Ograniczenie zewnętrzne:** `/danaco/programy` jest własnością roota, `sudo` zakazane (K2) — środowiska `bramka-testy` nie dało się na żywo założyć. Patrz „Kroki wymagające decyzji Operatora". |
+| 5 | wykonane | Cztery ciche warty zgłaszają zarzut: `zarzuty_warstwy_prawnej` (brak tabeli), `zarzuty_dokumentacji` (brak narzędzia), `rozjazd_licznikow` (katalog nieczytelny → −1), odcisk pełnotekstowy nieczytelny (`porownanie`, `fts_k < 0`). Testy `test_warstwa_prawna_brak_tabeli_zarzut`, `test_dokumentacja_brak_narzedzia_zarzut`, `test_rozjazd_licznikow_katalog_nieczytelny`, `test_odcisk_pelnotekstowy_nieczytelny`. |
+| 24 | częściowo | `sprawdz_swiezosc.py` **istniał już w `a4ba596`**; część 1 dodała do niego test `test_swiezosc.py` (parser `zrodla.tsv` bez sieci). Wpięcie w `bieg_kwartalny.sh` i „sprawdzenie kopii" należą do plików części 2 (K3) — dokładne polecenia w „Zmiany wymagane u innych". |
+| 35 | wykonane | `odcisk_schematu` z pełnej treści `sqlite_master.sql` (typ, nazwa, `sql`) — `CHECK`, klucze obce, wyzwalacze, widoki. Test `test_odcisk_schematu_lapie_zmiane_check`. |
+| 69 | wykonane | `zarzuty_kolejnosci_korekt` — `KOLEJNOSC` z `nanies.py` zgodna z plikami `*.py`, oba kierunki i powtórki. Test `test_kolejnosc_korekt_zgodna_z_repozytorium`. |
+| 72 | wykonane | `git mv test_bazy.py bramka_bazy.py`; importy w testach przestawione. |
+| 86 | wykonane | `zarzuty_zakazu_usuwania`: „wartość → pustka" w **każdej wspólnej kolumnie każdej wspólnej tabeli** po kluczu; tabela usunięta w całości to zarzut (Z3a, Z3b); ubytek wierszy to zarzut. Tryb `bieg` bez czytelnej bazy bieżącej — zarzut w `main()` (Z3c). Testy `test_zakaz_usuwania_*`, `test_main_bieg_bez_biezacej_czerwony`. |
+| 91 | wykonane (atrapa) | `zarzuty_zrodla_prawdy`: porównuje **wszystkie** tabele obu baz (wyjątek: `metryka` i tabele indeksu pełnotekstowego, jawnie); tabela po jednej stronie to zarzut (Z4b); uwaga tylko przy braku `kod/zrodlo`, każdy inny błąd modułu to zarzut (Z4c); budowa w `ROBOCZE` w katalogu projektu, nie w `/tmp` (Z4d). Testy `test_zrodlo_prawdy_*`. Rejestr `zbuduj_baze` dostarcza część 4. |
+| 29 (warta) | wykonane | `zarzuty_teryt`: `teryt_siedziby` wobec TERC (kod gminy WOJ+POW+GMI+RODZ oraz nazwa gminy, województwo i powiat wobec karty), `teryt_miejscowosci` wobec SIMC (SYM); kolumny wedle plików GUS; położenie z `KATALOG_DANYCH` (K4). Brak rejestru — uwaga. Testy `test_teryt_bialogard_bez_zarzutu`, `test_teryt_zla_gmina_zarzut`, `test_teryt_zly_powiat_zarzut`, `test_teryt_*_spoza_*`. Sam rejestr składa część 3. |
+| 61 (warta) | wykonane | `zarzuty_jednostek_systemd`: obejmuje **każdą** jednostkę repozytorium (`git ls-files` po `*.service`, `*.timer`, `*.service.wzor`, z odwzorowaniem nazwy `.wzor` → nazwa jednostki), niezależnie od katalogu; `systemctl cat` — wyłącznie odczyt. Na serwerze zwraca zarzut dla `danaco-instytucje-api.service` (sprawdzone). Testy `test_systemd_obejmuje_jednostke_api`, `test_systemd_*`. |
+| 101 (warta) | wykonane | `zarzuty_formatow`: telefon, faks i e-mail w `karty`, `komorki`, `wydzialy`, `osoby`, `osoby_funkcyjne`, `jednostki`, `urzedy`; NIP i REGON w `karty`, `jednostki`, `urzedy`; TERYT (`teryt_siedziby`, `teryt_jednostki`, `teryt_miejscowosci`) w `karty`. Separator dokładnie „; " (wzór obejmuje cały wpis przez `^…$`), wartość bez obcinania. Testy `test_formaty_*` (separator bez odstępu, odstęp na brzegu, faks i telefon w `komorki`, e-mail). |
+| testy bramki | wykonane | `kod/aktualizacja/testy/` — 88 testów zielonych (w tym `main()` i pkt 5); `kod` + `produkcja` — 329 zielonych. |
 
 ## Testy i kontrola
 
-- `/danaco/programy/srodowiska/narzedzia/bin/pytest kod/aktualizacja/testy/ -q` → **55 passed**.
-- `/danaco/programy/srodowiska/narzedzia/bin/pytest kod -q` → **276 passed** (rewizja nie zepsuła cudzych testów).
-- `ruff check` na plikach części → **All checks passed**.
+- `/danaco/programy/srodowiska/narzedzia/bin/pytest kod/aktualizacja/testy/ -q` → **88 passed**.
+- `/danaco/programy/srodowiska/narzedzia/bin/pytest kod produkcja -q` → **329 passed** (rewizja nie zepsuła cudzych testów).
+- `ruff check kod produkcja` → **All checks passed**.
+- `uv lock --check` pod pythonem 3.13 i 3.14 → zielone (pamięć podręczna uv w katalogu roboczym sesji, bo `/danaco/programy/python/cache` jest tylko do odczytu dla `danaco-root`).
 - Kopia bazy do testów wedle K1 zdjęta przez `sqlite backup` do `produkcja/biezaca/` (ścieżka w `.gitignore`).
-- Próba pełnej bramki na kopii produkcji (`--tryb wydanie --bez-testow`): werdykt czerwony, zarzuty formatu (REGON 2, telefon 2868) — zgodne z pkt 17 i 101; uwagi: źródło prawdy i rejestr TERYT niewpięte. To dowód, że warty działają na prawdziwych danych; czerwień znika po korektach części 4 i 5.
+- Próba pełnej bramki `--tryb bieg` na kopii produkcji ze wstrzykniętą zmianą (`.dane-robocze/czesc-1/`): werdykt czerwony; zarzuty formatu w siedmiu tabelach (telefon/faks/e-mail, REGON, `teryt_jednostki`), zarzut zakresu (`komorki.nazwa`), zarzut opróżnienia pola i zarzut jednostki `danaco-instytucje-api.service` — dowód, że warty działają na prawdziwych danych. Czerwień znika po korektach części 4 i 5 oraz naprawie jednostki (część 7).
 
-## Zmiany wymagane u innych
+## Zmiany wymagane u innych (plik · właściciel · dokładna zmiana)
 
-- **Część 2 — `kod/aktualizacja/wejscie_na_produkcje.py`:** stała `TEST = … / "test_bazy.py"` → `"bramka_bazy.py"`; wywołanie bramki uzupełnić o `--tryb`; obsłużyć werdykt `bez zmian` zamiast `pusty` (opis w nagłówku pliku i logika kodu wyjścia).
-- **Część 2 — `kod/aktualizacja/bieg_kwartalny.sh`:** dopisać krok kontroli świeżości `python3 kod/aktualizacja/sprawdz_swiezosc.py --wynik …` przed pobraniem oraz „sprawdzenie kopii" (integralność kopii/poprzedniego wydania) — pkt 24; wywołanie bramki w trybie `bieg`.
-- **Część 8 — `kod/korekty/ujednolicenie_wartosci.py`:** komentarz odsyła do `kod/aktualizacja/test_bazy.py` → `bramka_bazy.py`.
-- **Część 4 — `kod/zrodlo/`:** dostarczyć `zbuduj_baze(cel, rewizja=None) -> Path`; po wpięciu warta 91 przechodzi z uwagi w twardy zarzut przy rozjeździe.
-- **Część 3 — `dane/teryt/simc.csv` (i `terc.csv`):** rejestr SIMC/TERC w CSV; po wpięciu warta 29 porównuje kody siedzib z rejestrem.
-- **Dokumentacja (część 2 `UKLAD.md`, część 8 `README.md`):** opis polecenia bramki i nazwy `bramka_bazy.py`.
+- **`kod/aktualizacja/wejscie_na_produkcje.py` · część 2:** stała `TEST = … / "test_bazy.py"` → `"bramka_bazy.py"`; wywołanie bramki uzupełnić o `--tryb` (obowiązkowy); obsłużyć werdykt `bez zmian` (kod wyjścia 1) zamiast dawnego `pusty`.
+- **`kod/aktualizacja/bieg_kwartalny.sh` · część 2:** (a) przed pobraniem dodać krok świeżości `python3 kod/aktualizacja/sprawdz_swiezosc.py --wynik <plik>`; (b) „sprawdzenie kopii" (pkt 24) — dokładnie polecenie z K1, weryfikujące, że kopia bazy bieżącej odczytuje się i zgadza sumą z produkcją:
+  `python3 -c "import sqlite3,sys; c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True); assert c.execute('pragma integrity_check').fetchone()[0]=='ok'" produkcja/biezaca/instytucje.db`;
+  (c) wywołanie bramki dokładnie jako `python3 kod/aktualizacja/bramka_bazy.py --kandydat <przedsionek> --biezaca produkcja/biezaca/instytucje.db --tryb bieg --wynik <plik>` (bez `--biezaca` tryb bieg kończy się teraz zarzutem).
+- **`kod/korekty/ujednolicenie_wartosci.py` · część 8:** komentarz odsyłający do `kod/aktualizacja/test_bazy.py` → `bramka_bazy.py`.
+- **`kod/zrodlo/` · część 4:** dostarczyć `zbuduj_baze(cel, rewizja=None) -> Path`; po wpięciu warta 91 przechodzi z uwagi w twardy zarzut. Buduje ze źródła prawdy tabele o tych samych nazwach i kolumnach co warstwa scalona.
+- **`dane/teryt/terc.csv` i `dane/teryt/simc.csv` · część 3:** rejestr GUS w CSV (`;`), z nagłówkami urzędowymi: TERC `WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA`, SIMC `WOJ;POW;GMI;RODZ_GMI;RM;MZ;NAZWA;SYM;SYMPOD;STAN_NA`. Położenie idzie za `KATALOG_DANYCH` (K4). Po wpięciu warta 29 porównuje kody i nazwy z rejestrem.
+- **jednostki systemd · część 7:** warta 61 czyta jednostki z `git ls-files` (dowolny katalog), więc idzie **za** katalogiem, w którym część 7 je złoży (`kod/aktualizacja/systemd/` i/lub `produkcja/usluga/`). Naprawa rozjazdu `produkcja/usluga/danaco-instytucje-api.service` z działającą (pkt 59) należy do części 7; do tego czasu warta 61 słusznie zgłasza zarzut.
+- **`pyproject.toml` (sekcja `[project]`) · poza K3 — do wiedzy scalającego i części 8:** część 1 dodała `[project] name/version/requires-python = ">=3.13"` (bez `[build-system]`, projekt pozostaje wirtualny). Sekcja jest konieczna, żeby `uv lock --check` przechodziło pod serwerowym pythonem 3.14. K3 przypisuje części 8 sekcje `[tool.*]`, a części 1 `[dependency-groups]` — `[project]` nie należy do żadnej; zmianę wprowadzono, bo warunkuje zamrożony `uv.lock` (pkt 4). Jeśli scalający woli, może ją przenieść do zakresu części 8 bez zmiany treści.
+- **`dokumentacja/UKLAD.md` (część 2), `README.md` (część 8):** opis polecenia bramki i nazwy `bramka_bazy.py`, z obowiązkowym `--tryb`.
 
 ## Kroki dla agenta scalającego
 
-1. Po scaleniu części 2, 3, 4 zdjąć z warty 91 i 29 stan „uwaga" nie jest potrzebne — warty same wykrywają wpięcie (`kod/zrodlo`, `dane/teryt/simc.csv`).
+1. Warty 91 i 29 same wykrywają wpięcie zależności (`kod/zrodlo/`, `dane/teryt/*.csv`): po scaleniu części 3 i 4 ich uwaga „niewpięte" znika bez żadnej ręcznej zmiany w bramce.
 2. Uruchomić pełną bramkę na pierwszym kandydacie zbudowanym ze źródła prawdy — po korektach części 5 (telefony pkt 101, REGON pkt 17) format przestaje być zarzutem.
-3. Zastosować zmiany „u innych" w plikach części 2, 3, 4, 8 (właściciele ich nie tkną).
+3. Wprowadzić zmiany z sekcji „Zmiany wymagane u innych" w plikach części 2, 3, 4, 7, 8 (właściciele ich nie tkną).
 
 ## Kroki wymagające decyzji Operatora
 
-- **Środowisko testowe pod `/danaco/programy` (pkt 4).** `/danaco/programy` jest własnością roota, a `sudo` jest zakazane w orkiestracji (K2), więc wykonawca nie mógł założyć środowiska `bramka-testy` ani pamięci podręcznej uv w tym miejscu. `uv.lock` jest gotowy i zamrożony; ścieżka odtworzenia napisana i sprawdzona jednostkowo. Do uruchomienia ścieżki „odtworzone" na żywo potrzeba jednorazowego założenia katalogów przez Operatora (albo konta z prawem zapisu do `/danaco/programy`) i wpisu do `/context/rejestr`. Do tego czasu bramka używa gotowego `pytest` ze środowiska narzędziowego (`srodowisko: obecne`), co pokrywa bieżący serwer.
+- **Środowisko testowe pod `/danaco/programy` (pkt 4).** `/danaco/programy` jest własnością roota, a `sudo` zakazane (K2), więc wykonawca nie mógł założyć środowiska `bramka-testy` ani zapisać do `/danaco/programy/python/cache`. `uv.lock` jest zamrożony, `requires-python` zapisany, `uv lock --check` przechodzi. Ścieżka „odtworzone" wywołuje `uv run --frozen` z uv i katalogami z rejestru. Do uruchomienia jej na żywo potrzeba jednorazowego założenia `UV_PROJECT_ENVIRONMENT=/danaco/programy/srodowiska/bramka-testy` przez Operatora (albo konta z prawem zapisu do `/danaco/programy`) i wpisu do `/context/rejestr`. Do tego czasu bramka używa gotowego `pytest` ze środowiska narzędziowego (`srodowisko: obecne`).
 
 ## Weryfikacja — runda 1: do poprawy
 
@@ -225,3 +232,84 @@ e) Pkt 24: `sprawdz_swiezosc.py` istniał już w `a4ba596`; część 1 dodała d
 nie program.
 
 Pozycje planu w `STAN-PRAC.md` zostają nieodhaczone do rundy 2.
+
+## Poprawki — runda 2
+
+Rewizje rundy 2: `37839a7` (warty i interfejs), `170d781` (automatyka zależna, uv).
+Każdy zarzut usunięty i pokryty testem; dowody poniżej.
+
+**Z1 — „bez zmian" zbiorczym odciskiem.** `porownanie()` porównuje teraz osobno
+każdą tabelę z `TABELE_ODCISKU` (poszerzoną o warstwę zastaną: `osoby_funkcyjne`,
+`wlasciwosc_miejscowa`, `urzedy_wlasciwosc_miejscowa`, `urzedy_rachunki`,
+`komornicy_dodatkowe`, `izby_komornicze`, `zakres_spraw_jednostki`,
+`jednostki_identyfikatory`); różnica dowolnej z nich zdejmuje „bez zmian".
+Dowód: `test_zmiana_komorki_telefon_nie_jest_bez_zmian`,
+`test_zmiana_osoby_nazwisko_nie_jest_bez_zmian`,
+`test_zmiana_osoby_funkcyjnej_nie_jest_bez_zmian` (zielone).
+
+**Z2 — zakres biegu jako lista pól dozwolonych.** `zarzuty_zakresu_biegu` łączy
+kandydata i bieżącą przez `ATTACH` i dla każdej tabeli biegu porównuje wiersz w
+wiersz po kluczu; zmiana kolumny spoza `_DOZWOLONE_WSPOLNE` jest zarzutem.
+Dowód: `test_zakres_biegu_karty_rodzaj_zarzut`,
+`test_zakres_biegu_komorki_nazwa_numer_zarzut`, `test_zakres_biegu_wydzialy_nazwa_zarzut`;
+na kopii produkcji `UPDATE komorki SET nazwa` → „bieg zmienił kolumnę spoza zakresu:
+komorki.nazwa" (sprawdzone).
+
+**Z3 — warta zakazu usuwania.** (a) „wartość → pustka" w każdej wspólnej kolumnie
+każdej wspólnej tabeli po kluczu (`KLUCZE_TABEL`); (b) tabela obecna w bieżącej, a
+nieobecna w kandydacie → zarzut; (c) tryb `bieg` bez czytelnej `--biezaca` → zarzut
+w `main()`. Dowód: `test_zakaz_usuwania_komorki_telefon_w_pustke`,
+`test_zakaz_usuwania_urzedy_nip_w_pustke`, `test_zakaz_usuwania_osoby_nazwisko_w_pustke`,
+`test_zakaz_usuwania_drop_tabeli_zarzut`, `test_main_bieg_bez_biezacej_czerwony`,
+`test_main_bieg_nieistniejaca_biezaca_czerwony`.
+
+**Z4 — źródło prawdy.** Porównanie objęło wszystkie tabele obu baz (wyjątki
+`metryka` i tabele indeksu pełnotekstowego — jawnie w `WYJATKI_ZRODLA_PRAWDY`);
+tabela po jednej stronie → zarzut; uwaga wyłącznie przy braku `kod/zrodlo/`, każdy
+inny błąd modułu lub budowy → zarzut; baza ze źródła powstaje w `ROBOCZE` w katalogu
+projektu. Dowód: `test_zrodlo_prawdy_tabela_tylko_po_jednej_stronie`,
+`test_zrodlo_prawdy_blad_budowy_zarzut`, `test_zrodlo_prawdy_uwaga_gdy_brak_katalogu`,
+`test_zrodlo_prawdy_robocze_w_projekcie`.
+
+**Z5 — TERYT.** `teryt_siedziby` sprawdzany wobec TERC (kod gminy WOJ+POW+GMI+RODZ;
+nazwa gminy wobec `karty.gmina`, województwo i powiat wobec `karty.wojewodztwo`,
+`karty.powiat`), `teryt_miejscowosci` wobec SIMC (SYM). Kolumny wedle urzędowych
+plików GUS; położenie z `KATALOG_DANYCH`; opis funkcji poprawiony. Dowód: karta
+Białogard `3201011`/`0949690` bez zarzutu (`test_teryt_bialogard_bez_zarzutu`),
+błędna gmina/powiat → zarzut (`test_teryt_zla_gmina_zarzut`, `test_teryt_zly_powiat_zarzut`).
+
+**Z6 — jednostki systemd.** Warta czyta `git ls-files *.service *.timer *.service.wzor`,
+odwzorowuje `.wzor` na nazwę jednostki i porównuje `systemctl cat`. Na serwerze:
+`zarzuty_jednostek_systemd()` → „rozjechana: danaco-instytucje-api.service" (sprawdzone).
+Dowód: `test_systemd_obejmuje_jednostke_api`, `test_wzor_odwzorowany_na_nazwe_jednostki`.
+
+**Z7 — automatyka zależna.** Zapasowa ścieżka uv `/danaco/programy/python/uv` (rejestr),
+`UV_PYTHON_INSTALL_DIR=/danaco/programy/python/wersje`,
+`UV_CACHE_DIR=/danaco/programy/python/cache`. Pod PATH z systemd `wynik_testow`
+próbuje `uv run --frozen`, nie „brak uv" (sprawdzone: `env -i PATH=…` →
+`polecenie_testow` zwraca `['/danaco/programy/python/uv','run','--frozen']`).
+`requires-python >=3.13` w `pyproject.toml` → `uv lock --check` zielone pod pythonem
+3.14 (sprawdzone). Dowód: `test_sciezki_uv_z_rejestru`, `test_polecenie_testow_*`.
+
+**Z8 — formaty.** Warta objęła faks, e-mail, `teryt_jednostki`, `teryt_miejscowosci`;
+telefony, faksy, e-maile w `komorki`, `wydzialy`, `osoby`, `osoby_funkcyjne`,
+`jednostki`, `urzedy`; NIP i REGON w `jednostki`, `urzedy`. Separator dokładnie „; "
+(wzór `^…(?:; …)*$`), wartość bez obcinania. Dowód: `test_formaty_separator_bez_odstepu_zarzut`,
+`test_formaty_odstep_na_brzegu_zarzut`, `test_formaty_faks_w_komorki_zarzut`,
+`test_formaty_email_bledny_zarzut`.
+
+**Z9 — interfejs K4.** `--wynik` zapisywany na każdej ścieżce wyjścia z kompletem
+kluczy (`_emituj`, `_wynik_pelny`); `--tryb` obowiązkowy. Dowód:
+`test_main_brak_kandydata_zapisuje_wynik` (`w.json` z werdyktem czerwonym i kluczami
+K4), `test_main_tryb_obowiazkowy` (bez `--tryb` → błąd), `test_main_bez_zmian_kod_1`.
+
+**Z10 — testy.** Dodano testy pkt 5 (cztery warty), `main()` (bez zmian z kodem 1,
+`--tryb`, zapis `--wynik`, sekcja `testy`) oraz przypadek zgodny i naruszenie dla
+Z1–Z9. `kod/aktualizacja/testy/` → 88 passed; `kod produkcja` → 329 passed.
+
+**Z11 — raport.** Stany pozycji 3, 29, 61, 86, 91, 101 opisane wedle faktycznego
+zakresu; „Zmiany wymagane u innych" podają plik, właściciela i dokładną zmianę
+(część 2: polecenie sprawdzenia kopii i wymóg `--tryb bieg --biezaca`; część 3:
+format CSV TERYT; część 7: warta 61 za katalogiem jednostek); krok 1 dla scalającego
+przeredagowany; pkt 24 sprostowany (`sprawdz_swiezosc.py` istniał w `a4ba596`,
+część 1 dodała test). Dodano wyżej niniejszą sekcję z dowodem dla każdego zarzutu.
