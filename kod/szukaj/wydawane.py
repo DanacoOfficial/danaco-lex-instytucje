@@ -244,3 +244,13 @@ def eksport(wiersze):
 def wewnetrzny_id(publiczny_id):
     """Numer wewnętrzny z identyfikatora publicznego; `ValueError` przy złym wpisie."""
     return identyfikatory.wewnetrzny(publiczny_id)
+
+
+def publiczny_id(wewnetrzny):
+    """Kanoniczny identyfikator publiczny numeru wewnętrznego karty.
+
+    Postać kanoniczna doboru budżetu: warianty tego samego wpisu (małe litery,
+    wiodące zero alfabetu base32) prowadzą do jednego numeru wewnętrznego, więc
+    do budżetu liczy się to, co wyszło w odpowiedzi, a nie surowy parametr id.
+    """
+    return identyfikatory.publiczny(wewnetrzny)

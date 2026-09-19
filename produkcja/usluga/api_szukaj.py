@@ -489,7 +489,10 @@ class Obsluga(BaseHTTPRequestHandler):
                 # Eksport karty wlicza się do budżetu kart użytkownika (pkt 50, 58):
                 # gdyby był poza budżetem, byłby drogą obejścia limitu.
                 with contextlib.suppress(Exception):
-                    ochrona.odnotuj_karte(self._uzytkownik(), surowy)
+                    # Kanoniczny id publiczny, nie surowy parametr — inaczej te
+                    # same karty w wariantach zapisu liczyłyby się osobno (pkt 58).
+                    ochrona.odnotuj_karte(
+                        self._uzytkownik(), wydawane.publiczny_id(ident))
             if postac == "blok":
                 return ("text/plain; charset=utf-8", "adresat-%s.txt" % surowy,
                         postacie.blok_adresowy(karta).encode("utf-8"))
@@ -660,7 +663,11 @@ class Obsluga(BaseHTTPRequestHandler):
             else:
                 if ochrona is not None:
                     with contextlib.suppress(Exception):
-                        ochrona.odnotuj_karte(self._uzytkownik(), ident)
+                        # Budżet po kanonicznym id publicznym, nie po surowym
+                        # parametrze — warianty (małe litery, wiodące zero) mają
+                        # trafiać w jeden wpis (pkt 58).
+                        ochrona.odnotuj_karte(
+                            self._uzytkownik(), wydawane.publiczny_id(wewnetrzny))
                 self.odpowiedz(200, wydawane.karta(rekord))
         else:
             self.odpowiedz(404, {"blad": "nieznana trasa"})

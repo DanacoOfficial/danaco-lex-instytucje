@@ -94,6 +94,43 @@ def test_uzytkownik_przyjmuje_naglowek_tozsamosci_tylko_z_tokenem(monkeypatch):
     assert api.Obsluga._uzytkownik(Fake()) == "kancelaria-7"
 
 
+def test_budzet_liczy_kanoniczny_id_a_nie_surowy_parametr(usluga, monkeypatch):
+    """Zarzut 6: `/instytucja` i `/eksport` liczą kartę po kanonicznym id.
+
+    Warianty tego samego wpisu (małe litery, wiodące zero alfabetu base32)
+    prowadzą do jednego numeru wewnętrznego, więc do budżetu ma trafić to, co
+    wyszło w odpowiedzi — `identyfikatory.publiczny(wewnetrzny)` — a nie surowy
+    parametr `id`. Inaczej ten sam zasób da się pobrać wielokrotnie w wariantach
+    zapisu bez dotknięcia limitu (pkt 58).
+    """
+    import api_szukaj as api
+    import identyfikatory
+
+    zapisane = []
+
+    class OchronaProba:
+        @staticmethod
+        def sprawdz(_zadanie):
+            return None
+
+        @staticmethod
+        def odnotuj_karte(_uzytkownik, ident):
+            zapisane.append(ident)
+
+    monkeypatch.setattr(api, "ochrona", OchronaProba)
+
+    kanon = identyfikatory.publiczny(1)
+    warianty = [kanon, kanon.lower(), "0" + kanon]
+    for wariant in warianty:
+        zapisane.clear()
+        assert usluga("/instytucja?id=" + wariant)["kod"] == 200, wariant
+        assert zapisane == [kanon], ("/instytucja", wariant, zapisane)
+
+    zapisane.clear()
+    assert usluga("/eksport?postac=blok&id=" + kanon.lower())["kod"] == 200
+    assert zapisane == [kanon], ("/eksport blok", zapisane)
+
+
 def test_odpowiedz_ochrony_przekazuje_naglowki_przy_tresci_dict():
     """Zarzut 6: nagłówki ochrony (Retry-After) idą też przy treści dict/list."""
     import api_szukaj as api
