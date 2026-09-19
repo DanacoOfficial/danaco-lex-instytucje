@@ -22,3 +22,9 @@ select = ["F", "E9", "B"]
 # prób warstwy HTTP — nagłówki, wstrzyknięcia, brak śladu stosu — a to ten sam
 # bieg, którym bramka potwierdza jakość przed wejściem na produkcję.
 testpaths = ["kod", "produkcja"]
+
+# Zależności testowe biegu, z wersją zamrożoną w `uv.lock` (pkt 4). Bramka
+# uruchamia testy przez `uv run --frozen --group test`, który przy braku
+# środowiska odtwarza je z tych wersji — automatyka zależna, nie zarzut.
+[dependency-groups]
+test = ["pytest==9.1.1"]
