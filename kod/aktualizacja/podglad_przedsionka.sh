@@ -15,7 +15,7 @@ set -uo pipefail
 
 WITRYNA=/etc/caddy/witryny/test-danaco-lex.caddy
 WYLACZONA="$WITRYNA.wylaczony"
-CADDY=/danaco/programy/caddy-limit/caddy
+CADDY=/danaco/programy/caddy/caddy-limit
 CADDYFILE=/etc/caddy/Caddyfile
 USLUGA=danaco-instytucje-podglad
 PORT_PODGLADU=8774

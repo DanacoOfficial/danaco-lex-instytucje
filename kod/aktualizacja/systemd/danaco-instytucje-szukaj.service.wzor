@@ -34,9 +34,12 @@ Environment=DANACO_SZUKAJ_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/bi
 # Stan ochrony przed pobieraniem wspólny z API 8772 — budżet kart liczony na
 # człowieka niezależnie od tego, którą usługę odpytuje.
 Environment=DANACO_INSTYTUCJE_OCHRONA_DB=/var/lib/danaco-instytucje/ochrona.db
-# Token dostępu: przy nasłuchu poza 127.0.0.1 wymagany (usługa odmawia startu bez
-# niego). Plik poświadczeń jest opcjonalny tylko dla nasłuchu na pętli zwrotnej.
-EnvironmentFile=-/etc/danaco/instytucje-szukaj.env
+# Token dostępu (DANACO_SZUKAJ_TOKEN) z chronionego pliku poświadczeń. Plik jest
+# WYMAGANY (bez „-"): pakiet zakłada go z wygenerowanym tokenem przed startem, więc
+# token jest zawsze ustawiony i usługa żąda go także na 127.0.0.1 (pkt 57) —
+# request bez nagłówka X-Danaco-Szukaj-Token dostaje 401. Bez tego pliku systemd
+# odmawia startu jednostki, zamiast po cichu wejść w tryb otwarty.
+EnvironmentFile=/etc/danaco/instytucje-szukaj.env
 ExecStart=/usr/bin/python3 -u /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/api_szukaj.py
 LimitNOFILE=8192
 Restart=always
