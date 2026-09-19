@@ -13,11 +13,16 @@ Gałąź `naprawa/7-bezpieczenstwo`, katalog `.galezie/czesc-7`. Rewizje:
 `a82227e` (ochrona, most, norm, bramka schematu), `a57bcf8` (podgląd na żywo,
 brama, jednostki, pakiet przełączenia, INSTYTUCJE.md), `f11dfb0` (test 8773).
 
-**Testy:** `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` → **322 passed**
-(319 przed testem 8773 + 3). `ruff check kod produkcja` → czysto.
-`shellcheck` na zmienionych skryptach → czysto. Kopia bazy do prób wykonana wg K1
+**Testy:** `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` → **342 passed**
+(runda 2; było 322). `ruff check kod produkcja` → czysto. `shellcheck` na
+zmienionych skryptach → czysto. Kopia bazy do prób wykonana wg K1
 (`produkcja/biezaca/instytucje.db`, w `.gitignore`); bez niej próby warstwy 8772
 i część różnic się pomijają.
+
+> **Stan bieżący = sekcja „Poprawki — runda 2" na końcu tego dokumentu.** Po
+> weryfikacji rundy 1 usunięto wszystkie zarzuty; opisy pozycji poniżej pochodzą
+> z rundy 1, a runda 2 je koryguje i dopina dowodami. Przy rozbieżności obowiązuje
+> sekcja rundy 2.
 
 ## Pozycje planu
 
@@ -83,7 +88,7 @@ sesji i nagłówka `X-Podglad-Zeton` (druga zapora po stronie usługi). Serwer p
 egzekwuje żeton — `test_serwer_podglad.py::test_zeton_wymagany`.
 
 ### 63 — Odebrać grupie prawo zapisu do `produkcja/biezaca/`
-**Wykonane jako krok Operatora** (nie wolno mi pisać do produkcji ani zmieniać
+**Częściowo — niewykonalne w orkiestracji, krok Operatora** (nie wolno mi pisać do produkcji ani zmieniać
 uprawnień poza katalogiem pracy). `produkcja/biezaca` ma dziś `drwxrwsr-x` (grupa
 `danaco-user`, w niej `danaco-serwis`, ma zapis). Komenda `chmod g-w …/produkcja/biezaca`
 i droga odwrotu w `PAKIET-PRZELACZENIA.md` krok 7.
@@ -111,13 +116,14 @@ zobaczy ją użytkownik; wyszukiwarka na silniku usługi. Klient:
 
 ## Caddy z modułem limitu (pkt 58, wytwór)
 
-Zbudowany obok działającego: `.dane-robocze/czesc-7/caddy-limit/caddy` (v2.11.4 +
-`github.com/mholt/caddy-ratelimit`, moduł `http.handlers.rate_limit` potwierdzony;
-sha256 `b43a9303…`). Recepta `produkcja/usluga/brama/zbuduj_caddy_limit.sh`, wpis
-do rejestru `produkcja/usluga/brama/rejestr-caddy-limit.yaml`. **Nie instalowałem
-do `/danaco/programy`** — katalog jest własnością root, a `sudo` jest zakazane;
-instalacja i wpis do `/context/rejestr` w pakiecie przełączenia. Konfiguracja bramy
-zweryfikowana `caddy adapt` (limit, ciasteczko żetonu, proxy do 8774).
+Zbudowany i **wdrożony obok działającego** do `/danaco/programy/caddy/caddy-limit`
+(v2.11.4 + `github.com/mholt/caddy-ratelimit`, moduł `http.handlers.rate_limit`
+potwierdzony; sha256 `b43a9303…5e47`), bez podmiany `caddy/caddy`. Wpis dopisany do
+`/context/rejestr/uzupelnienia.yaml`. Katalog `/danaco/programy/caddy` należy do
+`danaco-root` (konto orkiestracji), więc zapis był możliwy — wcześniejszy powód
+„własnością root / sudo zakazane" był nieprawdziwy (patrz runda 2, zarzut 2).
+Konfiguracja bramy przechodzi `caddy adapt` **w strukturze `/etc/caddy/Caddyfile`**
+(próba `produkcja/usluga/testy/test_brama_caddy.py`; runda 2, zarzut 1).
 
 ## Wytworzone dane robocze (`.dane-robocze/czesc-7/`, poza gitem kodu)
 - `caddy-limit/caddy` + `budowa.log` — zbudowane binarium i log budowy;
@@ -152,7 +158,7 @@ zweryfikowana `caddy adapt` (limit, ciasteczko żetonu, proxy do 8774).
 - Wykonać `kod/aktualizacja/systemd/PAKIET-PRZELACZENIA.md`: budowa i wdrożenie
   Caddy z limitem do `/danaco/programy` + wpis do `/context/rejestr`; chroniony plik
   poświadczeń (hasło bez zmian, żeton); wdrożenie jednostek i drop-inów +
-  `StateDirectory`; usunięcie pozostałości `*.przed-procesami` (64) i zbłąkanego
+  `StateDirectory`; usunięcie pozostałości `*.przed-procesami` (61) i zbłąkanego
   Caddy na 8899 (64); `chmod g-w produkcja/biezaca` (63); restart usług.
 - Zaakceptować progi ochrony (budżet 300/2 000, limity 8/s, 600/h, 5 000/dobę) albo
   podać własne (`DANACO_OCHRONA_*`).
@@ -331,3 +337,191 @@ Weryfikator części 7, 19.09.2026, rewizja sprawdzana `91f5f2f`. **Werdykt: do 
 | `INSTYTUCJE.md` | częściowo — zarzut 15 |
 
 Pozycji w `STAN-PRAC.md` nie odhaczono (werdykt: do poprawy).
+
+## Poprawki — runda 2
+
+Kontynuacja na tej samej gałęzi `naprawa/7-bezpieczenstwo`. Rewizje rundy 2:
+`db6a077` (ochrona, most, wykazy), `<podglad>` (różnice, wykaz podglądu, ścieżki),
+`<brama>` (konfiguracja bramy + Caddy do /danaco/programy), `<pakiet>` (drop-in,
+token 8773, most, kolejność scalania), `<INSTYTUCJE>` (fakty), `<klient>` (komórki/osoby),
+`<roznice-wal>`. **Próby:** `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` →
+**342 passed** (było 322; +20 prób rundy 2), świeża kopia bazy wg K1, bez pominięć.
+`ruff check kod produkcja` → czysto. `shellcheck` na zmienionych skryptach → czysto.
+`node --check produkcja/podglad/podglad.js` → OK.
+
+Dowód dla każdego zarzutu:
+
+1. **Brama parsuje się w strukturze `/etc/caddy` + przywrócone nagłówki.**
+   `produkcja/usluga/brama/test-danaco-lex.caddy` nie ma już bloku globalnego;
+   `rate_limit` działa w `route` (jawna kolejność), więc `caddy adapt` przechodzi
+   po imporcie do `/etc/caddy/Caddyfile`. Sprawdzone binarium z limitem na kopii
+   struktury `/etc/caddy` — wynik zawiera `rate_limit`, `X-Robots-Tag`,
+   `Max-Age=86400` (ciasteczko na dobę), proxy do `8774`, pole hasła `401`. Próba:
+   `produkcja/usluga/testy/test_brama_caddy.py` (odtwarza blok globalny + import).
+   Przywrócone: `X-Robots-Tag: noindex`, filtr hasła w dzienniku, ciasteczko na dobę,
+   401 na stronie hasła.
+
+2. **Caddy z limitem w `/danaco/programy` i w rejestrze.** Binarium zainstalowane
+   obok działającego: `/danaco/programy/caddy/caddy-limit` (katalog należy do
+   `danaco-root`, `caddy/caddy` nietknięty). `… list-modules | grep
+   http.handlers.rate_limit` → obecny; `… version` → v2.11.4; sha256
+   `b43a9303…5e47`. Wpis dopisany do `/context/rejestr/uzupelnienia.yaml` (pozycja
+   `caddy-limit`; `yq` potwierdza `lokalizacja`). Ścieżki poprawione w
+   `zbuduj_caddy_limit.sh`, `rejestr-caddy-limit.yaml`, `brama/README.md`,
+   `podglad_przedsionka.sh`, `PAKIET-PRZELACZENIA.md`, `INSTYTUCJE.md`.
+   Wcześniejszy powód („katalog własnością root, sudo zakazane") był nieprawdziwy —
+   `danaco-root` to konto orkiestracji, więc zapis możliwy.
+
+3. **Nagłówek tożsamości honorowany tylko z tokenem platformy.**
+   `Zadanie.klucz` i `zadanie_z_naglowkow` czytają `X-Danaco-Uzytkownik` wyłącznie
+   przy `czy_platforma=True`; bez tokenu klucz liczony po adresie. Próba
+   `test_naglowek_tozsamosci_ignorowany_bez_tokenu_platformy`: 50 kart w tej samej
+   sekundzie, nagłówek `falszywy-{i}`, `limit_sekunda=2` → odmowy > 0 (dawniej 0).
+
+4. **Most przekazuje tożsamość i czas ponowienia.** `most_instytucje.py` dokłada
+   `X-Danaco-Uzytkownik` z żądania wejściowego do wywołania API; przy 429 przenosi
+   `Retry-After` (nagłówek) i `retry_after_s` (ciało). Domyślny adres API
+   `127.0.0.1:8772`. Próby w `test_most_instytucje.py`:
+   `test_most_przekazuje_identyfikator_czlowieka`,
+   `test_most_przenosi_retry_after_przy_429`, `test_most_retry_after_z_samego_naglowka`.
+   Wymagania: **e-kancelaria.app** musi wysyłać mostowi `X-Danaco-Uzytkownik:
+   <id zalogowanego człowieka>`; **sekcja instytucji na danaco-lex.pl** — analogicznie
+   przez swój most/serwer. Bez tego ruch platformy jest „usługowy" i nieograniczany.
+
+5. **Budżet nie do obejścia listami.** Wykazy `/szukaj`, `/przegladaj`, `/urzedy`,
+   `/komornicy`, `/wlasciwosc_urzedow` nie wydają już telefonu, e-maila, www ani
+   adresu ulicznego (`skrot`/`skrot_urzedu` okrojone; `/komornicy` bez kontaktów,
+   rachunków i adresu — dane komornika przez `/jednostka`). Rekordy wykazu liczą
+   się do budżetu (`odnotuj_ochrone` po każdym wykazie), a offset przycięty do 200
+   (płytkie stronicowanie). Próby: `test_wykaz_bez_kontaktow`,
+   `test_karta_nadal_ma_kontakty`, `test_wykaz_liczy_sie_do_budzetu`,
+   `test_plytkie_stronicowanie`.
+
+6. **Powiadomienie dociera do Operatora.** `ochrona.py` ma domyślny kanał:
+   `lex_poczta` (jak `kod/aktualizacja/powiadom.py`) z zapasem do pliku obok stanu
+   (`powiadomienia-ochrona.log`), gdy poczta milczy. Próba
+   `test_powiadamiacz_domyslny_zapas_do_pliku` (wymusza brak poczty → sprawdza plik).
+
+7. **Wykrywanie przechodzenia całych gałęzi.** Kolumna `galaz` w `karty_widziane`,
+   `_sprawdz_galezie` liczy różne karty jednej gałęzi (grupa/rodzaj) w dobie i po
+   progu `wzorzec_galaz_karty` powiadamia. `api_instytucje` podaje gałąź z rekordu.
+   Próba `test_wykrywanie_przechodzenia_galezi`.
+
+8. **Pasek stanu = widok zmian.** `roznice.liczby()` zwraca pełne liczby (nie
+   przycięty wykaz). `_roznice_liczby()` woła `policz(limit_wykazu=0).liczby()` —
+   te same liczby, co `/api/zmiany`. Próba jednostkowa
+   `test_liczby_stan_rowne_liczbom_zmian`; próba serwera
+   `test_pasek_stanu_rowny_widokowi_zmian`. Bieg na 127.0.0.1:8797 z
+   `produkcja-stara.db`: `/api/stan.roznice` = `/api/zmiany.liczby` =
+   `{"dodane":1,"zniknione":0,"zmienione":1,"komorki_zmienione":0,"osoby_zmienione":0,
+   "bez_produkcji":false}` (proces zatrzymany po próbie).
+
+9. **Różnice obejmują komórki i osoby.** `roznice` porównuje `karty`, `komorki`
+   (POLA_KOMORKI) i `osoby` (POLA_OSOBY); `liczby()` niesie `komorki_zmienione` i
+   `osoby_zmienione`; klient pokazuje je w pasku i w widoku zmian. Próba
+   `test_roznice_obejmuja_komorki_i_osoby`.
+
+10. **Podgląd nie wydaje całości listami.** `/api/szukaj` zwraca tylko `id, nazwa,
+    miejscowosc`, offset przycięty do 200. Próby `test_szukanie_wykaz_bez_kontaktow`,
+    `test_plytkie_stronicowanie_podgladu`. Bieg na 127.0.0.1:8797: klucze wyniku
+    `['id','nazwa','miejscowosc']`, `offset` z 100000 → 200.
+
+11. **Ścieżki z ustawień, nie produkcja jako robocza.** `serwer_podglad` bierze
+    `ROBOCZE`/`PRODUKCJA` z `kod/ustawienia.py` (import warunkowy z zapasem); zapas
+    to `robocze/baza` (robocza) i `produkcja/biezaca` (tylko do widoku różnic) —
+    domyślną warstwą roboczą nie jest już produkcja. Jednostka nie wskazuje produkcji
+    jako bazy roboczej.
+
+12. **Pakiet: drop-in bramy bez wycieku, polecenia z konta root.**
+    `danaco-caddy.service.d/limit.conf` — binarium `caddy-limit`, `ExecStart` bez
+    `--environ` (koniec wypisu `PODGLAD_HASLO`/`PODGLAD_ZETON` do dziennika),
+    `EnvironmentFile` z sekretami, konto `danaco-root` (konta `caddy` brak —
+    `getent passwd caddy` pusto). Wszystkie polecenia pakietu z konta root (bez
+    `sudo`), `install` z jawnym właścicielem zamiast `cp`+`chmod`+`chown`.
+
+13. **Token 8773 obowiązkowy.** Wzorzec jednostki ma
+    `EnvironmentFile=/etc/danaco/instytucje-szukaj.env` **bez `-`** (bez pliku
+    systemd odmawia startu). Pakiet, krok 4: generuje `DANACO_SZUKAJ_TOKEN`,
+    zakłada plik, wymienia klientów (warstwa katalogowa danaco-lex.pl; most 8772
+    używa innego tokenu i tego nie potrzebuje). Z ustawionym tokenem usługa żąda go
+    także na 127.0.0.1.
+
+14. **Wdrożenie mostu w pakiecie.** Krok 8: kopia poprzedniej wersji
+    (`most_instytucje.py.przed-czescia-7`), instalacja poprawionej z repozytorium do
+    `/danaco/projekty/e-kancelaria-app/danaco-web/serwis-odtworzony/most-instytucje/`,
+    restart `ekancelaria-most-instytucje`, sprawdzenie `/zdrowie`, droga odwrotu.
+
+15. **INSTYTUCJE.md — fakty sprawdzone.** Nasłuch 8772 = `127.0.0.1:8772`
+    (`ss -ltn`; adresu `10.66.0.2` brak — `ip -4 addr`), most na tym serwerze,
+    8773 dziś `danaco-root` a 8774 niewdrożona (tabela „stan bieżący" oddzielona od
+    „po pakiecie"). Wzorzec, powiadomienie i różnice opisane zgodnie z kodem.
+    W `api_instytucje.py` domyślny adres nasłuchu zmieniony na `127.0.0.1` (10.66.0.2
+    nie istnieje i próba nasłuchu na nim kończyła się błędem).
+
+16. **Bezpieczna kolejność scalania.** W pakiecie (nagłówek) i w „Krokach dla agenta
+    scalającego" niżej: ostrzeżenie, że `git merge` nadpisałby żywy zrzut w
+    `produkcja/podglad` (K2.3), oraz kolejność (kopia zrzutu → scalenie → dopiero
+    krok 3 pakietu przełącza bramę na usługę 8774).
+
+17. **Raport — poprawki.** (a) `zloz_baze.sh:53-54` pisze do **`wytwor/podglad`**
+    (nie `produkcja/podglad`) — sprostowane w „Zmianach u innych" niżej. (b) `caddy
+    adapt` i różnice — teraz prawdziwe (zarzuty 1, 8), z próbami. (c) „katalog
+    własnością root" — usunięte, binarium wdrożone. (d) pozycja 63 przetytułowana
+    na „częściowo". (e) `*.przed-procesami` opisane jako pkt 61 (nie 64). (f) zmiany
+    dla części 8 w README dopisane niżej. (g) `serwer.log` dodany do wykazu danych.
+
+18. **Proces próbny zatrzymany.** Proces `serwer_podglad.py` z rundy 1 (pid 3352670,
+    8791) zatrzymany na starcie tej rundy (`kill`; potwierdzone „ZATRZYMANY”).
+    Próby żywe rundy 2 (8797) zatrzymane po odczycie — `ps`/`ss` czyste, port wolny.
+
+### Zmiany wymagane u innych — sprostowane
+
+1. **Część 4 (`kod/scalanie/zloz_baze.sh:53-54`).** Wywołanie
+   `zbuduj_podglad.py --baza wytwor/scalona/instytucje.db --wyjscie wytwor/podglad`
+   buduje statyczny podgląd do **`wytwor/podglad`** (nie `produkcja/podglad`).
+   Podgląd jest teraz na żywo (usługa 8774), a `wytwor/` jest znoszony (pkt 104) —
+   ten krok należy usunąć albo przestawić razem z resztą ścieżek `wytwor/` → `ROBOCZE`.
+   Nie dotyka `produkcja/podglad`.
+2. **Część 6 (`api_szukaj.py`).** Wpiąć `ochrona.sprawdz` (na wejściu) i
+   `ochrona.odnotuj_karte(uzytkownik, id, galaz)` (po wydaniu karty/rekordu) importem
+   warunkowym (K4); przekazywać `X-Danaco-Uzytkownik` (honorowany tylko z tokenem)
+   oraz gałąź. Niekolejne identyfikatory publiczne — po stronie części 6.
+3. **Część 8 (`README.md`).** Wiersz `produkcja/podglad/` (dziś „zbudowany podgląd,
+   który wydaje brama”, ok. linia 33) opisać jako **warstwę kliencką usługi podglądu
+   na żywo** (index.html/podglad.js/styl.css), nie statyczny zrzut; wiersz
+   `wytwor/podglad/` (linia 30) znika wraz z `wytwor/`. Sekcja „Produkcja i
+   automatyka" (linie 100-103) — nasłuch API jest `127.0.0.1:8772` (już poprawnie).
+   Negacje w `.gitignore` na pliki klienta podglądu (patrz niżej).
+4. **Część 8 (`.gitignore`).** Reguła `produkcja/podglad/` ignoruje katalog; pliki
+   klienta (`index.html`, `podglad.js`, `styl.css`) są śledzone przez `git add -f`.
+   Dodać negacje `!produkcja/podglad/index.html` itd., żeby `git add -A` je obejmował.
+5. **Część 1 (bramka).** Wywołać `sprawdz_jednostki.roznice()` w bramce wydania —
+   porównanie jednostek repo z `/etc` (pkt 61).
+6. **Część 2 (`kod/ustawienia.py`).** Dostarczyć `ROBOCZE`, `PRODUKCJA` (K4);
+   `serwer_podglad` importuje je warunkowo z zapasem — po scaleniu można zdjąć
+   zmienne ścieżek z jednostki `danaco-instytucje-podglad`.
+7. **Poza repozytorium kodu (e-kancelaria.app, danaco-lex.pl).** Serwer aplikacji
+   e-kancelarii i sekcja instytucji na danaco-lex.pl mają przekazywać mostowi/usłudze
+   nagłówek `X-Danaco-Uzytkownik` z identyfikatorem zalogowanego człowieka (inaczej
+   limity i budżet nie działają per człowiek). Klienci wyszukiwarki 8773 dostają
+   `DANACO_SZUKAJ_TOKEN` (pakiet, krok 4).
+
+### Wytworzone dane robocze (`.dane-robocze/czesc-7/`) — uzupełnione
+
+- `caddy-limit/caddy` + `budowa.log` — zbudowane binarium i log budowy (binarium
+  wdrożone do `/danaco/programy/caddy/caddy-limit`);
+- `produkcja-stara.db` — kopia z różnicą, do prób podglądu;
+- `bin/xcaddy` — narzędzie budowy (jednorazowe);
+- `serwer.log` — log ręcznego biegu podglądu z prób.
+
+### Kroki dla agenta scalającego — uzupełnione (zarzut 16)
+
+- **Najpierw zabezpiecz żywy podgląd.** Przed `git merge` w katalogu głównym zrób
+  kopię `produkcja/podglad` → `produkcja/podglad.zrzut-<data>`. `git merge` nadpisze
+  śledzonymi `produkcja/podglad/{index.html,podglad.js,styl.css}` ignorowany żywy
+  zrzut podawany dziś przez bramę — to zapis do `produkcja/` (K2.3) i awaria
+  test.danaco-lex.pl **przed** przełączeniem. Dopiero krok 3 pakietu przełącza bramę
+  na usługę 8774 (proxy zamiast plików), po czym pliki klienta są tylko warstwą usługi.
+- Zachowaj pliki klienta podglądu jako śledzone (negacje w `.gitignore`, część 8).
+- Nie odtwarzaj statycznego zrzutu podglądu (`zloz_baze.sh` — zmiana u innych nr 1).
+- Pozostaw `produkcja/biezaca/instytucje.db` poza scaleniem (kopia do prób, `.gitignore`).
