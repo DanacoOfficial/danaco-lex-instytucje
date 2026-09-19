@@ -1047,6 +1047,30 @@ def zarzuty_zakazu_usuwania(kandydat_p: Path, biezaca_p: Path | None) -> list[st
                         ' WHERE COALESCE(CAST(b."%s" AS TEXT),\'\') <> \'\''
                         '   AND COALESCE(CAST(m."%s" AS TEXT),\'\') = \'\''
                         % (t, t, warunek, kol, kol)).fetchone()[0]
+        # Tabele bez klucza (rachunki, powiazania, słowniki) nie dają się dopasować
+        # wiersz w wiersz, więc keyed-warta je pomija. Ubytek liczby wartości
+        # niepustych w kolumnie także znaczy „wartość → pustka" (R1, pkt 86):
+        # rachunki nie mają klucza naturalnego, a bez tej warty UPDATE rachunki
+        # SET numer='' przechodził po cichu.
+        for t in wspolne:
+            if t.startswith("karty_szukaj") or t.startswith("szukaj"):
+                continue
+            if klucz_tabeli(pol, "main", t):
+                continue
+            kol_wsp = (set(_kolumny_schematu(pol, "main", t))
+                       & set(_kolumny_schematu(pol, "biez", t)))
+            for kol in sorted(kol_wsp):
+                with contextlib.suppress(sqlite3.DatabaseError):
+                    nb = pol.execute(
+                        'SELECT COUNT(*) FROM biez."%s"'
+                        ' WHERE COALESCE(CAST("%s" AS TEXT),\'\') <> \'\''
+                        % (t, kol)).fetchone()[0]
+                    nk = pol.execute(
+                        'SELECT COUNT(*) FROM main."%s"'
+                        ' WHERE COALESCE(CAST("%s" AS TEXT),\'\') <> \'\''
+                        % (t, kol)).fetchone()[0]
+                    if nk < nb:
+                        oproznione += nb - nk
         if oproznione:
             zarzuty.append(
                 "bieg opróżnił pola (wartość → pustka): %d — zakaz z pkt 86" % oproznione)
