@@ -1,7 +1,9 @@
 """Reguła pól wielokrotnych (pkt 87) — sprawdzana wprost tablicą rozstrzygającą."""
 
+import itertools
+
 import pytest
-from pola_wielokrotne import scal, scal_ciagi
+from pola_wielokrotne import scal, scal_ciagi, tozsamosc
 
 
 def wartosci(nowe):
@@ -21,6 +23,33 @@ def test_tablica_rozstrzygajaca(mamy, strona, wynik):
     obecne = [(w, False) for w in mamy]
     nowe, _ = scal(obecne, strona, rodzaj="email")
     assert wartosci(nowe) == wynik
+
+
+@pytest.mark.parametrize("mamy, strona, wynik", [
+    (["a@x", "b@x"], ["a@x"], ["a@x", "b@x"]),
+    (["a@x", "b@x"], ["c@x"], ["c@x", "b@x"]),
+    (["a@x", "b@x"], ["a@x", "c@x"], ["a@x", "c@x"]),
+    (["a@x", "b@x"], ["c@x", "d@x"], ["c@x", "d@x"]),
+    (["a@x"], ["a@x", "c@x"], ["a@x", "c@x"]),
+    (["a@x", "b@x"], [], ["a@x", "b@x"]),
+])
+def test_tablica_niezalezna_od_kolejnosci_strony(mamy, strona, wynik):
+    """Każdy wiersz tablicy w każdej permutacji wartości strony (zarzut Z1).
+
+    Wynik porównujemy jako zbiór wartości: kolejność genuinie nowych wartości
+    idzie za kolejnością strony, ale zawartość komórki musi być niezmienna.
+    """
+    for permutacja in itertools.permutations(strona):
+        obecne = [(w, False) for w in mamy]
+        nowe, _ = scal(obecne, list(permutacja), rodzaj="email")
+        assert sorted(wartosci(nowe)) == sorted(wynik), permutacja
+
+
+def test_z1_odwrotna_kolejnosc_nie_gubi_wartosci_ze_strony():
+    """Dokładny przypadek z zarzutu Z1: strona [c@x, a@x] daje [a@x, c@x]."""
+    obecne = [("a@x", False), ("b@x", False)]
+    nowe, _ = scal(obecne, ["c@x", "a@x"], rodzaj="email")
+    assert wartosci(nowe) == ["a@x", "c@x"]
 
 
 def test_liczba_wartosci_nigdy_nie_maleje():
@@ -75,3 +104,40 @@ def test_pusta_strona_nie_zmienia_niczego():
     nowy, zmiany = scal_ciagi("a@x; b@x", [], rodzaj="email")
     assert nowy == "a@x; b@x"
     assert zmiany == []
+
+
+# --- Tożsamość wartości: ten sam adres/numer w innym zapisie to nie podmiana (Z5) ---
+
+def test_url_ten_sam_host_bez_podmiany():
+    """Adres o tym samym hoście, inna ścieżka/schemat — potwierdza, nie zmienia."""
+    obecne = [("https://www.abw.gov.pl/", False)]
+    nowe, zmiany = scal(obecne, ["www.abw.gov.pl/pl/"], rodzaj="url")
+    assert wartosci(nowe) == ["https://www.abw.gov.pl/"]
+    assert zmiany == []
+
+
+def test_url_inny_host_dopisany():
+    obecne = [("https://a.gov.pl", True)]
+    nowe, zmiany = scal(obecne, ["https://b.gov.pl"], rodzaj="url")
+    assert set(wartosci(nowe)) == {"https://a.gov.pl", "https://b.gov.pl"}
+    assert zmiany == [("", "https://b.gov.pl")]
+
+
+def test_telefon_ten_sam_numer_z_dopiskiem_bez_podmiany():
+    """Numer z „wew." albo objaśnieniem — ten sam rdzeń, więc bez zmiany."""
+    obecne = [("+48 63 240 11 11 wew. 154", False)]
+    nowe, zmiany = scal(obecne, ["+48 63 240 11 11"], rodzaj="telefon")
+    assert wartosci(nowe) == ["+48 63 240 11 11 wew. 154"]
+    assert zmiany == []
+
+
+def test_telefon_objasnienie_w_nawiasie_bez_podmiany():
+    obecne = [("+48 22 330 03 30 (z komórkowych)", False)]
+    nowe, zmiany = scal(obecne, ["+48 22 330 03 30"], rodzaj="telefon")
+    assert zmiany == []
+
+
+def test_tozsamosc_rodzaje():
+    assert tozsamosc("url", "https://WWW.Sad.GOV.pl/kontakt") == "sad.gov.pl"
+    assert tozsamosc("telefon", "+48 22 1 wew. 5") == "48221"
+    assert tozsamosc("email", "Biuro@Sad.PL") == "biuro@sad.pl"

@@ -20,10 +20,26 @@ Tablica rozstrzygająca (mamy → strona → wynik), przy wartościach niepotwie
     a    | a, c -> a, c
     a, b | (nic)-> a, b
 
-Zastąpiona wartość trafia do wykazu jako „przed", żeby weryfikacja ją widziała
-(pkt 85). Reguła nie wie nic o bazie ani o pobraniu — operuje na wartościach,
-więc jest w całości sprawdzalna testem.
+Reguła nie zależy od kolejności wartości na stronie: najpierw potwierdzamy te,
+które w komórce już są (w dowolnej kolejności), a dopiero potem rozstrzygamy, co
+zrobić z wartościami genuinie nowymi. Bez tego `[c, a]` usuwało `a` (bo `c` było
+pierwsze i podobne), choć `a` na stronie jest — zarzut Z1 rundy 1.
+
+Tożsamość wartości nie jest dosłownym ciągiem znaków, lecz jej postacią bazową:
+adres strony rozpoznajemy po samym hoście (`http(s)://`, `www.`, ścieżka nie
+zmieniają tożsamości), telefon po cyfrach numeru głównego (dopisek „wew." ani
+objaśnienie w nawiasie nie tworzą nowego numeru), e-mail po pełnym adresie małą
+literą. Dzięki temu ta sama wartość zapisana inaczej nie jest liczona jako
+podmiana (zarzut Z5 rundy 1). Zastąpiona wartość trafia do wykazu jako „przed",
+żeby weryfikacja ją widziała (pkt 85).
 """
+
+import re
+
+# Rdzeń numeru kończy się przed numerem wewnętrznym. „/" nie jest tu rozdzielaczem
+# (bywa w środku numeru, np. „+43 463 / 50 40 40") — inaczej ten sam numer w innym
+# zapisie wychodził jako różny (zarzut Z5).
+_WEW = re.compile(r"(?i)\bwew\.?\b")
 
 
 def _rozbij_email(wartosc):
@@ -41,6 +57,31 @@ def _host_url(wartosc):
             break
     reszta = reszta.split("/", 1)[0]
     return reszta[4:] if reszta.startswith("www.") else reszta
+
+
+def _rdzen_telefonu(wartosc):
+    """Cyfry numeru głównego — bez numeru wewnętrznego (część po „wew.") i bez
+
+    objaśnień. Dwa zapisy tego samego numeru („+48 22 1 wew. 5" i „+48 22 1")
+    dają ten sam rdzeń, więc nie są liczone jako dwie różne wartości.
+    """
+    glowna = _WEW.split(wartosc, 1)[0]
+    return "".join(ch for ch in glowna if ch.isdigit())
+
+
+def tozsamosc(rodzaj, wartosc):
+    """Postać porównawcza wartości: dwie wartości o tej samej tożsamości to ta
+
+    sama wartość (w innym zapisie), nie dwie różne. Pusty ciąg — brak tożsamości.
+    """
+    wartosc = (wartosc or "").strip()
+    if not wartosc:
+        return ""
+    if rodzaj == "url":
+        return _host_url(wartosc)
+    if rodzaj == "telefon":
+        return _rdzen_telefonu(wartosc)
+    return wartosc.lower()
 
 
 def _podobienstwo(rodzaj, a, b):
@@ -63,6 +104,15 @@ def _podobienstwo(rodzaj, a, b):
     if rodzaj == "url":
         ha, hb = _host_url(a), _host_url(b)
         return 2 if ha and ha == hb else 0
+    if rodzaj == "telefon":
+        # Numery o wspólnej centrali (te same pierwsze cyfry) są bliższe.
+        ra, rb = _rdzen_telefonu(a), _rdzen_telefonu(b)
+        wspolne = 0
+        for x, y in zip(ra, rb, strict=False):
+            if x != y:
+                break
+            wspolne += 1
+        return 2 if wspolne >= 6 else 0
     return 0
 
 
@@ -82,18 +132,30 @@ def scal(obecne, ze_strony, rodzaj="tekst"):
     """
     wynik = [[w, bool(p)] for w, p in obecne]
     zmiany = []
-    znane = {w.strip().lower() for w, _ in wynik}
+    tozsamosci = {tozsamosc(rodzaj, w): i for i, (w, _) in enumerate(wynik)}
+
+    # Wartości ze strony bez pustych i bez powtórzeń (po tożsamości), z zachowaniem
+    # kolejności — żeby genuinie nowe wartości dopisywały się w kolejności strony.
+    strona, widziane = [], set()
     for surowa in ze_strony:
         wartosc = (surowa or "").strip()
-        if not wartosc:
+        toz = tozsamosc(rodzaj, wartosc)
+        if not toz or toz in widziane:
             continue
-        klucz = wartosc.lower()
-        if klucz in znane:
-            for pozycja in wynik:
-                if pozycja[0].strip().lower() == klucz:
-                    pozycja[1] = True
-                    break
-            continue
+        widziane.add(toz)
+        strona.append((toz, wartosc))
+
+    # Przejście 1 — potwierdzenie wartości już obecnych (niezależnie od kolejności).
+    nowe = []
+    for toz, wartosc in strona:
+        if toz in tozsamosci:
+            wynik[tozsamosci[toz]][1] = True
+        else:
+            nowe.append(wartosc)
+
+    # Przejście 2 — wartości genuinie nowe: zastąp najbardziej podobną
+    # niepotwierdzoną, a w braku takiej — dopisz.
+    for wartosc in nowe:
         kandydat = _wybierz_do_zastapienia(wynik, wartosc, rodzaj)
         if kandydat is None:
             wynik.append([wartosc, True])
@@ -101,7 +163,6 @@ def scal(obecne, ze_strony, rodzaj="tekst"):
         else:
             zmiany.append((wynik[kandydat][0], wartosc))
             wynik[kandydat] = [wartosc, True]
-        znane.add(klucz)
     return [(w, p) for w, p in wynik], zmiany
 
 
@@ -126,14 +187,17 @@ def _wybierz_do_zastapienia(wynik, wartosc, rodzaj):
 def scal_ciagi(obecny, ze_strony, rodzaj="tekst", potwierdzone=None, sep="; "):
     """Wygoda dla warstwy bazy: wejście i wyjście jako komórki tekstowe.
 
-    `potwierdzone` — zbiór wartości (małą literą) uznanych za potwierdzone przez
-    inne źródło; brak zbioru znaczy „wszystkie obecne niepotwierdzone". Docelowo
-    potwierdzenie niesie źródło prawdy (część 4, pkt 87/102).
+    `potwierdzone` — zbiór tożsamości (wg `tozsamosc`) wartości uznanych za
+    potwierdzone przez inne źródło; brak zbioru znaczy „wszystkie obecne
+    niepotwierdzone". Potwierdzenie niesie źródło prawdy (część 4, pkt 87/102),
+    a bieg czyta je ze stanu „przed" (zarzut Z2 rundy 1).
     """
     potwierdzone = potwierdzone or set()
     obecne = [
-        (w, w.strip().lower() in potwierdzone) for w in rozbij(obecny, sep.strip())
+        (w, tozsamosc(rodzaj, w) in potwierdzone)
+        for w in rozbij(obecny, sep.strip())
     ]
-    strona = ze_strony if isinstance(ze_strony, (list, tuple)) else rozbij(ze_strony, sep.strip())
+    strona = ze_strony if isinstance(ze_strony, (list, tuple)) \
+        else rozbij(ze_strony, sep.strip())
     nowe, zmiany = scal(obecne, strona, rodzaj)
     return sep.join(w for w, _ in nowe), zmiany
