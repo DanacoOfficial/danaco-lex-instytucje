@@ -12,14 +12,14 @@ pod jednym adresem — **bez względu na izbę** (członkowie spółki bywają z
 zarzut Z14).
 
 Brak danych radców o miejscu wykonywania zawodu (zarzut Z14, R5): adresu nie brak
-w KIRP, brak go w **masowym wykazie**, którym dysponujemy — ten podaje przy radcy
-wyłącznie nazwisko, numer wpisu, izbę i miasto **siedziby izby** (19 wartości = 19 izb,
-wszystkie karty równe siedzibie izby) oraz znacznik posiadania profilu (kolumna
-`strona` = „1", nie adres). Publiczna wyszukiwarka KIRP (rejestrradcow.pl) na profilu
-radcy adres wykonywania zawodu podaje — tyle że profil po profilu, nie zbiorczo.
-Dlatego miasta izby **nie wpisujemy jako miejsca wykonywania** (to byłoby zgadywanie,
-WYMAGANIA-STALE 1.2) — pola adresowe zostają puste do czasu odświeżenia z profilu radcy
-(osobny bieg pobrania, do decyzji Operatora, „Kroki wymagające decyzji").
+w KIRP, brak go w **wykazie zbiorczym** rejestrradcow.pl, którym dysponujemy — ten
+podaje przy radcy wyłącznie nazwisko, imiona, numer wpisu, izbę (OIRP), miejscowość
+(siedzibę izby) i stan wykonywania zawodu, **nie adres ulicy** (sprostowanie R5f:
+serwis nie przekierowuje, HTTP 200, brak robots.txt, wykaz `POST /Home/GetDataW`,
+ok. 3 836 stron). Adres wykonywania zawodu jest wyłącznie na profilu radcy w katalogu
+szukajradcy.pl, którego wyszukiwarka `/search` jest zabroniona przez robots.txt tamtego
+hosta — dlatego adresu ulicy radcy nie pobieramy. Miejscowość bierzemy z wykazu (nazwa
+własna, nie slug — zarzut R5c); ulica pozostaje pusta, nigdy zgadywana (WYMAGANIA 1.2).
 Grupowanie spółek radców działa tą samą regułą adresu co u adwokatów — daje spółki,
 gdy tylko pojawi się adres (dziś, przy pustych adresach, każdy radca to osobna karta).
 """

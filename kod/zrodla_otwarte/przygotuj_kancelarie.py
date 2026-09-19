@@ -56,36 +56,58 @@ def _wczytaj_odswiezone(sciezka):
     return wynik
 
 
-def _klucz_osoby(*czesci):
-    """Klucz osoby niezależny od kolejności i wielkości liter imion i nazwiska."""
-    tekst = " ".join(str(c or "") for c in czesci).lower()
-    return frozenset(t for t in re.split(r"[\s,]+", tekst) if t)
+def _norm_numer(numer):
+    """Numer wpisu do porównania — bez odstępów, wielkość liter ujednolicona (R5a)."""
+    return re.sub(r"\s+", "", (numer or "")).upper()
+
+
+def _norm_izba(izba):
+    """Nazwa izby do porównania (kontrola izby przy dopasowaniu, zarzut R5d)."""
+    return re.sub(r"\s+", " ", (izba or "")).strip().upper()
+
+
+def _nazwa_miejscowosci(tekst):
+    """Nazwa miejscowości z wykazu jako nazwa własna, nie slug (zarzut R5c)."""
+    tekst = " ".join((tekst or "").split())
+    return tekst.title() if tekst else ""
 
 
 def _indeks_adwokatow(odswiezone):
-    """numer_wpisu → rekord odświeżenia z niepustym miejscem (adres z rejestru)."""
+    """numer_wpisu (znormalizowany) → rekord odświeżenia z niepustym miejscem."""
     indeks = {}
     for rek in odswiezone:
-        numer = (rek.get("numer_wpisu") or "").strip()
+        numer = _norm_numer(rek.get("numer_wpisu"))
         if numer and rek.get("miejsca_wykonywania"):
             indeks[numer] = rek
     return indeks
 
 
 def _indeks_radcow(odswiezone):
-    """klucz osoby → rekord odświeżenia z adresem (ulica albo kod)."""
+    """numer_wpisu (znormalizowany) → rekord odświeżenia z wykazu rejestrradcow.pl.
+
+    Dopasowanie po numerze wpisu, nie po imieniu (zarzut R5d) — żaden rekord nie
+    trafia do więcej niż jednego wpisu. Numer o niezgodnej izbie w dwóch rekordach
+    jest niejednoznaczny i wypada z indeksu (idzie do wykazu, nie do adresu).
+    """
     indeks = {}
+    sporne = set()
     for rek in odswiezone:
-        if not (rek.get("ulica") or rek.get("kod_pocztowy")):
+        numer = _norm_numer(rek.get("numer_wpisu"))
+        if not numer:
             continue
-        indeks.setdefault(_klucz_osoby(rek.get("imie_nazwisko")), rek)
+        if numer in indeks and _norm_izba(indeks[numer].get("izba")) != _norm_izba(
+                rek.get("izba")):
+            sporne.add(numer)
+        indeks[numer] = rek
+    for numer in sporne:
+        indeks.pop(numer, None)
     return indeks
 
 
 def _adwokaci_scaleni(wiersze, indeks):
     """Wiersze adwokatów z adresem odświeżonym z rejestru, gdy jest (zarzut R5)."""
     for wiersz in wiersze:
-        rek = indeks.get((wiersz.get("numer_wpisu") or "").strip())
+        rek = indeks.get(_norm_numer(wiersz.get("numer_wpisu")))
         if rek:
             wiersz["miejsca_wykonywania"] = json.dumps(
                 rek["miejsca_wykonywania"], ensure_ascii=False)
@@ -93,23 +115,25 @@ def _adwokaci_scaleni(wiersze, indeks):
 
 
 def _radcowie_scaleni(wiersze, indeks):
-    """Wiersze radców z adresem odświeżonym z profilu, gdy jest; inaczej bez zmian."""
+    """Wiersze radców odświeżone z wykazu rejestrradcow.pl (zarzut R5c, R5d, R5f).
+
+    Dopasowanie po numerze wpisu z kontrolą izby. Wykaz podaje miejscowość (nazwę,
+    nie slug), ale nie podaje adresu ulicy — uzupełniamy więc tylko miejscowość.
+    Niezgodna izba albo brak dopasowania: wiersz zostaje bez zmian (adres z bazy).
+    """
     for wiersz in wiersze:
-        rek = indeks.get(_klucz_osoby(wiersz.get("nazwisko"), wiersz.get("imiona")))
-        if rek:
-            wiersz["ulica"] = rek.get("ulica") or ""
-            kod = rek.get("kod_pocztowy") or ""
-            miasto = rek.get("miejscowosc") or ""
-            wiersz["kod_miejscowosc"] = (" ".join(x for x in (kod, miasto) if x)).strip()
-            if rek.get("nazwa_kancelarii"):
-                wiersz["nazwa_kancelarii"] = rek["nazwa_kancelarii"]
+        rek = indeks.get(_norm_numer(wiersz.get("numer_wpisu")))
+        if rek and _norm_izba(rek.get("izba")) == _norm_izba(wiersz.get("izba")):
+            miasto = _nazwa_miejscowosci(rek.get("miejscowosc"))
+            if miasto:
+                wiersz["kod_miejscowosc"] = miasto
         yield wiersz
 
 
 def _dowod_adw(indeks):
     def dowod(karta):
-        trafione = [(n, indeks[n]["url"]) for n in karta.get("numery_wpisu", [])
-                    if n in indeks]
+        trafione = [(n, indeks[nn]["url"]) for n in karta.get("numery_wpisu", [])
+                    for nn in [_norm_numer(n)] if nn in indeks]
         if trafione:
             return "; adres odświeżony z rejestru — profile: %s" % ", ".join(
                 u for _, u in trafione[:20])
@@ -121,12 +145,14 @@ def _dowod_rad(indeks):
     def dowod(karta):
         trafione = []
         for czlonek in karta.get("czlonkowie", []):
-            rek = indeks.get(_klucz_osoby(czlonek.get("imie_nazwisko")))
-            if rek:
+            rek = indeks.get(_norm_numer(czlonek.get("numer_wpisu")))
+            if rek and _norm_izba(rek.get("izba")) == _norm_izba(czlonek.get("izba")):
                 trafione.append(rek["url"])
         if trafione:
-            return "; adres odświeżony z rejestru — profile: %s" % ", ".join(trafione[:20])
-        return "; adres z bazy — wpis niepobrany z rejestru (do odświeżenia)"
+            return ("; odświeżony z rejestru — wykaz: %s (potwierdza wpis, izbę, "
+                    "miejscowość i stan; adresu wykonywania zawodu wykaz nie podaje)"
+                    % ", ".join(sorted(set(trafione))[:20]))
+        return "; adres z bazy — wpis niepotwierdzony z rejestru (do odświeżenia)"
     return dowod
 
 
