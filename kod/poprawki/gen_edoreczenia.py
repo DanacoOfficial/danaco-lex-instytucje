@@ -1,46 +1,72 @@
-"""Generator zestawu zmian dla pkt 11 — adres e-Doręczeń oddziału WIORiN w Prudniku.
+"""Generator zestawu zmian dla pkt 11 — dane oddziału WIORiN w Prudniku.
 
-Karta 15122 (WIORiN w Opolu, Oddział w Prudniku) niosła skrzynkę WIORiN w
-Poznaniu (AE:PL-53318-22866-EWISC-25) — dane przemieszane między inspektoratami.
-Oddział korzysta ze skrzynki inspektoratu wojewódzkiego; poprawny adres to
-skrzynka WIORiN w Opolu (AE:PL-58397-32628-UGVGT-25), potwierdzona na stronie
-inspektoratu (gov.pl/web/wiorin-opole/kontakt).
+Karta 15122 (WIORiN w Opolu, Oddział w Prudniku) i jej wiersz warstwy zastanej
+(urzedy/107442) niosły skrzynkę e-Doręczeń i adres www WIORiN w Poznaniu — dane
+przemieszane między inspektoratami. Poprawka obejmuje obie warstwy (WYMAGANIA-STALE
+2.2): skrzynkę e-Doręczeń, adres www i adres e-mail oddziału. Wartości ustalone ze
+strony inspektoratu (gov.pl/web/wiorin-opole/oddzialy-kontakt).
 
-Dodatkowo uruchamia kontrolę zgodności skrzynki (kontrola_skrzynki.py) i zapisuje
-pozostałe niezgodności do wykazu do weryfikacji — nie zmienia ich, bo część
-instytucji (ZUS, NBP, GDDKiA) nadaje oddziałom własne skrzynki, a to wymaga
-sprawdzenia instytucja po instytucji.
+Dodatkowo kontrola zgodności skrzynki (kontrola_skrzynki.py) wypisuje pozostałe
+niezgodności oddział↔macierz do wykazu — nie zmienia ich, bo część instytucji
+(ZUS, NBP, GDDKiA) nadaje oddziałom własne skrzynki.
+
+Wartości w pliku wejściowym `wejscie/pkt11-edoreczenia.jsonl` (poza kodem, K2.4).
 
 Uruchomienie:
     python3 kod/poprawki/gen_edoreczenia.py <baza> <katalog_wyjscia>
 """
 
+import json
+import os
 import sqlite3
 import sys
 
 from kontrola_skrzynki import niezgodnosci
 from zestaw import Wykaz, Zestaw
 
-KARTA_PRUDNIK = 15122
-ADE_OPOLE = "AE:PL-58397-32628-UGVGT-25"
+
+def _wczytaj(katalog):
+    sciezka = os.path.join(katalog, "wejscie", "pkt11-edoreczenia.jsonl")
+    with open(sciezka, encoding="utf-8") as f:
+        return [json.loads(w) for w in f if w.strip()]
+
+
+def _dodaj_jesli_inne(z, tabela, klucz, pole, przed, po, domena, dowod):
+    if po and (przed or "") != po:
+        z.dodaj(tabela, klucz, pole, przed, po, domena, dowod, uwagi="pkt 11")
 
 
 def generuj(baza, katalog):
     c = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
     c.row_factory = sqlite3.Row
     z = Zestaw(11)
-    r = c.execute("select edoreczenia from karty where id=?",
-                  (KARTA_PRUDNIK,)).fetchone()
-    z.dodaj("karty", KARTA_PRUDNIK, "edoreczenia", r["edoreczenia"], ADE_OPOLE,
-            "gov.pl/web/wiorin-opole",
-            "strona WIORiN w Opolu (gov.pl/web/wiorin-opole/kontakt): ADE "
-            "AE:PL-58397-32628-UGVGT-25; oddziały korzystają ze skrzynki "
-            "inspektoratu wojewódzkiego; zastana skrzynka należała do WIORiN "
-            "w Poznaniu",
-            uwagi="oddział przejmuje skrzynkę inspektoratu wojewódzkiego")
+    karty_objete = set()
+    for r in _wczytaj(katalog):
+        kid = r["karta"]
+        karty_objete.add(kid)
+        k = c.execute("select edoreczenia,www,email from karty where id=?",
+                      (kid,)).fetchone()
+        if k:
+            _dodaj_jesli_inne(z, "karty", kid, "edoreczenia", k["edoreczenia"],
+                              r["edoreczenia"], r["domena"], r["dowod"])
+            _dodaj_jesli_inne(z, "karty", kid, "www", k["www"], r["www"],
+                              r["domena"], r["dowod"])
+            _dodaj_jesli_inne(z, "karty", kid, "email", k["email"], r["email"],
+                              r["domena"], r["dowod"])
+        uid = r.get("urzad")
+        if uid:
+            u = c.execute("select ade,www,email from urzedy where id=?",
+                          (uid,)).fetchone()
+            if u:
+                _dodaj_jesli_inne(z, "urzedy", uid, "ade", u["ade"],
+                                  r["edoreczenia"], r["domena"], r["dowod"])
+                _dodaj_jesli_inne(z, "urzedy", uid, "www", u["www"], r["www"],
+                                  r["domena"], r["dowod"])
+                _dodaj_jesli_inne(z, "urzedy", uid, "email", u["email"],
+                                  r["email"], r["domena"], r["dowod"])
     w = Wykaz(11)
     for kid, ade, idm, adem in niezgodnosci(c):
-        if kid == KARTA_PRUDNIK:
+        if kid in karty_objete:
             continue
         naz = c.execute("select nazwa from karty where id=?", (kid,)).fetchone()["nazwa"]
         w.dodaj("karty", kid, "edoreczenia", ade,
@@ -65,6 +91,5 @@ def main():
 
 
 if __name__ == "__main__":
-    import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

@@ -1,57 +1,45 @@
-"""Generator dla pkt 12 — TERYT obszarów właściwości sądów wskazujące kilka województw.
+"""Generator dla pkt 12 — TERYT obszarów właściwości sądów wskazujące obcy obszar.
 
-7 kodów TERYT jest przypisanych do sądów z różnych województw — skutek kolizji
-nazw przy ładowaniu (ten sam kod trafił do jednostek o tak samo brzmiącym
-obszarze). Każdy kod należy do jednego sądu (zgodnego województwem z kodem);
-pozostałe sądy niosą go dla SWOJEGO obszaru o tej samej nazwie, który ma inny,
-własny kod.
+Przy ładowaniu ten sam kod TERYT trafił do obszarów o powtarzającej się nazwie
+w różnych sądach (kolizja nazw). Każdy obszar niesie teraz kod swojej właściwej
+jednostki/miejscowości — z rejestru TERC/SIMC (GUS). Poprawiane są obie warstwy:
+`wlasciwosc` (karty) i `wlasciwosc_miejscowa` (jednostki).
 
-Rozstrzygalne ze źródła publicznego (poprawiane):
-* **1465108** (Śródmieście, Warszawa) — poprawny: Sąd Rejonowy dla
-  Warszawy-Śródmieścia. Błędnie noszą go: Sąd Rejonowy dla Krakowa-Śródmieścia
-  (własny kod delegatury 1261059) i dla Łodzi-Śródmieścia (1061059). Kody
-  delegatur z rejestru TERC (wykaz.rky.pl / GUS).
+Rozstrzygnięcia (instytucja, obszar → poprawny kod) w pliku wejściowym
+`wejscie/pkt12-sady.jsonl` (poza kodem, K2.4); dowód każdego kodu to wiersz
+rejestru TERC/SIMC. Delegatury dużych miast (Warszawa, Kraków, Łódź, Poznań,
+Wrocław) mają własne kody; dzielnice Gdańska własnego kodu nie mają, więc obszar
+wskazuje gminę miejską Gdańsk (2261011).
 
-Wymagające rejestru SIMC i rozporządzenia (do wykazu, bez zgadywania):
-* pozostałe 6 kodów — dzielnice Gdańska (Chełm, Siedlce, Rudniki, Brzeźno) oraz
-  miejscowości o powtarzalnych nazwach (Nowe, Nowe Miasto…). Poprawny kod SIMC
-  ich własnego obszaru wymaga rejestru SIMC (pkt 29, część 3).
+Pozostałe wiersze z tym samym kodem współdzielonym na wyższych instancjach
+(sądy okręgowe, apelacyjne) trafiają do wykazu — ich obszar wynika z
+rozporządzenia o obszarach właściwości sądów, do rozstrzygnięcia sąd po sądzie.
 
 Uruchomienie:
     python3 kod/poprawki/gen_sady_teryt.py <baza> <katalog_wyjscia>
 """
 
 import json
+import os
 import sqlite3
 import sys
 
 from zestaw import Wykaz, Zestaw
 
-WOJ = {"02": "dolnośląskie", "04": "kujawsko-pomorskie", "06": "lubelskie",
-       "08": "lubuskie", "10": "łódzkie", "12": "małopolskie", "14": "mazowieckie",
-       "16": "opolskie", "18": "podkarpackie", "20": "podlaskie", "22": "pomorskie",
-       "24": "śląskie", "26": "świętokrzyskie", "28": "warmińsko-mazurskie",
-       "30": "wielkopolskie", "32": "zachodniopomorskie"}
-
+# kody współdzielone, które wskazywały obcy obszar (do wykazu na wyższych instancjach)
 KODY = ["0414063", "0414064", "0662011", "1464011", "1465108", "1608062", "3216022"]
 
-# Poprawki rozstrzygnięte ze źródła: (kod, id_sądu) -> (nowy_teryt, dowód)
-POPRAWKI = {
-    ("1465108", 8832): ("1261059",
-                        "delegatura Kraków-Śródmieście, TERC 1261059 (rejestr "
-                        "TERC, wykaz.rky.pl/p1261); 1465108 to Śródmieście "
-                        "Warszawy"),
-    ("1465108", 8833): ("1061059",
-                        "delegatura Łódź-Śródmieście, TERC 1061059 (rejestr "
-                        "TERC, wykaz.rky.pl/p1061); 1465108 to Śródmieście "
-                        "Warszawy"),
-}
 
-
-def _klucz(instytucja_id, obszar, rodzaj_obszaru, teryt):
+def _klucz_wlasc(instytucja_id, obszar, rodzaj_obszaru, teryt):
     return json.dumps({"instytucja_id": instytucja_id, "obszar": obszar,
                        "rodzaj_obszaru": rodzaj_obszaru, "teryt": teryt},
                       ensure_ascii=False)
+
+
+def _wczytaj(katalog):
+    sciezka = os.path.join(katalog, "wejscie", "pkt12-sady.jsonl")
+    with open(sciezka, encoding="utf-8") as f:
+        return [json.loads(w) for w in f if w.strip()]
 
 
 def generuj(baza, katalog):
@@ -59,31 +47,41 @@ def generuj(baza, katalog):
     c.row_factory = sqlite3.Row
     z = Zestaw(12)
     w = Wykaz(12)
+    objete = set()  # (instytucja_id, obszar) rozstrzygnięte — nie dublować w wykazie
+    for r in _wczytaj(katalog):
+        dowod = (f"rejestr TERC/SIMC (GUS) {r['terc']} → {r['teryt_po']}; "
+                 f"{r['sad']}; kod {r['teryt_przed']} wskazywał obcy obszar "
+                 "(kolizja nazw przy ładowaniu)")
+        if r["tabela"] == "wlasciwosc":
+            klucz = _klucz_wlasc(r["instytucja_id"], r["obszar"],
+                                 r["rodzaj_obszaru"], r["teryt_przed"])
+            z.dodaj("wlasciwosc", klucz, "teryt", r["teryt_przed"], r["teryt_po"],
+                    "stat.gov.pl (TERC/SIMC)", dowod, uwagi="pkt 12: kod obszaru")
+            objete.add((r["instytucja_id"], r["obszar"]))
+        else:  # wlasciwosc_miejscowa — klucz to id
+            z.dodaj("wlasciwosc_miejscowa", r["id"], "teryt", r["teryt_przed"],
+                    r["teryt_po"], "stat.gov.pl (TERC/SIMC)", dowod,
+                    uwagi="pkt 12: warstwa zastana")
+
+    # pozostałe rozjazdy tego samego kodu na sądach okręgowych/apelacyjnych
     for kod in KODY:
-        woj_kod = WOJ.get(kod[:2])
-        rows = c.execute(
-            "select w.instytucja_id,w.obszar,w.rodzaj_obszaru,k.nazwa,"
-            "k.wojewodztwo,k.rodzaj from wlasciwosc w join karty k "
-            "on k.id=w.instytucja_id where w.teryt=?", (kod,)).fetchall()
-        sady = [r for r in rows if (r["rodzaj"] or "").lower().startswith("sądy rejonowe")]
-        for r in sady:
-            klucz_zm = ("1465108", r["instytucja_id"]) if kod == "1465108" else None
-            if klucz_zm in POPRAWKI:
-                nowy, dowod = POPRAWKI[klucz_zm]
-                z.dodaj("wlasciwosc",
-                        _klucz(r["instytucja_id"], r["obszar"], r["rodzaj_obszaru"], kod),
-                        "teryt", kod, nowy, "rejestr TERC (GUS)", dowod,
-                        uwagi="pkt 12: kod obszaru wskazywał obcy sąd")
-            elif r["wojewodztwo"] != woj_kod:
+        for row in c.execute(
+                "select w.instytucja_id,w.obszar,w.rodzaj_obszaru,k.nazwa,"
+                "k.rodzaj from wlasciwosc w join karty k on k.id=w.instytucja_id "
+                "where w.teryt=? and k.rodzaj like 'Sądy%'", (kod,)):
+            if (row["instytucja_id"], row["obszar"]) in objete:
+                continue
+            rodzaj = (row["rodzaj"] or "")
+            if rodzaj.startswith("Sądy rejonowe"):
+                # sąd rejonowy nierozstrzygnięty w pliku — do wykazu
                 w.dodaj("wlasciwosc",
-                        _klucz(r["instytucja_id"], r["obszar"], r["rodzaj_obszaru"], kod),
+                        _klucz_wlasc(row["instytucja_id"], row["obszar"],
+                                     row["rodzaj_obszaru"], kod),
                         "teryt",
-                        f"kod {kod} przy sądzie '{r['nazwa']}' ({r['wojewodztwo']}), "
-                        f"obszar '{r['obszar']}'",
-                        f"właściwy kod SIMC/TERC obszaru '{r['obszar']}' tego sądu "
-                        f"(kod {kod} należy do woj. {woj_kod}); ustalić z rejestru "
-                        "SIMC (pkt 29) i rozporządzenia o obszarach właściwości sądów",
-                        uwagi="pkt 12: kolizja nazw obszaru")
+                        f"kod {kod} przy '{row['nazwa']}', obszar '{row['obszar']}'",
+                        "ustalić kod obszaru z rejestru TERC/SIMC i rozporządzenia "
+                        "o obszarach właściwości sądów (kolizja nazw)",
+                        uwagi="pkt 12: sąd rejonowy do rozstrzygnięcia")
     c.close()
     return z, w
 
@@ -95,12 +93,11 @@ def main():
     z, w = generuj(sys.argv[1], sys.argv[2])
     sz = z.zapisz(sys.argv[2])
     sw = w.zapisz(sys.argv[2])
-    print(f"pkt 12: {len(z)} zmian (Śródmieście) → {sz}")
-    print(f"pkt 12: {len(w)} kolizji do weryfikacji rejestrem SIMC → {sw}")
+    print(f"pkt 12: {len(z)} zmian → {sz}")
+    print(f"pkt 12: {len(w)} do weryfikacji → {sw}")
     return 0
 
 
 if __name__ == "__main__":
-    import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

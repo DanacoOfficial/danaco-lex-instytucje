@@ -5,34 +5,35 @@ gminom o tej samej nazwie (załącznik 1 planu). Reguła Operatora: identyfikato
 idzie za podmiotem karty — karta „Urząd Gminy X" niesie NIP i REGON URZĘDU.
 
 Źródło: Katalog Podmiotów Publicznych (dane.gov.pl, CC0) — rejestr urzędowy z
-NIP i REGON każdego urzędu, rozróżniający urzędy imienniczki po powiecie. Zgodne
-z ustaleniami załącznika 1 (potwierdzenia z BIP-ów), a dla dwóch kart o innej
-nazwie siedziby dodatkowo sprawdzone na stronie/BIP gminy.
+NIP i REGON każdego urzędu, rozróżniający urzędy imienniczki po powiecie.
+
+Poprawka obejmuje dwie warstwy (WYMAGANIA-STALE 2.2 — dane tej samej instytucji
+w każdej lokalizacji identyczne):
+* **kartę** — `karty.nip`, `karty.regon`;
+* **warstwę zastaną** — gdy karta wskazuje wiersz `urzedy` swojego powiatu, a ten
+  niesie cudzy NIP/REGON/kpp_id (rozdany imienniczce), poprawiany jest też wiersz
+  `urzedy`. Karty przepięte na inny powiat prostuje pkt 10 (przepięcie na wiersz
+  z poprawnymi danymi).
+
+Lista kart w pliku wejściowym `wejscie/pkt9-karty.jsonl` (poza kodem, K2.4).
 
 Uruchomienie:
     python3 kod/poprawki/gen_gminy.py <baza> <katalog_wyjscia>
 """
 
+import json
+import os
 import sqlite3
 import sys
 
 import kpp
 from zestaw import Wykaz, Zestaw
 
-# Karty urzędów gmin z załącznika 1 planu (27 pozycji).
-KARTY_9 = [6106, 6155, 7729, 10264, 6806, 6207, 7011, 7261, 8070, 7653, 7890,
-           7923, 6737, 7177, 7188, 6039, 7540, 6227, 6725, 6792, 10136, 7071,
-           6278, 6365, 6650, 10173, 7661]
 
-# Karty o innej nazwie siedziby niż miejscowość karty — dopasowane zapasowo po
-# powiecie, dodatkowo potwierdzone na stronie/BIP gminy (dowód w uwadze).
-KORROBORACJA_BIP = {
-    6207: "potwierdzone: ugwierzbica.bip.lubelskie.pl (Wierzbica-Osiedle, "
-          "NIP 5631567598)",
-    7177: "potwierdzone: czarna.biuletyn.net BIP (URZĄD GMINY W CZARNEJ, "
-          "Czarna Górna, NIP 6891097670, REGON 000541517; NIP 6891190205 należy "
-          "do GMINY, nie urzędu)",
-}
+def _karty(katalog):
+    sciezka = os.path.join(katalog, "wejscie", "pkt9-karty.jsonl")
+    with open(sciezka, encoding="utf-8") as f:
+        return [json.loads(w) for w in f if w.strip()]
 
 
 def generuj(baza, katalog):
@@ -41,9 +42,11 @@ def generuj(baza, katalog):
     c.row_factory = sqlite3.Row
     z = Zestaw(9)
     w = Wykaz(9)
-    for kid in KARTY_9:
-        r = c.execute("select id,nazwa,miejscowosc,powiat,nip,regon from karty "
-                      "where id=?", (kid,)).fetchone()
+    for wejscie in _karty(katalog):
+        kid = wejscie["karta"]
+        uwaga = wejscie.get("korroboracja", "")
+        r = c.execute("select id,nazwa,miejscowosc,powiat,nip,regon,id_zastany "
+                      "from karty where id=?", (kid,)).fetchone()
         if r is None:
             w.dodaj("karty", kid, "nip", "", "brak karty w bazie")
             continue
@@ -57,13 +60,32 @@ def generuj(baza, katalog):
         dowod = (f"KPP dane.gov.pl KPPID {m['KPPID']}: "
                  f"{m['Nazwa podmiotu']} (powiat {m['Powiat siedziby']}), "
                  f"NIP {m['NIP']}, REGON {m['REGON']}")
-        uwaga = KORROBORACJA_BIP.get(kid, "")
+        # warstwa karty
         if m["NIP"] and m["NIP"] != r["nip"]:
             z.dodaj("karty", kid, "nip", r["nip"], m["NIP"],
                     kpp.DOMENA, dowod, uwagi=uwaga)
         if m["REGON"] and m["REGON"] != r["regon"]:
             z.dodaj("karty", kid, "regon", r["regon"], m["REGON"],
                     kpp.DOMENA, dowod, uwagi=uwaga)
+        # warstwa zastana: tylko gdy karta wskazuje urząd swojego powiatu
+        # (przepięcia z innego powiatu prostuje pkt 10)
+        if r["id_zastany"]:
+            u = c.execute("select powiat,nip,regon,kpp_id from urzedy where id=?",
+                          (r["id_zastany"],)).fetchone()
+            if u and kpp.norm(u["powiat"]) == kpp.norm(r["powiat"]):
+                dow_u = dowod + f"; wiersz urzedy/{r['id_zastany']} niósł dane " \
+                                "rozdane imienniczce z innego powiatu"
+                if m["NIP"] and (u["nip"] or "") != m["NIP"]:
+                    z.dodaj("urzedy", r["id_zastany"], "nip", u["nip"], m["NIP"],
+                            kpp.DOMENA, dow_u, uwagi="pkt 9: warstwa zastana")
+                if m["REGON"] and (u["regon"] or "") != m["REGON"]:
+                    z.dodaj("urzedy", r["id_zastany"], "regon", u["regon"],
+                            m["REGON"], kpp.DOMENA, dow_u,
+                            uwagi="pkt 9: warstwa zastana")
+                if m["KPPID"] and (u["kpp_id"] or "") != m["KPPID"]:
+                    z.dodaj("urzedy", r["id_zastany"], "kpp_id", u["kpp_id"],
+                            m["KPPID"], kpp.DOMENA, dow_u,
+                            uwagi="pkt 9: warstwa zastana")
     c.close()
     return z, w
 
@@ -82,6 +104,5 @@ def main():
 
 
 if __name__ == "__main__":
-    import os
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     raise SystemExit(main())

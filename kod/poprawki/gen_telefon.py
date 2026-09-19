@@ -1,13 +1,20 @@
-"""Generator zestawu zmian dla pkt 101 — ujednolicenie telefonów i faksów.
+"""Generator zestawu zmian dla pkt 101 — ujednolicenie zapisu telefonów.
 
-Czyta bazę (tylko do odczytu), dla każdego pola telefonicznego liczy postać
-kanoniczną i tam, gdzie różni się od zastanej, dopisuje zmianę do zestawu.
-Numery, których nie da się znormalizować maszynowo (222 niekanoniczne z planu),
-trafiają do wykazu do weryfikacji — nie są kasowane ani zgadywane.
+Obejmuje pola telefonu i faksu we wszystkich warstwach danych kontaktowych:
+karty, komórki (wydziały) i osoby funkcyjne (`osoby`). Dla każdego pola:
 
-Dopisek „wew. NN" wyjęty z treści trafia do osobnego pola `telefon_dopisek`
-(pole ustrukturyzowane w źródle prawdy — patrz „Zmiany wymagane u innych”:
-część 4 dokłada kolumnę). Zestawy zmian dla części 4, nie zmiana bazy wprost.
+* separator ujednolicony na `; `, każdy numer w postaci kanonicznej `+48 …`;
+* dopisek przy numerze (wewnętrzny „wew.", słowny „(komornik)", „(sekretariat)",
+  „Telefoniczna Informacja Pacjenta") przeniesiony do pola `<pole>_dopisek`, z
+  zachowaniem powiązania z numerem — **żadna treść nie ginie** (pkt 101, zasada
+  „naprawiać, nie usuwać");
+* numer nieczytelny (zła liczba cyfr) → całe pole do wykazu, bez kasowania.
+
+Pola `<pole>_dopisek` zakłada część 4 w źródle prawdy (patrz raport, „Zmiany
+wymagane u innych").
+
+`wyklucz` — zbiór (tabela, klucz, pole), których nie ruszamy, bo poprawia je inny
+zestaw (pkt 16 podmienia wartość numeru); zapobiega kolizji między zestawami.
 
 Uruchomienie:
     python3 kod/poprawki/gen_telefon.py <baza> <katalog_wyjscia>
@@ -16,45 +23,56 @@ Uruchomienie:
 import sqlite3
 import sys
 
-from telefon import znormalizowane_pole
+import telefon
 from zestaw import Wykaz, Zestaw
 
-# (tabela, pole klucza, pole telefoniczne, pole dopisku)
-POLA = (
-    ("karty", "id", "telefon", "telefon_dopisek"),
-    ("karty", "id", "faks", "faks_dopisek"),
-    ("komorki", "id", "telefon", "telefon_dopisek"),
-    ("komorki", "id", "faks", "faks_dopisek"),
-)
+# (tabela, kolumna klucza, pola telefoniczne)
+CELE = [
+    ("karty", "id", ("telefon", "faks")),
+    ("komorki", "id", ("telefon", "faks")),
+    ("osoby", "id", ("telefon",)),
+]
 
 
-def generuj(baza, katalog):
+def generuj(baza, katalog, wyklucz=None):
+    wyklucz = wyklucz or set()
     c = sqlite3.connect(f"file:{baza}?mode=ro", uri=True)
+    c.row_factory = sqlite3.Row
     z = Zestaw(101)
     w = Wykaz(101)
-    for tabela, klucz, pole, pole_dopisku in POLA:
-        for kid, wartosc in c.execute(
-                f"select {klucz},{pole} from {tabela} "
-                f"where {pole} is not null and {pole}!=''"):
-            nowe, dopisek = znormalizowane_pole(wartosc)
-            if nowe is None:
-                w.dodaj(tabela, kid, pole, wartosc,
-                        "postać kanoniczna ze stron instytucji (plan numeracji "
-                        "krajowej); numer o złej liczbie cyfr albo z treścią "
-                        "nieczytelną — do ustalenia ze strony instytucji")
-                continue
-            if nowe != wartosc:
-                z.dodaj(tabela, kid, pole, wartosc, nowe,
-                        "plan numeracji krajowej UKE",
-                        "ujednolicenie separatora na '; ' i układu cyfr do "
-                        "postaci kanonicznej +48; treść numerów zachowana",
-                        uwagi="normalizacja formatu (pkt 101)")
-            if dopisek:
-                z.dodaj(tabela, kid, pole_dopisku, "", dopisek,
-                        "treść pola telefon zastanego",
-                        "dopisek wewnętrzny wyjęty z numeru do osobnego pola "
-                        "(pkt 101: dopiski w treści → osobne pole)",
-                        uwagi="wymaga kolumny w schemacie źródła prawdy (część 4)")
+    for tabela, pk, pola in CELE:
+        kolumny = ", ".join((pk, *pola))
+        for r in c.execute(f"select {kolumny} from {tabela}"):
+            klucz = r[pk]
+            for pole in pola:
+                surowe = r[pole]
+                if not surowe or not surowe.strip():
+                    continue
+                val, dop = telefon.znormalizowane_pole(surowe)
+                if val is None:
+                    w.dodaj(tabela, klucz, pole, surowe,
+                            "numer niekanoniczny (zła liczba cyfr albo treść "
+                            "nieczytelna) — ustalić poprawny ze strony instytucji",
+                            uwagi="pkt 101: nie kasujemy, nie zgadujemy")
+                    continue
+                # kontrola: żadna litera z pola źródłowego nie może zniknąć
+                utrata = telefon.litery(surowe) - telefon.litery(val) - telefon.litery(dop)
+                if utrata:
+                    w.dodaj(tabela, klucz, pole, surowe,
+                            f"nie udało się zachować całej treści (litery {utrata}) "
+                            "— ustalić ze strony instytucji",
+                            uwagi="pkt 101: ochrona przed utratą treści")
+                    continue
+                if val != surowe and (tabela, str(klucz), pole) not in wyklucz:
+                    z.dodaj(tabela, klucz, pole, surowe, val, "format kanoniczny",
+                            "pkt 101: ujednolicenie separatora i postaci numeru "
+                            "(KONTRAKTY.md K4); treść słowna przeniesiona do "
+                            f"{pole}_dopisek", uwagi="pkt 101: format")
+                pole_dop = f"{pole}_dopisek"
+                if dop and (tabela, str(klucz), pole_dop) not in wyklucz:
+                    z.dodaj(tabela, klucz, pole_dop, "", dop, "format kanoniczny",
+                            "pkt 101: dopisek przeniesiony z numeru (żadna treść "
+                            "nie ginie)", uwagi="pkt 101: dopisek")
     c.close()
     return z, w
 
@@ -63,12 +81,11 @@ def main():
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
-    baza, katalog = sys.argv[1], sys.argv[2]
-    z, w = generuj(baza, katalog)
-    sz = z.zapisz(katalog)
-    sw = w.zapisz(katalog)
+    z, w = generuj(sys.argv[1], sys.argv[2])
+    sz = z.zapisz(sys.argv[2])
+    sw = w.zapisz(sys.argv[2])
     print(f"pkt 101: {len(z)} zmian → {sz}")
-    print(f"pkt 101: {len(w)} pozycji do weryfikacji → {sw}")
+    print(f"pkt 101: {len(w)} do weryfikacji → {sw}")
     return 0
 
 
