@@ -114,24 +114,87 @@ def test_radcy_imiennicy_nie_mieszaja_sie(tmp_path):
     duda = {w["karta"]["numery_wpisu"][0]: w for w in rad
             if w["karta"]["numery_wpisu"] and w["karta"]["numery_wpisu"][0] in ("WA-11395", "KT3991")}
     assert set(duda) == {"WA-11395", "KT3991"}
-    assert duda["WA-11395"]["karta"]["miejscowosc"] == "Warszawa"
-    assert duda["KT3991"]["karta"]["miejscowosc"] == "Katowice"
     for w in duda.values():
         assert "odświeżony z rejestru" in w["dowod"]
 
 
-def test_radca_miejscowosc_jest_nazwa_nie_slug(tmp_path):
-    """R5c: miejscowość radcy odświeżonego to nazwa własna, nie slug „a-z-”."""
+def test_radca_wykonujacy_daje_karte_bez_miasta_izby(tmp_path):
+    """Regresja Z14: nawet z --rejestry karta radcy nie dostaje miejscowości z wykazu
+    (siedziby izby). Kontrola R5c liczona tylko na wartościach niepustych → brak slugów.
+    """
     baza = _baza(tmp_path)
     rej = _rejestry(tmp_path)
     wy = tmp_path / "out"
     pk.main(["--baza", str(baza), "--wyjscie", str(wy), "--rejestry", str(rej)])
     rad = _wczytaj(wy / "kancelarie-radcowskie.jsonl")
-    odsw = [w for w in rad if "odświeżony z rejestru" in w["dowod"]]
-    assert odsw
-    for w in odsw:
-        miasto = w["karta"]["miejscowosc"]
-        assert miasto and not re.fullmatch(r"[a-z-]*", miasto)
+    assert rad
+    # Żadna karta radcy nie ma miejscowości (jq select(.karta.miejscowosc!="")|wc -l → 0).
+    assert all(w["karta"]["miejscowosc"] == "" for w in rad)
+    # R5c: wśród wartości niepustych żaden slug „a-z-”.
+    niepuste = [w["karta"]["miejscowosc"] for w in rad if w["karta"]["miejscowosc"]]
+    assert not [m for m in niepuste if re.fullmatch(r"[a-z-]+", m)]
+
+
+def test_numer_niejednoznaczny_wypada_z_indeksu_i_idzie_do_wykazu(tmp_path):
+    """R5d: numer w wykazie w dwóch wierszach (ta sama izba, dwie osoby) jest
+    niejednoznaczny — nie odświeża karty i trafia do pliku wykazu."""
+    baza = tmp_path / "b.db"
+    con = sqlite3.connect(baza)
+    con.execute("CREATE TABLE adwokaci (numer_wpisu TEXT, imie TEXT, imie2 TEXT,"
+                " nazwisko TEXT, status TEXT, izba TEXT, email TEXT, miejsca_wykonywania TEXT)")
+    con.execute("CREATE TABLE radcowie_prawni (nazwisko TEXT, imiona TEXT, numer_wpisu TEXT,"
+                " izba TEXT, miejscowosc TEXT, status TEXT)")
+    con.execute("INSERT INTO radcowie_prawni VALUES ('KACZMAREK','JOLANTA','SŁ-167',"
+                "'OIRP WAŁBRZYCH','WAŁBRZYCH','Wykonuje zawód')")
+    con.commit()
+    con.close()
+    kat = tmp_path / "rej"
+    kat.mkdir()
+    with (kat / "radcowie.jsonl").open("w", encoding="utf-8") as plik:
+        for nazwisko, imiona, stan in (("KACZMAREK", "JOLANTA", "Wykonuje zawód"),
+                                       ("ROMAN", "ANTONI", "Nie wykonuje zawodu")):
+            plik.write(json.dumps({
+                "rejestr": "radcowie", "nazwisko": nazwisko, "imiona": imiona,
+                "numer_wpisu": "SŁ-167", "izba": "OIRP WAŁBRZYCH",
+                "miejscowosc": "WAŁBRZYCH", "stan": stan,
+                "url": "https://rejestrradcow.pl/Home/GetDataW"}, ensure_ascii=False) + "\n")
+    wy = tmp_path / "out"
+    pk.main(["--baza", str(baza), "--wyjscie", str(wy), "--rejestry", str(kat)])
+    rad = _wczytaj(wy / "kancelarie-radcowskie.jsonl")
+    karta = [w for w in rad if "SŁ-167" in w["karta"]["numery_wpisu"]][0]
+    assert "odświeżony z rejestru" not in karta["dowod"]
+    wykaz = _wczytaj(wy / "radcowie-wykaz.jsonl")
+    assert any(w.get("numer_wpisu") == "SŁ-167" for w in wykaz)
+
+
+def test_stan_rozbiezny_idzie_do_wykazu_bez_potwierdza(tmp_path):
+    """R5f, stan: radca „wykonuje" w bazie i „nie wykonuje" w wykazie — dowód bez
+    słowa „potwierdza", a wpis w pliku wykazu."""
+    baza = tmp_path / "b.db"
+    con = sqlite3.connect(baza)
+    con.execute("CREATE TABLE adwokaci (numer_wpisu TEXT, imie TEXT, imie2 TEXT,"
+                " nazwisko TEXT, status TEXT, izba TEXT, email TEXT, miejsca_wykonywania TEXT)")
+    con.execute("CREATE TABLE radcowie_prawni (nazwisko TEXT, imiona TEXT, numer_wpisu TEXT,"
+                " izba TEXT, miejscowosc TEXT, status TEXT)")
+    con.execute("INSERT INTO radcowie_prawni VALUES ('NOWAK','PIOTR','PZ-6057',"
+                "'OIRP POZNAŃ','POZNAŃ','Wykonuje zawód')")
+    con.commit()
+    con.close()
+    kat = tmp_path / "rej"
+    kat.mkdir()
+    with (kat / "radcowie.jsonl").open("w", encoding="utf-8") as plik:
+        plik.write(json.dumps({
+            "rejestr": "radcowie", "nazwisko": "NOWAK", "imiona": "PIOTR",
+            "numer_wpisu": "PZ-6057", "izba": "OIRP POZNAŃ", "miejscowosc": "POZNAŃ",
+            "stan": "Nie wykonuje zawodu",
+            "url": "https://rejestrradcow.pl/Home/GetDataW"}, ensure_ascii=False) + "\n")
+    wy = tmp_path / "out"
+    pk.main(["--baza", str(baza), "--wyjscie", str(wy), "--rejestry", str(kat)])
+    rad = _wczytaj(wy / "kancelarie-radcowskie.jsonl")
+    karta = [w for w in rad if "PZ-6057" in w["karta"]["numery_wpisu"]][0]
+    assert "potwierdza" not in karta["dowod"]
+    wykaz = _wczytaj(wy / "radcowie-wykaz.jsonl")
+    assert any(w.get("numer_wpisu") == "PZ-6057" for w in wykaz)
 
 
 def test_radca_niepotwierdzony_adres_z_bazy(tmp_path):

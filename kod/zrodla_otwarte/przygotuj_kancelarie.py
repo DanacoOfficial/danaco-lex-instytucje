@@ -66,10 +66,16 @@ def _norm_izba(izba):
     return re.sub(r"\s+", " ", (izba or "")).strip().upper()
 
 
-def _nazwa_miejscowosci(tekst):
-    """Nazwa miejscowości z wykazu jako nazwa własna, nie slug (zarzut R5c)."""
-    tekst = " ".join((tekst or "").split())
-    return tekst.title() if tekst else ""
+def _wykonuje(tekst):
+    """Czy stan/status oznacza wykonywanie zawodu (zarzut R5f).
+
+    „Wykonuje zawód" → prawda; „Nie wykonuje zawodu", „Zawieszony" → fałsz.
+    Rozróżnia stan z bazy (`status`) i z wykazu (`stan`) do wykrycia rozbieżności.
+    """
+    t = " ".join((tekst or "").split()).lower()
+    if not t or t.startswith("nie ") or t.startswith("zawiesz") or t.startswith("skreśl"):
+        return False
+    return "wykonuje" in t or "wykonywanie" in t
 
 
 def _indeks_adwokatow(odswiezone):
@@ -85,23 +91,56 @@ def _indeks_adwokatow(odswiezone):
 def _indeks_radcow(odswiezone):
     """numer_wpisu (znormalizowany) → rekord odświeżenia z wykazu rejestrradcow.pl.
 
-    Dopasowanie po numerze wpisu, nie po imieniu (zarzut R5d) — żaden rekord nie
-    trafia do więcej niż jednego wpisu. Numer o niezgodnej izbie w dwóch rekordach
-    jest niejednoznaczny i wypada z indeksu (idzie do wykazu, nie do adresu).
+    Dopasowanie po numerze wpisu, nie po imieniu (zarzut R5d). Numer, który w wykazie
+    występuje w więcej niż jednym wierszu (choćby tej samej izby, dwie różne osoby),
+    jest niejednoznaczny: wypada z indeksu i trafia do pliku wykazu (zarzut R5d),
+    nie do adresu żadnej karty. Zwraca (indeks jednoznaczny, {numer: [wiersze wykazu]}).
     """
-    indeks = {}
-    sporne = set()
+    wg_numeru = {}
     for rek in odswiezone:
         numer = _norm_numer(rek.get("numer_wpisu"))
-        if not numer:
+        if numer:
+            wg_numeru.setdefault(numer, []).append(rek)
+    indeks = {}
+    niejednoznaczne = {}
+    for numer, rekordy in wg_numeru.items():
+        if len(rekordy) > 1:
+            niejednoznaczne[numer] = rekordy
+        else:
+            indeks[numer] = rekordy[0]
+    return indeks, niejednoznaczne
+
+
+def _dopasowanie_radcow(wiersze, indeks):
+    """Rozstrzygnięcia dopasowania radców z bazy do wykazu (zarzut R5f, stan).
+
+    Dla każdego wiersza bazy z numerem obecnym w indeksie i zgodną izbą sprawdza
+    zgodność stanu wykonywania zawodu (baza `status` vs wykaz `stan`). Zwraca:
+    - rozstrzygniecia: numer → {"rek": wiersz wykazu, "zgodny": bool},
+    - stan_rozne: lista rozbieżności stanu do pliku wykazu,
+    - dopasowane: liczba dopasowanych wpisów (nie rozmiar indeksu — zarzut R5f).
+    """
+    rozstrzygniecia = {}
+    stan_rozne = []
+    dopasowane = 0
+    for wiersz in wiersze:
+        numer = _norm_numer(wiersz.get("numer_wpisu"))
+        rek = indeks.get(numer)
+        if not rek or _norm_izba(rek.get("izba")) != _norm_izba(wiersz.get("izba")):
             continue
-        if numer in indeks and _norm_izba(indeks[numer].get("izba")) != _norm_izba(
-                rek.get("izba")):
-            sporne.add(numer)
-        indeks[numer] = rek
-    for numer in sporne:
-        indeks.pop(numer, None)
-    return indeks
+        dopasowane += 1
+        zgodny = _wykonuje(rek.get("stan")) == _wykonuje(wiersz.get("status"))
+        rozstrzygniecia[numer] = {"rek": rek, "zgodny": zgodny}
+        if not zgodny:
+            stan_rozne.append({
+                "powod": "rozbieżność stanu wykonywania zawodu (baza vs wykaz)",
+                "numer_wpisu": wiersz.get("numer_wpisu"),
+                "izba": wiersz.get("izba"),
+                "stan_baza": wiersz.get("status"),
+                "stan_wykaz": rek.get("stan"),
+                "url": rek.get("url"),
+            })
+    return rozstrzygniecia, stan_rozne, dopasowane
 
 
 def _adwokaci_scaleni(wiersze, indeks):
@@ -114,19 +153,15 @@ def _adwokaci_scaleni(wiersze, indeks):
         yield wiersz
 
 
-def _radcowie_scaleni(wiersze, indeks):
-    """Wiersze radców odświeżone z wykazu rejestrradcow.pl (zarzut R5c, R5d, R5f).
+def _radcowie_scaleni(wiersze):
+    """Wiersze radców bez zmian adresu (regresja Z14, WYMAGANIA-STALE 1.2).
 
-    Dopasowanie po numerze wpisu z kontrolą izby. Wykaz podaje miejscowość (nazwę,
-    nie slug), ale nie podaje adresu ulicy — uzupełniamy więc tylko miejscowość.
-    Niezgodna izba albo brak dopasowania: wiersz zostaje bez zmian (adres z bazy).
+    Wykaz zbiorczy podaje przy radcy tylko miejscowość **siedziby izby** (19 wartości
+    na 19 izb), nie miejsce wykonywania zawodu — więc miejscowości z wykazu do karty
+    **nie wpisujemy**. Adresu ulicy wykaz też nie niesie. Karta radcy zostaje z pustym
+    adresem (do ustalenia z profilu), a dowód pochodzenia buduje `_dowod_rad`.
     """
     for wiersz in wiersze:
-        rek = indeks.get(_norm_numer(wiersz.get("numer_wpisu")))
-        if rek and _norm_izba(rek.get("izba")) == _norm_izba(wiersz.get("izba")):
-            miasto = _nazwa_miejscowosci(rek.get("miejscowosc"))
-            if miasto:
-                wiersz["kod_miejscowosc"] = miasto
         yield wiersz
 
 
@@ -141,17 +176,31 @@ def _dowod_adw(indeks):
     return dowod
 
 
-def _dowod_rad(indeks):
+def _dowod_rad(rozstrzygniecia):
+    """Dopisek do dowodu karty radcy na podstawie rozstrzygnięć dopasowania.
+
+    Wpis potwierdzony (dopasowany i stan zgodny) → „potwierdza wpis, izbę i stan".
+    Wpis o stanie rozbieżnym → bez słowa „potwierdza" (zarzut R5f, PZ-6057), z adnotacją
+    o rozbieżności. Brak dopasowania → „niepotwierdzony z rejestru" (zarzut R5f, encje).
+    """
     def dowod(karta):
-        trafione = []
+        potwierdzone, rozbiezne = [], []
         for czlonek in karta.get("czlonkowie", []):
-            rek = indeks.get(_norm_numer(czlonek.get("numer_wpisu")))
-            if rek and _norm_izba(rek.get("izba")) == _norm_izba(czlonek.get("izba")):
-                trafione.append(rek["url"])
-        if trafione:
-            return ("; odświeżony z rejestru — wykaz: %s (potwierdza wpis, izbę, "
-                    "miejscowość i stan; adresu wykonywania zawodu wykaz nie podaje)"
-                    % ", ".join(sorted(set(trafione))[:20]))
+            wynik = rozstrzygniecia.get(_norm_numer(czlonek.get("numer_wpisu")))
+            if not wynik:
+                continue
+            if wynik["zgodny"]:
+                potwierdzone.append(wynik["rek"]["url"])
+            else:
+                rozbiezne.append(wynik["rek"]["url"])
+        if potwierdzone and not rozbiezne:
+            return ("; odświeżony z rejestru — wykaz: %s (potwierdza wpis, izbę i stan; "
+                    "adresu wykonywania zawodu wykaz nie podaje)"
+                    % ", ".join(sorted(set(potwierdzone))[:20]))
+        if rozbiezne:
+            return ("; wpis w wykazie, ale stan wykonywania zawodu rozbieżny z bazą — "
+                    "do rozstrzygnięcia (wykaz: %s); adres z bazy"
+                    % ", ".join(sorted(set(rozbiezne))[:20]))
         return "; adres z bazy — wpis niepotwierdzony z rejestru (do odświeżenia)"
     return dowod
 
@@ -171,8 +220,11 @@ def main(argv=None):
     rej = Path(argumenty.rejestry) if argumenty.rejestry else None
     adw_indeks = _indeks_adwokatow(
         _wczytaj_odswiezone(rej / "adwokaci.jsonl" if rej else ""))
-    rad_indeks = _indeks_radcow(
+    rad_indeks, rad_niejedn = _indeks_radcow(
         _wczytaj_odswiezone(rej / "radcowie.jsonl" if rej else ""))
+
+    rad_wiersze = list(_wiersze(argumenty.baza, "radcowie_prawni"))
+    rad_rozstrz, rad_stan_rozne, rad_dopasowane = _dopasowanie_radcow(rad_wiersze, rad_indeks)
 
     adw = _zapisz(wyjscie / "kancelarie-adwokackie.jsonl",
                   kancelarie.zestaw_adwokacki(
@@ -180,12 +232,27 @@ def main(argv=None):
                       dowod_adresu=_dowod_adw(adw_indeks)))
     rad = _zapisz(wyjscie / "kancelarie-radcowskie.jsonl",
                   kancelarie.zestaw_radcowski(
-                      _radcowie_scaleni(_wiersze(argumenty.baza, "radcowie_prawni"), rad_indeks),
-                      dowod_adresu=_dowod_rad(rad_indeks)))
+                      _radcowie_scaleni(rad_wiersze),
+                      dowod_adresu=_dowod_rad(rad_rozstrz)))
+
+    # Wpisy wykazu wymagające decyzji człowieka: numery niejednoznaczne (R5d) oraz
+    # rozbieżności stanu wykonywania zawodu (R5f). Nie trafiają na kartę.
+    wykaz = []
+    for numer in sorted(rad_niejedn):
+        wykaz.append({"powod": "numer w wykazie w więcej niż jednym wierszu (niejednoznaczny)",
+                      "numer_wpisu": rad_niejedn[numer][0].get("numer_wpisu"),
+                      "wiersze": rad_niejedn[numer]})
+    wykaz.extend(rad_stan_rozne)
+    liczba_wykaz = _zapisz(wyjscie / "radcowie-wykaz.jsonl", wykaz)
+
     podsumowanie = {"kart_adwokackich": adw, "kart_radcowskich": rad,
                     "razem": adw + rad, "wyjscie": str(wyjscie),
                     "adwokatow_odswiezonych": len(adw_indeks),
-                    "radcow_odswiezonych": len(rad_indeks)}
+                    "radcow_dopasowanych": rad_dopasowane,
+                    "radcow_w_wykazie_zbiorczym": len(rad_indeks),
+                    "radcow_niejednoznacznych": len(rad_niejedn),
+                    "radcow_stan_rozny": len(rad_stan_rozne),
+                    "wpisow_wykazu": liczba_wykaz}
     (wyjscie / "podsumowanie.json").write_text(
         json.dumps(podsumowanie, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(podsumowanie, ensure_ascii=False))
