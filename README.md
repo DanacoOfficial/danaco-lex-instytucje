@@ -225,6 +225,25 @@ Uwaga techniczna: `git-lfs` leży w `/danaco/programy/narzedzia`, poza domyśln�
 `kod/warty/pre-commit` dokłada katalog do `PATH` — bez tego commit zapisałby duży
 plik surowo zamiast wskaźnika LFS.
 
+## Kontrola
+
+Przed uznaniem zmiany za gotową uruchom komplet bramek. Testy potrzebują kopii
+bazy wg K1 (`dokumentacja/naprawa/KONTRAKTY.md`).
+
+| Bramka | Polecenie | Oczekiwane |
+|---|---|---|
+| testy | `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` | zielono, bez pominięć |
+| kontrola kodu | `ruff check kod produkcja` | brak trafień reguł włączonych |
+| typy | `mypy` | konfiguracja bierze cel z `[tool.mypy] files` |
+| literówki | `typos` | 0 |
+| sekrety | `gitleaks dir .` | „no leaks found" |
+| skrypty powłoki | `shellcheck kod/warty/*.sh kod/warty/pre-commit` | 0 |
+
+Reguły `ruff` i `mypy` są w `pyproject.toml`; obowiązują całe repozytorium.
+Reguła `E501` (długość wiersza) jest świadomie wyłączona — decyzja o włączeniu
+należy do Operatora (`dokumentacja/naprawa/CZESC-8.md`, „Kroki wymagające decyzji
+Operatora").
+
 ## Czego brakuje
 
 - **Zakres aktualizacji** — bieg odświeża 3 rodzaje z 81 (sądy, prokuratury,
