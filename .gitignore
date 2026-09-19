@@ -37,3 +37,8 @@ robocza/zrodla/**/*.gotowe
 # Wzorzec, nie nazwa katalogu: reguła z datą przestawała działać przy każdym
 # kolejnym pobraniu, a materiał wchodziłby do repozytorium bez ostrzeżenia.
 robocza/zrodla/*-kpp/
+
+# Orkiestracja planu naprawczego: katalogi pracy gałęzi i dane robocze agentów.
+# Wewnątrz katalogu projektu, poza gitem kodu (WYMAGANIA-STALE.md 2.3).
+.galezie/
+.dane-robocze/

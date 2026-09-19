@@ -80,13 +80,11 @@ docelowej, ale kontrakt, z którego korzysta, leży tutaj: trasy `/narzedzia`,
 sprawami i nazwami potocznymi) oraz wyjaśnienie pustego wyniku w odpowiedzi
 `/szukaj`. Opis: `dokumentacja/ASYSTENT.md`.
 
-**Przejmujesz projekt? Zacznij od `dokumentacja/PRZEKAZANIE-SESJI.md`** — pełny
-stan na dzień przekazania: co zbudowano, czym jest broniony, jakie ma wady i co
-zostaje do zrobienia.
+**Przejmujesz projekt? Zacznij od `dokumentacja/WYMAGANIA-STALE.md`** — wiążące
+wymagania Operatora, nadrzędne wobec każdego innego dokumentu — **i od
+`dokumentacja/PLAN-NAPRAWCZY.md`**, jedynego źródła zakresu prac.
 
-Dwa dokumenty opisują stan zasobu wobec zleceń: `dokumentacja/ZLECENIA-STAN.md`
-— co wykonano i co zostaje otwarte wraz z powodem; `dokumentacja/WERYFIKACJA-KONCOWA.md`
-— sprawdzenie spójności, silnika wyszukiwania i silnika aktualizacji. Licencja
+Stan prac planu naprawczego — co wykonane, co nie: `dokumentacja/STAN-PRAC.md`. Licencja
 każdego źródła stoi w kolumnie `licencja` wykazu `kod/aktualizacja/zrodla.tsv`.
 
 ```

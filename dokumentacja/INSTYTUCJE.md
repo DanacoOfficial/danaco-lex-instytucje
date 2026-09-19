@@ -103,6 +103,5 @@ sqlite3 produkcja/biezaca/instytucje.db "select * from biegi_aktualizacji order 
 Rozdziały o cofnięciu wdrożenia z 05.09.2026 i o lukach zasobu z tamtej daty
 zostały zdjęte 17.09.2026: dotyczyły katalogu `/srv/danaco/45-repozytorium-
 instytucji` i jednostek, których na serwerze nie ma, a luki opisane wtedy
-domknęła warstwa scalona tego projektu. Aktualny stan zasobu i zleceń:
-`dokumentacja/ZLECENIA-STAN.md`, sprawdzenie gotowości:
-`dokumentacja/WERYFIKACJA-KONCOWA.md`.
+domknęła warstwa scalona tego projektu. Wymagania wiążące:
+`dokumentacja/WYMAGANIA-STALE.md`, zakres prac: `dokumentacja/PLAN-NAPRAWCZY.md`.
