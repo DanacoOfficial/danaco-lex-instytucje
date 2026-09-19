@@ -125,7 +125,7 @@ miasta siedziby izby jako miejscowości (pola adresowe puste, nie zgadujemy — 
 grupowanie spółek radców tą samą regułą adresu. Wiersz dopisania w formacie K4
 (id_zmiany, klucz, ustalono). Wytworzono **zestaw dopisania 71 585 kart**
 (27 238 adwokackie, 44 347 radcowskie — tylko wykonujący zawód; 0 powtórzonych
-`id_zmiany`) w `.dane-robocze/czesc-3/kancelarie-r5/` (`podsumowanie.json`).
+`id_zmiany`) w `.dane-robocze/czesc-3/kancelarie-r5b/` (`podsumowanie.json`).
 **Kart nie dopisano** — dopisanie wyłącznie
 ręcznie po zatwierdzeniu. **Pomiar wydajności silnika przy ok. 99 tys. kart**
 (kopia produkcji rozszerzona próbnie, obecny silnik) — liczby w „Poprawki
@@ -152,7 +152,7 @@ nie z samej zmiennej środowiskowej, Z16) i pisze do `$ROBOCZE/raporty`.
 - `biegi/proba-wydzialy-r4/` — odczyt wydziałów sądów po poprawce R4 (SO Katowice,
   SR dla m.st. Warszawy), **wytworzony bieżącym kodem w rundzie 4** (zarzut R11):
   35 komórek z danymi kontaktowymi, `wykaz-wydzialow.jsonl` (37).
-- `kancelarie-r5/kancelarie-adwokackie.jsonl`, `kancelarie-radcowskie.jsonl` — **71 585**
+- `kancelarie-r5b/kancelarie-adwokackie.jsonl`, `kancelarie-radcowskie.jsonl` — **71 585**
   wierszy dopisania kart (27 238 adwokackich, 44 347 radcowskich; pkt 38, format K4),
   do ręcznego zatwierdzenia; `podsumowanie.json`. W rundzie 5 odtworzone z danymi
   wykazu rejestrradcow.pl odświeżonymi po poprawce encji (0 `&#`); radca dostaje
@@ -571,7 +571,7 @@ regułą adresu (`test_spolka_radcow_grupuje_po_adresie`). Wiersz dopisania w
 formacie K4 (id_zmiany, klucz, ustalono — `test_zestaw_ma_format_k4`).
 Wydajność: `przygotuj_kancelarie` na pełnej bazie — **71 585 kart (27 238 adwokackich,
 44 347 radcowskich)**, sub-sekundowo; z 27 460 kartami bazy daje ok. 99 tys. kart.
-Zestaw kanoniczny: `.dane-robocze/czesc-3/kancelarie-r5/`. Brak adresu radców dotyczy
+Zestaw kanoniczny: `.dane-robocze/czesc-3/kancelarie-r5b/` (katalog `kancelarie-r5/` to stan sprzed poprawki Z14 — nie używać). Brak adresu radców dotyczy
 **masowego wykazu**, nie KIRP — patrz „Kroki wymagające decyzji Operatora" (R5).
 
 ### Z15 (103) — źródła rodzaj po rodzaju w raporcie
@@ -1533,3 +1533,13 @@ W zmianach nie ma danych instytucji ani plików `lex-drzewo`.
   - Dla katalogu wskazanego w tych trzech miejscach:
     `jq -r 'select(.karta.miejscowosc!="")|1' <kat>/kancelarie-radcowskie.jsonl | wc -l` → 0
     oraz `test -f <kat>/radcowie-wykaz.jsonl` → kod 0.
+
+
+## Weryfikacja zakresowa — runda 5: domknięcie przez orkiestratora — zatwierdzone
+
+Jedyny zarzut rundy 5 (Z14, tylko opis) dotyczył trzech odwołań do nieaktualnego katalogu
+`kancelarie-r5/`. Orkiestrator 19.09.2026 wskazał w nich zestaw rundy 5 `kancelarie-r5b/`
+(w. 128, 155, 574); kod i dane bez zmian. Sprawdzenie z zarzutu dla wskazanego katalogu:
+`jq -r 'select(.karta.miejscowosc!="")|1' .dane-robocze/czesc-3/kancelarie-r5b/kancelarie-radcowskie.jsonl | wc -l` → **0**;
+`test -f .dane-robocze/czesc-3/kancelarie-r5b/radcowie-wykaz.jsonl` → kod **0**. Pozostałe zarzuty rundy 5
+weryfikator ocenił jako usunięte (rewizja c091356). Werdykt: **zatwierdzone**.
