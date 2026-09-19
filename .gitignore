@@ -1,6 +1,13 @@
 # Wytwór — wszystko w `wytwor/` powstaje jednym biegiem z `robocza/`.
 wytwor/
 
+# Repozytorium danych i produkty wydań (pkt 75, 104). Repozytorium kodu na
+# GitHubie jest wyłącznie kopią kodu — dane, warstwa robocza i gotowe wydania
+# mają własne miejsce na serwerze, nigdy w gicie kodu.
+dane/
+robocze/
+wydania/
+
 # Stan maszyny, nie materiał do wersjonowania.
 produkcja/biezaca/
 produkcja/przedsionek/*

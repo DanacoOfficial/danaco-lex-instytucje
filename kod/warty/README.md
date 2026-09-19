@@ -24,8 +24,11 @@ luźne obiekty Gita. **Nie wpinać** (pkt 82): dotyczy wyłącznie repozytorium
 danych, a po podziale kod/dane (pkt 75) w repozytorium kodu nie ma danych do
 sprzątania. W repozytorium danych nie wolno kasować obiektów LFS bez
 potwierdzonej kopii poza serwerem — starsze pokolenia pobrań istnieją tylko
-w `.git/lfs/objects`. Skrypt uruchamia się wyłącznie ręcznie i żąda jawnego
-potwierdzenia (`--rozumiem-ryzyko-kopia-jest`); nie ma go w pre-commit, w CI
+w `.git/lfs/objects`. Skrypt uruchamia się wyłącznie ręcznie, żąda **jawnego
+celu** (`--repo <dane/>`) i jawnego potwierdzenia
+(`--rozumiem-ryzyko-kopia-jest`). Celu nie wylicza z własnego położenia, więc
+nie ruszy repozytorium kodu, w którym leży; odmawia pracy (kod ≠ 0) dla katalogu
+bez `.git` albo z podkatalogiem `kod/`. Nie ma go w pre-commit, w CI
 ani w potoku. Pobrania źródeł idą przez LFS, więc po kilku odświeżeniach katalog
 `.git` trzyma wszystkie pokolenia plików — po jednym dniu pracy urosło to do
 4,6 GB przy 357 MB faktycznie potrzebnych.
