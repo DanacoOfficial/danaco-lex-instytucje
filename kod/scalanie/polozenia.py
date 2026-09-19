@@ -36,6 +36,12 @@ def katalog_pobran():
             or os.path.join(KORZEN, "robocza", "zrodla"))
 
 
+def zrodlo_prawdy():
+    """Katalog źródła prawdy — jedyne wejście potoku wydania (pkt 90, K4)."""
+    return (_z_ustawien("ZRODLO_PRAWDY") or os.environ.get("DANACO_ZRODLO_PRAWDY")
+            or os.path.join(KORZEN, "dane", "zrodlo-prawdy"))
+
+
 def najnowsze_kierownictwo():
     """Najnowszy katalog `*-kierownictwo` w pobraniach; pusty, gdy brak.
 
@@ -54,9 +60,11 @@ def najnowsze_kierownictwo():
 
 def main():
     parser = argparse.ArgumentParser(description="Położenia potoku")
-    parser.add_argument("co", choices=["robocze", "katalog_pobran", "najnowsze_kierownictwo"])
+    parser.add_argument("co", choices=["robocze", "katalog_pobran", "zrodlo_prawdy",
+                                       "najnowsze_kierownictwo"])
     argumenty = parser.parse_args()
     print({"robocze": robocze, "katalog_pobran": katalog_pobran,
+           "zrodlo_prawdy": zrodlo_prawdy,
            "najnowsze_kierownictwo": najnowsze_kierownictwo}[argumenty.co]())
 
 

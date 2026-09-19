@@ -24,6 +24,11 @@ RE_TELEFON = re.compile(r"^(?:%s|%s)%s$" % (_STACJONARNY, _KOMORKOWY, _WEWNETRZN
 RE_NIP = re.compile(r"^\d{10}$")
 RE_REGON = re.compile(r"^\d{9}$|^\d{14}$")
 RE_TERYT = re.compile(r"^\d{7}$")
+# E-mail — pole filtru wyszukiwarki (pkt 39). Jedna forma: część lokalna i domena
+# ze znaków ASCII dozwolonych w adresie, domena z kropką i końcówką ≥ 2 liter;
+# kilka adresów rozdziela `; `. Adresy z polską literą, obciętą końcówką albo
+# przedrostkiem „mailto:" są niekanoniczne (dane do poprawy w części 5, nie kasować).
+RE_EMAIL = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 
 
 def _wartosci(pole):
@@ -52,6 +57,12 @@ def czy_kanoniczny_teryt(pole):
     return bool(pole) and bool(RE_TERYT.match(pole.strip()))
 
 
+def czy_kanoniczny_email(pole):
+    """Czy pole e-mail (jedna lub kilka wartości po `; `) jest w postaci kanonicznej."""
+    wartosci = _wartosci(pole)
+    return bool(wartosci) and all(RE_EMAIL.match(w) for w in wartosci)
+
+
 def kanoniczny_telefon(wartosc):
     """Sprowadza telefon do postaci kanonicznej z rozdzielnikiem `; ` (pkt 101).
 
@@ -67,35 +78,71 @@ def kanoniczny_telefon(wartosc):
     return ROZDZIELNIK.join(czlon.strip() for czlon in wynik.split(",") if czlon.strip())
 
 
-# Pola kart objęte wartą i sprawdzian każdego z nich.
-POLA_KART = (
-    ("telefon", czy_kanoniczny_telefon),
-    ("faks", czy_kanoniczny_telefon),
-    ("nip", czy_kanoniczny_nip),
-    ("regon", czy_kanoniczny_regon),
-    ("teryt_siedziby", czy_kanoniczny_teryt),
-    ("teryt_jednostki", czy_kanoniczny_teryt),
+# Pola o formacie kanonicznym i sprawdzian każdego z nich (pkt 101). Warta bada
+# je we wszystkich tabelach źródła, w których dana kolumna występuje.
+SPRAWDZIANY_POL = {
+    "telefon": czy_kanoniczny_telefon,
+    "faks": czy_kanoniczny_telefon,
+    "email": czy_kanoniczny_email,
+    "nip": czy_kanoniczny_nip,
+    "regon": czy_kanoniczny_regon,
+}
+# Kolumny TERYT sprawdzane tam, gdzie zapis jest 7-cyfrowym kodem (nie skrótem obszaru).
+SPRAWDZIANY_TERYT = {
+    "teryt_siedziby": czy_kanoniczny_teryt,
+    "teryt_jednostki": czy_kanoniczny_teryt,
+}
+
+# Tabele źródła objęte wartą — karty, ich dzieci i warstwa zastana czytana przez 8772.
+TABELE_WARTY = (
+    "karty", "komorki", "osoby",
+    "urzedy", "jednostki", "izby_komornicze", "wydzialy", "osoby_funkcyjne",
 )
 
 
-def warta_formatow(baza, sufit_przykladow=20):
-    """Zgłasza pola kart niezgodne z formatem kanonicznym. Pola puste pomija.
+def _kolumny(baza, tabela):
+    return {w[1] for w in baza.execute("PRAGMA table_info('%s')" % tabela)}
 
-    Zwraca słownik: liczba niezgodnych na pole i przykłady (do `sufit_przykladow`
-    łącznie). Warta zgłasza zarzut, nie kasuje wartości (WYMAGANIA-STALE.md 1.1).
+
+def _identyfikator(kolumny):
+    """Kolumna identyfikatora wiersza do przykładów (dla tabel bez `id` — brak)."""
+    return "id" if "id" in kolumny else None
+
+
+def warta_formatow(baza, sufit_przykladow=40):
+    """Zgłasza pola niezgodne z formatem kanonicznym we wszystkich tabelach (pkt 101).
+
+    Sprawdza pola telefonu, faksu, e-maila, NIP-u, REGON-u (i TERYT-u w tabeli kart)
+    w każdej tabeli źródła, w której kolumna występuje. Pola puste pomija. Zwraca
+    liczbę niezgodnych na `tabela.pole` i przykłady. Warta zgłasza zarzut, nie kasuje
+    wartości (WYMAGANIA-STALE.md 1.1).
     """
-    kolumny = {w[1] for w in baza.execute("PRAGMA table_info('karty')")}
+    istniejace = {
+        n for (n,) in baza.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        )
+    }
     liczby = {}
     przyklady = []
-    for pole, sprawdzian in POLA_KART:
-        if pole not in kolumny:
+    for tabela in TABELE_WARTY:
+        if tabela not in istniejace:
             continue
-        for ident, wartosc in baza.execute(
-            "SELECT id, %s FROM karty WHERE IFNULL(%s,'') <> ''" % (pole, pole)
-        ):
-            if sprawdzian(wartosc):
+        kolumny = _kolumny(baza, tabela)
+        ident_kol = _identyfikator(kolumny)
+        sprawdziany = dict(SPRAWDZIANY_POL)
+        if tabela == "karty":
+            sprawdziany.update(SPRAWDZIANY_TERYT)
+        for pole, sprawdzian in sprawdziany.items():
+            if pole not in kolumny:
                 continue
-            liczby[pole] = liczby.get(pole, 0) + 1
-            if len(przyklady) < sufit_przykladow:
-                przyklady.append({"id": ident, "pole": pole, "wartosc": wartosc})
+            wybor = "%s, %s" % (ident_kol, pole) if ident_kol else "NULL, %s" % pole
+            for ident, wartosc in baza.execute(
+                'SELECT %s FROM "%s" WHERE IFNULL(%s,\'\') <> \'\'' % (wybor, tabela, pole)
+            ):
+                if sprawdzian(wartosc):
+                    continue
+                klucz = "%s.%s" % (tabela, pole)
+                liczby[klucz] = liczby.get(klucz, 0) + 1
+                if len(przyklady) < sufit_przykladow:
+                    przyklady.append({"tabela": tabela, "id": ident, "pole": pole, "wartosc": wartosc})
     return {"niezgodne": liczby, "razem": sum(liczby.values()), "przyklady": przyklady}

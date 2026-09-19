@@ -21,7 +21,9 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zrodlo"))
 from normalizacja import bez_znakow  # noqa: E402
+from uklad import rozdziel_zakres  # noqa: E402
 
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo)\b")
@@ -104,6 +106,9 @@ CREATE TABLE osoby (
 );
 CREATE TABLE wlasciwosc (
     instytucja_id INTEGER, obszar TEXT, rodzaj_obszaru TEXT, teryt TEXT, zakres TEXT
+);
+CREATE TABLE wlasciwosc_rzeczowa (
+    instytucja_id INTEGER, obszar TEXT, teryt TEXT, zakres TEXT, zakres_dane TEXT
 );
 CREATE TABLE rachunki (
     instytucja_id INTEGER, rodzaj_rachunku TEXT, numer TEXT, opis TEXT
@@ -991,17 +996,23 @@ def przenies_wlasciwosc(baza, klucze_zastanych):
             if cel is None:
                 continue
             numer += 1
+            # Wstawienie nazwane (nie pozycyjne) — kolumny wskazane wprost (pkt 13).
             baza.execute(
-                "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
+                "INSERT INTO wlasciwosc (instytucja_id, obszar, rodzaj_obszaru, teryt, zakres) "
+                "VALUES (?,?,?,?,?)",
                 (cel, wiersz[2] or "", nazwa_obszaru(wiersz[1]), wiersz[3] or "", ""),
             )
     for jednostka_id, (zakres, rodzaje) in zakresy.items():
         cel = klucze_zastanych.get(("jednostki", jednostka_id))
         if cel is None:
             continue
+        # Właściwość rzeczowa idzie do osobnej tabeli (pkt 14); tablicę JSON rodzajów
+        # spraw wydzielamy do pola ustrukturyzowanego `zakres_dane` (pkt 13).
+        opis, dane = rozdziel_zakres(("%s %s" % (zakres or "", rodzaje or "")).strip())
         baza.execute(
-            "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
-            (cel, "", "zakres spraw", "", "%s %s" % (zakres or "", rodzaje or "")),
+            "INSERT INTO wlasciwosc_rzeczowa (instytucja_id, obszar, teryt, zakres, zakres_dane) "
+            "VALUES (?,?,?,?,?)",
+            (cel, "", "", opis, dane),
         )
     return numer
 
@@ -1284,14 +1295,21 @@ WERSJA_SCHEMATU = "2026.09.19"
 UNIKALNE_SCALONE = {
     "powiazania": ("instytucja_id", "cel_id", "rola", "cel_nazwa"),
     "rachunki": ("instytucja_id", "rodzaj_rachunku", "numer", "opis"),
+    "komorki": ("instytucja_id", "numer", "nazwa"),
+    "wlasciwosc": ("instytucja_id", "obszar", "rodzaj_obszaru", "teryt"),
 }
 
 
 def scal_dublety_i_zaloz_unique(baza):
-    """Usuwa dokładne dublety wierszy i zakłada na nich UNIQUE (pkt 18)."""
+    """Usuwa dokładne dublety wierszy i zakłada na nich UNIQUE (pkt 18).
+
+    Klucz obejmuje NULL-e przez IFNULL — inaczej dwa wiersze z pustym kluczem
+    UNIQUE traktuje jako różne i dublet zostaje. Indeksy noszą te same nazwy co
+    w `produkcja/usluga/schemat.sql` (ux_*_tresc), więc oba tory zakładają je tak samo.
+    """
     usuniete = {}
     for tabela, kolumny in UNIKALNE_SCALONE.items():
-        grupa = ", ".join('"%s"' % k for k in kolumny)
+        grupa = ", ".join("IFNULL(%s,'')" % k for k in kolumny)
         usuniete[tabela] = baza.execute(
             'DELETE FROM "%s" WHERE rowid NOT IN '
             '(SELECT MIN(rowid) FROM "%s" GROUP BY %s)' % (tabela, tabela, grupa)

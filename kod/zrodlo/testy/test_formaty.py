@@ -7,8 +7,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from formaty import (
-    czy_kanoniczny_nip, czy_kanoniczny_regon, czy_kanoniczny_telefon,
-    czy_kanoniczny_teryt, warta_formatow,
+    czy_kanoniczny_email, czy_kanoniczny_nip, czy_kanoniczny_regon,
+    czy_kanoniczny_telefon, czy_kanoniczny_teryt, warta_formatow,
 )
 
 
@@ -36,17 +36,33 @@ def test_identyfikatory():
     assert not czy_kanoniczny_teryt("264011")
 
 
-def test_warta_wskazuje_niezgodne_pomija_puste(tmp_path):
+def test_email_kanoniczny():
+    assert czy_kanoniczny_email("boi@srodmiescie.waw.sr.gov.pl")
+    assert czy_kanoniczny_email("poczta@aw.gov.pl; media@aw.gov.pl")
+    assert not czy_kanoniczny_email("wrocław@komornik.pl")     # polska litera
+    assert not czy_kanoniczny_email("gmina@osielsko.p")        # obcięta końcówka
+    assert not czy_kanoniczny_email("mailto:x@y.pl")           # przedrostek
+    assert not czy_kanoniczny_email("")
+
+
+def test_warta_wszystkie_tabele_i_email(tmp_path):
+    # Warta bada karty, komórki, osoby i warstwę zastaną — także e-mail (pkt 101).
     baza = sqlite3.connect(tmp_path / "b.db")
     baza.execute(
-        "CREATE TABLE karty (id INTEGER PRIMARY KEY, telefon TEXT, faks TEXT, "
+        "CREATE TABLE karty (id INTEGER PRIMARY KEY, telefon TEXT, faks TEXT, email TEXT, "
         "nip TEXT, regon TEXT, teryt_siedziby TEXT, teryt_jednostki TEXT)"
     )
-    baza.execute("INSERT INTO karty VALUES (1,'+48 22 270 70 69','','5213199092','','0264011','')")
-    baza.execute("INSERT INTO karty VALUES (2,'(22) 270-70-69','','521-319','','','')")
+    baza.execute("INSERT INTO karty VALUES (1,'+48 22 270 70 69','','biuro@x.pl','5213199092','','0264011','')")
+    baza.execute("INSERT INTO karty VALUES (2,'(22) 270-70-69','','zły-mail','521-319','','','')")
+    baza.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, telefon TEXT, faks TEXT, email TEXT)")
+    baza.execute("INSERT INTO komorki VALUES (1,'22 111','','')")
+    baza.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, telefon TEXT, email TEXT)")
+    baza.execute("INSERT INTO osoby VALUES (1,'','osoba@x.pl')")
     baza.commit()
     wynik = warta_formatow(baza)
-    assert wynik["niezgodne"].get("telefon") == 1
-    assert wynik["niezgodne"].get("nip") == 1
-    assert wynik["razem"] == 2
-    assert all(p["id"] == 2 for p in wynik["przyklady"])
+    assert wynik["niezgodne"].get("karty.telefon") == 1
+    assert wynik["niezgodne"].get("karty.nip") == 1
+    assert wynik["niezgodne"].get("karty.email") == 1
+    assert wynik["niezgodne"].get("komorki.telefon") == 1
+    assert "osoby.telefon" not in wynik["niezgodne"]   # puste pomijamy
+    assert wynik["razem"] == 4
