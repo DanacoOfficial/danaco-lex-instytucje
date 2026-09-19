@@ -788,3 +788,27 @@ Polecenie: `typos` w katalogu pracy → **0 trafień, kod wyjścia 0**
 (przed poprawką: 1 trafienie w kodzie plus wystąpienia w tym raporcie, kod
 wyjścia 2). Wiersz `typos` → 0 w sekcji „Kontrola” `README.md` jest teraz
 prawdziwy.
+
+## Weryfikacja zakresowa — runda 2
+
+Weryfikator poprawek części 8, 19.09.2026, rewizja `2c483b2` (zakres
+`a743fa8..2c483b2`: `typos.toml`, ten raport). Sprawdzone własnymi poleceniami
+w `.galezie/czesc-8`.
+
+**Werdykt: ZATWIERDZONE.**
+
+**Zakazy — bez uwag.** `main` = `a4ba596`, `git status --short` w katalogu głównym
+pusto, suma bazy produkcyjnej `ea15f534…9029fd1` (przed testami i po nich), szukaj
+14:48:16 / PID 2160441, api 14:47:35 / PID 2159397. `git diff --name-only
+a743fa8..2c483b2` → `typos.toml` i `CZESC-8.md`; w `main..HEAD` brak `dane/`,
+`robocza/`, `produkcja/`, `wytwor/` i 5 plików `lex-drzewo` (ich stan `M`
+w katalogu pracy to znana reguła LFS, nie rewizja).
+
+**Regresja.** Kopia bazy wg K1 (osobny i-węzeł, bez dowiązania), `pytest -q -rs`
+→ **359 passed**, 0 pominięć; `ruff check` na 23 plikach `.py` z `git diff
+51aa91b..HEAD` → czysto; `shellcheck kod/warty/sprzatanie.sh` → czysto. Sama
+poprawka nie dotyka plików `.py` ani `.sh`.
+
+| nr | ocena | uzasadnienie |
+|---:|---|---|
+| 1 (regresja `typos`) | usunięty | `typos` w katalogu pracy i w czystym `git archive HEAD` → 0 trafień, kod wyjścia 0 (w `a743fa8` → 4 trafienia, kod 2); `Unter = "Unter"` stoi w `[default.extend-words]` zgodnie z nagłówkiem `typos.toml`, więc wiersz `typos` → 0 w sekcji „Kontrola” `README.md` jest prawdziwy. |
