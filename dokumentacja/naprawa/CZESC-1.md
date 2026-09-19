@@ -14,6 +14,35 @@ Plik własny: `kod/aktualizacja/bramka_bazy.py` (dawniej `test_bazy.py`) i jej t
 `uv.lock`. Wszystkie warty bramki są w `bramka_bazy.py`; testy w
 `kod/aktualizacja/testy/test_bramka_warty.py` i `test_bramka_runda1.py`.
 
+## Interfejs bramki (KONTRAKTY K4)
+
+`python3 kod/aktualizacja/bramka_bazy.py --kandydat <baza> --biezaca <baza>
+--tryb bieg|wydanie --wynik <json>`. `--tryb` jest **obowiązkowy** (K4 nie
+przewiduje wartości domyślnej). Wynik zawiera `werdykt`
+(`zielony`|`czerwony`|`bez zmian`), `zarzuty`, `uwagi`, `liczby`, `testy`
+(`{srodowisko, przebieglo}`) i `czasy_zapytan_s`; zapisywany jest na **każdej**
+ścieżce wyjścia, także przy braku pliku kandydata i przy błędzie wywołania (część 2
+czyta plik). Dawny werdykt `pusty` zmieniony na `bez zmian`; werdykt pomarańczowy
+nadaje część 2, zielony — tylko ręczne zatwierdzenie.
+
+## Pozycje planu
+
+| nr | stan | dowód |
+|---|---|---|
+| 2 | wykonane | `PODLOGI` i próg 2 % objęły `sciezki_odwolawcze` (≥ 60000), `przedrostki_nazw` (≥ 58000), `podstawy_prawne` (≥ 950), `terminy_zaskarzenia` (≥ 10) — `TABELE_WARSTWY_PRAWNEJ`, `porownanie()`. |
+| 3 | wykonane | Odcisk treści osobno per tabela: `odcisk_tabeli`, `odciski_tabel` (warstwa scalona i zastana). „Bez zmian" ustępuje przy zmianie treści każdej z nich. Zakres biegu (`zarzuty_zakresu_biegu`) jako lista pól dozwolonych per tabela; w trybie `wydanie` raport tabela po tabeli (`raport_zmian_tabel`). |
+| 4 | częściowo | `[dependency-groups] test`, `uv.lock` zamrożony; `requires-python ≥ 3.13`. `wynik_testow`/`polecenie_testow`: gotowy interpreter → „obecne"; jego brak → `uv run --frozen --group test`. Werdykt czerwony wyłącznie przy porażce instalacji. **Ograniczenie zewnętrzne:** `/danaco/programy` należy do roota, `sudo` zakazane (K2). Patrz „Kroki wymagające decyzji Operatora". |
+| 5 | wykonane | Cztery ciche warty zgłaszają zarzut: `zarzuty_warstwy_prawnej`, `zarzuty_dokumentacji`, `rozjazd_licznikow`, odcisk pełnotekstowy nieczytelny. |
+| 24 | częściowo | `sprawdz_swiezosc.py` + test `test_swiezosc.py`. Wpięcie w `bieg_kwartalny.sh` i „sprawdzenie kopii" należą do części 2 — patrz „Zmiany wymagane u innych". |
+| 35 | wykonane | `odcisk_schematu` z pełnej treści `sqlite_master.sql` — `CHECK`, klucze obce, wyzwalacze, widoki. |
+| 69 | wykonane | `zarzuty_kolejnosci_korekt` — `KOLEJNOSC` z `nanies.py` zgodna z plikami `*.py`. |
+| 72 | wykonane | `git mv test_bazy.py bramka_bazy.py`; importy w testach przestawione. |
+| 86 | wykonane | `zarzuty_zakazu_usuwania`: „wartość → pustka" w każdej wspólnej kolumnie każdej wspólnej tabeli po kluczu; tabela usunięta w całości i ubytek wierszy to zarzut. Tryb `bieg` bez czytelnej bazy bieżącej — zarzut w `main()`. |
+| 91 | wykonane (atrapa) | `zarzuty_zrodla_prawdy`: porównuje wszystkie tabele obu baz (wyjątek: `metryka` i tabele indeksu pełnotekstowego, jawnie); tabela po jednej stronie to zarzut; budowa w `ROBOCZE` w katalogu projektu. Warta 91 działa **tylko** w trybie wydanie (R7). Rejestr `zbuduj_baze` dostarcza część 4. |
+| 29 (warta) | wykonane | `zarzuty_teryt`: `teryt_siedziby` wobec TERC, `teryt_miejscowosci` wobec SIMC; kolumny wedle plików GUS; położenie z `KATALOG_DANYCH` (K4). Sam rejestr składa część 3. |
+| 61 (warta) | wykonane | `zarzuty_jednostek_systemd`: obejmuje każdą jednostkę repozytorium (`git ls-files`), z drop-inami `*.service.d/*.conf`; `systemctl cat` wyłącznie do odczytu. |
+| 101 (warta) | wykonane | `zarzuty_formatow`: telefon, faks, e-mail, NIP, REGON, TERYT w tabelach warstwy scalonej i zastanej; separator dokładnie „; ", wartość bez obcinania. |
+
 ## Poprawki zakresowe — runda 1
 
 Zakres: 15 zarzutów weryfikatora r2 (sekcja „Część 1” w `ZARZUTY-OTWARTE.md`).
@@ -44,6 +73,23 @@ Kontrola całości: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q kod/akt
 → **125 passed**. `ruff check` na `bramka_bazy.py` i `test_bramka_runda1.py` → czysto.
 Skryptów powłoki runda nie zmieniła (shellcheck bez zakresu).
 
+## Poprawki zakresowe — runda 2
+
+Zakres: sześć zarzutów weryfikatora rundy 1 (W1, R5, R7, R10a, W2). Punkt wyjścia — rewizja
+`2227c5e`. Kod czytany wyłącznie w miejscach wskazanych zarzutami. Kopia bazy do prób zdjęta
+wedle K1 do `produkcja/biezaca/instytucje.db`.
+
+| nr | co zrobiono | polecenie i wynik |
+|---|---|---|
+| W1 | `_warunek_klucza` złącza po **surowych** kolumnach klucza (`m.k = b.k`) zamiast `COALESCE(CAST(…))` po obu stronach — SQLite używa indeksu klucza. | `EXPLAIN QUERY PLAN` dla `slowa`: przedtem `SCAN m`+`SCAN b`, po poprawce `SCAN m`+`SEARCH b USING PRIMARY KEY`. Pełna bramka `--tryb bieg --bez-testow --wynik w.json` na kopii: **4 min 31 s** (przedtem timeout 30:00), `w.json` powstaje z werdyktem. `zarzuty_zakazu_usuwania` na kopii: 253 s (przedtem > 600 s). Trzy UPDATE z R1 (`komornicy_dodatkowe.telefony`, `jednostki_identyfikatory.teryt_siedziby`, `rachunki.numer`) → „bieg opróżnił pola (wartość → pustka): 3". |
+| R5 | `KONTAKT_ZASTANE_DOZWOLONE`: dla tabel kontaktowych spoza rdzenia wykaz kolumn dozwolonych (kontakt, adres, identyfikatory, źródło); `zarzuty_nazw_biegu` zgłasza każdą kolumnę spoza wykazu (i nazwy osobnym komunikatem). | Na kopii `UPDATE komornicy_dodatkowe SET sad_rejonowy_id='99999', status_kancelarii='zlikwidowana', numer_kancelarii='KM 0'` na 10 wierszach → trzy zarzuty „bieg zmienił kolumnę spoza zakresu" dla tych kolumn; zmiana `telefony`/`emaile` → cisza. `pytest -k r5` obejmuje nowe testy. |
+| R7 | Dopisano pozycję „Część 4 — R7" w „Zmianach wymaganych u innych": zależność warty 91 od `zbuduj_baze` i `zastosuj_zestaw`; warta 91 działa tylko w wydaniu, w biegu kandydat = źródło + zestaw. | `grep -n 'część 4 — R7' dokumentacja/naprawa/CZESC-1.md` → pozycja obecna. |
+| R10a | `FORMATY_POL` objęły `wlasciwosc.teryt`, `wlasciwosc_miejscowa.teryt`, `urzedy_wlasciwosc_miejscowa.teryt` (wzór TERC 2/4/7 cyfr) oraz `zus_placowki.telefon_centrum_obslugi` (format telefonu). | `{(t,k) for t,k,*_ in FORMATY_POL}` zawiera cztery pary. 0 fałszywych trafień na produkcji: 51 781 wartości TERYT właściwości i 316 wartości telefonu ZUS. |
+| W2 | Przywrócono z `08fa0df` sekcje „Interfejs bramki (KONTRAKTY K4)" i „Pozycje planu"; do „Zmian wymaganych u innych" wrócono pozycje `wejscie_na_produkcje.py`, `bieg_kwartalny.sh`, `zbuduj_baze` (część 4), `ujednolicenie_wartosci.py` (część 8), `[project]` w `pyproject.toml`, `UKLAD.md`/`README.md`; przywrócono kroki 1–3 dla scalającego. | `grep -n 'test_bazy' kod/aktualizacja/wejscie_na_produkcje.py` → wiersz 50, więc pozycja zlecająca zmianę jest potrzebna i obecna. |
+
+Kontrola rundy 2: `pytest -q kod/aktualizacja/testy/test_bramka_runda1.py` → zielono; `ruff check`
+na `bramka_bazy.py` i `test_bramka_runda1.py` → czysto; skryptów powłoki runda nie zmieniła.
+
 ## Zmiany wymagane u innych
 
 - **Część 2 (wydania) — R12.** Do potoku wejścia na produkcję dołączyć sprawdzenie
@@ -63,6 +109,32 @@ Skryptów powłoki runda nie zmieniła (shellcheck bez zakresu).
 - **Część 7 (bezpieczeństwo) — R9.** Jednostki systemd z drop-inami (`*.service.d/*.conf`,
   np. drop-in pamięci z pkt 59) trzymać w repozytorium obok pliku jednostki — bramka je
   dolicza, bo `systemctl cat` skleja je z jednostką główną.
+- **`kod/aktualizacja/wejscie_na_produkcje.py` · część 2.** Stała `TEST = … / "test_bazy.py"`
+  → `"bramka_bazy.py"`; wywołanie bramki uzupełnić o `--tryb` (obowiązkowy); obsłużyć werdykt
+  `bez zmian` (kod wyjścia 1) zamiast dawnego `pusty`. `grep -n 'test_bazy'
+  kod/aktualizacja/wejscie_na_produkcje.py` wciąż wskazuje wiersz 50 — bez tej zmiany scalenie
+  zepsuje wejście na produkcję.
+- **`kod/aktualizacja/bieg_kwartalny.sh` · część 2.** (a) przed pobraniem dodać krok świeżości
+  `python3 kod/aktualizacja/sprawdz_swiezosc.py --wynik <plik>`; (b) sprawdzenie kopii (pkt 24)
+  dokładnie poleceniem z K1 (`integrity_check` na kopii do odczytu); (c) wywołanie bramki jako
+  `bramka_bazy.py --kandydat <przedsionek> --biezaca produkcja/biezaca/instytucje.db --tryb bieg
+  --wynik <plik>` (bez `--biezaca` tryb bieg kończy się zarzutem).
+- **`kod/zrodlo/` · część 4 — R7.** Warta źródła prawdy (91) działa **tylko** w trybie wydanie:
+  porównuje kandydata z bazą zbudowaną ze źródła prawdy przez `zbuduj_baze(cel, rewizja=None) ->
+  Path`. W biegu warta 91 jest pominięta, bo kandydat biegu to źródło z naniesionym zestawem
+  (`zastosuj_zestaw`), a porównanie ze źródłem bez zestawu byłoby fałszywym czerwonym. Część 4
+  ma dostarczyć `zbuduj_baze` (tabele o tych samych nazwach i kolumnach co warstwa scalona) oraz
+  `zastosuj_zestaw`, żeby część 2 mogła w biegu złożyć kandydata `źródło + zestaw` i podać go
+  bramce; po wpięciu `zbuduj_baze` warta 91 w trybie wydanie przechodzi z uwagi w twardy zarzut.
+- **`kod/korekty/ujednolicenie_wartosci.py` · część 8.** Komentarz odsyłający do
+  `kod/aktualizacja/test_bazy.py` → `bramka_bazy.py`.
+- **`pyproject.toml` sekcja `[project]` · do wiedzy scalającego i części 8.** Część 1 dodała
+  `[project] name/version/requires-python = ">=3.13"` (bez `[build-system]`, projekt pozostaje
+  wirtualny) — konieczne, żeby `uv lock --check` przechodziło pod serwerowym pythonem. K3
+  przypisuje części 8 sekcje `[tool.*]`, a części 1 `[dependency-groups]`; `[project]` można
+  przenieść do zakresu części 8 bez zmiany treści.
+- **`dokumentacja/UKLAD.md` (część 2), `README.md` (część 8).** Opis polecenia bramki i nazwy
+  `bramka_bazy.py`, z obowiązkowym `--tryb`.
 - **Część 3/5 (dane) — uwaga z warty formatu (pkt 101).** Warta formatu reddeni
   wartości niekanoniczne obecne dziś na produkcji: `karty.telefon` z separatorem `, `
   zamiast `; ` (ok. 4000/25331 wierszy) i `komornicy_dodatkowe.telefony` zapisane jako
@@ -78,6 +150,13 @@ Skryptów powłoki runda nie zmieniła (shellcheck bez zakresu).
 - R8b: potwierdzić z częścią 3 położenie i kolumny plików TERC/SIMC (wyżej).
 - R10b: `teryt_jednostki` jest na poziomie TERC (województwo 2, powiat 4, gmina 7 cyfr) —
   warta nie czerwieni 4-cyfrowych kodów powiatów starostw; nie zawężać wzoru do 7 cyfr.
+- Kroki wpięcia zależności i pierwszego biegu:
+  1. Warty 91 i 29 same wykrywają wpięcie zależności (`kod/zrodlo/`, rejestr TERC/SIMC): po
+     scaleniu części 3 i 4 ich uwaga „niewpięte" znika bez ręcznej zmiany w bramce.
+  2. Uruchomić pełną bramkę na pierwszym kandydacie zbudowanym ze źródła prawdy — po korektach
+     części 5 (telefony pkt 101, REGON pkt 17) format przestaje być zarzutem.
+  3. Wprowadzić zmiany z „Zmian wymaganych u innych" w plikach części 2, 3, 4, 7, 8 (właściciele
+     ich nie tkną).
 
 ## Kroki wymagające decyzji Operatora
 
