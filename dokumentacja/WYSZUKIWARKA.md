@@ -25,7 +25,10 @@ i nazwisko — kancelaria komornicza, notarialna, adwokacka.
 
 - **Słowa w dowolnej kolejności i odmianie.** Słowo sprowadzamy do postaci bez
   znaków diakrytycznych i do rdzenia (jedna polska końcówka fleksyjna), więc
-  „sądy", „sąd" i „sądowi" trafiają w ten sam wpis, a „Wrocławiu" w „Wrocław".
+  „sądy", „sąd" i „sądowi" trafiają w ten sam wpis. Rdzeń liczymy też w wariancie
+  obocznym (ą/ę, o/ó oraz oboczność spółgłoski rdzenia), więc „urzędu" trafia
+  w „urząd", „Białegostoku" w „Białystok", a „Wrocławiu" w „Wrocław". Głębokie
+  wymiany („urzędzie" → „urząd") potrafią jeszcze umknąć.
 - **Każde słowo musi pasować do nazwy.** Słowo, które nie pada w żadnej nazwie,
   daje odpowiedź „brak pozycji w bazie" ze wskazaniem tego słowa
   (`slowa_niepasujace`) — nigdy ciche pominięcie. Dawne `sad rejonowy xyzqwerty`
@@ -166,11 +169,13 @@ i rozstrzyga ją `/wlasciwe`.
 (`zapytania_kontrolne.jsonl`) i liczy MRR, trafienie w piątce, czystość czołówki
 i milczenie na szumie; porównuje z odniesieniem (`odniesienie-trafnosci.json`).
 Oczekiwania przepisano wedle zasad z 19.09.2026 (pkt 48): formy potoczne
-i literówki niepasujące dają „brak pozycji"; rodzina miejscowości oczekuje
-instytucji z miastem w nazwie; doszło siedem klas — filtr NIP, REGON, TERYT,
-nazwisko, podpowiedź, filtr obszaru i okno po nazwie miasta. Miernik obejmuje
-też filtry jawne i `/podpowiedz`. Odniesienie po przebudowie: MRR 95,7 %,
-trafienie w piątce 98,9 %, czystość i milczenie 100 %.
+i literówki niepasujące dają „brak pozycji"; rodzina „miejscowosc" oczekuje w oknie
+kart z miastem **w nazwie**, a komplet instytucji miasta sprawdza osobna rodzina
+„miejscowosc-filtr" przez filtr obszaru (`filtry: {"miejscowosc": …}`); rodziny
+„nazwisko" oczekują wyłącznie kart z nazwiskiem w nazwie, a karty, w których
+nazwisko nosi tylko urzędnik, stoją w `zakazane`. Miernik obejmuje też filtry jawne
+i `/podpowiedz`. Odniesienie po przebudowie: MRR 95,9 %, trafienie w piątce 98,9 %,
+czystość i milczenie 100 %.
 
 Pomiar wydajności: `kod/szukaj/bieg_wydajnosci.sh [adres]` — wynik do
 `ROBOCZE/szukaj/WYDAJNOSC.md` (ścieżka z `kod/ustawienia.py`; katalog `wytwor/`

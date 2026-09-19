@@ -13,11 +13,15 @@ Gałąź `naprawa/6-wyszukiwarka`, katalog pracy `.galezie/czesc-6`, od rewizji
 `a4ba596`. Kontrola: `ruff check kod produkcja` → All checks passed;
 `shellcheck kod/szukaj/bieg_wydajnosci.sh` → czysto. Testy części:
 `/danaco/programy/srodowiska/narzedzia/bin/pytest -q kod/szukaj/testy/
-kod/eksport/testy/ produkcja/usluga/testy/` → **156 passed** (na kopii bazy
-produkcyjnej wykonanej wedle K1). Miernik na kopii bazy:
+kod/eksport/testy/ produkcja/usluga/testy/` → **175 passed** (po rundzie poprawek;
+pełny zestaw w katalogu pracy → **321 passed**; na kopii bazy produkcyjnej wedle
+K1). Miernik na kopii bazy:
 `python3 kod/szukaj/kontrola_trafnosci.py --baza produkcja/biezaca/instytucje.db
---odniesienie kod/szukaj/odniesienie-trafnosci.json` → **MRR 95,7 %, P@5 98,9 %,
-czystość 100 %, cisza 100 %**, wobec odniesienia +0,000 (brak regresji).
+--odniesienie kod/szukaj/odniesienie-trafnosci.json` → **MRR 95,9 %, P@5 98,9 %,
+czystość 100 %, cisza 100 %**, wobec odniesienia +0,000 (brak regresji). Wobec
+odniesienia z `a4ba596` (inny zbiór zapytań, inny silnik) MRR 0,966 → 0,959;
+miernik liczy pierwszą trafną pozycję, więc różnica to skutek przepisania rodzin
+„miejscowosc" i „nazwisko", nie utrata trafności okna.
 
 ## Pozycje planu
 
@@ -28,12 +32,12 @@ czystość 100 %, cisza 100 %**, wobec odniesienia +0,000 (brak regresji).
 | 41 | wykonane | `wlasciwosc.wlasciwe` schodzi z „wysoka" na „średnia" z uwagą przy niezgodnym województwie; `test_czesc6.py::test_pewnosc_schodzi_przy_niezgodnym_wojewodztwie` |
 | 42 | wykonane | trasa `/slownik` i `asystent.slownik` usunięte; manifest bez `slownik_rodzajow`; zasada nadrzędna „fakty z bazy"; `ASYSTENT.md` przepisany; `test_asystent.py::test_slownik_wycofany_z_kontraktu` |
 | 43 | wykonane | okno tylko po nazwie (`NazwaIndeks`); formy potoczne wyjęte ze skrótów; `test_czesc6.py::test_forma_potoczna_daje_brak_pozycji`, `test_okno_szuka_wylacznie_po_nazwie` |
-| 44 | wykonane | `podpowiedzi` uwzględnia wcześniejsze człony, sufit kandydatów `KROTNOSC_KANDYDATOW_PODPOWIEDZI × limit` (ponad dawne 40), droga zapasowa przez `slowa_pelne` gdy brak `przedrostki_nazw`; wyniki niosą id publiczne; klasa `podpowiedz` w mierniku |
+| 44 | wykonane | `podpowiedzi` uwzględnia wcześniejsze człony; gdy kandydaci z `przedrostki_nazw` (sufit kart na przedrostek `SUFIT_NA_PRZEDROSTEK`, część 4) nie spełniają wcześniejszych członów, droga zapasowa dobiera kartę z `NazwaIndeks` po surowym przedrostku zawężonym członami; przy braku tablicy — z `slowa_pelne`; wyniki niosą id publiczne; klasa `podpowiedz` w mierniku |
 | 45 | wykonane | premia za kolejność na rdzeniach `_kolejnosc_w_nazwie` (`PREMIA_KOLEJNOSCI`) |
 | 47 | wykonane | `podpowiedz_obszar` przy nazwie w wielu miejscowościach; `test_czesc6.py::test_podpowiedz_obszaru_przy_nazwie_w_wielu_miastach` |
 | 48 | wykonane | miernik przepisany (`zapytania_kontrolne.jsonl`): potoczne i literówki niepasujące → cisza, rodzina odmiana-miejscowości oczekuje wyników, 7 nowych klas (filtr-nip/regon/teryt/nazwisko, podpowiedz, obszar-filtr, okno-miasto), objęcie `/podpowiedz` i filtrów jawnych; odniesienie przeliczone |
 | 15 (wystawienie) | wykonane | `sciezka_odwolawcza` wystawia `termin_zaskarzenia` przy każdym kroku (join po `tryb` z `terminy_zaskarzenia`); tryb bez wiersza → `null`; `test_czesc6.py::test_termin_wystawiony_przy_kroku` |
-| 37 | częściowo | filtry NIP/REGON/TERYT/nazwisko korzystają z kolumn i istniejącego indeksu `i_osoby_nazwisko`; **założenie indeksów na kolumny (`wojewodztwo`, `powiat`, `grupa`, `podgrupa`, `nip`, `regon`, TERYT) i zastąpienie `i_sciezki_inst` należy do schematu — część 4** (patrz „Zmiany wymagane u innych") |
+| 37 | częściowo | filtr nazwiska korzysta z indeksu `i_osoby_nazwisko` (EXPLAIN QUERY PLAN bez `SCAN osoby`), NIP/REGON z `i_inst_nip`/`i_inst_regon` (**istnieją i są używane**); **założenie indeksów na kolumny obszaru (`wojewodztwo`, `powiat`, `grupa`, `podgrupa`) i na `teryt_jednostki`, `teryt_miejscowosci` oraz zastąpienie `i_sciezki_inst` należy do schematu — część 4** (patrz „Zmiany wymagane u innych") |
 | 50 | wykonane | `postacie.wykaz_csv`: sześć kolumn wypełnionych przez `karty_do_wykazu`, zabezpieczenie przed formułą arkusza, kolumna `zrodlo`, znak wydawcy w nagłówku; eksport wliczany do budżetu (`odnotuj_karte`); `test_postacie.py::test_csv_*` |
 | 52 | wykonane | otwarcie „Znajdź urząd" używa parametru `kod`, nie `gmina`; `asystent.OTWARCIA` |
 | 54 | wykonane | biała lista `kod/szukaj/wydawane.py` odcina pola pochodzenia i wewnętrzne, zostawia znak wydawcy; `test_wydawane.py` |
@@ -58,9 +62,11 @@ Tożsamość użytkownika: nagłówek `X-Danaco-Uzytkownik`, inaczej adres klien
 
 1. **Część 4 — `produkcja/usluga/schemat.sql` (pkt 37):** założyć indeksy na
    `karty(wojewodztwo)`, `karty(powiat)`, `karty(grupa)`, `karty(podgrupa)` oraz
-   `karty(nip)`, `karty(regon)`, `karty(teryt_siedziby)`, `karty(teryt_jednostki)`
-   — wykorzystywane przez filtry `pole=`; zastąpić `i_sciezki_inst` indeksem
-   pokrywającym. Indeks `i_osoby_nazwisko` już istnieje (filtr nazwiska).
+   `karty(teryt_jednostki)` i `karty(teryt_miejscowosci)` — filtr TERYT pyta o trzy
+   kolumny (`teryt_siedziby`, `teryt_jednostki`, `teryt_miejscowosci`), a indeks jest
+   dziś tylko na siedzibie. Zastąpić `i_sciezki_inst` indeksem pokrywającym.
+   Indeksy `i_osoby_nazwisko` (filtr nazwiska), `i_inst_nip` i `i_inst_regon`
+   (filtry NIP/REGON) **już istnieją i są używane** — nie zakładać ich ponownie.
 2. **Część 4 — schemat/potok (pkt 102):** dodać kolumnę źródła instytucjonalnego
    przy karcie (nazwa robocza `zrodlo_domena`) albo śledzenie źródła per wartość;
    usługa czyta `rekord["zrodlo_domena"]` i wydaje samą domenę. Dziś kolumny brak,
@@ -75,6 +81,21 @@ Tożsamość użytkownika: nagłówek `X-Danaco-Uzytkownik`, inaczej adres klien
    już go czyta (z fallbackiem `robocze/`).
 6. **Część 7 — `produkcja/usluga/ochrona.py`:** dostarczyć `sprawdz` i
    `odnotuj_karte` wedle interfejsu wyżej; `api_szukaj.py` sam je podłączy.
+7. **Część 4 — `kod/scalanie/scal_bazy.py` (zarzut 3):** `SUFIT_NA_PRZEDROSTEK`
+   ogranicza liczbę kart na jeden przedrostek w tablicy `przedrostki_nazw`; droga
+   zapasowa podpowiedzi omija ten sufit przez `NazwaIndeks`, ale sam sufit i jego
+   wartość rozstrzyga schemat scalenia — utrzymać przy wartości, na której droga
+   zapasowa jest sprawdzona.
+8. **Części 1, 4, 8 — słownik rodzajów (zarzut 7):** moduł
+   `kod/szukaj/slownik_rodzajow.py` (źródło opisów) usunięto w tej części, więc
+   **część 4** wyjmuje `slownik_asystenta` z `KOLEJNOSC` w `kod/korekty/nanies.py`,
+   **część 8** kasuje `kod/korekty/slownik_asystenta.py` (importuje usunięty moduł)
+   i opis trasy `/slownik` w `README.md:79`, a **część 1** wyjmuje `opisy_rodzajow`
+   z wykazu tabel bramki.
+9. **Część 7 (pkt 39, 54):** w podglądzie/froncie dodać panel „Filtry zaawansowane"
+   (jawny `pole=` dla NIP, REGON, TERYT, telefonu, e-maila, nazwiska — wpis wymuszony
+   wzorem, bez przekształcania) oraz białą listę pól w podglądzie karty (te same
+   zasady co `wydawane.karta`: bez pól pochodzenia, wewnętrznych i liczbowych id).
 
 ## Kroki dla agenta scalającego
 
@@ -94,12 +115,6 @@ Tożsamość użytkownika: nagłówek `X-Danaco-Uzytkownik`, inaczej adres klien
   rodziny wskazują właśnie kancelarie z nazwiskiem w nazwie. Okno znajduje więc
   kancelarię po nazwie; szukanie instytucji po nazwisku jej urzędnika (spoza
   nazwy) daje „brak". Do potwierdzenia przez Operatora.
-- **Oboczność ą/ę w oknie.** Stemmer nie sprowadza „urzędu" do „urząd" (ą/ę),
-  więc dopełniacz „urzędu miasta krakowa" w oknie nie trafia (mianownik „urząd"
-  trafia). Przypadki, którym stemmer obcina człon rdzenia jak końcówkę (Radom),
-  ratuje dopasowanie przedrostkowe na formie surowej. Pełne zniesienie oboczności
-  ą/ę wymagałoby zmiany reguł rdzeniowania w `normalizacja.py` i przebudowy
-  indeksu (koordynacja z częścią 4) — do decyzji, czy warto.
 - **Stopka źródła (pkt 102)** zapełni się dopiero po dostarczeniu źródła
   instytucjonalnego przez część 3; obowiązkowa najpóźniej od 27.12.2026.
 
@@ -292,3 +307,64 @@ w podglądzie (pkt 39, 54); części 1, 4, 8 — zarzut 7; część 4 — sufit 
   ochrony przed formułą; do rozważenia przy imporcie do programów kancelaryjnych.
 - `ochrona.sprawdz` jest wołana pod `contextlib.suppress(Exception)` — błąd modułu
   ochrony wyłącza ją po cichu.
+
+## Poprawki zakresowe — runda 1
+
+Wykonawca poprawek, 19.09.2026, gałąź `naprawa/6-wyszukiwarka`, na kopii bazy wedle
+K1. Zakres: 9 zarzutów weryfikatora r1 (wyżej). Część naprawiono w rewizji WIP
+`4c72be8` (praca poprzedniego wykonawcy); niżej stan i dowód każdego zarzutu.
+
+- **Zarzut 1 (odmiana z obocznością).** Kod `normalizacja.py`/`NazwaIndeks` już
+  trafia w odmianę (wariant oboczny rdzenia). Dowód:
+  `python3 -c "$P; print([silnik.szukaj(b,q)[0] for q in (…7 zapytań…)])"`
+  → `[458, 2, 12, 1, 1, 2, 1]` (żadne 0), czoła 5742/9077/8864/8828/16479 zgodne;
+  `Sopot` → 20 kart = komplet z Sopotem w nazwie. Test:
+  `test_poprawki_r1.py::test_okno_trafia_w_odmiane`, `…::test_sopot_zwraca_wszystkie_karty…`.
+- **Zarzut 2 (miernik).** `zapytania_kontrolne.jsonl`: przywrócono dopełniacz
+  „urzędu miasta krakowa" → `[5742]`; rodzinę „miejscowosc" rozdzielono na okno
+  (karty z miastem w nazwie) i „miejscowosc-filtr" (`filtry:{miejscowosc}` — komplet
+  miasta); z rodzin „nazwisko"/„brzegowy-nazwisko" usunięto karty urzędników
+  (5514, 5653, 8644, 8843, 8960, 2507, 10506, 8801, 8873) do `zakazane`. Test:
+  `test_poprawki_r1.py::test_okno_miejscowosci_karty_w_pierwszych_200`. Miernik:
+  MRR 95,9 % (wobec `a4ba596` 0,966 → 0,959, uczciwie w nagłówku).
+- **Zarzut 3 (podpowiedzi).** Droga zapasowa przez `NazwaIndeks` obok sufitu
+  `SUFIT_NA_PRZEDROSTEK` już działa; wpis dla części 4 dodany w „Zmianach wymaganych
+  u innych" (7), a twierdzenie „ponad dawne 40" usunięto z pkt 44. Dowód:
+  `podpowiedzi('sąd rejonowy w starog'|'…stargardz'|'…starogar')` → czoła
+  9082, 2751, 16492.
+- **Zarzut 4 (osoby, telefon, e-mail).** `szukaj('Jędrusiak',pole=imie_nazwisko)`
+  → 1 (karta 2402), `szukaj('Zenon Kowalski',…)` → 0; `EXPLAIN QUERY PLAN` →
+  `SEARCH osoby USING INDEX i_osoby_nazwisko` (bez `SCAN osoby`);
+  `wzory.sprawdz('telefon','+48 66 055 80 97')` → `BladWzoru` z opisem planu
+  numeracji. E-mail nie jest przekształcany, a dobór jest nieczuły na wielkość liter
+  (`lower(email) LIKE`); poprawiono test `test_wzory.py::test_email…` i dodano
+  `test_czesc6.py::test_filtr_email_nie_przeksztalca_wpisu…`.
+- **Zarzut 5 (biała lista zagnieżdżona i /katalog).** `wydawane.karta` czyści
+  struktury wpis po wpisie; skan rekurencyjny karty z prawdziwej bazy nie znajduje
+  `zrodl*` (poza `zrodlo_domena`), `pobrano`, `*_norm` ani liczbowego `*_id`;
+  `komorki[].instytucja_id`/`komorka_odwolawcza_id` nie wychodzą. `/katalog` przez
+  `wydawane.katalog`. Test: `test_poprawki_r1.py::test_karta_bialej_listy…`,
+  `…::test_katalog_nie_niesie_opisu_zrodla`.
+- **Zarzut 6 (ochrona, budżet, token).** `_odpowiedz_ochrony` przekazuje nagłówki
+  (Retry-After) także dla treści `dict`/`list`; `_uzytkownik()` przyjmuje
+  `X-Danaco-Uzytkownik` tylko przy ustawionym `DANACO_SZUKAJ_TOKEN`; `/szukaj`,
+  `/najblizej` wliczają karty do budżetu (`_odnotuj_karty` po id publicznym),
+  `/podpowiedz` idzie bez danych kontaktowych (rzędy `podpowiedzi` mają wyłącznie
+  nazwę, miejscowość, rodzaj, id). `odnotuj_karte` dostaje kanoniczny id publiczny.
+  Dowód: `api_szukaj.py` wiersze `_odpowiedz_ochrony`, `_uzytkownik`, `_odnotuj_karty`.
+- **Zarzut 7 (słownik rodzajów).** `git rm kod/szukaj/slownik_rodzajow.py`; w
+  `SKROTY_WBUDOWANE` nie ma `('skarbowka','urzad skarbowy')` (tylko `('us','urzad
+  skarbowy')`), formy potoczne odsiewa `SKROTY_POTOCZNE`; docstring `silnik.py`
+  nie wymienia form potocznych jako skrótów. Wpisy dla części 1/4/8 w „Zmianach
+  wymaganych u innych" (8).
+- **Zarzut 8 (dopasowanie surowe).** `szukaj('ratusz')` → 0 ze `slowa_niepasujace`;
+  `szukaj('Radom')` nie zwraca kart z Radomska/Radomyśla (sprawdzone: 28 kart
+  „Radomsku", 3 „Radomsko", 7 „Radomyśl" — żadna w wyniku). Test:
+  `test_poprawki_r1.py::test_ratusz_nie_trafia_w_nazwisko`, `…::test_radom_nie_laczy…`.
+- **Zarzut 9 (raport, dokumentacja).** `WYSZUKIWARKA.md` rozdz. 1 (odmiana z
+  obocznością, „ratusz" nic nie znajduje), rozdz. 4 (biała lista) i rozdz. 8
+  (rodzina „miejscowosc" + „nazwisko") doprowadzone do prawdy; w tym raporcie
+  poprawiono opis pkt 44 (bez „ponad dawne 40"), „Zmiany wymagane u innych"
+  (nip/regon istnieją, dodano `teryt_miejscowosci`, część 7 panel i biała lista,
+  część 4 sufit przedrostków, części 1/4/8 słownik), a wpis o oboczności ą/ę
+  wyjęto z „decyzji Operatora".
