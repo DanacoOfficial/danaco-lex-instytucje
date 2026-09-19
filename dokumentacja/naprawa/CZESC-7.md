@@ -597,3 +597,28 @@ danych i bez plików `robocza/zrodla/2026-09-16-lex-drzewo`. Brak naruszeń.
   liczona do budżetu) i ma próbę w `test_api_instytucje.py`. W raporcie ma się też
   znaleźć wymaganie wobec e-kancelaria.app: wykazy (`/szukaj`, `/przegladaj`) nie
   niosą już kontaktów, a `instytucje/page.tsx:46` je wyświetla.
+
+## Poprawki zakresowe — runda 1
+
+- **R1 — `/wlasciwosc` znów wydaje teleadres sądu (regresja po zarzucie 5).**
+  Co zrobiono: `_karta_wlasciwosci` (`produkcja/usluga/api_instytucje.py`) dokłada
+  do skrótu `adres` (przez `adres_jednej_linii`), `telefon` i `email` — obok
+  istniejących `faks` i `epuap`. `/wlasciwosc` to trasa karty sądu właściwego dla
+  miejsca, więc dopisano ją do `TRASY_LISTY` i do `_rekordy_listy` (obchodzi grupy
+  `sady`/`prokuratury` po szczeblach), aby każda wydana karta liczyła się do budżetu
+  kart (pkt 58) — inaczej iterując nazwy miejscowości dałoby się zebrać kontakty poza
+  budżetem. Próby: `test_wlasciwosc_wydaje_teleadres_sadu` i
+  `test_wlasciwosc_liczy_sie_do_budzetu` w `produkcja/usluga/testy/test_api_instytucje.py`.
+  Polecenie i wynik (w `produkcja/usluga`, `DANACO_INSTYTUCJE_DB=../biezaca/instytucje.db`,
+  `DANACO_INSTYTUCJE_TOKEN=x`):
+  `python3 -c "import api_instytucje as a; r=a.obsluz('/wlasciwosc',{'miejsce':'Kraków'})['sady']['rejonowy'][0]; print(r.get('adres'), r.get('telefon'), r.get('email'))"`
+  → `Przy Rondzie 7, 31-547 Kraków +48 12 619 50 86 sad@krakow-krowodrza.sr.gov.pl`
+  (na HEAD przed poprawką: `None None None`).
+  Kontrola: `pytest -q` → `344 passed`; `ruff check` na zmienionych plikach → czysto.
+
+  Zmiana wymagana u innych (e-kancelaria.app): wykazy `/szukaj` i `/przegladaj` nie
+  niosą już danych kontaktowych (zarzut 5/pkt 58) — kontakt wydaje wyłącznie karta
+  (`/jednostka`, `/urzad`) oraz `/wlasciwosc`. Widok `instytucje/page.tsx:46`
+  wyświetlający kontakty z wyników wyszukiwania musi przestać na nich polegać (pobrać
+  je z karty), a `instytucje/wlasciwosc/page.tsx:48` działa dalej — `/wlasciwosc`
+  ponownie zwraca `adres`, `telefon`, `email`.
