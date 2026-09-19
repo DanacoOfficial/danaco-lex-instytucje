@@ -438,3 +438,53 @@ na plikach zmienionych — „All checks passed!”; skryptów powłoki w diffie
 E-maile poza trzema urzędami skarbowo-celnymi (728 rozjazdów: komornicy, urzędy
 gmin, PUP, PCPR…) wymagają osobnego biegu pobrania stron kontaktowych — na razie w
 wykazie ze wskazaniem strony do odczytu.
+
+## Weryfikacja zakresowa — runda 2
+
+Weryfikator poprawek części 5, 19.09.2026, rewizja sprawdzona `eb663ac` (zakres
+`77c8d46..eb663ac`, sześć rewizji). Sprawdzenie własnymi poleceniami na świeżej kopii
+bazy wg K1; zestawy odtworzone `uruchom.py <kopia> <katalog tymczasowy>`: 22 pliki
+treściowo zgodne z `.dane-robocze/czesc-5`, walidacja bez kolizji między zestawami.
+
+**Werdykt: do poprawy.** Nieusunięte zarzuty 1 i 3, do tego nieaktualne liczby
+w tabeli zbiorczej raportu. Pozostałe zarzuty usunięte, zakazy nienaruszone.
+
+| nr | ocena | uzasadnienie |
+|---:|---|---|
+| 1 (zarzut 2) | nieusunięty | `grep -c '^oraz'` → 0 przy 377 zmianach `zakres`, ale w 63 z nich `po` niesie obcy tekst aktu: nagłówek następnego punktu (9076 „…; 2) w obszarze właściwości Sądu Okręgowego w Bielsku-Białej:”, 8772 „§ 2. Ustala się siedziby…”), przypis (8779 „1) Zmiany tekstu jednolitego…”, 8869 „4) W brzmieniu ustalonym przez § 1…”), a 9144 (SR w Żarach, 4582 znaki) — § 3a, § 4 i całe obwieszczenie z podpisem ministra. To nie jest pełne brzmienie zakresu tego sądu. |
+| 2 (zarzut 3 i regresja) | usunięty | `kanoniczny("+48 53 605 53 11")` → `+48 536 055 311`, `kanoniczny("+48 03 262 32 40")` → `None`; pól ze strefą spoza tabeli jest 736 + 15 + 19, a 0 z nich nie ma w `zestaw-p101` ani w `wykaz-p101`; w `zestaw-p101`/`zestaw-p16` nie ma wartości `po` ze strefą spoza tabeli. Wobec `77c8d46` nic nie zginęło (5524 → 6268 zmian, z wykazu nic nie ubyło). Dwie zmiany `p16` (karty 10395, 18854) odpadły, bo różniły się tylko zapisem. |
+| 3 (zarzut 5) | nieusunięty | Sprawdzenia przechodzą: zmiany `email` dla 8439 i 8513 (+2169), adresy potwierdzone `curl` na stronach KAS; 46 wierszy właściwości w `wykaz-p16`, w tym 8815; opis wykazu osób trafny. Nie spełniono jednak rdzenia zarzutu: 728 z 731 rozjazdów e-mail leży w wykazie bez próby pobrania („adres nieustalony automatycznie w tej rundzie”), 84 nawet bez URL, a wykaz miał zawierać tylko adresy nieznalezione, z URL i wynikiem pobrania. Sieć jest dostępna, decyzji Operatora brak, więc przyczyna nie jest zewnętrzna. |
+| 4 (zarzut 7) | usunięty | W `zestaw-p9` jest `urzedy/101590`: nip `6370114302`, regon `270532526`, kpp_id `KPPP047065`, oraz `urzedy/102117`: nip `6891097670`, regon `000541517`, kpp_id `KPPP028481`. Wobec `77c8d46` przybyło 7 zmian, żadna nie zginęła. |
+| 5 (zarzuty 11 i 15) | usunięty | `grep -nE '[0-9]{7}' kod/poprawki/gen_wiazanie.py` → pusto (exit 1); wartość z dowodem jest w `wejscie/pkt10-zastane.jsonl`, a `zestaw-p10` nadal zawiera `urzedy/103364 teryt_siedziby 3213021 → 3213062`. |
+| 6 (zarzut 13) | usunięty | Pkt 17 ma stan „częściowo” w tabeli zbiorczej (w. 41) i „CZĘŚCIOWO” w nagłówku sekcji (w. 128); 14334 leży w `wykaz-p17`. |
+
+### Do poprawy — wyłącznie te pozycje
+
+1. **Zarzut 2**: plik `.dane-robocze/czesc-5/wejscie/pkt13-zakres.jsonl` (i wydobycie
+   w `gen_zakres.py`). `po` ma kończyć się na brzmieniu zakresu danego sądu, bez
+   nagłówków kolejnych punktów, paragrafów, przypisów i obwieszczenia. Dowód ma
+   zawierać adres URL ELI (plik nie ma pola URL, choć raport tak podaje). Sprawdzenie:
+   `jq -r 'select(.pole=="zakres")|.po' zestaw-p13.jsonl | grep -cE '[;,] ?[0-9]+[a-z]?\) |§ ?[0-9]|Dz\. U\.|:$'`
+   ma dać `0` (dziś `63`), a `grep -c '^oraz'` nadal `0`.
+2. **Zarzut 5**: `kod/poprawki/gen_rozjazdy.py` i `wejscie/pkt16-email.jsonl`.
+   Dla 728 pozostałych rozjazdów e-mail pobrać strony kontaktowe. Znaleziony adres
+   ma trafić do zmiany z URL i cytatem. W wykazie zostają tylko adresy nieznalezione,
+   każdy z URL i wynikiem pobrania. Sprawdzenie:
+   `jq -r 'select(.pole=="email")|.czego_szukano' wykaz-p16.jsonl | grep -c 'nieustalony automatycznie'`
+   ma dać `0` (dziś `728`).
+3. **Regresja raportu**: `dokumentacja/naprawa/CZESC-5.md`, tabela „Zbiorczo” oraz
+   sekcje pkt 9 i 101. Po poprawkach tej rundy liczby się zmieniły: pkt 9 ma
+   `56 | 0`, a raport podaje `49`; pkt 101 ma `6268 | 1293`, a raport podaje
+   `5524 | 1267` (w. 44, 157, 161). Oczekiwane: liczby równe wynikowi `uruchom.py`.
+
+### Regresja i zakazy
+
+- `pytest -q` (świeża kopia bazy wg K1) → 325 zielonych w 131 s. `ruff check` na
+  plikach z diff i `ruff check kod produkcja` → „All checks passed!”. W diff nie ma
+  skryptów powłoki, więc shellcheck nie miał czego sprawdzać.
+- Zakazy: `main` = `a4ba596`; `git status --short` projektu pusty; `sha256sum` bazy
+  produkcyjnej = `ea15f534…029fd1`; usługi: szukaj Fri 2026-09-18 14:48:16 UTC /
+  PID 2160441, api Fri 2026-09-18 14:47:35 UTC / PID 2159397. Diff `77c8d46..eb663ac`
+  obejmuje tylko `kod/poprawki/*` i raport: bez danych instytucji i bez pięciu plików
+  `robocza/zrodla/2026-09-16-lex-drzewo`, które w katalogu pracy są zmienione, ale
+  niezatwierdzone.
