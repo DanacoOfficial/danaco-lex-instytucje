@@ -87,7 +87,7 @@ python3 -m kod.zrodlo.zbuduj_kandydata --zestaw "$ZESTAW" --cel "$KANDYDAT" \
 zapisz "wejście do przedsionka (werdykt najwyżej pomarańczowy)"
 python3 -m kod.aktualizacja.wejscie_na_produkcje --kandydat "$KANDYDAT" --bieg "$BIEG" \
   --tryb bieg --zmiany-pol "$ZMIANY_POL" --zestaw "$ZESTAW" --podsumowanie "$PODSUMOWANIE" \
-  --podglad produkcja/podglad >>"$DZIENNIK" 2>&1
+  --podglad kod/podglad/statyczne >>"$DZIENNIK" 2>&1
 KOD=$?
 zapisz "wejście do przedsionka zakończone kodem $KOD"
 

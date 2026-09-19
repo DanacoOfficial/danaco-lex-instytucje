@@ -1,7 +1,7 @@
 """Budowa bazy wyłącznie ze źródła prawdy (pkt 90).
 
 `zbuduj_baze` odtwarza z plików źródła prawdy bazę o tym samym schemacie co
-produkcja: tworzy tabele z jedynego pliku DDL `produkcja/usluga/schemat.sql`
+produkcja: tworzy tabele z jedynego pliku DDL `kod/usluga/schemat.sql`
 (pkt 36), wczytuje dane merytoryczne (karty i ich dzieci) oraz warstwę zastaną
 (urzedy/jednostki/… budowane z wierszy instytucji, z polami kontaktowymi wziętymi
 z karty — pkt 90), a tabele indeksu i wyszukiwarki odtwarza regułami potoku
@@ -26,9 +26,9 @@ from kod.zrodlo.wczytaj import (
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 
 
-# Jedyny plik DDL (pkt 36): produkcja/usluga/schemat.sql.
+# Jedyny plik DDL (pkt 36): kod/usluga/schemat.sql.
 SCIEZKA_SCHEMATU = os.path.join(
-    os.path.dirname(os.path.dirname(KATALOG_KODU)), "produkcja", "usluga", "schemat.sql"
+    os.path.dirname(os.path.dirname(KATALOG_KODU)), "kod", "usluga", "schemat.sql"
 )
 
 # Tabele scalone bez klucza naturalnego, w których zdarzają się dokładne dublety —

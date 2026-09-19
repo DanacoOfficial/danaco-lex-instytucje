@@ -1282,7 +1282,7 @@ WYDAWCA = (
 
 # Wersja schematu scalonej bazy (pkt 36). Rośnie przy każdej zmianie kształtu
 # tabel scalonych; usługa przy starcie porównuje ją z bazą (pkt 98). Zapisywana
-# w metryce, a pełny DDL w jednym pliku: produkcja/usluga/schemat.sql.
+# w metryce, a pełny DDL w jednym pliku: kod/usluga/schemat.sql.
 WERSJA_SCHEMATU = "2026.09.19.1"
 
 
@@ -1302,7 +1302,7 @@ def scal_dublety_i_zaloz_unique(baza):
 
     Klucz obejmuje NULL-e przez IFNULL — inaczej dwa wiersze z pustym kluczem
     UNIQUE traktuje jako różne i dublet zostaje. Indeksy noszą te same nazwy co
-    w `produkcja/usluga/schemat.sql` (ux_*_tresc), więc oba tory zakładają je tak samo.
+    w `kod/usluga/schemat.sql` (ux_*_tresc), więc oba tory zakładają je tak samo.
     """
     usuniete = {}
     for tabela, kolumny in UNIKALNE_SCALONE.items():

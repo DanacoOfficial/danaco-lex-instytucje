@@ -2,5 +2,5 @@
 
 Moduły usług przywożą się nawzajem względnie (`from . import ochrona`), żeby
 przeniesienie katalogu usług przy migracji układu nie zmieniało importów.
-Uruchomienie: `python3 -m produkcja.usluga.api_szukaj` z katalogu projektu.
+Uruchomienie: `python3 -m kod.usluga.api_szukaj` z katalogu projektu.
 """

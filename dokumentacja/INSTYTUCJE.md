@@ -27,7 +27,7 @@ do odczytu**. Wymagania wiążące: `dokumentacja/WYMAGANIA-STALE.md`; zakres pr
 
 Wyszukiwarka i podgląd korzystają z **tego samego silnika** (`kod/szukaj/silnik.py`),
 więc odpowiadają tak samo. Normalizacja nazw jest w jednym module wspólnym
-(`produkcja/usluga/normy.py`, `norm()`), przywożonym przez API i warstwę zapisu —
+(`kod/usluga/normy.py`, `norm()`), przywożonym przez API i warstwę zapisu —
 usługa serwująca nie ładuje kodu zdolnego do zapisu schematu.
 
 ## 2. API repozytorium (8772)
@@ -71,7 +71,7 @@ byłby „usługowy" i nieograniczany. Rozróżnia rodzaje błędów: `przekrocz
 
 ## 4. Ochrona przed pobieraniem maszynowym
 
-`produkcja/usluga/ochrona.py` — warstwowa, liczona **na człowieka**. Identyfikator
+`kod/usluga/ochrona.py` — warstwowa, liczona **na człowieka**. Identyfikator
 człowieka (`X-Danaco-Uzytkownik`) honorujemy **wyłącznie w ruchu z tokenem
 platformy** — bez tokenu klucz liczony jest po adresie, więc podmiana nagłówka co
 żądanie nie rozsypuje liczników. Ruch usługowy platformy (token, brak identyfikatora
@@ -123,7 +123,7 @@ hasła zwraca 401, `X-Robots-Tag: noindex`, hasło wycięte z dziennika, proxy d
 usługi 8774 z nagłówkiem `X-Podglad-Zeton` (druga zapora). Konfiguracja jest
 witryną wciąganą przez `/etc/caddy/Caddyfile` — bez własnego bloku globalnego;
 `rate_limit` działa w `route`, więc `caddy adapt` przechodzi w tej strukturze
-(próba `produkcja/usluga/testy/test_brama_caddy.py`). Hasło i żeton — w chronionym
+(próba `kod/usluga/testy/test_brama_caddy.py`). Hasło i żeton — w chronionym
 pliku poświadczeń `/etc/danaco/podglad-instytucje.env`, nie w konfiguracji; hasło
 bez zmian.
 

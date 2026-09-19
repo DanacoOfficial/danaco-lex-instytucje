@@ -299,9 +299,9 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
                 f"w migawce; źródło kodu usług: {uslugi_zrodlo}. Kod usług musi być w "
                 "repozytorium kodu (kod/usluga), poza wskaźnikiem produkcji (pkt 21, 104)")
 
-    # Podgląd — domyślnie `produkcja/podglad`; ``None`` wyłącza.
+    # Podgląd — domyślnie `kod/podglad/statyczne`; ``None`` wyłącza.
     if podglad_zrodlo is _BRAK:
-        podglad_zrodlo = ust.KORZEN / "produkcja" / "podglad"
+        podglad_zrodlo = ust.KORZEN / "kod" / "podglad" / "statyczne"
     if isinstance(podglad_zrodlo, (str, Path)) and Path(podglad_zrodlo).is_dir():
         shutil.copytree(podglad_zrodlo, wydanie / ust.PODKAT_PODGLAD, dirs_exist_ok=True)
 

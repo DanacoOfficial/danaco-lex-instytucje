@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 KORZEN = Path(__file__).resolve().parents[3]
-PLIK_WITRYNY = KORZEN / "produkcja" / "usluga" / "brama" / "test-danaco-lex.caddy"
+PLIK_WITRYNY = KORZEN / "kod" / "usluga" / "brama" / "test-danaco-lex.caddy"
 CADDY = os.environ.get("DANACO_CADDY_LIMIT", "/danaco/programy/caddy/caddy-limit")
 
 pytestmark = pytest.mark.skipif(

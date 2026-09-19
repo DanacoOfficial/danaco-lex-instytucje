@@ -18,7 +18,7 @@ BAZA="$ROBOCZE/baza/instytucje.db"
 
 mkdir -p "$ROBOCZE/baza"
 
-# Budowa bazy ze źródła prawdy (jeden plik DDL: produkcja/usluga/schemat.sql) obok
+# Budowa bazy ze źródła prawdy (jeden plik DDL: kod/usluga/schemat.sql) obok
 # bazy roboczej i podmiana jednym `mv`: podgląd na żywo (pkt 49) czyta `$BAZA` przy
 # każdym żądaniu, więc nie może zobaczyć bazy w połowie budowy. Statycznego zrzutu
 # podglądu już nie składamy — podgląd jest usługą (8774), nie plikami.

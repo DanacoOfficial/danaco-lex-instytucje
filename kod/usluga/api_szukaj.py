@@ -63,7 +63,7 @@ from kod.aktualizacja import zgodnosc
 from kod.eksport import postacie
 from kod.szukaj import asystent, silnik, slownik_filtrow, wlasciwosc, wydawane, wzory
 
-# Ochrona przed pobieraniem maszynowym pisze część 7 (`produkcja/usluga/ochrona.py`).
+# Ochrona przed pobieraniem maszynowym pisze część 7 (`kod/usluga/ochrona.py`).
 # Import warunkowy wedle kontraktu K4: dopóki modułu nie ma, usługa działa bez
 # ochrony (nasłuch na pętli zwrotnej), a gdy jest — każde żądanie przechodzi
 # przez `sprawdz`, a wydanie karty przez `odnotuj_karte`.

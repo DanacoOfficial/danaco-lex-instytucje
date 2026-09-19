@@ -1,7 +1,7 @@
 """Round-trip na małej bazie syntetycznej: wypis → budowa → równość treści.
 
 Test nie wymaga kopii produkcji. Buduje bazę o pełnym schemacie potoku
-(produkcja/usluga/schemat.sql), wpisuje kilka kart z dziećmi i z warstwą zastaną,
+(kod/usluga/schemat.sql), wpisuje kilka kart z dziećmi i z warstwą zastaną,
 wypisuje do źródła prawdy i odbudowuje, po czym sprawdza mechanizmy części 4:
 karty i dzieci równe co do treści, warstwa zastana odtworzona z wierszy instytucji
 z polami kontaktowymi z karty (pkt 90), droga odwoławcza w wierszu (pkt 89),

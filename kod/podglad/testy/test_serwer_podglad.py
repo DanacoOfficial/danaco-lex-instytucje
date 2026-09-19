@@ -72,7 +72,7 @@ def podglad(tmp_path):
     os.environ["DANACO_PODGLAD_DB"] = str(robocza)
     os.environ["DANACO_PODGLAD_PRODUKCJA_DB"] = str(produkcja)
     os.environ["DANACO_PODGLAD_ZETON"] = "zeton-proby"
-    os.environ["DANACO_PODGLAD_KATALOG"] = str(KORZEN / "produkcja" / "podglad")
+    os.environ["DANACO_PODGLAD_KATALOG"] = str(KORZEN / "kod" / "podglad" / "statyczne")
 
     serwer_podglad = importlib.import_module("kod.podglad.serwer_podglad")
     importlib.reload(serwer_podglad)

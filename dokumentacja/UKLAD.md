@@ -52,9 +52,9 @@ po zbudowaniu** (baza dostaje atrybut tylko-do-odczytu):
 
 | Element | Zawartość |
 |---|---|
-| `kod/` | migawka drzewa `kod/` **oraz kodu usług** w `kod/usluga/` (z `produkcja/usluga`: `api_instytucje.py`, `api_szukaj.py`, `instytucje_db.py`, `most_instytucje.py`, schemat) — usługa wydania biegnie z tej migawki, nie z bieżącego `kod/` ani `produkcja/usluga` |
+| `kod/` | migawka drzewa `kod/` **oraz kodu usług** w `kod/usluga/` (z `kod/usluga`: `api_instytucje.py`, `api_szukaj.py`, `instytucje_db.py`, `most_instytucje.py`, schemat) — usługa wydania biegnie z tej migawki, nie z bieżącego `kod/` ani `kod/usluga` |
 | `baza/instytucje.db` | baza zdjęta przez `VACUUM INTO` — zwarta, bez plików pobocznych |
-| `podglad/` | podgląd do klikania — **kopia `produkcja/podglad`** (część 7); nie jest budowany z bazy tego wydania, tylko przeniesiony jako migawka |
+| `podglad/` | podgląd do klikania — **kopia `kod/podglad/statyczne`** (część 7); nie jest budowany z bazy tego wydania, tylko przeniesiony jako migawka |
 | `MANIFEST.json` | numer, rewizja kodu, `rewizja_brudna`, rewizja źródła prawdy (HEAD `dane/`), SHA-256, liczby tabel, `integrity_check`, wersja schematu, werdykt, zatwierdzający |
 | `dziennik/` | wynik bramki, wykaz podmian, `zestaw-zmian.jsonl`, ślad przełączeń i cofnięć; dla biegu, który zbudował to wydanie — także jego log i list |
 
@@ -66,27 +66,27 @@ produkcji i przy cofnięciu.
 
 Gdy `produkcja` staje się wskaźnikiem na wydanie, **kod usług docelowo biegnie
 z `wydania/<nr>/kod/usluga`** (jest w migawce każdego wydania), a nie z osobnego
-`produkcja/usluga`. Jednostki systemd wskazują wtedy wydanie: `ExecStart` i
+`kod/usluga`. Jednostki systemd wskazują wtedy wydanie: `ExecStart` i
 `DANACO_SZUKAJ_DB` prowadzą do `<projekt>/wydania/<nr>/…` — a że wskaźnik `produkcja`
 jest dowiązaniem na to wydanie, wygodnie kierować je przez `produkcja/kod/usluga`
 i `produkcja/baza/instytucje.db`, żeby przełączenie wskaźnika przenosiło usługi
 bez dotykania jednostek. Pliki jednostek żyją poza katalogiem projektu
 (`/etc/systemd/system/`), a ich wersjonowane wzorce — w `kod/aktualizacja/systemd/`
-(własność części 7). Migracja przenosi kod usług `produkcja/usluga` → `kod/usluga`
+(własność części 7). Migracja przenosi kod usług `kod/usluga` → `kod/usluga`
 przez `git mv` (zmiana nazwy, nie usunięcie); od tej chwili jego jedynym miejscem
 w repozytorium kodu jest `kod/usluga` (`ust.KOD_USLUGA`), a każde wydanie niesie go
 w migawce. Ostateczny kształt jednostek systemd (czy wskazują wydanie przez
 wskaźnik `produkcja/kod/usluga`, czy wprost katalog wydania) rozstrzyga część 7
 i Operator.
 
-**Okres przejściowy:** dziś jednostki wskazują `produkcja/usluga/api_*.py` i
+**Okres przejściowy:** dziś jednostki wskazują `kod/usluga/api_*.py` i
 `produkcja/biezaca/instytucje.db` (stary układ). Przełączenie tych ścieżek na
 katalog wydania jest **pierwszym** krokiem migracji żywego układu (patrz niżej),
 przed samym przeniesieniem katalogów.
 
-**Uruchamianie jako moduł (pkt 66).** Kod jest pakietem (`kod`, `produkcja.usluga`),
+**Uruchamianie jako moduł (pkt 66).** Kod jest pakietem (`kod`, `kod.usluga`),
 bez wstawek do `sys.path`, więc usługi startują poleceniem
-`python3 -u -m produkcja.usluga.api_szukaj` (i `…api_instytucje`,
+`python3 -u -m kod.usluga.api_szukaj` (i `…api_instytucje`,
 `kod.podglad.serwer_podglad`) z `WorkingDirectory` równym katalogowi drzewa kodu —
 dziś katalogowi projektu, po migracji katalogowi wydania albo wskaźnikowi
 `produkcja` (wtedy `-m kod.usluga.api_szukaj`). Wzorce w `kod/aktualizacja/systemd/`
@@ -216,12 +216,12 @@ pliki i podkatalogi `cofniete/` oraz `dodane/` w `produkcja/aktualizacje`,
 zniesiony `wytwor/`) przenosi na ten układ skrypt
 `kod/aktualizacja/migracja_ukladu.py` — **przygotowany, nieuruchomiony na
 produkcji**. Buduje pierwsze wydanie z bieżącej bazy, migawki `kod/` i
-`produkcja/usluga`, przenosi **całe** `produkcja/aktualizacje/` (z `cofniete/`
+`kod/usluga`, przenosi **całe** `produkcja/aktualizacje/` (z `cofniete/`
 i `dodane/`) do dziennika tego wydania, zakłada `robocze/`, archiwizuje dawną
 `produkcja/` i stawia w jej miejsce wskaźnik. Kod usług przenosi z archiwum
-`stan-dawny-produkcja/usluga` do `kod/usluga` przez `git mv` (zmiana nazwy, nie
+`stan-dawny-kod/usluga` do `kod/usluga` przez `git mv` (zmiana nazwy, nie
 usunięcie): po migracji usługi biegną z migawki wydania (`ust.KOD_USLUGA` →
-`kod/usluga`), a `produkcja/usluga` już nie istnieje.
+`kod/usluga`), a `kod/usluga` już nie istnieje.
 
 Tryby:
 
@@ -244,7 +244,7 @@ Tryby:
 
 Droga odwrotu: archiwum `stan-dawny-produkcja/` trzyma oryginał; przywrócenie to
 przestawienie jednostek z powrotem, przeniesienie kodu usług `kod/usluga` →
-`produkcja/usluga` (`git mv`, odwrotnie do migracji) i odtworzenie katalogu
+`kod/usluga` (`git mv`, odwrotnie do migracji) i odtworzenie katalogu
 `produkcja/` z archiwum.
 
 ## Czego w projekcie nie ma i być nie powinno

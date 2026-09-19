@@ -38,7 +38,7 @@ ZASTANA_Z_ID = tuple(ZASTANA_KORZENIE) + (
 
 _KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 _SCIEZKA_SCHEMATU = os.path.join(
-    os.path.dirname(os.path.dirname(_KATALOG_KODU)), "produkcja", "usluga", "schemat.sql"
+    os.path.dirname(os.path.dirname(_KATALOG_KODU)), "kod", "usluga", "schemat.sql"
 )
 
 

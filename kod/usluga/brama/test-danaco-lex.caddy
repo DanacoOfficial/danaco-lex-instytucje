@@ -7,7 +7,7 @@
 # configuration, and if used, it must be first"). Dyrektywa `rate_limit` (moduł
 # spoza rdzenia) działa wewnątrz `route`, gdzie kolejność jest jawna, więc nie
 # potrzebuje globalnego `order`. `caddy adapt` przechodzi w strukturze docelowej
-# (próba: produkcja/usluga/testy/test_brama_caddy.py).
+# (próba: kod/usluga/testy/test_brama_caddy.py).
 #
 # Wymaga Caddy z modułem http.handlers.rate_limit — /danaco/programy/caddy/caddy-limit
 # (zbuduj_caddy_limit.sh; obok działającego /danaco/programy/caddy/caddy, bez podmiany).

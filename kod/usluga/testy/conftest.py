@@ -68,7 +68,7 @@ def usluga(tmp_path_factory):
     os.environ["DANACO_SZUKAJ_DB"] = str(sciezka)
     os.environ.pop("DANACO_SZUKAJ_TOKEN", None)
 
-    api = importlib.import_module("produkcja.usluga.api_szukaj")
+    api = importlib.import_module("kod.usluga.api_szukaj")
     importlib.reload(api)
 
 

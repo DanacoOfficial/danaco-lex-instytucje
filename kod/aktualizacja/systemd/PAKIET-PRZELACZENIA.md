@@ -22,15 +22,15 @@ Każdy krok ma drogę odwrotu. Sprawdzenie rozjazdu jednostek:
 `python3 sprawdz_jednostki.py` w tym katalogu.
 
 > **UWAGA dla agenta scalającego — kolejność, żeby nie zepsuć podglądu (K2.3).**
-> Śledzone pliki `produkcja/podglad/{index.html,podglad.js,styl.css}` mają te
+> Śledzone pliki `kod/podglad/statyczne/{index.html,podglad.js,styl.css}` mają te
 > same ścieżki, co żywy zrzut podawany dziś przez bramę z katalogu głównego
-> `produkcja/podglad`. `git merge` w katalogu głównym **nadpisze** ten żywy zrzut
+> `kod/podglad/statyczne`. `git merge` w katalogu głównym **nadpisze** ten żywy zrzut
 > (to zapis do `produkcja/`, K2.3, i awaria test.danaco-lex.pl przed
 > przełączeniem). Dlatego: (1) przed scaleniem zrób kopię
-> `produkcja/podglad` → `produkcja/podglad.zrzut-<data>`; (2) scalaj; (3) do
+> `kod/podglad/statyczne` → `kod/podglad/statyczne.zrzut-<data>`; (2) scalaj; (3) do
 > chwili wykonania kroku 3 (przełączenie bramy na usługę 8774) skieruj bramę na
 > kopię albo utrzymaj zrzut. Po kroku 3 brama nie serwuje już plików statycznych
-> (proxy do 8774), więc pliki klienta w `produkcja/podglad` są tylko warstwą
+> (proxy do 8774), więc pliki klienta w `kod/podglad/statyczne` są tylko warstwą
 > kliencką usługi.
 
 ## 1. Caddy z modułem limitu żądań (pkt 58)
@@ -48,11 +48,11 @@ Budowa od zera (gdyby trzeba było powtórzyć, np. po aktualizacji rdzenia):
 
 ```bash
 cd /danaco/projekty/danaco-lex-instytucje
-produkcja/usluga/brama/zbuduj_caddy_limit.sh      # → /danaco/programy/caddy/caddy-limit
+kod/usluga/brama/zbuduj_caddy_limit.sh      # → /danaco/programy/caddy/caddy-limit
 ```
 
 Wpis w rejestrze: `/context/rejestr/uzupelnienia.yaml`, pozycja `caddy-limit`
-(dopisana; źródło w `produkcja/usluga/brama/rejestr-caddy-limit.yaml`).
+(dopisana; źródło w `kod/usluga/brama/rejestr-caddy-limit.yaml`).
 
 Odwrót: `rm /danaco/programy/caddy/caddy-limit` i usuń pozycję z rejestru.
 
@@ -66,7 +66,7 @@ muszą mieć ten sam):
 ```bash
 install -d -m 750 -o danaco-root -g danaco-root /etc/danaco
 install -m 600 -o danaco-root -g danaco-root \
-  /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/brama/podglad-instytucje.env.wzor \
+  /danaco/projekty/danaco-lex-instytucje/kod/usluga/brama/podglad-instytucje.env.wzor \
   /etc/danaco/podglad-instytucje.env
 zeton=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
 # Wpisz ręcznie do /etc/danaco/podglad-instytucje.env:
@@ -89,7 +89,7 @@ z modułem limitu, **usuwa `--environ`** i wciąga plik poświadczeń:
 S=/danaco/projekty/danaco-lex-instytucje/kod/aktualizacja/systemd
 # a) witryna (proxy do usługi podglądu 8774, limit żądań, hasło→żeton)
 install -m 664 -o danaco-root -g danaco-root \
-  /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/brama/test-danaco-lex.caddy \
+  /danaco/projekty/danaco-lex-instytucje/kod/usluga/brama/test-danaco-lex.caddy \
   /etc/caddy/witryny/test-danaco-lex.caddy
 # b) drop-in bramy: binarium z limitem, bez --environ, EnvironmentFile
 install -d -m 755 /etc/systemd/system/danaco-caddy.service.d
@@ -198,7 +198,7 @@ Operator:
 D=/danaco/projekty/e-kancelaria-app/danaco-web/serwis-odtworzony/most-instytucje
 cp "$D/most_instytucje.py" "$D/most_instytucje.py.przed-czescia-7"   # droga odwrotu
 install -m 664 -o danaco-root -g danaco-root \
-  /danaco/projekty/danaco-lex-instytucje/produkcja/usluga/most_instytucje.py \
+  /danaco/projekty/danaco-lex-instytucje/kod/usluga/most_instytucje.py \
   "$D/most_instytucje.py"
 systemctl restart ekancelaria-most-instytucje
 curl -s http://127.0.0.1:3400/zdrowie                                 # most żyje
@@ -234,8 +234,8 @@ części 2 jednostka nie ustawia już zmiennych ścieżek. Bazę roboczą skład
 ## Uruchamianie usług jako modułów (pkt 66)
 
 Po scaleniu kod jest pakietem: wzorce jednostek mają `WorkingDirectory` równy
-katalogowi projektu i `ExecStart=/usr/bin/python3 -u -m produkcja.usluga.api_instytucje`
+katalogowi projektu i `ExecStart=/usr/bin/python3 -u -m kod.usluga.api_instytucje`
 (`…api_szukaj`, `kod.podglad.serwer_podglad`). Jednostki czynne w `/etc` wskazują
-jeszcze pliki `produkcja/usluga/api_*.py` — ich wymiana (krok z wdrożeniem jednostek)
+jeszcze pliki `kod/usluga/api_*.py` — ich wymiana (krok z wdrożeniem jednostek)
 musi iść razem z przejściem `main` na wynik scalenia, inaczej po restarcie usługa
 nie znajdzie pakietu `kod`.

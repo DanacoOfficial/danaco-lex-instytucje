@@ -490,7 +490,7 @@ SRODOWISKO_UV = {
     "UV_CACHE_DIR": "/danaco/programy/python/cache",
     "UV_PROJECT_ENVIRONMENT": "/danaco/programy/srodowiska/bramka-testy",
 }
-KATALOGI_TESTOW = ("kod", "produkcja")
+KATALOGI_TESTOW = ("kod",)
 # „N passed" z ogona podsumowania pytest — ile testów przebiegło.
 RE_PRZEBIEGLO = re.compile(r"(\d+)\s+passed")
 
@@ -1596,7 +1596,7 @@ def _jednostki_repo() -> list[Path]:
     """Pliki jednostek w repozytorium — z `git ls-files`, niezależnie od katalogu (Z6).
 
     Obejmuje `*.service`, `*.timer` i wzory `*.service.wzor`. Część 7 składa je
-    w różnych katalogach (`kod/aktualizacja/systemd/`, `produkcja/usluga/`), więc
+    w różnych katalogach (`kod/aktualizacja/systemd/`, `kod/usluga/`), więc
     warta nie może patrzeć w jeden katalog.
     """
     try:

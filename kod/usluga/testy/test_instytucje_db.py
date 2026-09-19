@@ -5,8 +5,8 @@ import os
 import tempfile
 
 import pytest
-from produkcja.usluga import instytucje_db as m
-from produkcja.usluga import normy
+from kod.usluga import instytucje_db as m
+from kod.usluga import normy
 
 
 def test_norm_wydzielony_i_zgodny():

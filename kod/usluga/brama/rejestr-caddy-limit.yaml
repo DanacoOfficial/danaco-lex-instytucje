@@ -15,7 +15,7 @@
     - stawiasz bramę podglądu instytucji z limitem żądań na adres
   ograniczenia:
     - rdzeń w wersji zgodnej z działającym Caddy (v2.11.4); przy aktualizacji
-      rdzenia powtórz budowę modułu (produkcja/usluga/brama/zbuduj_caddy_limit.sh)
+      rdzenia powtórz budowę modułu (kod/usluga/brama/zbuduj_caddy_limit.sh)
     - nie podmienia działającego /danaco/programy/caddy/caddy
   zaleznosci:
     - go

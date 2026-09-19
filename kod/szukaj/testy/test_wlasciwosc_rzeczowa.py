@@ -5,7 +5,7 @@ from pathlib import Path
 
 from kod.szukaj import silnik, wydawane
 
-SCHEMAT = Path(__file__).resolve().parents[3] / "produkcja" / "usluga" / "schemat.sql"
+SCHEMAT = Path(__file__).resolve().parents[3] / "kod" / "usluga" / "schemat.sql"
 
 
 def _baza(sciezka):

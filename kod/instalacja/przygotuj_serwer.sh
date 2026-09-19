@@ -37,7 +37,7 @@ KLUCZ_DOCELOWY="${KLUCZ_DOCELOWY:-/etc/danaco/mapy-google.env}"
 # Grupa pliku klucza: usługa 8773 działa jako danaco-root (grupa dodatkowa danaco-root),
 # a /etc/danaco to root:danaco-root 750 — katalogu nie zmieniamy.
 GRUPA_KLUCZA="${GRUPA_KLUCZA:-danaco-root}"
-GFR_KATALOG=/danaco/programy/git-filter-repo
+GFR_KATALOG="${GFR_KATALOG:-/danaco/programy/git-filter-repo}"
 GFR_PLIK="$GFR_KATALOG/git-filter-repo"
 GFR_ADRES=https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo
 GFR_SHA256=67447413e273fc76809289111748870b6f6072f08b17efe94863a92d810b7d94

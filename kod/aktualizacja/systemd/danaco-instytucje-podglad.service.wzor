@@ -26,6 +26,7 @@ Environment=DANACO_PODGLAD_PORT=8774
 # Żeton sesji (DANACO_PODGLAD_ZETON) z chronionego pliku poświadczeń — druga
 # zapora po stronie usługi; brama dokłada go w nagłówku X-Podglad-Zeton (pkt 62).
 EnvironmentFile=/etc/danaco/podglad-instytucje.env
+EnvironmentFile=-/etc/danaco/mapy-google.env
 ExecStart=/usr/bin/python3 -u -m kod.podglad.serwer_podglad
 Restart=always
 RestartSec=5

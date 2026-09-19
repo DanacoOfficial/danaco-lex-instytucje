@@ -14,7 +14,7 @@ KORZEN = Path(__file__).resolve().parents[3]
 
 
 def test_manifest_zgadza_sie_z_trasami_uslugi():
-    tresc = (KORZEN / "produkcja" / "usluga" / "api_szukaj.py").read_text(encoding="utf-8")
+    tresc = (KORZEN / "kod" / "usluga" / "api_szukaj.py").read_text(encoding="utf-8")
     trasy_uslugi = set(re.findall(r'^\s*"(/[a-z]+)":', tresc, re.M))
     trasy_manifestu = {n["trasa"].split()[-1] for n in asystent.MANIFEST["narzedzia"]}
     # `/stan` i `/zdrowie` służą maszynie, nie asystentowi — manifestu nie dotyczą.
@@ -105,7 +105,7 @@ def test_parametry_manifestu_zgadzaja_sie_z_biala_lista_uslugi():
     a klucze zbiorcze („szer, dl") podawał jako nazwy parametrów. Asystent
     wołałby trasę parametrem, na który dostanie 400.
     """
-    tresc = (KORZEN / "produkcja" / "usluga" / "api_szukaj.py").read_text(encoding="utf-8")
+    tresc = (KORZEN / "kod" / "usluga" / "api_szukaj.py").read_text(encoding="utf-8")
     biala = {}
     for trasa, wykaz in re.findall(r'"(/[a-z]+)":\s*(\{[^}]*\})', tresc):
         biala[trasa] = set(re.findall(r'"([a-z_]+)"', wykaz))

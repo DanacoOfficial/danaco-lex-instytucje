@@ -15,7 +15,7 @@ requires-python = ">=3.13"
 [tool.ruff]
 line-length = 100
 target-version = "py313"
-exclude = ["robocza", "wytwor", "produkcja/podglad", ".danaco", "dane"]
+exclude = ["robocza", "wytwor", "kod/podglad/statyczne", ".danaco", "dane"]
 
 [tool.ruff.lint]
 # Wybór wąski i celowy. Trzon jak dawniej: F — prawdziwe błędy (nieużyte
@@ -45,21 +45,21 @@ python_version = "3.13"
 # `files` — żeby `mypy` bez argumentów działał (bez tego kończył się „Missing
 # target module, package, files, or command”, więc kontrola nie była wpięta).
 # Polecenia kontroli opisane w README.
-files = ["kod", "produkcja/usluga"]
+files = ["kod"]
 check_untyped_defs = true
 warn_unused_ignores = false
 exclude = [
-    '(^|/)(robocza|wytwor|dane)/', '(^|/)testy/', '(^|/)test_[^/]*\.py$', 'produkcja/podglad/',
+    '(^|/)(robocza|wytwor|dane)/', '(^|/)testy/', '(^|/)test_[^/]*\.py$', 'kod/podglad/statyczne/',
 ]
 
 [tool.pytest.ini_options]
 # Katalog testów jest jeden; każdy podkatalog niesie własną oprawę, a nazwy
 # pomocnicze są jednoznaczne między katalogami — patrz kod/*/testy.
-# Obie warstwy: `kod/` i `produkcja/usluga/`. Sam `kod` wycinał dwadzieścia
+# Obie warstwy: `kod/` i `kod/usluga/`. Sam `kod` wycinał dwadzieścia
 # prób warstwy HTTP — nagłówki, wstrzyknięcia, brak śladu stosu — a to ten sam
 # bieg, którym bramka potwierdza jakość przed wejściem na produkcję.
-testpaths = ["kod", "produkcja"]
-# Układ pakietowy (pkt 66): `kod` i `produkcja.usluga` są pakietami, testy
+testpaths = ["kod"]
+# Układ pakietowy (pkt 66): `kod` i `kod.usluga` są pakietami, testy
 # przywożą moduły pełną ścieżką (`from kod.szukaj import silnik`). Jedyną
 # ścieżką jest katalog projektu — bez wstawek `sys.path` w plikach.
 pythonpath = ["."]
@@ -69,7 +69,7 @@ pythonpath = ["."]
 # (pkt 68). Bez `source` coverage widziałby tylko moduły zaimportowane w biegu
 # testów i milczał o 24 pozostałych; z `source` wykazuje je jako 0 %, więc luka
 # jest widoczna, a nie ukryta.
-source = ["kod", "produkcja/usluga"]
+source = ["kod"]
 branch = true
 omit = [
     "*/testy/*",

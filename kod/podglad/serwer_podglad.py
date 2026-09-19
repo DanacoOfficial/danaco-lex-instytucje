@@ -17,7 +17,7 @@ i produkcja odpowiadają tak samo.
 Zmienne środowiskowe:
     DANACO_PODGLAD_DB            baza robocza (domyślnie robocze/baza z kod/ustawienia.py)
     DANACO_PODGLAD_PRODUKCJA_DB  baza produkcji do widoku różnic (opcjonalna)
-    DANACO_PODGLAD_KATALOG       katalog plików statycznych (domyślnie produkcja/podglad)
+    DANACO_PODGLAD_KATALOG       katalog plików statycznych (domyślnie kod/podglad/statyczne)
     DANACO_PODGLAD_ADRES         adres nasłuchu (domyślnie 127.0.0.1)
     DANACO_PODGLAD_PORT          port (domyślnie 8774)
     DANACO_PODGLAD_ZETON         żeton sesji wymagany w nagłówku (pusty = bez żetonu)
@@ -54,7 +54,9 @@ def _domyslne_sciezki() -> tuple[str, str]:
         return robocza, produkcja
     except Exception:  # noqa: BLE001
         robocza = os.path.join(KORZEN_PROJEKTU, "robocze", "baza", "instytucje.db")
-        produkcja = os.path.join(KORZEN_PROJEKTU, "produkcja", "biezaca", "instytucje.db")
+        produkcja = os.path.join(KORZEN_PROJEKTU, "produkcja", "baza", "instytucje.db")
+        if not os.path.exists(produkcja):  # dawny układ sprzed przełączenia
+            produkcja = os.path.join(KORZEN_PROJEKTU, "produkcja", "biezaca", "instytucje.db")
         return robocza, produkcja
 
 
@@ -67,7 +69,7 @@ if not SCIEZKA_PRODUKCJI and os.path.exists(_DOMYSLNA_PRODUKCJA):
     SCIEZKA_PRODUKCJI = _DOMYSLNA_PRODUKCJA
 KATALOG_STATYCZNY = os.environ.get(
     "DANACO_PODGLAD_KATALOG",
-    os.path.join(KORZEN_PROJEKTU, "produkcja", "podglad"))
+    os.path.join(KORZEN_PROJEKTU, "kod", "podglad", "statyczne"))
 ZETON = os.environ.get("DANACO_PODGLAD_ZETON", "")
 
 # Płytkie stronicowanie w podglądzie (pkt 58): głębiej nie da się przejść listą —

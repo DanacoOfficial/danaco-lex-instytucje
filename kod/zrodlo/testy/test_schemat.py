@@ -1,6 +1,6 @@
 """Jeden plik DDL (pkt 36): schemat.sql == schemat bazy z zbuduj_baze.
 
-Pusta baza z `produkcja/usluga/schemat.sql` ma dokładnie ten sam kształt (tabele,
+Pusta baza z `kod/usluga/schemat.sql` ma dokładnie ten sam kształt (tabele,
 kolumny, indeksy, widoki) co baza zbudowana ze źródła prawdy — oba tory budują
 z jednego pliku DDL. Baza z zbuduj_baze niesie też `schemat_wersja` w metryce.
 """

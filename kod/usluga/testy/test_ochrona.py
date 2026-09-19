@@ -8,7 +8,7 @@ od czasu rzeczywistego i mierzą samą logikę okien, budżetu i wzorca.
 import os
 import tempfile
 from pathlib import Path
-from produkcja.usluga import ochrona as o
+from kod.usluga import ochrona as o
 import importlib
 
 

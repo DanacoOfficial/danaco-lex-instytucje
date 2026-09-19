@@ -165,7 +165,7 @@ scala jako pierwszą — niesie ten zapis planu.
   | `produkcja/biezaca/` | **przepiąć** → pierwsze wydanie `wydania/2026-09-18-01/` (kod, baza, podgląd, manifest, dziennik); wskaźnik `produkcja` na nie |
   | `produkcja/aktualizacje/` (dzienniki wdrożeń, listy, `cofniete/`, `dodane/`) | **przepiąć** → `dziennik/` wydań, których dotyczą; nic nie przepada |
   | `produkcja/kopia-bezpieczenstwa/` | **przepiąć** na wydanie poprzednie, jeśli da się przypisać jej rewizję kodu; inaczej **usunąć** dopiero, gdy istnieją dwa wydania i cofnięcie zostało sprawdzone |
-  | `produkcja/podglad/` (zrzut statyczny, 93 MB) | **usunąć** dopiero po sprawdzeniu, że podgląd na żywo odpowiada pod test.danaco-lex.pl |
+  | `kod/podglad/statyczne/` (zrzut statyczny, 93 MB) | **usunąć** dopiero po sprawdzeniu, że podgląd na żywo odpowiada pod test.danaco-lex.pl |
   | `produkcja/przedsionek/README.md`, `produkcja/kopia-bezpieczenstwa/README.md` | **usunąć** razem z katalogami (opisują stary układ i nieistniejące `--cofnij`) |
 
 - [x] **106.** **Usunięcie martwego kodu — PIERWSZE zadanie agenta domykającego, zaraz po scaleniu.** Kodem nośnym jest wyłącznie kod pierwszego finalnego wydania; artefakty porzuconej koncepcji do kosza, historię zachowuje git (Operator 19.09.2026; **zastępuje brzmienie pkt 23** „wpiąć albo opisać”). Usunięcie nie mogło nastąpić w trakcie orkiestracji: pliki są w gicie gałęzi głównej, której nie wolno było ruszać.
@@ -336,7 +336,7 @@ scala jako pierwszą — niesie ten zapis planu.
   /danaco/projekty/danaco-lex-instytucje/
     .git              repozytorium kodu → GitHub (prywatne)
     .gitignore        wyklucza dane/ oraz produkty (produkcja/biezaca, przedsionek, kopie, wytwor, podglad)
-    kod/  produkcja/usluga/  dokumentacja/  pyproject.toml  README.md
+    kod/  kod/usluga/  dokumentacja/  pyproject.toml  README.md
     dane/             repozytorium danych — własny .git, tylko lokalnie: bez zdalnego, blokada wypchnięcia
       pobrania/<grupa>/[<podgrupa>/]<rodzaj>/<źródło>/<data>/
                                     dawne robocza/zrodla — pobrania surowe w układzie drzewa

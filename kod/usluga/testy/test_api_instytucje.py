@@ -17,7 +17,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-from produkcja.usluga import ochrona
+from kod.usluga import ochrona
 
 KORZEN = Path(__file__).resolve().parents[3]
 
@@ -49,7 +49,7 @@ def usluga(tmp_path_factory):
     os.environ["DANACO_INSTYTUCJE_TOKEN"] = TOKEN
     os.environ["DANACO_INSTYTUCJE_OCHRONA_DB"] = str(
         tmp_path_factory.mktemp("ochrona") / "stan.db")
-    api = importlib.import_module("produkcja.usluga.api_instytucje")
+    api = importlib.import_module("kod.usluga.api_instytucje")
     importlib.reload(api)
     serwer = ThreadingHTTPServer(("127.0.0.1", 0), api.Obsluga)
     watek = threading.Thread(target=serwer.serve_forever, daemon=True)

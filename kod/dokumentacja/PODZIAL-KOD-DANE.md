@@ -303,7 +303,7 @@ Próba w `.dane-robocze/czesc-8/proba3/` wykonana **dokładnie tą procedurą**
   `kpp/` dziś nie są śledzone (wykluczone, wchodzą przy pobraniu, pkt 29, 103).
 - **Krok 4 — repozytorium kodu:** po `filter-repo --invert-paths --path robocza
   --path dane` — **0** blobów danych w całej historii, **0** wskaźników LFS,
-  `gitleaks git .` „no leaks found". Drzewa `kod/`, `produkcja/usluga`,
+  `gitleaks git .` „no leaks found". Drzewa `kod/`, `kod/usluga`,
   `dokumentacja` mają identyczne skróty jak `a4ba596` (kod nietknięty). `.git`
   z 380 MB → **1,2 MB**.
 - **Krok 5 — blokada danych:** z repozytorium danych zdjęty `origin` (0 zdalnych),

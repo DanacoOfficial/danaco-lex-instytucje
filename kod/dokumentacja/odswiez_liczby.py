@@ -85,8 +85,7 @@ def liczby_kodu(korzen):
     return {
         "moduly-korekt": moduly,
         "testy-korekt": _policz_def_test(os.path.join(katalog_korekt, "testy")),
-        "testy": (_policz_def_test(os.path.join(korzen, "kod"))
-                  + _policz_def_test(os.path.join(korzen, "produkcja"))),
+        "testy": _policz_def_test(os.path.join(korzen, "kod")),
     }
 
 

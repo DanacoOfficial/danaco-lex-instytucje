@@ -18,13 +18,13 @@ Type=simple
 User=danaco-serwis
 Group=danaco-user
 # Kod jest pakietem (pkt 66): usługa startuje jako moduł z katalogu projektu.
-WorkingDirectory=/danaco/projekty/danaco-lex-instytucje
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/produkcja
 EnvironmentFile=/etc/danaco/instytucje-api.env
 # Stan ochrony przed pobieraniem (budżet kart, liczniki, blokady) — zapisywalny
 # katalog poza produkcją, wspólny z wyszukiwarką, żeby budżet liczył się na
 # człowieka niezależnie od tego, którą usługę odpytuje.
 Environment=DANACO_INSTYTUCJE_OCHRONA_DB=/var/lib/danaco-instytucje/ochrona.db
-ExecStart=/usr/bin/python3 -u -m produkcja.usluga.api_instytucje
+ExecStart=/usr/bin/python3 -u -m kod.usluga.api_instytucje
 Restart=always
 RestartSec=3
 
@@ -45,7 +45,7 @@ SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
 # Baza serwowana pozostaje do odczytu; katalog stanu ochrony jest jedynym
 # miejscem, w które usługa pisze.
-ReadOnlyPaths=/danaco/projekty/danaco-lex-instytucje/produkcja/usluga
+ReadOnlyPaths=/danaco/projekty/danaco-lex-instytucje
 StateDirectory=danaco-instytucje
 ReadWritePaths=/var/lib/danaco-instytucje
 

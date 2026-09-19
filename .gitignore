@@ -8,8 +8,7 @@ dane/
 robocze/
 wydania/
 # Dzienniki biegów i wskaźnik przedsionka w katalogu projektu (część 2) — stan
-# maszyny. Wskaźnik `produkcja` powstaje dopiero przy migracji układu, która
-# przenosi śledzone pliki `produkcja/` — reguła dla niego należy do migracji.
+# maszyny. Kod usług leży w `kod/usluga`, pliki podglądu w `kod/podglad/statyczne`.
 dzienniki/
 /przedsionek
 # Dawna warstwa robocza — dane przeniesione do repozytorium danych `dane/` (pkt 75);
@@ -17,18 +16,10 @@ dzienniki/
 /robocza/
 
 # Stan maszyny, nie materiał do wersjonowania.
-produkcja/biezaca/
-produkcja/przedsionek/*
-!produkcja/przedsionek/README.md
-# Podgląd na żywo (pkt 49): śledzone są wyłącznie pliki klienta usługi 8774;
-# dawny zrzut statyczny w tym katalogu jest stanem maszyny (część 7).
-produkcja/podglad/*
-!produkcja/podglad/index.html
-!produkcja/podglad/podglad.js
-!produkcja/podglad/styl.css
-produkcja/kopia-bezpieczenstwa/*
-!produkcja/kopia-bezpieczenstwa/README.md
-produkcja/aktualizacje/
+# Wskaźnik produkcji (dowiązanie na wydania/<nr>, pkt 104) i archiwum dawnego
+# katalogu `produkcja/` sprzed pierwszego przełączenia — stan maszyny, nie kod.
+/produkcja
+/stan-dawny-produkcja*/
 
 # Artefakty.
 __pycache__/

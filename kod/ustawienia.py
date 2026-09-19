@@ -63,7 +63,7 @@ ROBOCZE = _z_otoczenia("DANACO_INSTYTUCJE_ROBOCZE", KORZEN / "robocze")
 # ``produkcja`` (pkt 21, 104): gdy ``produkcja`` staje się dowiązaniem na wydanie,
 # kod usług nie może leżeć pod nią, bo znika z drzewa repozytorium kodu. Docelowo
 # ``kod/usluga``; w okresie przejściowym (przed przeniesieniem, część 7 i scalenie)
-# stary ``produkcja/usluga``. Migracja przenosi go do ``kod/usluga`` bez usuwania
+# stary ``kod/usluga``. Migracja przenosi go do ``kod/usluga`` bez usuwania
 # plików śledzonych (git mv). Bez kodu usług wydanie się nie buduje — usługi trzeba
 # dać z czego uruchomić.
 _USLUGA_W_KOD = KORZEN / "kod" / "usluga"

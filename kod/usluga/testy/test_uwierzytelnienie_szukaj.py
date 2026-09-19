@@ -23,7 +23,7 @@ from kod.zasilanie.wspolne import zaindeksuj
 KORZEN = Path(__file__).resolve().parents[3]
 
 # Usługa startuje jako moduł pakietu z katalogu projektu — tak jak w jednostce systemd.
-API = [sys.executable, "-m", "produkcja.usluga.api_szukaj"]
+API = [sys.executable, "-m", "kod.usluga.api_szukaj"]
 
 
 def _wolny_port():

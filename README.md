@@ -30,8 +30,8 @@ jest wysyłane.
 | `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
 | `robocze/` | warstwa robocza — tu powstaje nowe wydanie; to pokazuje podgląd (pkt 104) | nie — stan |
 | `wydania/<data>-<nr>/` | nienaruszalne wydanie: kod, baza, podgląd, `MANIFEST.json`, dziennik (pkt 104) | nie — stan |
-| `produkcja/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat — pakiet `produkcja.usluga` (pkt 66) | tak |
-| `produkcja/podglad/` | warstwa kliencka podglądu na żywo (`index.html`, `podglad.js`, `styl.css`), nie zrzut statyczny | tak — tylko pliki klienta |
+| `kod/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat — pakiet `kod.usluga` (pkt 66) | tak |
+| `kod/podglad/statyczne/` | warstwa kliencka podglądu na żywo (`index.html`, `podglad.js`, `styl.css`), nie zrzut statyczny | tak — tylko pliki klienta |
 | `kod/aktualizacja/systemd/` | wzorce jednostek systemd i warta zgodności z `/etc` (pkt 61) | tak |
 | `przedsionek`, `produkcja` | wskaźniki na wydania (pkt 104) | nie — stan |
 
@@ -121,7 +121,7 @@ historię zachowuje git.
 Usługa `danaco-instytucje-api.service` czyta `produkcja/biezaca/instytucje.db`
 (127.0.0.1:8772, token w `/etc/danaco/instytucje-api.env`). Klienci: most
 e-kancelarii i sekcja repozytorium instytucji na danaco-lex.pl. Kopia jednostki
-leży w `produkcja/usluga/danaco-instytucje-api.service`.
+leży w `kod/usluga/danaco-instytucje-api.service`.
 
 | Trasy | Tabela |
 |---|---|

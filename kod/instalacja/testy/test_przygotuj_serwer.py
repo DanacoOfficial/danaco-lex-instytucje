@@ -14,6 +14,7 @@ def _uruchom(tmp_path, *argumenty):
         os.environ,
         KLUCZ_TYMCZASOWY=str(klucz),
         KLUCZ_DOCELOWY=str(tmp_path / "etc" / "mapy-google.env"),
+        GFR_KATALOG=str(tmp_path / "git-filter-repo"),
         PAKIET_PRZELACZENIA=str(tmp_path / "brak.sh"),
     )
     wynik = subprocess.run(
@@ -62,6 +63,7 @@ def test_wywolanie_pakietu_w_probie(tmp_path):
         PAKIET_PRZELACZENIA=str(pakiet),
         KLUCZ_TYMCZASOWY=str(tmp_path / "x"),
         KLUCZ_DOCELOWY=str(tmp_path / "y"),
+        GFR_KATALOG=str(tmp_path / "git-filter-repo"),
     )
     wynik = subprocess.run(
         ["bash", str(SKRYPT), "--proba", "--z-pakietem"],

@@ -22,7 +22,7 @@ Type=simple
 User=danaco-serwis
 Group=danaco-user
 # Kod jest pakietem (pkt 66): usługa startuje jako moduł z katalogu projektu.
-WorkingDirectory=/danaco/projekty/danaco-lex-instytucje
+WorkingDirectory=/danaco/projekty/danaco-lex-instytucje/produkcja
 # Liczba procesów usługi. Praca silnika jest pythonowa, więc blokada
 # interpretera szereguje ją w obrębie procesu — przepustowość rośnie dopiero
 # z liczbą procesów, nie wątków. Baza jest otwierana wyłącznie do odczytu,
@@ -31,7 +31,7 @@ Environment=DANACO_SZUKAJ_PROCESOW=4
 # Pula połączeń na proces: przy przepustce RUCH_JEDNOCZESNY pracuje naraz
 # jedno, a każde trzyma bufor 8 MiB i mnoży się przez liczbę procesów.
 Environment=DANACO_SZUKAJ_POLACZEN=3
-Environment=DANACO_SZUKAJ_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/biezaca/instytucje.db
+Environment=DANACO_SZUKAJ_DB=/danaco/projekty/danaco-lex-instytucje/produkcja/baza/instytucje.db
 # Stan ochrony przed pobieraniem wspólny z API 8772 — budżet kart liczony na
 # człowieka niezależnie od tego, którą usługę odpytuje.
 Environment=DANACO_INSTYTUCJE_OCHRONA_DB=/var/lib/danaco-instytucje/ochrona.db
@@ -41,7 +41,8 @@ Environment=DANACO_INSTYTUCJE_OCHRONA_DB=/var/lib/danaco-instytucje/ochrona.db
 # request bez nagłówka X-Danaco-Szukaj-Token dostaje 401. Bez tego pliku systemd
 # odmawia startu jednostki, zamiast po cichu wejść w tryb otwarty.
 EnvironmentFile=/etc/danaco/instytucje-szukaj.env
-ExecStart=/usr/bin/python3 -u -m produkcja.usluga.api_szukaj
+EnvironmentFile=-/etc/danaco/mapy-google.env
+ExecStart=/usr/bin/python3 -u -m kod.usluga.api_szukaj
 LimitNOFILE=8192
 Restart=always
 RestartSec=5
@@ -60,7 +61,7 @@ LockPersonality=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
-ReadOnlyPaths=/danaco/projekty/danaco-lex-instytucje/produkcja
+ReadOnlyPaths=/danaco/projekty/danaco-lex-instytucje
 StateDirectory=danaco-instytucje
 ReadWritePaths=/var/lib/danaco-instytucje
 

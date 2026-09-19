@@ -10,7 +10,7 @@ na kopii** — nigdy na żywym katalogu produkcyjnym (K2, uwagi części 2).
 Co robi (na kopii):
 
 1. składa pierwsze wydanie ``<data>-01`` z bieżącej bazy produkcyjnej, migawki
-   ``kod/`` i ``produkcja/usluga/`` oraz podglądu; werdykt „zielony” (to jest
+   ``kod/`` i ``kod/usluga/`` oraz podglądu; werdykt „zielony” (to jest
    stan, który dziś obowiązuje na produkcji);
 2. luźne pliki ``produkcja/aktualizacje/`` przenosi do dziennika tego wydania —
    porządkuje 17 plików w miejsce, którego dotyczą (pkt 104);
@@ -18,7 +18,7 @@ Co robi (na kopii):
 4. archiwizuje dawny katalog ``produkcja/`` jako ``stan-dawny-produkcja/`` i stawia
    w jego miejsce wskaźnik ``produkcja`` → ``wydania/<data>-01``.
 
-Kod usług **przenosi do repozytorium kodu** (``produkcja/usluga`` → ``kod/usluga``),
+Kod usług **przenosi do repozytorium kodu** (``kod/usluga`` → ``kod/usluga``),
 poza wskaźnik ``produkcja``: gdy ``produkcja`` staje się dowiązaniem na wydanie,
 kod usług nie może pod nią zostać, bo zniknąłby z drzewa repozytorium kodu. W repo
 gita przeniesienie idzie przez ``git mv`` (zmiana nazwy, nie usunięcie — po migracji
@@ -90,12 +90,12 @@ def plan_migracji(korzen: Path, data: str) -> list[str]:
         "PRZED migracją żywego układu: przestaw jednostki systemd na katalog wydania "
         "(ExecStart i DANACO_SZUKAJ_DB z wydania/<nr>/kod i wydania/<nr>/baza), potem "
         "daemon-reload — inaczej po restarcie usługi wskazywałyby nieistniejące już ścieżki",
-        f"wydanie {data}-01 z bazy {baza} + migawka kod/ i produkcja/usluga/",
+        f"wydanie {data}-01 z bazy {baza} + migawka kod/ i kod/usluga/",
         "całe produkcja/aktualizacje/ (w tym cofniete/ i dodane/) → "
         "wydania/<nr>/dziennik/aktualizacje-dawne/",
         "założenie robocze/",
         "archiwizacja produkcja/ → stan-dawny-produkcja/ (git mv — bez usuwania plików śledzonych)",
-        "przeniesienie kodu usług stan-dawny-produkcja/usluga → kod/usluga (git mv) — "
+        "przeniesienie kodu usług stan-dawny-kod/usluga → kod/usluga (git mv) — "
         "kod usług zostaje w repozytorium kodu, poza wskaźnikiem",
         "wskaźnik produkcja → wydania/<nr>",
         "PO migracji: start usług z nowych ścieżek i kontrola /zdrowie",
@@ -146,7 +146,7 @@ def wykonaj(korzen: Path, data: str) -> dict:
     archiwum = korzen / "stan-dawny-produkcja"
     _przenies(korzen, korzen / "produkcja", archiwum, git)
 
-    # Kod usług zostaje W REPOZYTORIUM KODU, poza wskaźnikiem: stan-dawny-produkcja/usluga
+    # Kod usług zostaje W REPOZYTORIUM KODU, poza wskaźnikiem: stan-dawny-kod/usluga
     # → kod/usluga (zarzut 3). Bez tego kolejne wydania budowałyby się bez kodu usług,
     # a repozytorium straciłoby pliki usług.
     usluga_docelowa = korzen / "kod" / "usluga"

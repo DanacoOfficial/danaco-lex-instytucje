@@ -6,7 +6,7 @@ każdej ścieżki, którą odpowiedź wychodzi z usługi.
 """
 
 from kod.szukaj import identyfikatory
-from produkcja.usluga import api_szukaj as api
+from kod.usluga import api_szukaj as api
 
 OCHRONNE = ("x-content-type-options", "x-frame-options", "referrer-policy")
 

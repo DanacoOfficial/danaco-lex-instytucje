@@ -84,7 +84,7 @@ i `/najblizej` pole `komunikat` („Nieznany rodzaj … — poprawna nazwa: …�
 ## 3. Ochrona przed pobieraniem maszynowym
 
 Warstwa części 6 (reszta — budżet kart, limity zapytań, wykrywanie wzorca,
-powiadomienia — należy do części 7, `produkcja/usluga/ochrona.py`):
+powiadomienia — należy do części 7, `kod/usluga/ochrona.py`):
 
 - **Identyfikatory publiczne, niekolejne.** Karta ma w API identyfikator wyliczany
   z numeru wewnętrznego siecią Feistela (24 bity, zapis base32). Kolejne numery

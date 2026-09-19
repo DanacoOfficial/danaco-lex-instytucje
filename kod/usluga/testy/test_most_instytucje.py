@@ -15,7 +15,7 @@ import urllib.error
 from http.server import ThreadingHTTPServer
 
 import pytest
-from produkcja.usluga import most_instytucje as m
+from kod.usluga import most_instytucje as m
 import io
 
 
