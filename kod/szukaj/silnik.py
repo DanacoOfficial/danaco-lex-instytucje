@@ -38,12 +38,10 @@ import wzory  # noqa: E402
 from normalizacja import (  # noqa: E402
     DLUGOSC_KLUCZA,
     KONCOWKI,
-    NAJKROTSZY_PRZEDROSTEK,
     NIETYKALNE,
     WERSJA_REGUL,
     bez_znakow,
     bez_znakow_oboczny,
-    klucz,
     klucz_oboczny,
     rdzen,
     slowa,
@@ -212,7 +210,7 @@ import bisect
 def _wspolny_przedrostek(a, b):
     """Długość wspólnego przedrostka dwóch słów."""
     n = 0
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=False):
         if x != y:
             break
         n += 1
@@ -256,7 +254,7 @@ class NazwaIndeks:
             ) or nazwa_norm
             toks = slowa(zrodlo)
             toks_ob = slowa_oboczne(zrodlo)
-            pary = list(zip(toks, toks_ob))
+            pary = list(zip(toks, toks_ob, strict=False))
             for token, token_ob in pary:
                 if len(token) < 2:
                     continue
@@ -824,7 +822,7 @@ def _dobor_nazwa(baza, zapytanie, raport=None):
     # obocznego). Obie z tego samego oryginału, więc końcówki ą/ę nie giną.
     tekst = (zapytanie or "")[:MAKS_DLUGOSC_ZAPYTANIA]
     pary, widziane = [], set()
-    for b, o in zip(slowa(tekst), slowa_oboczne(tekst)):
+    for b, o in zip(slowa(tekst), slowa_oboczne(tekst), strict=False):
         if len(b) < 2 or b in widziane:
             continue
         widziane.add(b)
