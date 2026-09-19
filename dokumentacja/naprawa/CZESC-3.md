@@ -41,12 +41,17 @@ aktywnych podmiotów, 18 088 kart dopasowanych (NIP 10 120, REGON 1 551, nazwa
 6 409, nazwa+obszar 8) w rundzie 1. **Po poprawkach rundy 2** (konflikty Z3/Z4,
 format bazy Z5): 17 938 kart dopasowanych, 149 kart w konfliktach
 (`podsumowanie-proba20260813.json`). **Po poprawkach runda 2** (R2 klucz ulicy,
-R3, R4): 17 938 dopasowanych, 149 konfliktów, **10 980 podmian, 1 328 pól KPP spoza
-formatu K4** odłożonych do wykazu; regenerowany zestaw w
-`.dane-robocze/czesc-3/biegi/proba-r1/` (`podsumowanie-probaR1.json`). Spadek podmian
-z 11 361 do 10 980 i wzrost pól z 1 157 do 1 328 to wprost skutek poprawki R2: 204
-pozorne zmiany „inny przedrostek tej samej ulicy” i 10 „al. Aleje…” przestały być
-podmianami, a 155 numerów zniekształconych przez arkusz do daty poszło do wykazu.
+R3, R4) i naprawie regresji R2 rundy 3: 17 938 dopasowanych, 149 konfliktów,
+**10 991 podmian, 1 328 pól KPP spoza formatu K4** odłożonych do wykazu;
+regenerowany zestaw w `.dane-robocze/czesc-3/biegi/proba-r1/`
+(`podsumowanie-probaR1.json`). Spadek podmian z 11 359 do 10 991 (−368) i wzrost pól
+z 1 159 do 1 328 (+169): 199 pozornych zmian ulicy (inny przedrostek tej samej
+ulicy, sama wielkość liter, zapis przecinkowy, podwojone „al. Aleje…”) przestało być
+podmianami, a 169 adresów zniekształconych przez arkusz do daty przeszło z podmian do
+wykazu — to te same 169 pól, o które urósł wykaz. Diakrytyków nie zdejmujemy już przy
+porównaniu ulicy, więc 11 poprawek pisowni ze źródła (karta 8223 „Plac Wolnosci 1” →
+„Plac Wolności 1”, 10114 „Głowna 67” → „Główna 67” i dziewięć dalszych) znów jest
+podmianami — regresja R2 rundy 2 usunięta.
 Zestaw i konflikty wcześniejszej rundy w `.dane-robocze/czesc-3/biegi/proba-2026-08-13/`.
 
 Uwaga do terminu: zdanie z rundy 1 „bieg z zegara nie przerwie się na kroku 1"
@@ -109,7 +114,7 @@ bieg pomija podmiany wcześniej odrzucone. `przygotuj_podmiany` przyjmuje
 Podsumowanie biegu podaje `pominietych_kart`. **Zapis do `biegi_aktualizacji`
 robi część 2** (`wejscie_na_produkcje.ostempluj`) — patrz „Zmiany wymagane u innych”.
 
-### 38 — adwokaci i radcowie jako kancelarie — częściowo (projekt karty i zestaw dopisania gotowe; odświeżenie adresów z rejestrów — R5 — czeka na decyzję Operatora); poprawki runda 1 (R5) i runda 2 (R5) w sekcjach „Poprawki zakresowe”
+### 38 — adwokaci i radcowie jako kancelarie — częściowo (projekt karty i zestaw dopisania gotowe; odświeżenie adresów z rejestrów — R5 — Operator zdecydował 19.09.2026 odświeżyć: pobieracz i pełne pobranie w toku, zestaw wytwarzany po jego zakończeniu); poprawki runda 1 (R5), runda 2 (R5) i runda 3 (R5) w sekcjach „Poprawki zakresowe”
 `kod/zrodla_otwarte/kancelarie.py` + `przygotuj_kancelarie.py`: karta kancelarii
 z miejscem wykonywania zawodu; adwokaci grupowani w kancelarie **bez izby w kluczu**
 (spółka spod jednego adresu łączy członków z różnych izb — Z14). Radca nie dostaje
@@ -1068,3 +1073,105 @@ i plików `lex-drzewo`.
   decyzja o odłożeniu (wtedy poza zasięgiem).
 - **R11** — sekcja 103: stan sprzed rundy 2 = 11 359 podmian i 1 159 pól; rozbicie
   spadku zgodne z biegiem (po poprawce regresji liczby trzeba odświeżyć).
+
+## Poprawki zakresowe — runda 3
+
+Zakres: wyłącznie zarzuty weryfikatora rundy 2 (R2 regresja, R3, R4, R5, R11).
+Kopia bazy wedle K1: `.dane-robocze/czesc-3/kopia/instytucje.db` (tryb ro).
+
+- **Zarzut 1 — regresja R2** (`przygotuj_podmiany._ulica_klucz`). `_ulica_klucz` przestał
+  zdejmować diakrytyki; zdejmowanie ich gasiło prawdziwe poprawki pisowni ze źródła
+  („Plac Wolnosci 1” → „Plac Wolności 1”, „Głowna 67” → „Główna 67”). Zdejmujemy nadal
+  przedrostek rodzaju drogi, wielkość liter i zapis przecinkowy, ale nie diakrytyki.
+  Test `test_ulica_diakrytyki_nie_sa_pozorna_zmiana` odwrócony na
+  `test_ulica_diakrytyki_sa_prawdziwa_zmiana`. Bieg regenerowany do
+  `.dane-robocze/czesc-3/biegi/proba-r1/`.
+  - `jq -r 'select(.pole=="ulica")|.klucz' Z | grep -cxE '1115|2559|5720|5726|7014|7861|8223|10114|10188|10197|10289'` → **11** (było 0).
+  - Polecenia (a)/(b)/(c) rundy 2 (sama wielkość liter, podwojony przedrostek, sam numer
+    przy pustym „przed”) → **0/0/0**; „data z arkusza” → 0. Podmian **10 991** (było 10 980).
+
+- **Zarzut 2 — R3** (`pola_wielokrotne._wybierz_do_zastapienia`, `scal_ciagi`,
+  `przygotuj_podmiany._potwierdzone_pola`). Reguła Operatora 19.09.2026: wartość ze
+  źródła zastępuje **jedną** z dotychczasowych (potwierdzoną najdawniej), liczba
+  wartości nie maleje. Kandydatem jest wartość niepotwierdzona oraz potwierdzona
+  **z datą**; potwierdzona bez daty pozostaje chroniona (dopisanie obok). Dane z
+  zarzutu: www „https://a.pl; https://b.pl”, potwierdzone {a.pl: 2025-01-01,
+  b.pl: 2019-01-01}, KPP „https://nowa-strona.gov.pl” → wynik
+  **„https://a.pl; https://nowa-strona.gov.pl”** (zastąpione b.pl). Test
+  `test_potwierdzone_z_datami_wybiera_najdawniej` poprawiony (przez `podmiany_karty`
+  i `scal_ciagi`, daty w odwrotnej kolejności niż pozycje). Pozostałe testy pól
+  wielokrotnych (chronione bez daty) bez zmian.
+
+- **Zarzut 3 — R4** (`pobierz_prezesow._komorki_sadu`, `rekordy_wydzialow`). (a) Komórka
+  z pustym numerem, ale numerem rzymskim w nazwie („XI Wydział…”) rozpoznawana jest
+  jako obecna na stronie po tym numerze (`_numer_z_nazwy`) — nie trafia już do wykazu
+  „w bazie, nieobecna na stronie”. (b) Wydział wymieniony na spisie dwukrotnie (I Wydział
+  SO Katowice) daje jeden rekord komórki, nie dwa o tym samym `id` (dedup po `kid`,
+  bogatsze wystąpienie uzupełnia brakujące pola). Testy na zapisanych stronach:
+  `test_katowice_wydzial_dwa_razy_bez_dubla_id`,
+  `test_warszawa_pusty_numer_z_rzymskim_w_nazwie_nie_do_wykazu`.
+  - `jq -r .id <kat>/komorki-wydzialow.jsonl | sort | uniq -d` → **pusto**.
+  - `jq -r 'select(.stan=="w bazie, nieobecna na stronie")|.id' <kat>/wykaz-wydzialow.jsonl`
+    → w scenariuszu testowym tylko **446, 447**, bez 768–771. Polecenie CLI
+    `--wydzialy --tylko 8795,9807` sięga żywych stron BIP (sieć); dowód złożony na
+    zapisanych stronach tych dwóch sądów (spis Katowic ma „I” dwukrotnie, spis
+    Warszawy niesie numery XI–XIV).
+
+- **Zarzut 5 — R11** (sekcja 103). Stan sprzed rundy 2 poprawiony na **11 359 podmian
+  i 1 159 pól** (było błędnie 11 361 i 1 157). Rozbicie spadku do stanu po rundzie 2
+  z naprawioną regresją: 11 359 → 10 991 (−368) = 199 pozornych zmian ulicy + 169
+  adresów zniekształconych do daty przeniesionych do wykazu; pól 1 159 → 1 328 (+169)
+  = te same 169 adresów. Liczby w raporcie = wynik biegu (`podsumowanie-probaR1.json`:
+  podmian 10 991, pól 1 328), odświeżony razem z zestawem.
+
+- **Zarzut 4 — R5** (`kod/pobieranie/pobierz_rejestry.py`, `przygotuj_kancelarie.py`).
+
+  **Decyzja Operatora 19.09.2026:** przed wytworzeniem zestawu kancelarii (pkt 38)
+  odświeżyć dane adwokatów i radców z rejestrów (rejestradwokatow.pl, rejestrradcow.pl).
+
+  **Droga pobrania (najtańsza uczciwa, ustalona z witryn):**
+  - *adwokaci* — rejestradwokatow.pl. robots.txt: `Crawl-delay: 10` (nie 1/s!), bez
+    `Disallow`. Wykaz zbiorczy `/adwokat/list/strona/<N>` (352 strony po 100) daje
+    odnośniki profili; adres miejsca wykonywania jest na profilu `/adwokat/<slug>` —
+    profil po profilu, 1 żądanie/10 s. Pełne pokrycie, adres autorytatywny.
+  - *radcowie* — rejestrradcow.pl przekierowuje do szukajradcy.pl, którego robots.txt
+    **zabrania `/search`**. Wyszukiwarki nie ruszamy. Dozwolone i użyte: strony miast
+    `/radca-prawny-<miasto>` (155 w mapie strony) → profile `/lawyers/<slug>` → adres,
+    1 żądanie/s. **Pokrycie częściowe:** szukajradcy.pl to katalog dobrowolny (nie
+    każdy radca ma profil). Pełny, autorytatywny adres każdego z ~57 tys. radców KIRP
+    jest wyłącznie za wyszukiwarką zabronioną przez robots — **do decyzji Operatora**
+    (droga zgodna z robots dałaby tylko część adresów; alternatywy: zgoda/klucz API od
+    KIRP albo pismo o zbiorczy wykaz z adresami).
+
+  **User-Agent:** `DanacoLEX/1.0 (+https://danaco-lex.pl; kontakt: …)`. Ponawianie z
+  rosnącym odstępem (5xx/429/sieć), 404 bez ponawiania. Wznawialność: plik postępu
+  (`<rejestr>-postep.txt`) pomija klucze już pobrane; wynik dopisywany do
+  `<rejestr>.jsonl`; dziennik `dziennik.log`. Nic nie trafia do bazy — JSONL niesie URL
+  i cytat jako dowód.
+
+  **Próba 50+50 (`.dane-robocze/czesc-3/rejestry/proba/`):** adwokaci 50 profili w 514 s
+  (~10,3 s/profil, crawl-delay); 38 „Wykonujących zawód" ma adres z URL i cytatem, 12
+  („Były adwokat"/„Niewykonujący") bez adresu (poprawnie). Radcowie 50 profili w 84 s
+  (~1,7 s/wpis), 50/50 z adresem, URL i cytatem.
+
+  **Oszacowanie całości:** adwokaci (352 strony wykazu + ~35 200 profili) × 10 s ≈
+  **~99 h (~4 dni)**; radcowie (155 stron miast + ~3 tys. profili ochotniczych) × ~1 s ≈
+  **~1 h** (pokrycie częściowe, jak wyżej).
+
+  **Pełne pobranie — uruchomione w tle (odłączone od sesji, `setsid nohup`):** katalog
+  `.dane-robocze/czesc-3/rejestry/2026-09-19/`, start 2026-09-19T08:02:59Z.
+  PID w `PID.txt` (adwokaci 3753295, radcowie 3753296). Plik postępu przyrasta
+  (`adwokaci-postep.txt`, `radcowie-postep.txt`), dziennik `dziennik.log`.
+  - **Wznowienie** (po przerwaniu — pomija już pobrane):
+    `python3 kod/pobieranie/pobierz_rejestry.py --rejestr adwokaci --wyjscie .dane-robocze/czesc-3/rejestry/2026-09-19`
+    (analogicznie `--rejestr radcowie`).
+  - **Ponowne wytworzenie zestawu kancelarii po pobraniu** (bierze adres odświeżony,
+    a wpisy niepobrane z bazy, oznaczone w dowodzie):
+    `python3 kod/zrodla_otwarte/przygotuj_kancelarie.py --baza <kopia bazy K1> --wyjscie .dane-robocze/czesc-3/kancelarie --rejestry .dane-robocze/czesc-3/rejestry/2026-09-19`
+
+  **Sprawdzenie (na danych próby):** `przygotuj_kancelarie --rejestry <proba>` daje karty
+  z dowodem „adres odświeżony z rejestru — profile: <URL>" (26 kart adwokackich, 34
+  radcowskie z próby), nie z bazy; wpisy niepobrane niosą „adres z bazy — wpis
+  niepobrany z rejestru". Testy pobieracza na zapisanych stronach obu rejestrów
+  (`kod/pobieranie/testy/test_rejestry.py`), testy scalenia
+  (`kod/zrodla_otwarte/testy/test_przygotuj_kancelarie.py`).
