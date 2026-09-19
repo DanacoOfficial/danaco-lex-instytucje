@@ -204,6 +204,13 @@ przepisania wg WYMAGANIA-STALE przez właścicieli.
 
 ## Kroki dla agenta scalającego
 
+**Uwaga o 5 plikach danych.** `robocza/zrodla/2026-09-16-lex-drzewo/*.json`
+(113gs_59, 317_41, katalog, rk_7, ug_29) są w HEAD zwykłymi blobami, a reguła
+LFS w `.gitattributes` sprawia, że **każdy worktree pokazuje je jako
+zmodyfikowane** (filtr chce je zamienić na wskaźniki). To stan sprzed prac,
+nie regres — nie robić na nich `git add`; obsługuje je procedura podziału
+(znikają z repo kodu wraz z `robocza/`, do repo danych trafiają jako LFS).
+
 1. Po scaleniu ośmiu gałęzi uruchomić `ruff check --fix kod produkcja` (zdejmie
    38 martwych `noqa`), potem ręczne 21 trafień wg wykazu wyżej, aż
    `ruff check kod produkcja` będzie czyste.
