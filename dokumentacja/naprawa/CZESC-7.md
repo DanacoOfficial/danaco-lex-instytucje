@@ -622,3 +622,41 @@ danych i bez plików `robocza/zrodla/2026-09-16-lex-drzewo`. Brak naruszeń.
   wyświetlający kontakty z wyników wyszukiwania musi przestać na nich polegać (pobrać
   je z karty), a `instytucje/wlasciwosc/page.tsx:48` działa dalej — `/wlasciwosc`
   ponownie zwraca `adres`, `telefon`, `email`.
+
+## Weryfikacja zakresowa — runda 1
+
+**Werdykt: zatwierdzone.** Sprawdzone rewizje `b963b9b..ed83679` (poprawka `40159f4`,
+raport `ed83679`) oraz regresja całego zakresu `0cb8393..ed83679`, własnymi poleceniami.
+
+**Ocena zarzutu:**
+
+- **R1 — usunięty.** Na świeżej kopii bazy wg K1 polecenie z zarzutu daje na HEAD
+  `'Przy Rondzie 7, 31-547 Kraków' '+48 12 619 50 86' 'sad@krakow-krowodrza.sr.gov.pl'`
+  (na `0cb8393` to samo, na `d991c32` `None None None`). Karty sądów i prokuratur z
+  `/wlasciwosc` wchodzą do budżetu (15 rekordów dla Krakowa = 15 kart w odpowiedzi).
+  Próby `test_wlasciwosc_wydaje_teleadres_sadu` i `test_wlasciwosc_liczy_sie_do_budzetu`
+  przechodzą na HEAD i padają na kodzie sprzed poprawki (`d991c32`). Pola z
+  `instytucje/wlasciwosc/page.tsx:48` (`adres`, `telefon`, `email`, `epuap`) są w
+  odpowiedzi. Wymaganie wobec e-kancelaria.app (`/szukaj` i `/przegladaj` bez kontaktów,
+  `instytucje/page.tsx:46` je wyświetla — sprawdzone w pliku) jest w raporcie jako
+  „Zmiana wymagana u innych (e-kancelaria.app)” w sekcji „Poprawki zakresowe — runda 1”;
+  agent scalający ma ją ująć razem z pozycją 7 „Zmian wymaganych u innych — sprostowanych”.
+
+**Regresja i zakazy.** `pytest -q` na świeżej kopii bazy wg K1: **344 passed**, bez
+pominięć. `ruff check` na 11 zmienionych plikach `.py` i `ruff check kod produkcja` —
+czysto; `shellcheck` na `podglad_przedsionka.sh` i `zbuduj_caddy_limit.sh` — czysto;
+`node --check podglad.js` — OK. Zakazy: `main` = `a4ba596`, `git status` w katalogu
+głównym pusty, sha256 bazy produkcyjnej `ea15f534…29fd1`, usługi nietknięte (szukaj
+PID 2160441 od 14:48:16, api PID 2159397 od 14:47:35), `git diff --name-only
+0cb8393..HEAD` bez danych i bez plików `robocza/zrodla/2026-09-16-lex-drzewo`
+(ich zmiany w katalogu pracy są niezatwierdzone, sprzed poprawki, poza zakresem). Brak naruszeń.
+
+**Uwagi dla Operatora (poza zakresem zarzutu, nie są regresją tej poprawki):**
+
+- Karty `/wlasciwosc` niosą teraz `adres` w jednej linii; pola `ulica`, `nr_domu`,
+  `kod_pocztowy` i `www` z `0cb8393` nie wróciły. E-kancelaria z nich na tej stronie
+  nie korzysta.
+- Kancelarie komornicze w `/wlasciwosc` (`sady.rejonowy[].komornicy`, do 100 na sąd, z
+  kontaktami i rachunkiem) nie są liczone do budżetu kart — tak samo jak przed częścią 7.
+  Zdanie z raportu wykonawcy, że dzięki poprawce „każda wydana karta” liczy się do
+  budżetu, dotyczy tylko kart sądów i prokuratur.
