@@ -7,7 +7,23 @@ Nie kasujemy wpisów odrzucenia — lista tylko rośnie (pamięć decyzji człow
 """
 
 import json
+import os
+import sys
 from pathlib import Path
+
+
+def polozenie_domyslne():
+    """Domyślne położenie listy odrzuconych podmian.
+
+    Bieg czyta ją i bez jawnego `--odrzucone`, żeby raz odrzucona wartość nie
+    wracała co kwartał (pkt 97, zarzut Z9). Lista jest pamięcią decyzji człowieka,
+    więc leży w warstwie roboczej (`ROBOCZE`), nie w wytworze pojedynczego biegu.
+    """
+    _tu = os.path.dirname(os.path.abspath(__file__))
+    if _tu not in sys.path:
+        sys.path.insert(0, _tu)
+    import polozenia
+    return polozenia.robocze() / "odrzucone-podmian.jsonl"
 
 
 def _klucz(tabela, klucz, pole, po):

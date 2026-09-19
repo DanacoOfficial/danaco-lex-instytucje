@@ -47,14 +47,17 @@ def _baza_pomost(sciezka):
     polaczenie = sqlite3.connect(sciezka)
     polaczenie.execute(
         "CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT, nazwa_norm TEXT,"
+        " grupa TEXT, podgrupa TEXT, rodzaj TEXT,"
         " nip TEXT, regon TEXT, teryt_siedziby TEXT, wojewodztwo TEXT, powiat TEXT,"
         " gmina TEXT, miejscowosc TEXT, kod_pocztowy TEXT, ulica TEXT, telefon TEXT,"
-        " faks TEXT, email TEXT, www TEXT, epuap TEXT, edoreczenia TEXT)")
+        " faks TEXT, email TEXT, www TEXT, epuap TEXT, edoreczenia TEXT,"
+        " potwierdzono TEXT NOT NULL DEFAULT '')")
     polaczenie.execute(
-        "INSERT INTO karty (id, nazwa, nip, regon, gmina, miejscowosc, telefon,"
-        " ulica, www, epuap) VALUES (1,'Urząd Gminy Biała','5213199092','000111222',"
-        "'Biała','Biała','94 111 11 11','Rynek 1','https://stara.example',"
-        "'/ug/StaraSkrytka')")
+        "INSERT INTO karty (id, nazwa, grupa, rodzaj, nip, regon, wojewodztwo, powiat,"
+        " gmina, miejscowosc, telefon, ulica, www, epuap)"
+        " VALUES (1,'Urząd Gminy Biała','Administracja','Urzędy gmin','5213199092',"
+        "'000111222','lubelskie','bialski','Biała','Biała','94 111 11 11','Rynek 1',"
+        "'https://stara.example','/ug/StaraSkrytka')")
     polaczenie.commit()
     polaczenie.close()
 
@@ -156,7 +159,7 @@ def test_wojewodztwo_tylko_wielkosc_liter_bez_podmiany():
 
 
 def test_podmiany_komorki_nie_rusza_nazwy():
-    przed = {"instytucja_id": 5, "numer": "I", "nazwa": "I Wydział Cywilny",
+    przed = {"id": 77, "instytucja_id": 5, "numer": "I", "nazwa": "I Wydział Cywilny",
              "telefon": "22 000 00 00", "email": ""}
     ze_strony = {"nazwa": "Inna nazwa", "telefon": "22 999 99 99",
                  "email": "wydzial@sad.gov.pl"}
@@ -164,25 +167,71 @@ def test_podmiany_komorki_nie_rusza_nazwy():
     pola = {w["pole"] for w in wiersze}
     assert "nazwa" not in pola
     assert "telefon" in pola and "email" in pola
-    assert all(w["klucz"] == "5/I" for w in wiersze)
+    # Klucz to jednoznaczny id komórki (zarzut Z11), nie para instytucja/numer.
+    assert all(w["klucz"] == "77" for w in wiersze)
     assert all(w["zrodlo_domena"] == "sad.gov.pl" for w in wiersze)
 
 
 def test_podmiany_osoby_zmienia_obsade():
-    przed = {"instytucja_id": 5, "funkcja": "Przewodniczący Wydziału",
+    przed = {"id": 12, "instytucja_id": 5, "funkcja": "Przewodniczący Wydziału",
              "imie": "Jan", "nazwisko": "Kowalski", "telefon": ""}
     ze_strony = {"imie": "Ewa", "nazwisko": "Nowak", "telefon": "22 1"}
     wiersze = pp.podmiany_osoby(przed, ze_strony, "B", "d", "sad.gov.pl")
     pola = {w["pole"]: w for w in wiersze}
     assert pola["imie"]["po"] == "Ewa" and pola["nazwisko"]["po"] == "Nowak"
     assert pola["telefon"]["po"] == "22 1"
+    assert all(w["klucz"] == "12" for w in wiersze)
 
 
 def test_podmiany_osoby_ta_sama_obsada_bez_zmian():
-    przed = {"instytucja_id": 5, "funkcja": "Prezes", "imie": "Jan",
+    przed = {"id": 12, "instytucja_id": 5, "funkcja": "Prezes", "imie": "Jan",
              "nazwisko": "Kowalski"}
     ze_strony = {"imie": "Jan", "nazwisko": "Kowalski"}
     assert pp.podmiany_osoby(przed, ze_strony, "B", "d", "sad.gov.pl") == []
+
+
+def test_dwaj_wiceprezesi_bez_zmian_zero_podmian(tmp_path):
+    """Zarzut Z11: dwóch wiceprezesów bez zmian na stronie → 0 podmian.
+
+    Klucz po `id` osoby, nie po (instytucja_id, funkcja), więc dwie osoby o tej
+    samej funkcji się nie zlewają.
+    """
+    baza = tmp_path / "z.db"
+    p = sqlite3.connect(baza)
+    p.execute("CREATE TABLE karty (id INTEGER PRIMARY KEY)")
+    p.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+              " numer TEXT, nazwa TEXT, telefon TEXT, faks TEXT, email TEXT, www TEXT,"
+              " przewodniczacy TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT)")
+    p.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+              " funkcja TEXT, imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
+    p.execute("INSERT INTO osoby VALUES (1,5,'Wiceprezes Sądu','Jan','Kowalski','','')")
+    p.execute("INSERT INTO osoby VALUES (2,5,'Wiceprezes Sądu','Anna','Nowak','','')")
+    p.commit(); p.close()
+    zrodlo_osob = [
+        {"id": 1, "funkcja": "Wiceprezes Sądu", "imie": "Jan", "nazwisko": "Kowalski"},
+        {"id": 2, "funkcja": "Wiceprezes Sądu", "imie": "Anna", "nazwisko": "Nowak"},
+    ]
+    wiersze, _ = pp.policz_komorki_osoby(str(baza), [], zrodlo_osob, "B", set())
+    assert wiersze == []
+
+
+def test_komorki_z_pustym_numerem_sie_nie_zlewaja(tmp_path):
+    """Zarzut Z11: komórki z pustym numerem nie mogą trafiać pod jeden klucz."""
+    baza = tmp_path / "z.db"
+    p = sqlite3.connect(baza)
+    p.execute("CREATE TABLE karty (id INTEGER PRIMARY KEY)")
+    p.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+              " numer TEXT, nazwa TEXT, telefon TEXT, faks TEXT, email TEXT, www TEXT,"
+              " przewodniczacy TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT)")
+    p.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+              " funkcja TEXT, imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
+    p.execute("INSERT INTO komorki (id,instytucja_id,numer,telefon) VALUES (10,5,'','11 111')")
+    p.execute("INSERT INTO komorki (id,instytucja_id,numer,telefon) VALUES (11,5,'','22 222')")
+    p.commit(); p.close()
+    zrodlo_kom = [{"id": 10, "telefon": "11 999 99 99"}]
+    wiersze, _ = pp.policz_komorki_osoby(str(baza), zrodlo_kom, [], "B", set())
+    # Podmiana dotyczy wyłącznie komórki 10 — 11 nie została z nią zlana.
+    assert {w["klucz"] for w in wiersze} == {"10"}
 
 
 def test_wejscie_wciaga_komorki_i_osoby(tmp_path):
@@ -193,30 +242,33 @@ def test_wejscie_wciaga_komorki_i_osoby(tmp_path):
     baza = tmp_path / "z.db"
     polaczenie = sqlite3.connect(baza)
     polaczenie.execute("CREATE TABLE karty (id INTEGER PRIMARY KEY, nazwa TEXT,"
-                       " nazwa_norm TEXT, nip TEXT, regon TEXT, teryt_siedziby TEXT,"
+                       " nazwa_norm TEXT, grupa TEXT, podgrupa TEXT, rodzaj TEXT,"
+                       " nip TEXT, regon TEXT, teryt_siedziby TEXT,"
                        " wojewodztwo TEXT, powiat TEXT, gmina TEXT, miejscowosc TEXT,"
                        " kod_pocztowy TEXT, ulica TEXT, telefon TEXT, faks TEXT,"
-                       " email TEXT, www TEXT, epuap TEXT, edoreczenia TEXT)")
+                       " email TEXT, www TEXT, epuap TEXT, edoreczenia TEXT,"
+                       " potwierdzono TEXT NOT NULL DEFAULT '')")
     polaczenie.execute("INSERT INTO karty (id, nazwa) VALUES (5,'Sąd Rejonowy X')")
-    polaczenie.execute("CREATE TABLE komorki (instytucja_id INTEGER, numer TEXT,"
+    polaczenie.execute("CREATE TABLE komorki (id INTEGER PRIMARY KEY,"
+                       " instytucja_id INTEGER, numer TEXT,"
                        " nazwa TEXT, telefon TEXT, faks TEXT, email TEXT, www TEXT,"
                        " przewodniczacy TEXT, ulica TEXT, kod_pocztowy TEXT, miejscowosc TEXT)")
-    polaczenie.execute("INSERT INTO komorki (instytucja_id, numer, nazwa, telefon)"
-                       " VALUES (5,'I','I Wydział Cywilny','22 000 00 00')")
-    polaczenie.execute("CREATE TABLE osoby (instytucja_id INTEGER, funkcja TEXT,"
-                       " imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
-    polaczenie.execute("INSERT INTO osoby (instytucja_id, funkcja, imie, nazwisko)"
-                       " VALUES (5,'Przewodniczący Wydziału','Jan','Kowalski')")
+    polaczenie.execute("INSERT INTO komorki (id, instytucja_id, numer, nazwa, telefon)"
+                       " VALUES (33,5,'I','I Wydział Cywilny','22 000 00 00')")
+    polaczenie.execute("CREATE TABLE osoby (id INTEGER PRIMARY KEY, instytucja_id INTEGER,"
+                       " funkcja TEXT, imie TEXT, nazwisko TEXT, telefon TEXT, email TEXT)")
+    polaczenie.execute("INSERT INTO osoby (id, instytucja_id, funkcja, imie, nazwisko)"
+                       " VALUES (44,5,'Przewodniczący Wydziału','Jan','Kowalski')")
     polaczenie.commit()
     polaczenie.close()
 
     kom = tmp_path / "kom.jsonl"
-    kom.write_text(json.dumps({"instytucja_id": 5, "numer": "I",
+    kom.write_text(json.dumps({"id": 33, "instytucja_id": 5, "numer": "I",
                                "telefon": "22 999 99 99", "zrodlo_domena": "sr.gov.pl",
                                "dowod": "https://sr.gov.pl/wydzialy"}, ensure_ascii=False) + "\n",
                    encoding="utf-8")
     os_ = tmp_path / "os.jsonl"
-    os_.write_text(json.dumps({"instytucja_id": 5, "funkcja": "Przewodniczący Wydziału",
+    os_.write_text(json.dumps({"id": 44, "instytucja_id": 5, "funkcja": "Przewodniczący Wydziału",
                                "imie": "Ewa", "nazwisko": "Nowak", "zrodlo_domena": "sr.gov.pl"},
                               ensure_ascii=False) + "\n", encoding="utf-8")
     plik_kpp = tmp_path / "export_gov.csv"
@@ -232,3 +284,71 @@ def test_wejscie_wciaga_komorki_i_osoby(tmp_path):
     tabele = {w["tabela"] for w in wiersze}
     assert "komorki" in tabele and "osoby" in tabele
     assert all(w["zrodlo_domena"] == "sr.gov.pl" for w in wiersze)
+
+
+# --- Format wartości sprowadzony do zapisu bazy przed porównaniem (zarzut Z5) ---
+
+def test_ulica_sam_numer_nie_zastepuje_adresu():
+    """Ulica ze źródła złożona z samego numeru nie pogarsza pełnego adresu."""
+    przed = {"id": 1, "ulica": "Czerwony Bór 2"}
+    assert pp.podmiany_karty(przed, {"ulica": "2"}, "B", "d") == []
+
+
+def test_telefon_z_numerem_wewnetrznym_nie_gubi_go():
+    przed = {"id": 1, "telefon": "+48 63 240 11 11 wew. 154"}
+    wiersze = pp.podmiany_karty(przed, {"telefon": "+48 63 240 11 11"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "telefon"] == []
+
+
+def test_telefon_z_objasnieniem_nie_jest_podmieniany():
+    przed = {"id": 1, "telefon": "+48 22 330 03 30 (z komórkowych); +48 801 055 055"}
+    wiersze = pp.podmiany_karty(przed, {"telefon": "+48 22 330 03 30"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "telefon"] == []
+
+
+def test_www_ten_sam_host_bez_podmiany():
+    przed = {"id": 1, "www": "https://www.abw.gov.pl/"}
+    wiersze = pp.podmiany_karty(przed, {"www": "www.abw.gov.pl/pl/"}, "B", "d")
+    assert [w for w in wiersze if w["pole"] == "www"] == []
+
+
+def test_www_dopisany_ma_schemat():
+    przed = {"id": 1, "www": ""}
+    wiersze = pp.podmiany_karty(przed, {"www": "gmina.example.pl"}, "B", "d")
+    www = [w for w in wiersze if w["pole"] == "www"][0]
+    assert www["po"].startswith("https://")
+
+
+# --- Potwierdzenie czytane ze stanu „przed" (zarzut Z2) ---
+
+def test_potwierdzona_wartosc_www_jest_dopisywana_nie_zastepowana():
+    """Karta z datą potwierdzenia: nowy host dopisany obok, stary zostaje."""
+    przed = {"id": 1, "www": "https://stara.example.pl", "potwierdzono": "2026-09-14"}
+    wiersze = pp.podmiany_karty(przed, {"www": "https://nowa.example.pl"}, "B", "d")
+    www = [w for w in wiersze if w["pole"] == "www"][0]
+    assert "stara.example.pl" in www["po"] and "nowa.example.pl" in www["po"]
+
+
+def test_niepotwierdzona_wartosc_www_jest_zastepowana():
+    """Bez potwierdzenia najdłużej niepotwierdzona wartość jest zastępowana."""
+    przed = {"id": 1, "www": "https://stara.example.pl"}
+    wiersze = pp.podmiany_karty(przed, {"www": "https://nowa.example.pl"}, "B", "d")
+    www = [w for w in wiersze if w["pole"] == "www"][0]
+    assert www["po"] == "https://nowa.example.pl"
+
+
+def test_potwierdzone_jawne_z_pola_przed():
+    """Format K4: karta niesie `potwierdzone` = {pole: [wartości]} (część 4)."""
+    przed = {"id": 1, "www": "https://a.example.pl",
+             "potwierdzone": {"www": ["https://a.example.pl"]}}
+    wiersze = pp.podmiany_karty(przed, {"www": "https://b.example.pl"}, "B", "d")
+    www = [w for w in wiersze if w["pole"] == "www"][0]
+    assert "a.example.pl" in www["po"] and "b.example.pl" in www["po"]
+
+
+def test_dowod_niesie_kppid_i_wiersz(tmp_path):
+    przed = {"id": 1, "www": ""}
+    rekord = {"www": "https://x.pl", "kpp_id": "KPPP1", "wiersz_zrodla": 42}
+    wiersze = pp.podmiany_karty(przed, rekord, "B", "Katalog Podmiotów Publicznych")
+    assert "KPPID KPPP1" in wiersze[0]["dowod"]
+    assert "wiersz oryginału 42" in wiersze[0]["dowod"]

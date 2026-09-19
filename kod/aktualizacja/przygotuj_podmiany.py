@@ -17,6 +17,7 @@ zależna nie naprawiła). `bieg_kwartalny.sh` (część 2) woła wyłącznie ten
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -25,7 +26,9 @@ from pathlib import Path
 _TU = os.path.dirname(os.path.abspath(__file__))
 _KOD = os.path.dirname(_TU)
 _KORZEN = os.path.dirname(_KOD)
-for _p in (os.path.join(_KOD, "zrodla_otwarte"), _KORZEN):
+# `_KOD` na ścieżce, żeby dostępny był pakiet źródła prawdy `kod/zrodlo` (część 4).
+# Bez tego import zawodził, a bieg po cichu przełączał się na bazę (zarzut Z7).
+for _p in (os.path.join(_KOD, "zrodla_otwarte"), _KOD, _KORZEN):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -33,7 +36,7 @@ import dopasowanie  # noqa: E402
 import kpp  # noqa: E402
 import odrzucone as modul_odrzucone  # noqa: E402
 import polozenia  # noqa: E402
-from pola_wielokrotne import scal, scal_ciagi  # noqa: E402
+from pola_wielokrotne import rozbij, scal, scal_ciagi, tozsamosc  # noqa: E402
 
 # Pola karty w zakresie biegu (WYMAGANIA-STALE 3.3; NIP i REGON — 3.3, decyzja 19.09).
 # Wartość ze źródła (KPP) → pole karty. Rozdział na pojedyncze i wielokrotne
@@ -93,18 +96,75 @@ def _numery(wartosc):
     return [c.strip() for c in czesci if c.strip()]
 
 
+def _numer_zredagowany(numer):
+    """Czy numer niesie redakcję (numer wewnętrzny albo objaśnienie) — wtedy jest
+
+    wartością wypracowaną, nie liczbą do zastąpienia bez potwierdzenia (Z5).
+    """
+    return bool(re.search(r"[^\d\s+()/.-]", numer))
+
+
 def _scal_telefon(stara, nowa):
     """Łączy numery wedle reguły pól wielokrotnych (pkt 87); nie gubi numeru.
 
+    Numer o tym samym rdzeniu (te same cyfry przed „wew.") to ten sam numer, więc
+    inny zapis nie jest podmianą. Numer z dopiskiem („wew.", objaśnienie) jest
+    chroniony — nowy numer ze źródła dopisze się obok, nie zastąpi go (zarzut Z5).
     Zwraca (wartość_wynikowa, czy_zmienione). Rozdzielacz zachowujemy taki, jaki
     ma karta (', ' albo '; '), nie narzucając formatu pkt 101 (to część 5).
     """
-    obecne = [(n, False) for n in _numery(stara)]
-    nowe, _ = scal(obecne, _numery(nowa), rodzaj="tekst")
+    obecne = [(n, _numer_zredagowany(n)) for n in _numery(stara)]
+    nowe, _ = scal(obecne, _numery(nowa), rodzaj="telefon")
     sep = "; " if ";" in stara else ", "
     wynik = sep.join(n for n, _ in nowe)
-    zmienione = {n.strip() for n, _ in nowe} != {n.strip() for n in _numery(stara)}
+    zmienione = [n for n, _ in nowe] != _numery(stara)
     return wynik, zmienione
+
+
+def _kanoniczne_www(wartosc):
+    """Sprowadza adres strony do zapisu bazy: schemat http(s) obowiązkowy (Z5)."""
+    wartosc = (wartosc or "").strip()
+    if not wartosc:
+        return ""
+    if not re.match(r"(?i)^https?://", wartosc):
+        wartosc = "https://" + wartosc.lstrip("/")
+    return wartosc
+
+
+def _tylko_numer(wartosc):
+    """Adres złożony z samego numeru budynku (bez nazwy ulicy) — niepełny (Z5)."""
+    return not re.search(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]", wartosc)
+
+
+def _dowod_rekordu(dowod, rekord_kpp):
+    """Dokłada do dowodu KPPID i numer wiersza oryginału (zarzut Z6)."""
+    kpp_id = (rekord_kpp.get("kpp_id") or "").strip()
+    wiersz = rekord_kpp.get("wiersz_zrodla")
+    czesci = [dowod] if dowod else []
+    if kpp_id:
+        czesci.append("KPPID %s" % kpp_id)
+    if wiersz:
+        czesci.append("wiersz oryginału %s" % wiersz)
+    return ", ".join(czesci)
+
+
+def _potwierdzone_pola(przed, pole):
+    """Zbiór tożsamości wartości pola uznanych za potwierdzone w stanie „przed".
+
+    Format źródła prawdy (część 4, K4): karta może nieść `potwierdzone` — słownik
+    pole → lista wartości potwierdzonych. Pomost bazowy podaje datę potwierdzenia
+    całej karty (`potwierdzono`); wtedy bieżące wartości pól wielokrotnych są
+    potwierdzone i nowa wartość ze strony dopisuje się obok, nie zastępuje ich
+    (zarzut Z2, WYMAGANIA-STALE 3.5 „najdłużej niepotwierdzona").
+    """
+    jawne = (przed.get("potwierdzone") or {}).get(pole)
+    if jawne is not None:
+        rodzaj = POLA_KPP_WIELOKROTNE.get(pole, "tekst")
+        return {tozsamosc(rodzaj, w) for w in jawne}
+    if (przed.get("potwierdzono") or "").strip():
+        rodzaj = POLA_KPP_WIELOKROTNE.get(pole, "tekst")
+        return {tozsamosc(rodzaj, w) for w in rozbij((przed.get(pole) or ""), ";")}
+    return set()
 
 
 def podmiany_karty(przed, rekord_kpp, bieg, dowod, potwierdzone=None):
@@ -114,8 +174,8 @@ def podmiany_karty(przed, rekord_kpp, bieg, dowod, potwierdzone=None):
     dopasowany rekord katalogu. Zwraca listę wierszy w formacie K4. Puste pole
     źródła nie kasuje wartości (WYMAGANIA-STALE 3.4): pomijamy je.
     """
-    potwierdzone = potwierdzone or {}
     ustalono = time.strftime("%Y-%m-%d")
+    dowod = _dowod_rekordu(dowod, rekord_kpp)
     klucz = str(przed.get("id"))
     wiersze = []
     for pole in POLA_POJEDYNCZE:
@@ -126,6 +186,10 @@ def podmiany_karty(przed, rekord_kpp, bieg, dowod, potwierdzone=None):
             continue
         stara = (przed.get(pole) or "").strip()
         if _rowne(pole, nowa, stara):
+            continue
+        # Ulica ze źródła złożona z samego numeru budynku (bez nazwy) przy niepustym
+        # adresie karty pogorszyłaby wartość — nie proponujemy (Z5, „naprawiać nie usuwać").
+        if pole == "ulica" and stara and _tylko_numer(nowa):
             continue
         wiersze.append(_wiersz(bieg, "karty", klucz, pole, stara, nowa, dowod, ustalono))
     for pole in POLA_TELEFON:
@@ -138,12 +202,13 @@ def podmiany_karty(przed, rekord_kpp, bieg, dowod, potwierdzone=None):
             wiersze.append(_wiersz(bieg, "karty", klucz, pole, stara, scalona, dowod,
                                    ustalono, uwagi="pole wielokrotne (pkt 87)"))
     for pole, rodzaj in POLA_KPP_WIELOKROTNE.items():
-        nowa = (rekord_kpp.get(pole) or "").strip()
-        if not nowa:
+        surowa = (rekord_kpp.get(pole) or "").strip()
+        if not surowa:
             continue
+        nowa = _kanoniczne_www(surowa) if rodzaj == "url" else surowa
         stara = (przed.get(pole) or "").strip()
         scalona, zmiany = scal_ciagi(
-            stara, [nowa], rodzaj=rodzaj, potwierdzone=potwierdzone.get(pole))
+            stara, [nowa], rodzaj=rodzaj, potwierdzone=_potwierdzone_pola(przed, pole))
         if scalona.strip() == stara:
             continue
         wiersze.append(_wiersz(bieg, "karty", klucz, pole, stara, scalona, dowod, ustalono,
@@ -178,12 +243,13 @@ KOMORKA_WIELOKROTNE = {"email": "email", "www": "url"}
 def podmiany_komorki(przed, ze_strony, bieg, dowod, domena):
     """Podmiany dla jednej komórki (wydziału) wobec danych ze strony instytucji (pkt 93).
 
-    `przed` — obecny stan komórki (z instytucja_id i numer). `ze_strony` — dane
-    kontaktowe wydziału ze strony. Klucz komórki to instytucja_id i numer; nazwy
-    i numeru nie ruszamy. Osoby funkcyjne komórki idą przez `podmiany_osoby`.
+    `przed` — obecny stan komórki (z `id`). `ze_strony` — dane kontaktowe wydziału
+    ze strony. Klucz komórki to jej **jednoznaczny `id`** (nie para
+    instytucja_id/numer, która zlewała 652 komórki z pustym numerem — zarzut Z11);
+    nazwy i numeru nie ruszamy. Osoby funkcyjne komórki idą przez `podmiany_osoby`.
     """
     ustalono = time.strftime("%Y-%m-%d")
-    klucz = "%s/%s" % (przed.get("instytucja_id"), przed.get("numer"))
+    klucz = str(przed.get("id"))
     wiersze = []
     for pole in KOMORKA_POJEDYNCZE:
         nowa = (ze_strony.get(pole) or "").strip()
@@ -202,9 +268,10 @@ def podmiany_komorki(przed, ze_strony, bieg, dowod, domena):
                                    ustalono, uwagi="pole wielokrotne (pkt 87)",
                                    zrodlo_domena=domena))
     for pole, rodzaj in KOMORKA_WIELOKROTNE.items():
-        nowa = (ze_strony.get(pole) or "").strip()
-        if not nowa:
+        surowa = (ze_strony.get(pole) or "").strip()
+        if not surowa:
             continue
+        nowa = _kanoniczne_www(surowa) if rodzaj == "url" else surowa
         stara = (przed.get(pole) or "").strip()
         scalona, _ = scal_ciagi(stara, [nowa], rodzaj=rodzaj)
         if scalona.strip() != stara:
@@ -220,11 +287,13 @@ OSOBA_POLA = ("imie", "nazwisko", "telefon", "email")
 def podmiany_osoby(przed, ze_strony, bieg, dowod, domena):
     """Podmiany dla jednej osoby funkcyjnej wobec danych ze strony (pkt 94).
 
-    Dopasowanie po funkcji w obrębie instytucji. Zakres: wszystkie osoby
-    funkcyjne (nie tylko kierownictwo). Puste pole źródła nie kasuje wartości.
+    Klucz osoby to jej **jednoznaczny `id`** (nie para instytucja_id/funkcja,
+    która zlewała 1 620 osób w 761 grup i przy dwóch wiceprezesach dawała fałszywe
+    podmiany — zarzut Z11). Zakres: wszystkie osoby funkcyjne (nie tylko
+    kierownictwo). Puste pole źródła nie kasuje wartości.
     """
     ustalono = time.strftime("%Y-%m-%d")
-    klucz = "%s/%s" % (przed.get("instytucja_id"), przed.get("funkcja"))
+    klucz = str(przed.get("id"))
     wiersze = []
     for pole in OSOBA_POLA:
         nowa = (ze_strony.get(pole) or "").strip()
@@ -242,47 +311,64 @@ def podmiany_osoby(przed, ze_strony, bieg, dowod, domena):
     return wiersze
 
 
+KOLUMNY_KARTY = ("id", "nazwa", "nazwa_norm", "grupa", "podgrupa", "rodzaj",
+                 "nip", "regon", "teryt_siedziby", "wojewodztwo", "powiat",
+                 "gmina", "miejscowosc", "kod_pocztowy", "ulica", "telefon",
+                 "faks", "email", "www", "epuap", "edoreczenia", "potwierdzono")
+
+
+def _przez_zrodlo():
+    """Zwraca moduł źródła prawdy (`kod/zrodlo`, część 4), gdy jest dostępny.
+
+    Brak modułu to jedyny powód pominięcia go (ImportError). Błędu z jego wnętrza
+    nie tłumimy — bieg ma zawieść, a nie po cichu przełączyć się na bazę (zarzut Z7).
+    """
+    try:
+        import zrodlo
+    except ImportError:
+        return None
+    return zrodlo
+
+
 def _karty_zrodla_prawdy(baza_sciezka):
     """Obecny stan kart ze źródła prawdy (część 4) albo — dopóki go nie ma —
 
     z bazy w trybie tylko do odczytu (pomost, pkt 95). Zwraca listę słowników.
     """
-    try:
-        import zrodlo  # noqa: F401  (część 4; dostępne po scaleniu)
-
+    zrodlo = _przez_zrodlo()
+    if zrodlo is not None:
         return list(zrodlo.wczytaj("karty"))
-    except Exception:
-        pass
     if not baza_sciezka or not Path(baza_sciezka).exists():
         return []
-    kolumny = ("id", "nazwa", "nazwa_norm", "nip", "regon", "teryt_siedziby",
-               "wojewodztwo", "powiat", "gmina", "miejscowosc", "kod_pocztowy",
-               "ulica", "telefon", "faks", "email", "www", "epuap", "edoreczenia")
     polaczenie = sqlite3.connect("file:%s?mode=ro" % baza_sciezka, uri=True)
     try:
         wiersze = polaczenie.execute(
-            "SELECT %s FROM karty" % ", ".join(kolumny)).fetchall()
+            "SELECT %s FROM karty" % ", ".join(KOLUMNY_KARTY)).fetchall()
     finally:
         polaczenie.close()
-    return [dict(zip(kolumny, w, strict=True)) for w in wiersze]
+    return [dict(zip(KOLUMNY_KARTY, w, strict=True)) for w in wiersze]
 
 
 def policz(karty, rekordy_kpp, bieg, dowod, odrzucone):
     """Rdzeń biegu: dopasowanie kart do KPP i policzenie podmian.
 
-    Zwraca (wiersze_zestawu, statystyki). `karty` — stan ze źródła prawdy,
-    `rekordy_kpp` — lista rekordów katalogu, `odrzucone` — zbiór kluczy
-    odrzuconych podmian (pkt 97).
+    Zwraca (wiersze_zestawu, statystyki, niedopasowane, konflikty). `karty` —
+    stan ze źródła prawdy, `rekordy_kpp` — lista rekordów katalogu, `odrzucone` —
+    zbiór kluczy odrzuconych podmian (pkt 97). Karty o dopasowaniu wątpliwym
+    (cudzy identyfikator, obcy obszar) nie idą do podmian, lecz do konfliktów
+    (zarzuty Z3, Z4).
     """
     indeks = kpp.indeksuj(rekordy_kpp)
     indeks_nazw = dopasowanie.indeks_po_nazwie(rekordy_kpp)
-    dopasowania, niedopasowane, licznik_metod = dopasowanie.dopasuj(
+    dopasowania, niedopasowane, licznik_metod, konflikty = dopasowanie.dopasuj(
         karty, indeks, indeks_nazw)
     po_id = {k["id"]: k for k in karty}
     wiersze = []
     pominietych_odrzuconych = 0
     for karta_id, trafienie in dopasowania.items():
-        for wiersz in podmiany_karty(po_id[karta_id], trafienie["kpp"], bieg, dowod):
+        potwierdzone = po_id[karta_id].get("potwierdzone")
+        for wiersz in podmiany_karty(po_id[karta_id], trafienie["kpp"], bieg, dowod,
+                                     potwierdzone=potwierdzone):
             if modul_odrzucone.czy_odrzucona(
                     odrzucone, wiersz["tabela"], wiersz["klucz"],
                     wiersz["pole"], wiersz["po"]):
@@ -293,6 +379,7 @@ def policz(karty, rekordy_kpp, bieg, dowod, odrzucone):
         "kart_w_zrodle": len(karty),
         "kart_dopasowanych": len(dopasowania),
         "kart_niedopasowanych": len(niedopasowane),
+        "kart_w_konflikcie": len(konflikty),
         "metody_dopasowania": licznik_metod,
         "podmian": len(wiersze),
         "podmian_pominietych_odrzuconych": pominietych_odrzuconych,
@@ -301,7 +388,7 @@ def policz(karty, rekordy_kpp, bieg, dowod, odrzucone):
         # część 2 (`wejscie_na_produkcje.ostempluj`) bierze ją stąd.
         "pominietych_kart": len(niedopasowane),
     }
-    return wiersze, statystyki, niedopasowane
+    return wiersze, statystyki, niedopasowane, konflikty, dopasowania
 
 
 def _wczytaj_jsonl(sciezka):
@@ -311,51 +398,50 @@ def _wczytaj_jsonl(sciezka):
         return [json.loads(w) for w in strumien if w.strip()]
 
 
-def _stan_komorek(baza_sciezka):
-    """Obecny stan komórek z bazy-pomostu: (instytucja_id, numer) → wiersz."""
-    if not baza_sciezka or not Path(baza_sciezka).exists():
-        return {}
-    kol = ("instytucja_id", "numer", "nazwa", "telefon", "faks", "email", "www",
-           "przewodniczacy", "ulica", "kod_pocztowy", "miejscowosc")
-    polaczenie = sqlite3.connect("file:%s?mode=ro" % baza_sciezka, uri=True)
-    try:
-        wiersze = polaczenie.execute("SELECT %s FROM komorki" % ", ".join(kol)).fetchall()
-    finally:
-        polaczenie.close()
-    return {(str(w[0]), str(w[1])): dict(zip(kol, w, strict=True)) for w in wiersze}
+KOL_KOMORKI = ("id", "instytucja_id", "numer", "nazwa", "telefon", "faks",
+               "email", "www", "przewodniczacy", "ulica", "kod_pocztowy", "miejscowosc")
+KOL_OSOBY = ("id", "instytucja_id", "funkcja", "imie", "nazwisko", "telefon", "email")
 
 
-def _stan_osob(baza_sciezka):
-    """Obecny stan osób funkcyjnych: (instytucja_id, funkcja) → wiersz."""
+def _stan_tabeli(baza_sciezka, tabela, kolumny):
+    """Obecny stan tabeli po jednoznacznym `id`: id → wiersz.
+
+    Ze źródła prawdy (`kod/zrodlo`), a dopóki go nie ma — z bazy-pomostu. Klucz
+    to `id`, nie para instytucja_id/numer|funkcja, która zlewa wiele wierszy (Z11).
+    """
+    zrodlo = _przez_zrodlo()
+    if zrodlo is not None:
+        return {str(w["id"]): w for w in zrodlo.wczytaj(tabela)}
     if not baza_sciezka or not Path(baza_sciezka).exists():
         return {}
-    kol = ("instytucja_id", "funkcja", "imie", "nazwisko", "telefon", "email")
     polaczenie = sqlite3.connect("file:%s?mode=ro" % baza_sciezka, uri=True)
     try:
-        wiersze = polaczenie.execute("SELECT %s FROM osoby" % ", ".join(kol)).fetchall()
+        wiersze = polaczenie.execute("SELECT %s FROM %s" % (", ".join(kolumny), tabela)).fetchall()
     finally:
         polaczenie.close()
-    return {(str(w[0]), str(w[1])): dict(zip(kol, w, strict=True)) for w in wiersze}
+    return {str(w[0]): dict(zip(kolumny, w, strict=True)) for w in wiersze}
 
 
 def policz_komorki_osoby(baza, zrodlo_komorek, zrodlo_osob, bieg, odrzucone):
     """Podmiany komórek (pkt 93) i osób funkcyjnych (pkt 94) ze stron instytucji.
 
-    Źródło to rekordy zebrane ze stron (np. sądów): dla komórki instytucja_id,
-    numer i pola kontaktowe oraz `zrodlo_domena`/`dowod`; dla osoby instytucja_id,
-    funkcja i dane. Dopasowanie po kluczu; brak dopasowania → do wykazu, nie do
-    podmiany (bieg nie dodaje ani nie kasuje — WYMAGANIA-STALE 3.2).
+    Źródło to rekordy zebrane ze stron (np. sądów): każdy rekord niesie `id`
+    komórki albo osoby (ustalone przez czytnik przy dopasowaniu do bazy), pola
+    kontaktowe oraz `zrodlo_domena`/`dowod`. Dopasowanie po `id`; brak dopasowania
+    → do wykazu, nie do podmiany (bieg nie dodaje ani nie kasuje — WYMAGANIA-STALE
+    3.2). Zwraca (wiersze, bez_dopasowania) — drugie to wykaz nowych/nieznalezionych
+    do decyzji człowieka (pkt 93/94, zarzut Z12).
     """
-    stan_komorek = _stan_komorek(baza)
-    stan_osob = _stan_osob(baza)
+    stan_komorek = _stan_tabeli(baza, "komorki", KOL_KOMORKI)
+    stan_osob = _stan_tabeli(baza, "osoby", KOL_OSOBY)
     wiersze = []
     bez_dopasowania = []
     for rekord in zrodlo_komorek:
-        klucz = (str(rekord.get("instytucja_id")), str(rekord.get("numer")))
-        przed = stan_komorek.get(klucz)
+        przed = stan_komorek.get(str(rekord.get("id")))
         if przed is None:
-            bez_dopasowania.append({"typ": "komorka", **{k: rekord.get(k) for k in
-                                    ("instytucja_id", "numer", "nazwa")}})
+            bez_dopasowania.append({"typ": "komorka", "stan": "nieznaleziona w bazie",
+                                    **{k: rekord.get(k) for k in
+                                       ("id", "instytucja_id", "numer", "nazwa")}})
             continue
         domena = rekord.get("zrodlo_domena", "")
         dowod = rekord.get("dowod", "strona instytucji")
@@ -364,11 +450,11 @@ def policz_komorki_osoby(baza, zrodlo_komorek, zrodlo_osob, bieg, odrzucone):
                                                  wiersz["klucz"], wiersz["pole"], wiersz["po"]):
                 wiersze.append(wiersz)
     for rekord in zrodlo_osob:
-        klucz = (str(rekord.get("instytucja_id")), str(rekord.get("funkcja")))
-        przed = stan_osob.get(klucz)
+        przed = stan_osob.get(str(rekord.get("id")))
         if przed is None:
-            bez_dopasowania.append({"typ": "osoba", **{k: rekord.get(k) for k in
-                                    ("instytucja_id", "funkcja")}})
+            bez_dopasowania.append({"typ": "osoba", "stan": "nieznaleziona w bazie",
+                                    **{k: rekord.get(k) for k in
+                                       ("id", "instytucja_id", "funkcja", "imie", "nazwisko")}})
             continue
         domena = rekord.get("zrodlo_domena", "")
         dowod = rekord.get("dowod", "strona instytucji")
@@ -379,8 +465,64 @@ def policz_komorki_osoby(baza, zrodlo_komorek, zrodlo_osob, bieg, odrzucone):
     return wiersze, bez_dopasowania
 
 
-def zapisz(wyjscie, bieg, wiersze, statystyki, niedopasowane):
-    """Zapisuje zestaw zmian, wykaz i podsumowanie do katalogu wyjścia."""
+def _slug(*czesci):
+    """Nazwa katalogu bez polskich znaków i spacji (układ drzewa, K4/pkt 89)."""
+    from normalizacja import bez_znakow
+    tekst = " ".join(c for c in czesci if c)
+    tekst = bez_znakow(tekst.strip().lower())
+    tekst = re.sub(r"[^a-z0-9]+", "-", tekst).strip("-")
+    return tekst or "bez-rodzaju"
+
+
+def _suma_pliku(sciezka):
+    import hashlib
+    skrot = hashlib.sha256()
+    with open(sciezka, "rb") as plik:
+        for kawalek in iter(lambda: plik.read(1 << 20), b""):
+            skrot.update(kawalek)
+    return skrot.hexdigest()
+
+
+def zapisz_wyciagi(katalog_pobran, data, plik_kpp, po_id, dopasowania):
+    """Wycina z oryginału KPP wyciągi według gałęzi drzewa (grupa/podgrupa/rodzaj).
+
+    Układ: `pobrania/<grupa>/[<podgrupa>/]<rodzaj>/kpp/<data>/wyciag.jsonl`
+    (WYMAGANIA-STALE 2.4, K4, zarzut Z6). Każdy wyciąg niesie sumę kontrolną
+    oryginału i numery wierszy oryginału, z których powstał — dowód pozostaje
+    sprawdzalny, oryginał w `_calosc/` nietknięty. Zwraca liczbę wyciągów.
+    """
+    if not data or not plik_kpp or not Path(plik_kpp).exists():
+        return 0
+    suma = _suma_pliku(plik_kpp)
+    wedle_galezi = {}
+    for karta_id, trafienie in dopasowania.items():
+        karta = po_id[karta_id]
+        galaz = (_slug(karta.get("grupa")), _slug(karta.get("podgrupa")), _slug(karta.get("rodzaj")))
+        wedle_galezi.setdefault(galaz, []).append((karta_id, trafienie["kpp"]))
+    korzen = Path(katalog_pobran)
+    zapisanych = 0
+    for (grupa, podgrupa, rodzaj), pozycje in wedle_galezi.items():
+        czlony = [grupa] + ([podgrupa] if podgrupa != "bez-rodzaju" else []) + [rodzaj]
+        cel = korzen.joinpath(*czlony, "kpp", data)
+        cel.mkdir(parents=True, exist_ok=True)
+        with (cel / "wyciag.jsonl").open("w", encoding="utf-8") as plik:
+            for karta_id, rekord in pozycje:
+                plik.write(json.dumps({
+                    "karta_id": karta_id,
+                    "kpp_id": rekord.get("kpp_id"),
+                    "wiersz_oryginalu": rekord.get("wiersz_zrodla"),
+                    "nazwa": rekord.get("nazwa"),
+                }, ensure_ascii=False) + "\n")
+        (cel / "wyciag.jsonl.zrodlo").write_text(json.dumps({
+            "oryginal": str(plik_kpp), "sha256_oryginalu": suma,
+            "data": data, "wierszy_wyciagu": len(pozycje),
+        }, ensure_ascii=False) + "\n", encoding="utf-8")
+        zapisanych += 1
+    return zapisanych
+
+
+def zapisz(wyjscie, bieg, wiersze, statystyki, niedopasowane, konflikty=(), wykaz=()):
+    """Zapisuje zestaw zmian, wykazy, konflikty i podsumowanie do katalogu wyjścia."""
     kat = Path(wyjscie)
     kat.mkdir(parents=True, exist_ok=True)
     zestaw = kat / ("zestaw-zmian-%s.jsonl" % bieg)
@@ -389,6 +531,14 @@ def zapisz(wyjscie, bieg, wiersze, statystyki, niedopasowane):
             plik.write(json.dumps(wiersz, ensure_ascii=False) + "\n")
     (kat / ("niedopasowane-%s.jsonl" % bieg)).write_text(
         "".join(json.dumps({"karta_id": i}, ensure_ascii=False) + "\n" for i in niedopasowane),
+        encoding="utf-8")
+    # Karty o dopasowaniu wątpliwym (Z3, Z4) — do rozstrzygnięcia przez człowieka.
+    (kat / ("konflikty-%s.jsonl" % bieg)).write_text(
+        "".join(json.dumps(k, ensure_ascii=False) + "\n" for k in konflikty),
+        encoding="utf-8")
+    # Wykaz nowych i nieznalezionych wydziałów i osób (pkt 93/94, Z12).
+    (kat / ("wykaz-%s.jsonl" % bieg)).write_text(
+        "".join(json.dumps(w, ensure_ascii=False) + "\n" for w in wykaz),
         encoding="utf-8")
     (kat / ("podsumowanie-%s.json" % bieg)).write_text(
         json.dumps(statystyki, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -409,13 +559,16 @@ def main(argv=None):
                         help="jsonl osób funkcyjnych ze stron instytucji (pkt 94)")
     parser.add_argument("--bez-pobierania", action="store_true",
                         help="nie sięgaj do sieci — użyj tylko wskazanych plików")
+    parser.add_argument("--data-kpp", default="",
+                        help="data oryginału KPP dla układu wyciągów (domyślnie z nazwy katalogu)")
     argumenty = parser.parse_args(argv)
 
-    # Pobrania (dowód) poza gitem kodu — do `.dane-robocze/czesc-3` (kontrakt K2).
+    # Pobrania (dowód) w układzie drzewa — domyślnie KATALOG_POBRAN/_calosc
+    # (część 2, `kod/ustawienia.py`; zarzut Z8), nie ścieżka wpisana na sztywno.
     pobrania = Path(argumenty.pobrania) if argumenty.pobrania \
-        else polozenia.dane_robocze_czesci() / "pobrania" / "_calosc"
+        else polozenia.katalog_pobran() / "_calosc"
     plik_kpp = Path(argumenty.kpp) if argumenty.kpp else None
-    data_kpp = ""
+    data_kpp = argumenty.data_kpp
     if plik_kpp is None:
         if argumenty.bez_pobierania:
             print("brak pliku KPP i wyłączone pobieranie", file=sys.stderr)
@@ -426,6 +579,10 @@ def main(argv=None):
         except Exception as blad:  # automatyka zależna: brak pobrania = awaria biegu
             print("pobranie KPP nie powiodło się: %s" % blad, file=sys.stderr)
             return 1
+    if not data_kpp:
+        # Data z nazwy katalogu oryginału (…/kpp/<data>/export_gov.csv).
+        rodzic = plik_kpp.parent.name
+        data_kpp = rodzic if re.match(r"\d{4}-\d{2}-\d{2}", rodzic) else ""
     dowod = "Katalog Podmiotów Publicznych (dane.gov.pl, zbiór %d%s)" % (
         kpp.ZBIOR, ", %s" % data_kpp if data_kpp else "")
 
@@ -435,27 +592,40 @@ def main(argv=None):
         print("brak kart w źródle prawdy i w bazie — nie ma wobec czego liczyć",
               file=sys.stderr)
         return 1
-    odrzucone = modul_odrzucone.wczytaj(argumenty.odrzucone) if argumenty.odrzucone else set()
+    po_id = {k["id"]: k for k in karty}
+    # Lista odrzuconych (pkt 97): jawnie wskazana albo z położenia domyślnego,
+    # żeby wywołanie z kontraktu K4 (bez --odrzucone) i tak ją czytało (zarzut Z9).
+    lista_odrzucen = argumenty.odrzucone or str(modul_odrzucone.polozenie_domyslne())
+    odrzucone = modul_odrzucone.wczytaj(lista_odrzucen)
 
-    wiersze, statystyki, niedopasowane = policz(
+    wiersze, statystyki, niedopasowane, konflikty, dopasowania = policz(
         karty, rekordy_kpp, argumenty.bieg, dowod, odrzucone)
     statystyki["rekordow_kpp"] = len(rekordy_kpp)
     statystyki["plik_kpp"] = str(plik_kpp)
+    statystyki["lista_odrzucen"] = lista_odrzucen
+
+    # Wyciągi KPP według gałęzi drzewa z sumą oryginału i numerami wierszy (Z6).
+    statystyki["wyciagow_kpp"] = zapisz_wyciagi(
+        pobrania.parent if pobrania.name == "_calosc" else pobrania,
+        data_kpp, plik_kpp, po_id, dopasowania)
 
     # Komórki (wydziały) i osoby funkcyjne ze stron instytucji (pkt 93, 94).
     # Bez wskazanego źródła krok pomijany — źródła rodzaj po rodzaju do ustalenia;
     # dla sądów źródłem są ich strony (rozszerzenie `pobierz_prezesow`).
     kom = _wczytaj_jsonl(argumenty.komorki_zrodlo)
     osoby = _wczytaj_jsonl(argumenty.osoby_zrodlo)
+    wykaz = []
     if kom or osoby:
         wiersze_ko, bez_dop = policz_komorki_osoby(
             argumenty.baza or None, kom, osoby, argumenty.bieg, odrzucone)
         wiersze += wiersze_ko
+        wykaz += bez_dop
         statystyki["podmian_komorek_i_osob"] = len(wiersze_ko)
         statystyki["komorek_osob_bez_dopasowania"] = len(bez_dop)
         statystyki["podmian"] = len(wiersze)
 
-    zestaw = zapisz(argumenty.wyjscie, argumenty.bieg, wiersze, statystyki, niedopasowane)
+    zestaw = zapisz(argumenty.wyjscie, argumenty.bieg, wiersze, statystyki,
+                    niedopasowane, konflikty, wykaz)
     statystyki["zestaw"] = str(zestaw)
     print(json.dumps(statystyki, ensure_ascii=False))
     return 0
