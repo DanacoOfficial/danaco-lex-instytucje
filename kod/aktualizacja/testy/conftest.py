@@ -13,6 +13,19 @@ from pathlib import Path
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _poczta_na_sucho(monkeypatch):
+    """Żadnego sudo, msmtp ani systemctl przy wysyłce poczty w testach (K2 pkt 3).
+
+    ``powiadom.wyslij`` przy tej zmiennej nie sięga po ``lex_poczta`` (który wysyła
+    listy przez ``sudo -n msmtp``). Autouse — obejmuje każdy test części 2, także te,
+    które wołają cofnięcie albo zatwierdzenie bez ``--bez-powiadomienia``. Treść listu
+    i tak powstaje i ląduje obok dziennika; pomijamy wyłącznie samą wysyłkę.
+    """
+    monkeypatch.setenv("DANACO_INSTYTUCJE_POCZTA_NA_SUCHO", "1")
+
+
 KORZEN = Path(__file__).resolve().parents[3]
 PRODUKCYJNA = KORZEN / "produkcja" / "biezaca" / "instytucje.db"
 sys.path.insert(0, str(KORZEN / "kod" / "aktualizacja"))
