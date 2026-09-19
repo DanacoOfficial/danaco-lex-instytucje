@@ -66,16 +66,26 @@ def _sprawdz_zgode(wydanie: Path, zatwierdzajacy: str) -> None:
     Werdykt „zielony” nadaje **dopiero** ``zatwierdzenie.py`` po UDANEJ podmianie
     (pkt 84) — tu go nie wymagamy przed podmianą, żeby wydanie nie stawało się
     zielone, zanim faktycznie weszło na produkcję.
+
+    Znacznik ``zatwierdzone`` jest TRWAŁY w manifeście, więc autoryzuje podmianę
+    **tylko** dopóki wydanie czeka przed wejściem (werdykt ``pomaranczowy`` w drodze
+    zastępczej albo ``zatwierdzany`` w drodze części 4). Gdy podmiana zawiedzie,
+    ``oznacz_nieudane`` przestawia werdykt na ``nieudany`` — znacznik zostaje, ale
+    już nie otwiera drogi: inaczej ``cofnij(do=to_wydanie)`` z dowolnym
+    zatwierdzającym przestawiłby na nie produkcję (regresja). Tak samo nie otwierają
+    go werdykty ``cofniete`` i ``zastapiony``.
     """
     if not (zatwierdzajacy and zatwierdzajacy.strip()):
         raise PermissionError(
             "podmiana produkcji wymaga ręcznego zatwierdzenia — brak zatwierdzającego (pkt 83)")
     manifest = wydania.czytaj_manifest(wydanie)
-    autoryzacja = manifest.get("werdykt") == "zielony" or manifest.get("zatwierdzone")
+    werdykt = manifest.get("werdykt")
+    autoryzacja = werdykt == "zielony" or (
+        bool(manifest.get("zatwierdzone")) and werdykt in ("pomaranczowy", "zatwierdzany"))
     if not autoryzacja or not manifest.get("zatwierdzajacy"):
         raise PermissionError(
             f"podmiana odmówiona — wydanie {wydanie.name} nie ma zapisu zatwierdzenia "
-            f"(werdykt „{manifest.get('werdykt')}”, zatwierdzone={bool(manifest.get('zatwierdzone'))}, "
+            f"(werdykt „{werdykt}”, zatwierdzone={bool(manifest.get('zatwierdzone'))}, "
             f"zatwierdził „{manifest.get('zatwierdzajacy')}”); pkt 83")
 
 

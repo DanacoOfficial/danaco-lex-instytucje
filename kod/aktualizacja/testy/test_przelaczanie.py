@@ -132,6 +132,27 @@ def test_odmowa_na_niezmigrowanym_ukladzie_bez_zatrzymania(srodowisko, tmp_path,
     assert "stop" not in wolania  # usług nie zatrzymano
 
 
+def test_zatwierdzone_nie_otwiera_nieudanego(srodowisko, tmp_path):  # noqa: F811
+    """Trwały znacznik `zatwierdzone` NIE autoryzuje podmiany wydania „nieudany”
+    (regresja rundy 1): `cofnij(do=…)` z dowolnym zatwierdzającym → PermissionError.
+
+    Kandydat drogą zastępczą dostaje `zatwierdzone: true`; gdy podmiana zawiedzie,
+    `oznacz_nieudane` przestawia werdykt na „nieudany”, ale znacznik zostaje. Bez
+    strażnika ktokolwiek przestawiłby na nie produkcję przez cofnięcie."""
+    baza = mala_baza(tmp_path / "kand.db")
+    wydanie = wydania.zbuduj_wydanie(baza, werdykt="pomaranczowy", data="2026-09-27",
+                                     zatwierdzajacy="operator",
+                                     dodatki_manifestu={"zatwierdzone": True})
+    wydania.oznacz_nieudane(wydanie, "kontrola zdrowia padła")
+    m = wydania.czytaj_manifest(wydanie)
+    assert m["werdykt"] == "nieudany" and m.get("zatwierdzone") is True
+    with pytest.raises(PermissionError):
+        przelaczanie.cofnij(do=wydanie, zatwierdzajacy="ktokolwiek",
+                            powod="regres", restartuj=False)
+    # Produkcja nietknięta — cofnięcie odmówiło przed jakąkolwiek zmianą.
+    assert wydania.wskazywane(srodowisko.PRODUKCJA) is None
+
+
 def test_nieudana_podmiana_zdejmuje_zielony_i_cofa(srodowisko, tmp_path, monkeypatch):  # noqa: F811
     """Nieudana podmiana: wydanie traci „zielony”, poprzednie_sprawne pomija je (Z6, pkt 30, 99)."""
     monkeypatch.setattr(przelaczanie.time, "sleep", lambda *_: None)
