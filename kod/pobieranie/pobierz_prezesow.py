@@ -20,10 +20,22 @@ import shutil
 import sqlite3
 import ssl
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+_TU = os.path.dirname(os.path.abspath(__file__))
+_KOD = os.path.dirname(_TU)
+for _p in (os.path.join(_KOD, "zasilanie"), os.path.join(_KOD, "korekty"),
+           os.path.join(_KOD, "szukaj")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from normalizacja import bez_znakow  # noqa: E402
+from pola_tekstowe import kanoniczny_telefon  # noqa: E402
+from wspolne import ulica_bez_przedrostka  # noqa: E402
 
 NAGLOWKI = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) danaco-lex-instytucje/1.0",
@@ -384,6 +396,486 @@ def zbadaj_sad(nazwa, www, odstep, przegladarka=False):
     return osoby, "" if osoby else "nie znaleziono kierownictwa"
 
 
+# ------------------------------------------------------------------------------
+# Czytnik wydziałów sądów (pkt 93, 94; zarzuty Z10, Z12)
+#
+# Ze strony sądu wyczytuje dane kontaktowe wydziałów (komórek) i osoby przy nich:
+# telefon, faks, e-mail, adres, pokój, przewodniczący, kierownik sekretariatu,
+# pozostałe osoby. Każdy wydział dopasowany do bazy po numerze w obrębie sądu daje
+# rekord z jednoznacznym `id` komórki (kontrakt K4, `przygotuj_podmiany`); wydział
+# nieznaleziony w bazie idzie do wykazu (bieg nie dodaje — WYMAGANIA-STALE 3.2).
+# ------------------------------------------------------------------------------
+
+WYDZIAL_NAGLOWEK = re.compile(r"(?i)^\s*([IVXLC]{1,7})\s+Wydzia[łl]\b(.*)$")
+POKOJ = re.compile(r"(?i)\bpok(?:[oó]j|oje)?\.?\s*(?:nr)?\s*:?\s*([\w\-/]{1,12}(?:\s*,\s*\d+)*)")
+TELEFON_RE = re.compile(r"(?i)\btel\w*\.?\s*:?\s*([+()\d][\d\s\-()/,;]{5,})")
+FAKS_RE = re.compile(r"(?i)\b(?:fax|faks)\.?\s*:?\s*([+()\d][\d\s\-()/,;]{5,})")
+EMAIL_RE = re.compile(r"[\w.\-]+@[\w.\-]+\.[a-z]{2,}")
+ADRES_RE = re.compile(r"(?i)^\s*((?:ul\.|al\.|pl\.|aleja|plac|os\.)\s+.+)$")
+PRZEWOD_RE = re.compile(r"(?i)przewodnicz\w*")
+KIEROWNIK_RE = re.compile(r"(?i)kierownik\w*\s+sekretariatu")
+# Koniec listy wydziałów: stopka, biuro obsługi interesantów, metryka BIP, menu.
+# Ostatni blok wydziału inaczej sięgałby stopki i brał adres oraz e-mail całego
+# sądu (BOI) jako dane wydziału (zarzut R4).
+KONIEC_WYDZIALOW = re.compile(
+    r"(?i)(biuro\s+obs[lł]ugi\s+interesant|^\s*boi\b|punkt\s+informacyjn"
+    r"|deklaracja\s+dost[eę]pno|mapa\s+strony|rejestr\s+zmian|polityka\s+(prywatno|cookie)"
+    r"|wszelkie\s+prawa|copyright|created\s+by|wykonanie\s*:|wytworzy[lł]"
+    r"|redaktor|kontakt\s+z\s+s[aą]dem|dane\s+teleadresowe\s+s[aą]du"
+    # Nawigacja BIP kończąca listę wydziałów: „więcej o…", „na skróty", odnośniki
+    # do jednostek i sekcji ogólnych — po nich idzie kontakt całego sądu, nie wydziału.
+    r"|wi[eę]cej\s+o\b|na\s+skr[oó]ty|^\s*informacje\s*$|jednostk[ai]\s+(nadrz[eę]dn|podleg)"
+    r"|godziny\s+urz[eę]dowania|numery\s+rachunk[oó]w|e[\-\s]?wokanda|portal\s+(orzecze|informacyjn)"
+    r"|formularz\s+kontaktowy|praca\s+w\s+s[aą]dzie)")
+# Kod pocztowy i miasto doklejone do ulicy — obcinamy, bo pole ulicy ma nieść
+# samą ulicę z numerem, nie cały adres (zarzut R4).
+_KOD_MIASTO = re.compile(r",?\s*\d{2}-\d{3}\b.*$")
+
+
+def _norm_nazwa(nazwa):
+    """Postać porównawcza nazwy wydziału — do dopasowania po nazwie (zarzut R4)."""
+    return " ".join(bez_znakow((nazwa or "").strip().lower()).split())
+
+
+def _numer_z_nazwy(nazwa):
+    """Numer rzymski z początku nazwy wydziału („XI Wydział…").
+
+    Komórka z pustym numerem w bazie, ale numerem rzymskim w nazwie (np. wydziały
+    XI–XIV SR dla m.st. Warszawy) jest wtedy rozpoznawana jako obecna na stronie po
+    numerze, a nie zgłaszana jako „w bazie, nieobecna na stronie" (zarzut R4).
+    """
+    dop = WYDZIAL_NAGLOWEK.match(nazwa or "")
+    return dop.group(1).upper() if dop else ""
+
+
+def _oczysc_adres(adres):
+    """Ulica wydziału w zapisie bazy: bez przedrostka i bez doklejonego kodu i miasta."""
+    adres = _KOD_MIASTO.sub("", adres or "").strip(" ,;")
+    return ulica_bez_przedrostka(adres)
+
+
+def _telefon_k4(wartosc):
+    """Numer wydziału sprowadzony do formatu K4; gdy się nie da — zapis źródłowy."""
+    wartosc = (wartosc or "").strip()
+    if not wartosc:
+        return ""
+    return kanoniczny_telefon(wartosc) or wartosc
+
+
+def _osoba_z_wierszy(wiersze):
+    """Pierwsza para imię-nazwisko z listy wierszy (albo None)."""
+    for wiersz in wiersze:
+        osoba = osoba_w_wierszu(wiersz)
+        if osoba:
+            return osoba
+    return None
+
+
+def czytaj_wydzialy(wiersze):
+    """Wyłuskuje z wierszy treści strony bloki wydziałów wraz z ich polami.
+
+    Zwraca listę słowników: numer, telefon, faks, email, adres, pokoj,
+    przewodniczacy (imię nazwisko), kierownik_sekretariatu (imię nazwisko),
+    pozostali (lista imię nazwisko). Blok wydziału ciągnie się do następnego
+    nagłówka wydziału.
+    """
+    granice = [i for i, w in enumerate(wiersze) if WYDZIAL_NAGLOWEK.match(w)]
+    # Pierwszy wiersz stopki/BOI/nawigacji PO pierwszym wydziale — granica, poza
+    # którą blok wydziału nie sięga (inaczej ostatni wydział brałby adres i e-mail
+    # całego sądu, zarzut R4). Marker sprzed pierwszego wydziału (okruszki, menu)
+    # nie ucina listy.
+    stopka = len(wiersze)
+    if granice:
+        for i in range(granice[0] + 1, len(wiersze)):
+            if KONIEC_WYDZIALOW.search(wiersze[i]):
+                stopka = i
+                break
+    wydzialy = []
+    for poz, poczatek in enumerate(granice):
+        if poczatek >= stopka:
+            break
+        koniec = granice[poz + 1] if poz + 1 < len(granice) else len(wiersze)
+        koniec = min(koniec, stopka)
+        naglowek = WYDZIAL_NAGLOWEK.match(wiersze[poczatek])
+        blok = wiersze[poczatek:koniec]
+        rekord = {
+            "numer": naglowek.group(1).upper(),
+            "nazwa": wiersze[poczatek].strip(),
+            "telefon": "", "faks": "", "email": "", "adres": "", "pokoj": "",
+            "przewodniczacy": "", "kierownik_sekretariatu": "", "pozostali": [],
+        }
+        emaile = []
+        for i, wiersz in enumerate(blok):
+            dop = FAKS_RE.search(wiersz)
+            if dop and not rekord["faks"]:
+                rekord["faks"] = " ".join(dop.group(1).split()).strip(" ,;")
+            else:
+                dop = TELEFON_RE.search(wiersz)
+                if dop and not rekord["telefon"]:
+                    rekord["telefon"] = " ".join(dop.group(1).split()).strip(" ,;")
+            for adres_e in EMAIL_RE.findall(wiersz):
+                if adres_e not in emaile:
+                    emaile.append(adres_e)
+            dop = ADRES_RE.match(wiersz)
+            if dop and not rekord["adres"]:
+                rekord["adres"] = _oczysc_adres(" ".join(dop.group(1).split()))
+            dop = POKOJ.search(wiersz)
+            if dop and not rekord["pokoj"]:
+                rekord["pokoj"] = " ".join(dop.group(1).split())
+            if KIEROWNIK_RE.search(wiersz) and not rekord["kierownik_sekretariatu"]:
+                osoba = _osoba_z_wierszy([wiersz] + blok[i + 1:i + 3])
+                if osoba:
+                    rekord["kierownik_sekretariatu"] = "%s %s" % osoba
+            elif PRZEWOD_RE.search(wiersz) and not rekord["przewodniczacy"]:
+                osoba = _osoba_z_wierszy([wiersz] + blok[i + 1:i + 3])
+                if osoba:
+                    rekord["przewodniczacy"] = "%s %s" % osoba
+        rekord["email"] = "; ".join(emaile)
+        wydzialy.append(rekord)
+    return wydzialy
+
+
+def linki_wydzialow(strona, adres):
+    """Odnośniki do podstron poszczególnych wydziałów: numer rzymski → adres.
+
+    Spis wydziałów w BIP sądów okręgowych bywa samym wykazem nazw — telefon,
+    e-mail i adres leżą na osobnej podstronie każdego wydziału. Bierzemy odnośniki,
+    których etykieta zaczyna się od „<numer> Wydział…" i prowadzą w obrębie sądu
+    (zarzut R4). Pierwsze wystąpienie numeru wygrywa.
+    """
+    wynik = {}
+    baza_netloc = urllib.parse.urlparse(adres).netloc
+    for dop in re.finditer(
+        r"<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>(.{0,160}?)</a>", strona, re.S | re.I
+    ):
+        etykieta = html.unescape(ZNACZNIK.sub(" ", dop.group(2))).strip()
+        naglowek = WYDZIAL_NAGLOWEK.match(etykieta)
+        if not naglowek:
+            continue
+        cel = urllib.parse.urljoin(adres, dop.group(1))
+        if urllib.parse.urlparse(cel).netloc != baza_netloc:
+            continue
+        if cel.lower().endswith((".pdf", ".doc", ".docx", ".jpg", ".png", ".zip")):
+            continue
+        wynik.setdefault(naglowek.group(1).upper(), cel)
+    return wynik
+
+
+def _bogactwo_rekordu(wydzial):
+    """Ile pól kontaktowych niesie jeden wydział — do wyboru najbogatszego bloku."""
+    return sum(bool(wydzial.get(p)) for p in
+               ("telefon", "faks", "email", "adres", "przewodniczacy",
+                "kierownik_sekretariatu"))
+
+
+def _wydzial_ze_strony(strona, numer):
+    """Najbogatszy blok danego wydziału z jego podstrony (albo None).
+
+    Podstrona wydziału niesie w treści i nagłówek okruszka („… - Sąd Okręgowy"),
+    i właściwy blok z danymi — bierzemy blok o największej liczbie pól (zarzut R4).
+    """
+    wszystkie = czytaj_wydzialy(na_tekst(strona))
+    kandydaci = [w for w in wszystkie if w["numer"] == numer] or wszystkie
+    if not kandydaci:
+        return None
+    return max(kandydaci, key=_bogactwo_rekordu)
+
+
+def _uzupelnij_z_podstron(wydzialy, strona, adres, odstep):
+    """Dobiera dane kontaktowe wydziałów z ich podstron, gdy spis ich nie niesie.
+
+    Podstronę wydziału bierzemy tylko wtedy, gdy w spisie brak jego danych — strona
+    płaska (wszystko w jednym bloku) nie powoduje dodatkowych pobrań (zarzut R4).
+    """
+    linki = linki_wydzialow(strona, adres)
+    if not linki:
+        return wydzialy
+    for wydzial in wydzialy:
+        if _bogactwo_rekordu(wydzial) or wydzial["numer"] not in linki:
+            continue
+        time.sleep(odstep)
+        podstrona = pobierz(linki[wydzial["numer"]])
+        if not podstrona:
+            continue
+        bogaty = _wydzial_ze_strony(podstrona, wydzial["numer"])
+        if not bogaty:
+            continue
+        for pole in ("telefon", "faks", "email", "adres", "pokoj",
+                     "przewodniczacy", "kierownik_sekretariatu"):
+            if not wydzial[pole] and bogaty[pole]:
+                wydzial[pole] = bogaty[pole]
+        if bogaty.get("pozostali") and not wydzial.get("pozostali"):
+            wydzial["pozostali"] = bogaty["pozostali"]
+    return wydzialy
+
+
+def _komorki_sadu(baza, instytucja_id):
+    """Komórki sądu do dopasowania: mapy po numerze i po nazwie oraz stan pełny.
+
+    Dopasowanie po numerze zawodzi dla 652 komórek z pustym numerem — wtedy
+    ratuje dopasowanie po nazwie (zarzut R4). Stan pełny służy dopisaniu do wykazu
+    komórek z bazy nieobecnych na stronie (Z12).
+    """
+    po_numerze, po_nazwie, wszystkie = {}, {}, {}
+    for kid, numer, nazwa in baza.execute(
+        "SELECT id, numer, nazwa FROM komorki WHERE instytucja_id = ?", (instytucja_id,)
+    ):
+        numer_n = (numer or "").strip().upper()
+        nazwa_raw = (nazwa or "").strip()
+        nazwa_n = _norm_nazwa(nazwa)
+        # Pusty numer w bazie, ale numer rzymski w nazwie — używamy go do dopasowania
+        # i do sprawdzenia obecności na stronie (zarzut R4). Numer jawny ma pierwszeństwo.
+        numer_efekt = numer_n or _numer_z_nazwy(nazwa_raw)
+        if numer_n:
+            po_numerze[numer_n] = kid
+        elif numer_efekt:
+            po_numerze.setdefault(numer_efekt, kid)
+        if nazwa_n:
+            po_nazwie.setdefault(nazwa_n, kid)
+        wszystkie[kid] = {"numer": numer_efekt, "nazwa": nazwa_raw}
+    return {"po_numerze": po_numerze, "po_nazwie": po_nazwie, "wszystkie": wszystkie}
+
+
+def _osoby_sadu(baza, instytucja_id):
+    """funkcja (małą literą) → id osoby dla danego sądu."""
+    mapa = {}
+    for oid, funkcja in baza.execute(
+        "SELECT id, funkcja FROM osoby WHERE instytucja_id = ?", (instytucja_id,)
+    ):
+        if funkcja:
+            mapa.setdefault(funkcja.strip().lower(), oid)
+    return mapa
+
+
+def rekordy_wydzialow(instytucja_id, wydzialy, komorki, osoby_bazy, domena, dowod):
+    """Zamienia wydziały ze strony na rekordy dla `--komorki-zrodlo`/`--osoby-zrodlo`.
+
+    Zwraca (rekordy_komorek, rekordy_osob, wykaz). Rekord komórki niesie
+    jednoznaczny `id` (zarzut Z11); dopasowanie po numerze, a przy pustym numerze —
+    po nazwie (zarzut R4). Telefon i faks sprowadzone do formatu K4, adres bez
+    kodu i miasta. Przewodniczący wydziału to pole komórki (`komorki.przewodniczacy`),
+    nie osobny wiersz w `osoby`. Kierownik sekretariatu i pozostałe osoby nie mają
+    w bazie ani kolumny, ani funkcji — trafiają do wykazu z opisem, bieg ich nie
+    dodaje (pkt 94, zarzut R4). Komórki z bazy nieobecne na stronie także idą do
+    wykazu (Z12); pokój nie ma kolumny w bazie — patrz raport.
+    """
+    rek_kom, rek_os, wykaz = [], [], []
+    dopasowane = set()
+    rek_po_kid = {}
+    # Numery i nazwy wydziałów wymienionych na stronie — komórka z bazy o tym numerze
+    # albo tej nazwie jest na stronie obecna, choćby dopasowanie po numerze przypadło
+    # jej duplikatowi (komórka z pustym numerem i jej odpowiednik z numerem). Bez tego
+    # taki duplikat szedł do wykazu jako „nieobecna na stronie", choć sąd go wymienia
+    # (zarzut R4).
+    numery_na_stronie = {w["numer"] for w in wydzialy if w["numer"]}
+    nazwy_na_stronie = {_norm_nazwa(w["nazwa"]) for w in wydzialy}
+    for wydzial in wydzialy:
+        kid = komorki["po_numerze"].get(wydzial["numer"])
+        if kid is None:
+            kid = komorki["po_nazwie"].get(_norm_nazwa(wydzial["nazwa"]))
+        if kid is None:
+            wykaz.append({"typ": "komorka", "stan": "na stronie, nieobecna w bazie",
+                          "instytucja_id": instytucja_id, "numer": wydzial["numer"],
+                          "nazwa": wydzial["nazwa"], "zrodlo_domena": domena})
+            continue
+        nowy = {
+            "id": kid, "instytucja_id": instytucja_id, "numer": wydzial["numer"],
+            "telefon": _telefon_k4(wydzial["telefon"]),
+            "faks": _telefon_k4(wydzial["faks"]),
+            "email": wydzial["email"], "ulica": wydzial["adres"],
+            "przewodniczacy": wydzial["przewodniczacy"],
+            "zrodlo_domena": domena, "dowod": dowod,
+        }
+        if kid in dopasowane:
+            # Ten sam wydział wymieniony na spisie dwukrotnie (np. I Wydział SO
+            # Katowice) dawał dwa rekordy o tym samym `id` → dublet id_zmiany
+            # (zarzut R4). Nie tworzymy drugiego rekordu; uzupełniamy tylko brakujące
+            # pola z bogatszego wystąpienia, osób z duplikatu nie dublujemy.
+            istniejacy = rek_po_kid[kid]
+            for pole in ("telefon", "faks", "email", "ulica", "przewodniczacy"):
+                if not istniejacy.get(pole) and nowy.get(pole):
+                    istniejacy[pole] = nowy[pole]
+            continue
+        dopasowane.add(kid)
+        rek_po_kid[kid] = nowy
+        rek_kom.append(nowy)
+        # Kierownik sekretariatu i pozostałe osoby: dopasowanie do funkcji istniejącej
+        # w bazie, a gdy jej nie ma — do wykazu z opisem (nie fałszywa funkcja).
+        osoby_wydzialu = [("Kierownik sekretariatu", wydzial["kierownik_sekretariatu"])]
+        osoby_wydzialu += [("Osoba wydziału", o) for o in wydzial.get("pozostali", [])]
+        for funkcja_nazwa, osoba in osoby_wydzialu:
+            if not osoba:
+                continue
+            imie, _, nazwisko = osoba.partition(" ")
+            oid = osoby_bazy.get(funkcja_nazwa.lower())
+            if oid is None:
+                wykaz.append({"typ": "osoba",
+                              "stan": "funkcja nieobecna w tabeli osób",
+                              "instytucja_id": instytucja_id, "numer": wydzial["numer"],
+                              "funkcja": funkcja_nazwa, "imie": imie, "nazwisko": nazwisko,
+                              "zrodlo_domena": domena})
+                continue
+            rek_os.append({"id": oid, "instytucja_id": instytucja_id,
+                           "funkcja": funkcja_nazwa, "imie": imie, "nazwisko": nazwisko,
+                           "zrodlo_domena": domena, "dowod": dowod})
+    # Z12: komórki z bazy, których nie było na stronie — do wykazu, nie do podmian.
+    # Komórkę wymienioną na stronie (po numerze albo po nazwie) pomijamy, nawet gdy
+    # dopasowanie przypadło jej duplikatowi (zarzut R4).
+    for kid, info in komorki["wszystkie"].items():
+        if kid in dopasowane:
+            continue
+        if info["numer"] in numery_na_stronie or _norm_nazwa(info["nazwa"]) in nazwy_na_stronie:
+            continue
+        wykaz.append({"typ": "komorka", "stan": "w bazie, nieobecna na stronie",
+                      "id": kid, "instytucja_id": instytucja_id,
+                      "numer": info["numer"], "nazwa": info["nazwa"],
+                      "zrodlo_domena": domena})
+    return rek_kom, rek_os, wykaz
+
+
+def strony_wydzialow(www):
+    """Adresy podstron z wydziałami do przejścia (heurystyka jak dla prezesów)."""
+    adres = www if www.startswith("http") else "https://" + www
+    rozbior = urllib.parse.urlparse(adres)
+    korzen = "%s://%s" % (rozbior.scheme, rozbior.netloc)
+    return [korzen + s for s in ("/wydzialy", "/struktura-organizacyjna",
+                                 "/informacje-o-sadzie/wydzialy", "/o-sadzie/wydzialy")]
+
+
+def _bogactwo(wydzialy):
+    """Ile pól kontaktowych niosą wydziały — do wyboru najlepszej podstrony."""
+    return sum(bool(w[p]) for w in wydzialy
+               for p in ("telefon", "faks", "email", "adres", "przewodniczacy"))
+
+
+def zbadaj_wydzialy(instytucja_id, www, baza, odstep, dowod_domena=""):
+    """Przechodzi stronę sądu po wydziały i zwraca (komorki, osoby, wykaz, powod).
+
+    Spośród podstron wybieramy tę, na której wydziały niosą najwięcej danych
+    kontaktowych — sam spis nazw wydziałów (menu) nie zasłania strony z telefonami.
+    """
+    komorki_bazy = _komorki_sadu(baza, instytucja_id)
+    osoby_bazy = _osoby_sadu(baza, instytucja_id)
+    if not www:
+        return [], [], [], "brak adresu"
+    domena = dowod_domena or urllib.parse.urlparse(
+        www if www.startswith("http") else "https://" + www).netloc
+    korzen = "%s://%s" % (
+        urllib.parse.urlparse(www if www.startswith("http") else "https://" + www).scheme,
+        domena)
+    najlepsze = None
+    # Kandydaci: znane ścieżki, a nadto strona główna, z której bierzemy odnośnik
+    # „Wydziały" — BIP sądów okręgowych trzyma spis pod adresem z przecinkami
+    # („/wydzialy,m,m1,395,240"), którego stały wykaz ścieżek nie zna (zarzut R4).
+    strona_glowna = pobierz(korzen + "/")
+    kandydaci = list(strony_wydzialow(www))
+    if strona_glowna:
+        kandydaci += _adresy_spisu_wydzialow(strona_glowna, korzen + "/")
+    kandydaci.append(www if www.startswith("http") else "https://" + www)
+    widziane = set()
+    for adres in kandydaci:
+        if adres in widziane:
+            continue
+        widziane.add(adres)
+        strona = pobierz(adres)
+        if not strona:
+            continue
+        wydzialy = czytaj_wydzialy(na_tekst(strona))
+        if not wydzialy:
+            time.sleep(odstep)
+            continue
+        # Spis nazw bez danych kontaktowych — dobierz je z podstron wydziałów.
+        if not _bogactwo(wydzialy):
+            wydzialy = _uzupelnij_z_podstron(wydzialy, strona, adres, odstep)
+        ocena = _bogactwo(wydzialy)
+        if najlepsze is None or ocena > najlepsze[0]:
+            najlepsze = (ocena, wydzialy, adres)
+        if ocena:  # strona z danymi kontaktowymi — nie szukamy dalej
+            break
+        time.sleep(odstep)
+    if najlepsze is None:
+        return [], [], [], "nie znaleziono wydziałów"
+    _, wydzialy, adres = najlepsze
+    rk, ro, wy = rekordy_wydzialow(instytucja_id, wydzialy, komorki_bazy,
+                                   osoby_bazy, domena, adres)
+    return rk, ro, wy, ""
+
+
+def _adresy_spisu_wydzialow(strona, adres):
+    """Adresy podstron-spisów wydziałów z odnośników strony (etykieta „Wydziały")."""
+    wynik = []
+    baza_netloc = urllib.parse.urlparse(adres).netloc
+    for dop in re.finditer(
+        r"<a[^>]*href=[\"']([^\"'#]+)[\"'][^>]*>(.{0,120}?)</a>", strona, re.S | re.I
+    ):
+        etykieta = html.unescape(ZNACZNIK.sub(" ", dop.group(2))).strip()
+        cel = dop.group(1)
+        if not re.search(r"(?i)wydzia[lł]", etykieta + " " + cel):
+            continue
+        # Odnośnik do jednego wydziału („I Wydział Cywilny") to nie spis — pomijamy,
+        # spis nosi etykietę „Wydziały".
+        if WYDZIAL_NAGLOWEK.match(etykieta):
+            continue
+        pelny = urllib.parse.urljoin(adres, cel)
+        if urllib.parse.urlparse(pelny).netloc != baza_netloc:
+            continue
+        if pelny.lower().endswith((".pdf", ".doc", ".docx", ".jpg", ".png", ".zip")):
+            continue
+        if pelny not in wynik:
+            wynik.append(pelny)
+    return wynik
+
+
+def main_wydzialy(argumenty):
+    """Bieg czytnika wydziałów: zapisuje pliki dla --komorki-zrodlo i --osoby-zrodlo."""
+    baza = sqlite3.connect("file:%s?mode=ro" % argumenty.baza, uri=True)
+    sady = baza.execute(
+        """
+        SELECT DISTINCT k.id, k.nazwa, k.www FROM karty k JOIN komorki m
+          ON m.instytucja_id = k.id
+         WHERE k.rodzaj_zastany = 'sad'
+            OR k.tree IN ('wsr_1','wso_2','wsa_3','sn_4','sadyadmin_5','nsa_6')
+         ORDER BY k.id
+        """
+    ).fetchall()
+    if argumenty.tylko:
+        wybrane = {int(x) for x in argumenty.tylko.split(",")}
+        sady = [s for s in sady if s[0] in wybrane]
+    if argumenty.limit:
+        sady = sady[: argumenty.limit]
+
+    baza_zapis = sqlite3.connect("file:%s?mode=ro" % argumenty.baza, uri=True)
+    katalog = os.path.dirname(os.path.abspath(argumenty.wyjscie))
+    os.makedirs(katalog, exist_ok=True)
+    plik_kom = argumenty.wyjscie
+    plik_os = os.path.join(katalog, "osoby-wydzialow.jsonl")
+    plik_wykaz = os.path.join(katalog, "wykaz-wydzialow.jsonl")
+    liczby = {"sadow": 0, "wydzialow": 0, "osob": 0, "wykaz": 0, "bez_wydzialow": 0}
+    with open(plik_kom, "w", encoding="utf-8") as wk, \
+            open(plik_os, "w", encoding="utf-8") as wo, \
+            open(plik_wykaz, "w", encoding="utf-8") as ww:
+        for ident, nazwa, www in sady:
+            liczby["sadow"] += 1
+            rk, ro, wy, powod = zbadaj_wydzialy(ident, www, baza_zapis, argumenty.odstep)
+            if powod:
+                liczby["bez_wydzialow"] += 1
+            for r in rk:
+                wk.write(json.dumps(r, ensure_ascii=False) + "\n")
+            for r in ro:
+                wo.write(json.dumps(r, ensure_ascii=False) + "\n")
+            for r in wy:
+                ww.write(json.dumps(r, ensure_ascii=False) + "\n")
+            liczby["wydzialow"] += len(rk)
+            liczby["osob"] += len(ro)
+            liczby["wykaz"] += len(wy)
+            print("%-55s wydziałów: %d osób: %d %s"
+                  % (nazwa[:55], len(rk), len(ro), powod), flush=True)
+    baza.close()
+    baza_zapis.close()
+    print(json.dumps(liczby, ensure_ascii=False))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--baza", required=True)
@@ -393,7 +885,12 @@ def main():
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--tylko", default="", help="wykaz identyfikatorów kart po przecinku")
     parser.add_argument("--przegladarka", action="store_true", help="droga zapasowa przez Playwright")
+    parser.add_argument("--wydzialy", action="store_true",
+                        help="czytaj wydziały (komórki) i osoby zamiast kierownictwa (pkt 93, 94)")
     argumenty = parser.parse_args()
+
+    if argumenty.wydzialy:
+        raise SystemExit(main_wydzialy(argumenty))
 
     if argumenty.przegladarka and not shutil.which(_PRZEGLADARKA or "nie-ma"):
         parser.error("brak uruchamiacza przeglądarki — ustaw DANACO_PRZEGLADARKA")

@@ -67,13 +67,28 @@ def test_brak_karty_w_pobraniu_nie_kasuje_jej_z_bazy(baza, zrodla):
     assert karty(baza)[2] == przed
 
 
-def test_pola_wielokrotne_sa_laczone_a_nie_nadpisywane(baza, zrodla):
+def test_pole_wielokrotne_zastepuje_wartosc_niepotwierdzona(baza, zrodla):
+    """Reguła pkt 87: wartość niepotwierdzona zostaje zastąpiona nową ze strony,
+
+    a liczba wartości nie rośnie — stary adres nie zostaje na zawsze obok nowego.
+    """
     odswiez(baza, zrodla)
     karta = karty(baza)[1]
-    email, www, epuap = karta[6], karta[7], karta[8]
-    assert "stary@sr.gov.pl" in email and "nowy@sr.gov.pl" in email
-    assert "https://stary.example" in www and "https://nowy.example" in www
-    assert "/sr-bialogard/SkrytkaESP" in epuap and "/sr-bialogard/skrytka" in epuap
+    email, www = karta[6], karta[7]
+    assert email == "nowy@sr.gov.pl", "stary, niepotwierdzony adres miał zniknąć"
+    assert www == "https://nowy.example"
+
+
+def test_pole_wielokrotne_dopisuje_gdy_strona_potwierdza_stara(baza, tmp_path):
+    """Gdy strona podaje starą wartość i nową — stara zostaje, nowa jest dopisana."""
+    zrodla = zapisz_zrodla(tmp_path / "dwa_maile", [
+        {"kind": "sady", "zrodlo_id": 101, "tree": "wsr_1",
+         "nazwa": "Sąd Rejonowy w Białogardzie",
+         "email": ["stary@sr.gov.pl", "dodatkowy@inna.pl"], "uwagi": []},
+    ])
+    odswiez(baza, zrodla)
+    email = karty(baza)[1][6]
+    assert "stary@sr.gov.pl" in email and "dodatkowy@inna.pl" in email
 
 
 def test_pole_pojedyncze_jest_nadpisywane(baza, zrodla):

@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html>
+    <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>:: KRAIA - adwokaci, prawnicy zagraniczni, aplikanci ::  </title>
+       
+	<meta name="description" content="Krajowy Rejestr Adwokatów i Aplikantów Adwokackich" />
+            <meta name="keywords" content="Krajowy Rejestr Adwokatów i Aplikantów Adwokackich" />
+        <meta name="Author" content="www.bermar.pl"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<meta name="format-detection" content="telephone=no">
+    <meta name="robots" content="noindex, nofollow," />
+	<link rel="shortcut icon" href="favicon16x16.ico" >
+
+    <meta http-equiv="Content-Security-Policy" content="connect-src https://rejestradwokatow.pl/; script-src 'unsafe-eval' 'unsafe-inline' https://rejestradwokatow.pl/ *.google.com *.gstatic.com" />
+
+    <link href="https://rejestradwokatow.pl/templates/client_tpl/pl/_images/css/rejestr.css" rel="stylesheet" type="text/css" />
+    <link href="https://rejestradwokatow.pl/templates/client_tpl/pl/_images/fonts/lato/stylesheet.css" rel="stylesheet" type="text/css">
+	<link href="https://rejestradwokatow.pl/templates/client_tpl/pl/_images/fonts/fontawesome-pro-5.7.2-web/css/all.min.css" rel="stylesheet" type="text/css">
+
+</head>
+<body>
+		<header>
+		<div>
+            <a href="https://rejestradwokatow.pl/">
+            <h1>
+                <aside><img src="https://rejestradwokatow.pl/templates/client_tpl/pl/_images/grafika/logo.png" alt="Logo Krajowy Rejestr Adwokatów i Aplikantów Adwokackich"/></aside>
+                <div><span>Krajowy Rejestr</span> Adwokatów i Aplikantów Adwokackich</div>
+            </h1>
+            </a>
+			<nav>
+            	                    <div class="active">
+                        <i class="icon-adwokaci"></i>
+                        <span>Adwokaci</span>
+                    </div>
+                                                    <a href="https://rejestradwokatow.pl/prawnikzagraniczny">
+                        <i class="icon-prawnicy"></i>
+                        <span>Prawnicy Zagraniczni</span>
+                    </a>
+                                                	<a href="https://rejestradwokatow.pl/aplikant">
+                        <i class="icon-aplikanci"></i>
+                        <span>Aplikanci</span>
+                    </a>
+                			</nav>
+		</div>
+	</header>
+	
+	<main>
+		<div>
+    <h2><i class="far fa-search"></i><span>Wyszukiwanie w rejestrze adwokatów</span></h2>
+    <p>Uzupełnij kryteria i wybierz "Wyszukaj".</p>
+    <article>
+        <nav class="mb_tabs2">
+            <div >
+                <i class="fal fa-clipboard-list-check"></i>
+                <span>Kryteria wyszukiwania</span>
+            </div>
+            <div class="active">
+                <i class="fal fa-book-user"></i>
+                <span>Wyniki wyszukiwania</span>
+            </div> 
+        </nav>
+        <div class="mb_tabs_content">
+
+<form method="post" name="add_pytanie"   action="https://rejestradwokatow.pl/adwokat/wyszukaj" onSubmit="return sprawdzDane();" class="mb_tab_content">
+    <input type="hidden" name="recaptcha_response" class="recaptchaResponse">
+    <section>
+            <div>
+                <div>
+                    <span>Nazwisko:</span>
+                    <div><input type="text" value="" name="nazwisko" id="nazwisko" title="nazwisko" /></div>
+                </div>
+                <div>
+                    <span>Imię:</span>
+                    <div><input type="text" value="" name="imie" id="imie" title="imię" /></div>
+                </div>
+                <div>
+                    <span>Drugie imię:</span>
+                    <div><input type="text" value="" name="imie2" id="imie2" title="drugię imię" /></div>
+                </div>
+                <div>
+                    <span>Ulica:</span>
+                    <div><input type="text" value="" name="ulica" id="ulica" title="ulica" /></div>
+                </div>
+                <div>
+                    <span>Miasto:</span>
+                    <div><input type="text" value="" name="miasto" id="miasto" title="miasto" /></div>
+                </div>
+                <div>
+                    <span>Izba Adwokacka:</span>
+                    <div>
+                    	<select id="id_j" name="id_j" >
+                       		<option value="0"></option>
+                                                        <option value="5" >Białystok</option>
+                                                        <option value="3" >Bielsko-Biała</option>
+                                                        <option value="4" >Bydgoszcz</option>
+                                                        <option value="6" >Częstochowa</option>
+                                                        <option value="7" >Gdańsk</option>
+                                                        <option value="8" >Katowice</option>
+                                                        <option value="9" >Kielce</option>
+                                                        <option value="10" >Koszalin</option>
+                                                        <option value="11" >Kraków</option>
+                                                        <option value="12" >Lublin</option>
+                                                        <option value="13" >Łódź</option>
+                                                        <option value="14" >Olsztyn</option>
+                                                        <option value="15" >Opole</option>
+                                                        <option value="16" >Płock</option>
+                                                        <option value="17" >Poznań</option>
+                                                        <option value="18" >Radom</option>
+                                                        <option value="19" >Rzeszów</option>
+                                                        <option value="20" >Siedlce</option>
+                                                        <option value="21" >Szczecin</option>
+                                                        <option value="22" >Toruń</option>
+                                                        <option value="23" >Wałbrzych</option>
+                                                        <option value="24" >Warszawa</option>
+                                                        <option value="26" >Zielona Góra</option>
+                                                        <option value="25" >Wrocław</option>
+                                                    </select>
+                    </div>
+                </div>
+                <div>
+                    <span><input type="checkbox" name='status[]' value="2" ></span>
+                    <span>Wykonujący zawód</span>
+                    
+                </div>
+                <div>
+                    <span><input type="checkbox" name='status[]' value="3" ></span>
+                    <span>Niewykonujący zawodu</span>
+                    
+                </div>
+                <div>
+                    
+                    <span><input type="checkbox" name='status[]' value="9" ></span>
+                    <span>Byli adwokaci</span>
+                </div>
+                
+            </div>
+            <div class="two_col_mb">
+                <h3>Preferowana praktyka</h3>
+                                <div>
+                    <span><input type="checkbox" value="1" name="id_s[]" 
+></span>
+                    <span>Praktyka ogólna</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="2" name="id_s[]" 
+></span>
+                    <span>Prawo i postępowanie administracyjne</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="3" name="id_s[]" 
+></span>
+                    <span>Postępowanie arbitrażowe</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="4" name="id_s[]" 
+></span>
+                    <span>Postępowanie mediacyjne</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="5" name="id_s[]" 
+></span>
+                    <span>Prawo i postępowanie cywilne</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="6" name="id_s[]" 
+></span>
+                    <span>Prawa człowieka i prawa obywatelskie</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="7" name="id_s[]" 
+></span>
+                    <span>Prawo budowlane i zagospodarowania przestrzennego</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="8" name="id_s[]" 
+></span>
+                    <span>Prawo europejskie</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="9" name="id_s[]" 
+></span>
+                    <span>Prawo gospodarcze</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="10" name="id_s[]" 
+></span>
+                    <span>Prawo spółek</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="11" name="id_s[]" 
+></span>
+                    <span>Prawo i postępowanie karne</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="12" name="id_s[]" 
+></span>
+                    <span>Prawo medyczne i farmaceutyczne</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="13" name="id_s[]" 
+></span>
+                    <span>Prawo obrotu nieruchomościami</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="14" name="id_s[]" 
+></span>
+                    <span>Prawo ochrony konsumentów</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="15" name="id_s[]" 
+></span>
+                    <span>Prawo ochrony środowiska</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="16" name="id_s[]" 
+></span>
+                    <span>Prawo bankowe i papierów wartościowych</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="17" name="id_s[]" 
+></span>
+                    <span>Prawo podatkowe i finansowe</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="18" name="id_s[]" 
+></span>
+                    <span>Prawo pracy</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="19" name="id_s[]" 
+></span>
+                    <span>Prawo prasowe</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="20" name="id_s[]" 
+></span>
+                    <span>Prawo rodzinne i opiekuńcze</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="21" name="id_s[]" 
+></span>
+                    <span>Prawo odszkodowawcze</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="22" name="id_s[]" 
+></span>
+                    <span>Prawo spadkowe</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="23" name="id_s[]" 
+></span>
+                    <span>Prawo transportowe</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="24" name="id_s[]" 
+></span>
+                    <span>Prawo ubezpieczeń społecznych</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="25" name="id_s[]" 
+></span>
+                    <span>Prawo restrukturyzacyjne</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="26" name="id_s[]" 
+></span>
+                    <span>Prawo własności intelektualnej i znaków towarowych</span>
+                </div>
+                                <div>
+                    <span><input type="checkbox" value="27" name="id_s[]" 
+></span>
+                    <span>Prawo zamówień publicznych</span>
+                </div>
+                            </div>
+    </section>
+    <nav>
+        <input type="submit" value="Wyszukaj" name="btn_wyszukaj" >
+        <a class="eraser_mb" href="https://rejestradwokatow.pl/adwokat"><i class="fal fa-eraser"></i><span>Wyczyść</span></a>
+    </nav>
+</form>
+
+            <div class="mb_tab_content">
+                <h3>Znaleziono:<span> 35134 wyniki spełniające kryteria</span> </h3>
+                                <table class="rejestr">
+                    <thead>
+                        <tr>
+                            <th>LP</th>
+                            <th class="toleft">NAZWISKO</th>
+                            <th class="toleft">IMIĘ</th>
+                            <th class="toleft">DRUGIE IMIĘ </th>
+                            <th class="toleft">MIEJSCOWOŚĆ </th>
+                            <th>IZBA ADWOKACKA</th>
+                            <th>STATUS </th>
+                            <th>SZCZEGÓŁY</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                                            <tr>
+                            <td>1</td>
+                            <td class="toleft">Abłażewicz</td>
+                            <td class="toleft">Agnieszka </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Czechowice-Dziedzice</td>
+                            <td>Katowice</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abaewicz-agnieszka-51004"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>2</td>
+                            <td class="toleft">Abłażewicz</td>
+                            <td class="toleft">Dominik </td>
+                            <td class="toleft">Witold </td>
+                            <td class="toleft">Katowice</td>
+                            <td>Katowice</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abaewicz-dominik-49965"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>3</td>
+                            <td class="toleft">Abram</td>
+                            <td class="toleft">Grzegorz </td>
+                            <td class="toleft">Szymon </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abram-grzegorz-43883"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>4</td>
+                            <td class="toleft">Abramczyk</td>
+                            <td class="toleft">Magdalena </td>
+                            <td class="toleft">Barbara </td>
+                            <td class="toleft">Otwock</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramczyk-magdalena-89169"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>5</td>
+                            <td class="toleft">Abramiuk</td>
+                            <td class="toleft">Jakub </td>
+                            <td class="toleft">Przemysław </td>
+                            <td class="toleft">Lublin</td>
+                            <td>Lublin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramiuk-jakub-55005"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>6</td>
+                            <td class="toleft">Abramowicz</td>
+                            <td class="toleft">Bartosz </td>
+                            <td class="toleft">Jan </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramowicz-bartosz-35809"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>7</td>
+                            <td class="toleft">Abramowicz</td>
+                            <td class="toleft">Jakub </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramowicz-jakub-35810"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>8</td>
+                            <td class="toleft">Abramowicz</td>
+                            <td class="toleft">Jakub </td>
+                            <td class="toleft">Marcin </td>
+                            <td class="toleft">Kraków</td>
+                            <td>Kraków</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramowicz-jakub-52364"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>9</td>
+                            <td class="toleft">Abramowicz</td>
+                            <td class="toleft">Joanna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Gdańsk</td>
+                            <td>Gdańsk</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramowicz-joanna-49486"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>10</td>
+                            <td class="toleft">Abramowicz-Beck</td>
+                            <td class="toleft">Maria </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Rzeszów</td>
+                            <td>Rzeszów</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramowicz-beck-maria-58770"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>11</td>
+                            <td class="toleft">Abramowska</td>
+                            <td class="toleft">Monika  </td>
+                            <td class="toleft">Barbara </td>
+                            <td class="toleft">Jabłonna Lacka</td>
+                            <td>Siedlce</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramowska-monika-92424"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>12</td>
+                            <td class="toleft">Abramska</td>
+                            <td class="toleft">Danuta </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Kielce</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abramska-danuta-51494"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>13</td>
+                            <td class="toleft">Abresz</td>
+                            <td class="toleft">Maciej </td>
+                            <td class="toleft">Janusz </td>
+                            <td class="toleft">Wrocław</td>
+                            <td>Wrocław</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abresz-maciej-60284"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>14</td>
+                            <td class="toleft">Abrich</td>
+                            <td class="toleft">Magdalena </td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft"></td>
+                            <td>Wrocław</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abrich-magdalena-60986"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>15</td>
+                            <td class="toleft">Abucewicz</td>
+                            <td class="toleft">Radosław </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Bartoszyce</td>
+                            <td>Olsztyn</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/abucewicz-radosaw-85473"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>16</td>
+                            <td class="toleft">Achler</td>
+                            <td class="toleft">Bartłomiej </td>
+                            <td class="toleft">Grzegorz </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/achler-bartomiej-42022"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>17</td>
+                            <td class="toleft">Achler</td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/achler-katarzyna-82593"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>18</td>
+                            <td class="toleft">Achrymowicz</td>
+                            <td class="toleft">Igor </td>
+                            <td class="toleft">Aleksander </td>
+                            <td class="toleft">Lublin</td>
+                            <td>Lublin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/achrymowicz-igor-95989"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>19</td>
+                            <td class="toleft">Ackermann</td>
+                            <td class="toleft">Michał </td>
+                            <td class="toleft">Mateusz </td>
+                            <td class="toleft"></td>
+                            <td>Gdańsk</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/ackermann-micha-32697"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>20</td>
+                            <td class="toleft">Adach</td>
+                            <td class="toleft">Michał </td>
+                            <td class="toleft">Bartosz </td>
+                            <td class="toleft">Lublin</td>
+                            <td>Lublin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adach-micha-55082"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>21</td>
+                            <td class="toleft">Adamaszek</td>
+                            <td class="toleft">Mariusz </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Poznań</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamaszek-mariusz-57539"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>22</td>
+                            <td class="toleft">Adamaszek-Byba</td>
+                            <td class="toleft">Barbara </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Bielsko-Biała</td>
+                            <td>Bielsko-Biała</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamaszek-byba-barbara-47707"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>23</td>
+                            <td class="toleft">Adamczak</td>
+                            <td class="toleft">Aleksander </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Zielona Góra</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczak-aleksander-47968"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>24</td>
+                            <td class="toleft">Adamczak</td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Wolsztyn</td>
+                            <td>Zielona Góra</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczak-anna-48100"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>25</td>
+                            <td class="toleft">Adamczak</td>
+                            <td class="toleft">dr Ireneusz </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Piła</td>
+                            <td>Poznań</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczak-dr-ireneusz-56927"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>26</td>
+                            <td class="toleft">Adamczak</td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft">Maria </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczak-katarzyna-45788"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>27</td>
+                            <td class="toleft">Adamczak</td>
+                            <td class="toleft">Oliwia </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Piła</td>
+                            <td>Poznań</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczak-oliwia-57692"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>28</td>
+                            <td class="toleft">Adamczak</td>
+                            <td class="toleft">Rafał </td>
+                            <td class="toleft">Piotr </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczak-rafa-45729"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>29</td>
+                            <td class="toleft">Adamczewska</td>
+                            <td class="toleft">Agnieszka </td>
+                            <td class="toleft">Dominika </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczewska-agnieszka-45249"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>30</td>
+                            <td class="toleft">Adamczewska-Stachura</td>
+                            <td class="toleft">Milena </td>
+                            <td class="toleft">Weronika  </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczewska-stachura-milena-89251"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>31</td>
+                            <td class="toleft">Adamczewski</td>
+                            <td class="toleft">Krzysztof </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Krzyż Wlkp.</td>
+                            <td>Poznań</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczewski-krzysztof-56490"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>32</td>
+                            <td class="toleft">Adamczewski</td>
+                            <td class="toleft">Krzysztof </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Poznań</td>
+                            <td>Poznań</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczewski-krzysztof-57347"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>33</td>
+                            <td class="toleft">Adamczewski</td>
+                            <td class="toleft">Piotr </td>
+                            <td class="toleft">Tomasz </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczewski-piotr-33983"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>34</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Adam </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Zamość</td>
+                            <td>Lublin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-adam-55317"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>35</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Adam </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Siedlce</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-adam-59043"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>36</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Aleksandra </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Tomaszów Lubelski</td>
+                            <td>Lublin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-aleksandra-89545"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>37</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Białystok</td>
+                            <td>Białystok</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-anna-47395"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>38</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Jadwiga </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Zielona Góra</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-jadwiga-47950"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>39</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Małgorzata </td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-magorzata-44305"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>40</td>
+                            <td class="toleft">Adamczuk</td>
+                            <td class="toleft">Martyna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Trzebieszów</td>
+                            <td>Siedlce</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-martyna-37143"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>41</td>
+                            <td class="toleft">Adamczuk-Mazoń</td>
+                            <td class="toleft">Justyna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczuk-mazo-justyna-46391"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>42</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Aleksandra </td>
+                            <td class="toleft">Karolina </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-aleksandra-82969"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>43</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Andrzej </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Kielce</td>
+                            <td>Kielce</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-andrzej-51727"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>44</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Andrzej </td>
+                            <td class="toleft">Wiktor </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-andrzej-42384"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>45</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Angelika </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Kraków</td>
+                            <td>Kraków</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-angelika-36593"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>46</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Poznań</td>
+                            <td>Poznań</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-anna-57606"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>47</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Beata </td>
+                            <td class="toleft">Justyna </td>
+                            <td class="toleft">Bolesławiec</td>
+                            <td>Wałbrzych</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-beata-59921"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>48</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Dariusz </td>
+                            <td class="toleft">Piotr </td>
+                            <td class="toleft">Radom</td>
+                            <td>Radom</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-dariusz-57944"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>49</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Dawid </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Nowy Sącz</td>
+                            <td>Kraków</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-dawid-33546"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>50</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Dominik </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Otwock</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-dominik-33915"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>51</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Dominik </td>
+                            <td class="toleft">Adam </td>
+                            <td class="toleft">Szydłowiec</td>
+                            <td>Radom</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-dominik-85305"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>52</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Edward </td>
+                            <td class="toleft">Stanisław </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-edward-41062"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>53</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Elżbieta </td>
+                            <td class="toleft">Barbara </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-elbieta-42385"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>54</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Jacek </td>
+                            <td class="toleft">Wojciech </td>
+                            <td class="toleft">Radom</td>
+                            <td>Radom</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-jacek-57891"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>55</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Joanna </td>
+                            <td class="toleft">Ewa </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-joanna-45730"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>56</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Joanna </td>
+                            <td class="toleft">Ewa </td>
+                            <td class="toleft">Kraków</td>
+                            <td>Kraków</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-joanna-52168"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>57</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Kamil  </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-kamil-90372"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>58</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Kamila </td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-kamila-34185"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>59</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Toruń</td>
+                            <td>Toruń</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-katarzyna-33697"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>60</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Krystyna </td>
+                            <td class="toleft">Barbara </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-krystyna-42386"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>61</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Lech </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Wrocław</td>
+                            <td>Wrocław</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-lech-60263"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>62</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Leszek </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Bielsko-Biała</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-leszek-47623"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>63</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Łukasz </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-ukasz-35812"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>64</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Łukasz </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Ostrów Wielkopolski</td>
+                            <td>Poznań</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-ukasz-87347"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>65</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Maciej </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-maciej-90373"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>66</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Maciej </td>
+                            <td class="toleft">Aleksander </td>
+                            <td class="toleft">Gdynia</td>
+                            <td>Gdańsk</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-maciej-49022"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>67</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Maciej </td>
+                            <td class="toleft">Bartosz </td>
+                            <td class="toleft">Łódź</td>
+                            <td>Łódź</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-maciej-89700"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>68</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Magdalena </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Mielec</td>
+                            <td>Rzeszów</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-magdalena-84555"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>69</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Malwina </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Radom</td>
+                            <td>Radom</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-malwina-82886"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>70</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Małgorzata </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Łódź</td>
+                            <td>Łódź</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-magorzata-54052"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>71</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Mariusz </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Góra Kalwaria</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-mariusz-45347"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>72</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Mateusz </td>
+                            <td class="toleft">Tadeusz </td>
+                            <td class="toleft"></td>
+                            <td>Wrocław</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-mateusz-93219"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>73</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Michalina </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Kraków</td>
+                            <td>Kraków</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-michalina-53628"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>74</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Michał </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Łódź</td>
+                            <td>Łódź</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-micha-54291"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>75</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Paweł </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-pawe-35509"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>76</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Paweł </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Radom</td>
+                            <td>Radom</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-pawe-82887"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>77</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Piotr </td>
+                            <td class="toleft">Robert </td>
+                            <td class="toleft">Legnica</td>
+                            <td>Wrocław</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-piotr-61258"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>78</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Robert </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-robert-82970"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>79</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Tomasz </td>
+                            <td class="toleft">Piotr </td>
+                            <td class="toleft">Kielce</td>
+                            <td>Kielce</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-tomasz-51435"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>80</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Wiktoria </td>
+                            <td class="toleft">Aniela </td>
+                            <td class="toleft">Gorzów Wlkp.</td>
+                            <td>Zielona Góra</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-wiktoria-87850"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>81</td>
+                            <td class="toleft">Adamczyk</td>
+                            <td class="toleft">Zachary </td>
+                            <td class="toleft">Maksymilian </td>
+                            <td class="toleft">Bielsko-Biała</td>
+                            <td>Bielsko-Biała</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-zachary-27027"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>82</td>
+                            <td class="toleft">Adamczyk-Flak</td>
+                            <td class="toleft">Aleksandra </td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft">Marysin</td>
+                            <td>Lublin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-flak-aleksandra-89546"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>83</td>
+                            <td class="toleft">Adamczyk-Frankowska</td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Bydgoszcz</td>
+                            <td>Bydgoszcz</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-frankowska-anna-48288"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>84</td>
+                            <td class="toleft">Adamczyk-Kowalska</td>
+                            <td class="toleft">Paulina </td>
+                            <td class="toleft">Sylwia </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-kowalska-paulina-45334"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>85</td>
+                            <td class="toleft">Adamczyk-Pilch</td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft">Monika </td>
+                            <td class="toleft">Rzeszów</td>
+                            <td>Rzeszów</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-pilch-katarzyna-87911"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>86</td>
+                            <td class="toleft">Adamczyk-Schonfelder</td>
+                            <td class="toleft">Agnieszka </td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft">Opole</td>
+                            <td>Opole</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamczyk-schonfelder-agnieszka-56082"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>87</td>
+                            <td class="toleft">Adamek-Donhöffner</td>
+                            <td class="toleft">Marta </td>
+                            <td class="toleft">Iwona </td>
+                            <td class="toleft">Szczecin</td>
+                            <td>Szczecin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamek-donhffner-marta-59398"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>88</td>
+                            <td class="toleft">Adamek-Nowakowska</td>
+                            <td class="toleft">Joanna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Katowice</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamek-nowakowska-joanna-50378"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>89</td>
+                            <td class="toleft">Adamiak</td>
+                            <td class="toleft">Aleksandra </td>
+                            <td class="toleft">Danuta </td>
+                            <td class="toleft">Warszawa</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiak-aleksandra-34398"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>90</td>
+                            <td class="toleft">Adamiak</td>
+                            <td class="toleft">Bogna </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Wrocław</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiak-bogna-82771"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>91</td>
+                            <td class="toleft">Adamiak</td>
+                            <td class="toleft">Bogumił </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft">Toruń</td>
+                            <td>Toruń</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiak-bogumi-89245"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>92</td>
+                            <td class="toleft">Adamiak</td>
+                            <td class="toleft">Elżbieta </td>
+                            <td class="toleft">Anna </td>
+                            <td class="toleft">Szczecin</td>
+                            <td>Szczecin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiak-elbieta-85285"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>93</td>
+                            <td class="toleft">Adamiak</td>
+                            <td class="toleft">Roland </td>
+                            <td class="toleft">Robert </td>
+                            <td class="toleft">Gryfino</td>
+                            <td>Szczecin</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiak-roland-59342"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>94</td>
+                            <td class="toleft">Adamiak-Machaj</td>
+                            <td class="toleft">Katarzyna </td>
+                            <td class="toleft">Alicja </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiak-machaj-katarzyna-86209"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>95</td>
+                            <td class="toleft">Adamiec</td>
+                            <td class="toleft">Aleksandra </td>
+                            <td class="toleft">Marlena </td>
+                            <td class="toleft">Kielce</td>
+                            <td>Kielce</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiec-aleksandra-36264"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>96</td>
+                            <td class="toleft">Adamiec</td>
+                            <td class="toleft">Tomasz </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamiec-tomasz-45943"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>97</td>
+                            <td class="toleft">Adamik</td>
+                            <td class="toleft">Stanisław </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Gdańsk</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamik-stanisaw-49171"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>98</td>
+                            <td class="toleft">Adamkiewicz</td>
+                            <td class="toleft">Joanna </td>
+                            <td class="toleft">Magdalena </td>
+                            <td class="toleft"></td>
+                            <td>Gdańsk</td>
+                            <td>Były adwokat</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamkiewicz-joanna-91548"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>99</td>
+                            <td class="toleft">Adamkiewicz</td>
+                            <td class="toleft">Paweł </td>
+                            <td class="toleft">Mariusz </td>
+                            <td class="toleft">Bieniewice</td>
+                            <td>Warszawa</td>
+                            <td>Wykonujący zawód</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamkiewicz-pawe-43029"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                            <tr>
+                            <td>100</td>
+                            <td class="toleft">Adamkowski</td>
+                            <td class="toleft">Michał </td>
+                            <td class="toleft"> </td>
+                            <td class="toleft"></td>
+                            <td>Warszawa</td>
+                            <td>Niewykonujący zawodu</td>
+                            <td class="icon_link"><a href="https://rejestradwokatow.pl/adwokat/adamkowski-micha-91460"><i class="far fa-search"></i></a></td>
+                        </tr>
+                                        </tbody>
+                </table>
+                                                    <nav class="pagination">
+                        <aside>Strony:</aside>
+                        <a href="https://rejestradwokatow.pl/adwokat/list/strona/1">pierwsza</a>
+                                                                                                                                                                <a href="https://rejestradwokatow.pl/adwokat/list/strona/1">1</a> 
+                                                                                                                                                                                                                                                                <a href="https://rejestradwokatow.pl/adwokat/list/strona/2">2</a> 
+                                                                                                                                                                                                                                                                <a href="https://rejestradwokatow.pl/adwokat/list/strona/3">3</a> 
+                                                                                                                                                                                                                                                                <a href="https://rejestradwokatow.pl/adwokat/list/strona/4">4</a> 
+                                                                                                                                                                                                                                                               <asid>...</asid>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               <a href="https://rejestradwokatow.pl/adwokat/list/strona/352">ostatnia</a>
+                    </nav>
+                            </div>
+        </div>
+    </article>
+</div> 
+	</main>
+	
+	<footer>
+		<div><a href="">© Naczelna Rada Adwokacka</a></div>
+	</footer>
+	
+</body>
+</html>

@@ -137,6 +137,8 @@ def _cyfry(tekst):
 
 def _sformatuj_numer(cyfry):
     """Zwraca numer w postaci kanonicznej albo pusty ciąg, gdy kształt jest nieznany."""
+    if len(cyfry) == 13 and cyfry.startswith("0048"):
+        cyfry = cyfry[4:]
     if len(cyfry) == 11 and cyfry.startswith("48"):
         cyfry = cyfry[2:]
     # Zapis sprzed 2005 roku: zero przed kierunkowym („022) 542-12-50”). Zero
