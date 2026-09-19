@@ -525,3 +525,75 @@ Dowód dla każdego zarzutu:
 - Zachowaj pliki klienta podglądu jako śledzone (negacje w `.gitignore`, część 8).
 - Nie odtwarzaj statycznego zrzutu podglądu (`zloz_baze.sh` — zmiana u innych nr 1).
 - Pozostaw `produkcja/biezaca/instytucje.db` poza scaleniem (kopia do prób, `.gitignore`).
+
+## Weryfikacja zakresowa — runda 0
+
+**Werdykt: do poprawy** — wszystkie 18 zarzutów usunięte, ale poprawka zarzutu 5
+wprowadziła regresję w `/wlasciwosc` (niżej). Sprawdzone rewizje `0cb8393..d991c32`,
+własnymi poleceniami.
+
+**Regresja i zakazy.** `pytest -q` na świeżej kopii bazy wg K1: **342 passed**, bez
+pominięć. `ruff check` na zmienionych plikach `.py` i `ruff check kod produkcja` —
+czysto. `shellcheck` na `zbuduj_caddy_limit.sh` i `podglad_przedsionka.sh` — czysto.
+`node --check podglad.js` — OK. Zakazy: `main` = `a4ba596`, `git status` w katalogu
+głównym pusty, sha256 bazy produkcyjnej `ea15f534…29fd1`, usługi 8773/8772 nietknięte
+(PID 2160441 / 2159397, starty 14:48:16 / 14:47:35), `git diff --name-only` bez
+danych i bez plików `robocza/zrodla/2026-09-16-lex-drzewo`. Brak naruszeń.
+
+**Ocena zarzutów:**
+
+1. Usunięty: kopia `/etc/caddy` z podmienioną witryną → `caddy-limit adapt` rc=0;
+   w wyniku `rate_limit`, `X-Robots-Tag`, `Max-Age=86400`, 401, proxy 8774, filtr `delete haslo`.
+2. Usunięty: `/danaco/programy/caddy/caddy-limit` (v2.11.4, `http.handlers.rate_limit`,
+   sha256 `b43a9303…5e47`) obok nietkniętego `caddy/caddy`; wpis `caddy-limit` w
+   `/context/rejestr/uzupelnienia.yaml`; ścieżki w pięciu plikach poprawione.
+3. Usunięty: 50 kart w tej samej sekundzie z nagłówkiem `falszywy-{i}` bez tokenu
+   (`limit_sekunda=2`, `budzet_doba=3`) → 48 odmów; klucz `a:<adres>`.
+4. Usunięty: most dokłada `X-Danaco-Uzytkownik` i przy 429 przenosi `Retry-After` i
+   `retry_after_s`; próby w `test_most_instytucje.py`; wymagania wobec e-kancelaria.app
+   i danaco-lex.pl w raporcie.
+5. Usunięty dla wymienionych tras: `/szukaj`, `/przegladaj`, `/urzedy`, `/komornicy`,
+   `/wlasciwosc_urzedow` bez kontaktów, rekordy wliczane do budżetu, offset przycięty
+   do 200 (sprawdzone na kopii bazy) — ale zob. regresję R1.
+6. Usunięty: kanał `lex_poczta` z zapasem do `powiadomienia-ochrona.log` (sprawdzone z
+   pocztą zastąpioną atrapą i bez poczty). Uwaga dla Operatora: na tym serwerze nie ma
+   `msmtp` ani `/srv/danaco/baza-lex/dane/.msmtprc`, więc faktycznie zadziała zapas do
+   pliku (tak samo jak w `powiadom.py`).
+7. Usunięty: 5 kart jednej gałęzi przy progu 5 → powiadomienie „przechodzenie całej
+   gałęzi”; 4 karty — cisza; inne gałęzie liczone osobno.
+8. Usunięty: serwer na 127.0.0.1:8779 z `produkcja-stara.db` → `/api/stan.roznice` =
+   `/api/zmiany.liczby` = dodane 1, zmienione 1 (proces zakończony po próbie).
+9. Usunięty: zmiana telefonu komórki i nazwiska osoby na kopii → `komorki_zmienione` 1,
+   `osoby_zmienione` 1, z polami przed/po.
+10. Usunięty: `/api/szukaj?limit=200&offset=10000` → klucze `id, miejscowosc, nazwa`,
+    offset 200; klient używa tylko tych pól.
+11. Usunięty: domyślne ścieżki z `kod/ustawienia.py` (import warunkowy z zapasem
+    `robocze/baza`); zmienne ścieżek w jednostce zostają do scalenia części 2 (opisane).
+12. Usunięty: drop-in `danaco-caddy.service.d/limit.conf` (binarium z limitem, bez
+    `--environ`, `EnvironmentFile`); pakiet bez `sudo` i bez konta `caddy`.
+13. Usunięty: `EnvironmentFile=/etc/danaco/instytucje-szukaj.env` bez „-”, krok
+    generowania tokenu i wykaz klientów; `api_szukaj.py` z tokenem żąda go także na 127.0.0.1.
+14. Usunięty: krok 8 pakietu — kopia `.przed-czescia-7`, `install`, restart, `/zdrowie`,
+    odwrót; właściciel pliku (`danaco-root`) zgodny z obecnym.
+15. Usunięty: fakty zgodne z `ss -ltn`, `ip -4 addr`, `systemctl show` (8772 na
+    127.0.0.1, brak 10.66.0.2, most na tym serwerze, 8773 jako `danaco-root`, 8774
+    niewdrożona); stan bieżący oddzielony od stanu po pakiecie.
+16. Usunięty: ostrzeżenie i kolejność (kopia zrzutu → scalenie → krok 3) w pakiecie i
+    w krokach dla agenta scalającego.
+17. Usunięty: punkty (a)–(g) sprostowane; (a) sprostowano w osobnej sekcji
+    „sprostowane”, a pierwotna pozycja 2 w „Zmianach wymaganych u innych” zostaje jako
+    zapis historyczny.
+18. Usunięty: pid 3352670 nie istnieje, port 8791 wolny, brak procesów `serwer_podglad.py`.
+
+**Regresja do poprawy:**
+
+- **R1 — `/wlasciwosc` straciło dane teleadresowe sądu.** `_karta_wlasciwosci`
+  (`produkcja/usluga/api_instytucje.py`) buduje kartę z `skrot()`, więc okrojenie
+  skrótu (zarzut 5) usunęło adres, telefon i e-mail sądu właściwego (faks i ePUAP
+  zostały). Dowód: `obsluz("/wlasciwosc", {"miejsce": "Kraków"})` → na `0cb8393`
+  `sady.rejonowy[0]` ma `adres`, `telefon`, `email`, na HEAD `None`. E-kancelaria
+  wyświetla te pola (`e-kancelaria-app/danaco-web/aplikacja/src/app/instytucje/wlasciwosc/page.tsx:48`).
+  Oczekiwane: `/wlasciwosc` znów wydaje dane teleadresowe sądu (np. jako trasa karty,
+  liczona do budżetu) i ma próbę w `test_api_instytucje.py`. W raporcie ma się też
+  znaleźć wymaganie wobec e-kancelaria.app: wykazy (`/szukaj`, `/przegladaj`) nie
+  niosą już kontaktów, a `instytucje/page.tsx:46` je wyświetla.
