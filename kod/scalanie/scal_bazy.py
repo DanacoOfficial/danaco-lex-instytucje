@@ -21,7 +21,9 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "szukaj"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "zrodlo"))
 from normalizacja import bez_znakow  # noqa: E402
+from uklad import rozdziel_zakres  # noqa: E402
 
 KATALOG_KODU = os.path.dirname(os.path.abspath(__file__))
 SZUM = re.compile(r"\b(w|we|dla|z|ze|przy|siedziba|siedziba|im|imienia|nr|sp|zoo)\b")
@@ -104,6 +106,9 @@ CREATE TABLE osoby (
 );
 CREATE TABLE wlasciwosc (
     instytucja_id INTEGER, obszar TEXT, rodzaj_obszaru TEXT, teryt TEXT, zakres TEXT
+);
+CREATE TABLE wlasciwosc_rzeczowa (
+    instytucja_id INTEGER, obszar TEXT, teryt TEXT, zakres TEXT, zakres_dane TEXT
 );
 CREATE TABLE rachunki (
     instytucja_id INTEGER, rodzaj_rachunku TEXT, numer TEXT, opis TEXT
@@ -991,17 +996,23 @@ def przenies_wlasciwosc(baza, klucze_zastanych):
             if cel is None:
                 continue
             numer += 1
+            # Wstawienie nazwane (nie pozycyjne) — kolumny wskazane wprost (pkt 13).
             baza.execute(
-                "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
+                "INSERT INTO wlasciwosc (instytucja_id, obszar, rodzaj_obszaru, teryt, zakres) "
+                "VALUES (?,?,?,?,?)",
                 (cel, wiersz[2] or "", nazwa_obszaru(wiersz[1]), wiersz[3] or "", ""),
             )
     for jednostka_id, (zakres, rodzaje) in zakresy.items():
         cel = klucze_zastanych.get(("jednostki", jednostka_id))
         if cel is None:
             continue
+        # Właściwość rzeczowa idzie do osobnej tabeli (pkt 14); tablicę JSON rodzajów
+        # spraw wydzielamy do pola ustrukturyzowanego `zakres_dane` (pkt 13).
+        opis, dane = rozdziel_zakres(("%s %s" % (zakres or "", rodzaje or "")).strip())
         baza.execute(
-            "INSERT INTO wlasciwosc VALUES (?,?,?,?,?)",
-            (cel, "", "zakres spraw", "", "%s %s" % (zakres or "", rodzaje or "")),
+            "INSERT INTO wlasciwosc_rzeczowa (instytucja_id, obszar, teryt, zakres, zakres_dane) "
+            "VALUES (?,?,?,?,?)",
+            (cel, "", "", opis, dane),
         )
     return numer
 
@@ -1272,6 +1283,44 @@ WYDAWCA = (
 )
 
 
+# Wersja schematu scalonej bazy (pkt 36). Rośnie przy każdej zmianie kształtu
+# tabel scalonych; usługa przy starcie porównuje ją z bazą (pkt 98). Zapisywana
+# w metryce, a pełny DDL w jednym pliku: produkcja/usluga/schemat.sql.
+WERSJA_SCHEMATU = "2026.09.19"
+
+
+# Tabele scalone bez klucza naturalnego, w których zdarzają się dokładne dublety
+# wierszy. Scalamy je bez utraty treści i zakładamy UNIQUE (pkt 18). Pisze do
+# nich wyłącznie ten moduł, więc UNIQUE nie koliduje z korektami.
+UNIKALNE_SCALONE = {
+    "powiazania": ("instytucja_id", "cel_id", "rola", "cel_nazwa"),
+    "rachunki": ("instytucja_id", "rodzaj_rachunku", "numer", "opis"),
+    "komorki": ("instytucja_id", "numer", "nazwa"),
+    "wlasciwosc": ("instytucja_id", "obszar", "rodzaj_obszaru", "teryt"),
+}
+
+
+def scal_dublety_i_zaloz_unique(baza):
+    """Usuwa dokładne dublety wierszy i zakłada na nich UNIQUE (pkt 18).
+
+    Klucz obejmuje NULL-e przez IFNULL — inaczej dwa wiersze z pustym kluczem
+    UNIQUE traktuje jako różne i dublet zostaje. Indeksy noszą te same nazwy co
+    w `produkcja/usluga/schemat.sql` (ux_*_tresc), więc oba tory zakładają je tak samo.
+    """
+    usuniete = {}
+    for tabela, kolumny in UNIKALNE_SCALONE.items():
+        grupa = ", ".join("IFNULL(%s,'')" % k for k in kolumny)
+        usuniete[tabela] = baza.execute(
+            'DELETE FROM "%s" WHERE rowid NOT IN '
+            '(SELECT MIN(rowid) FROM "%s" GROUP BY %s)' % (tabela, tabela, grupa)
+        ).rowcount
+        baza.execute(
+            'CREATE UNIQUE INDEX IF NOT EXISTS "ux_%s_tresc" ON "%s" (%s)'
+            % (tabela, tabela, grupa)
+        )
+    return usuniete
+
+
 def zasil_metryke(baza, dzien=""):
     """Znak wydawcy jako metryka bazy, nie jako treść kart.
 
@@ -1283,6 +1332,8 @@ def zasil_metryke(baza, dzien=""):
     baza.executemany("INSERT OR REPLACE INTO metryka VALUES (?,?)", WYDAWCA)
     baza.execute(
         "INSERT OR REPLACE INTO metryka VALUES ('indeks_wersja', ?)", (wersja_regul(),))
+    baza.execute(
+        "INSERT OR REPLACE INTO metryka VALUES ('schemat_wersja', ?)", (WERSJA_SCHEMATU,))
     if dzien:
         baza.execute("INSERT OR REPLACE INTO metryka VALUES ('stan_na', ?)", (dzien,))
 
@@ -1420,6 +1471,10 @@ def main():
     parser.add_argument("--zastana", required=True)
     parser.add_argument("--baza", required=True)
     parser.add_argument("--kierownictwo", default="")
+    # Katalog źródeł, z którego bierze się dzień stanu bazy (metryka `stan_na`).
+    # Bez niego `main()` wywracał się na `argumenty.zrodla` — trasa nie miała
+    # nigdy testu dymnego (pkt 19). Pusty znaczy: nie ustawiaj `stan_na`.
+    parser.add_argument("--zrodla", default="")
     argumenty = parser.parse_args()
 
     for ogon in ("", "-wal", "-shm"):
@@ -1440,6 +1495,7 @@ def main():
     obszarow = przenies_wlasciwosc(baza, klucze_zastanych)
     rachunkow = przenies_rachunki(baza, klucze_zastanych, karty_scalone)
     obszarowych = zwiaz_obszary(baza)
+    dublety = scal_dublety_i_zaloz_unique(baza)
     baza.execute(
         # Liczymy z tablicy przynależności: jednostka bywa w dwóch gałęziach
         # naraz, a kolumna `tree` karty zna tylko jedną z nich.
@@ -1447,8 +1503,13 @@ def main():
         " (SELECT COUNT(*) FROM karty_katalog WHERE karty_katalog.tree = katalog.tree)"
     )
     wpisow = zindeksuj(baza)
+    # Przedrostki podpowiedzi liczone raz przy składaniu bazy. Dotąd stały poza
+    # potokiem (pkt 22): produkcja trzymała je nieodświeżone, bo nic ich nie
+    # przeliczało przy każdym biegu. Teraz są częścią głównej trasy.
+    przedrostkow = zbuduj_przedrostki(baza)
     zasil_skroty(baza)
-    zasil_metryke(baza, os.path.basename(argumenty.zrodla).split("-lex")[0])
+    dzien = os.path.basename(argumenty.zrodla).split("-lex")[0] if argumenty.zrodla else ""
+    zasil_metryke(baza, dzien)
     baza.commit()
     baza.execute("VACUUM")
     baza.close()
@@ -1470,6 +1531,8 @@ def main():
                 "powiazania_obszarowe": obszarowych,
                 "jednostki_z_nadrzedna": zwiazane,
                 "wpisy_indeksu": wpisow,
+                "przedrostki_podpowiedzi": przedrostkow,
+                "dublety_scalone": dublety,
             },
             ensure_ascii=False,
         )
