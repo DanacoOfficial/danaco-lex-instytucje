@@ -191,10 +191,11 @@ Zmienione: `kod/aktualizacja/{wejscie_na_produkcje,kopia_bezpieczenstwa,powiadom
 
 1. **Uruchomienie migracji żywego układu i przełączenie produkcji** — wyłącznie
    ręcznie, po weryfikacji kandydata w przedsionku.
-2. **Docelowe miejsce kodu usług**: czy `produkcja/usluga` zostaje w repozytorium
-   kodu, czy usługi biegną wyłącznie z `wydania/<nr>/kod`. Migracja archiwizuje
-   oryginał i wkłada migawkę usług do wydania, ale rozstrzygnięcie należy do
-   Operatora i części 7.
+2. **Ostateczny kształt jednostek systemd**: migracja przenosi kod usług
+   `produkcja/usluga` → `kod/usluga` przez `git mv` (`ust.KOD_USLUGA`), więc usługi
+   biegną z migawki wydania, a `produkcja/usluga` znika. Do rozstrzygnięcia Operatora
+   i części 7 zostaje jedynie, czy jednostki wskazują wydanie przez wskaźnik
+   `produkcja/kod/usluga`, czy wprost katalog wydania.
 3. **Okres przejściowy zatwierdzenia bez części 4**: dopóki `kod/zrodlo`
    (`zastosuj_zestaw`, `zbuduj_baze`) nie jest scalone, `zatwierdzenie.py` idzie
    drogą zastępczą — wydaje bazę kandydata bez zapisu do źródła prawdy, ale
@@ -767,3 +768,42 @@ i niewykluczone `wydania/`, `robocze/` i `stan-dawny-produkcja/{biezaca,podglad,
 dopisać je do `.gitignore`, żeby dane nie trafiły do repozytorium kodu.
 
 `STAN-PRAC.md` pozostaje bez zmian.
+
+## Poprawki zakresowe — runda 2
+
+Zakres: cztery punkty „Do poprawy” z „Weryfikacji zakresowej — runda 1”.
+
+1. **Zarzut 2 — `zatwierdzenie.py` sprawdza `ust.uklad_zmigrowany()` przed źródłem
+   prawdy.** `main()` odmawia (kod 2) na starym układzie **przed** `zbuduj_ze_zrodla_prawdy`,
+   więc `zastosuj_zestaw` nie zapisuje rewizji, której podmiana i tak by nie wprowadziła.
+   Test: `test_odmowa_na_niezmigrowanym_ukladzie_bez_zapisu_zrodla` (piaskownica z
+   `produkcja/biezaca/instytucje.db` jako katalogiem, kandydat pomarańczowy z
+   `zestaw-zmian.jsonl`, atrapa `zrodlo` licząca wywołania). Wynik:
+   `pytest -q …::test_odmowa_na_niezmigrowanym_ukladzie_bez_zapisu_zrodla` → 1 passed;
+   kod 2, `zastosuj_zestaw` = 0, brak `zrodlo_zastosowane` w manifeście kandydata.
+   Stan zarzutu 2: **usunięty**.
+
+2. **Zarzut 3 — `UKLAD.md` zgodny z migracją do `kod/usluga`.** W. 75–77 opisują
+   przeniesienie `produkcja/usluga` → `kod/usluga` przez `git mv` (`ust.KOD_USLUGA`);
+   opis migracji (dawne w. 201–204) wymienia to przeniesienie z archiwum; droga
+   odwrotu przywraca kod usług `kod/usluga` → `produkcja/usluga`. Sprawdzenie:
+   `grep -n "zostaje jako źródło migawki" dokumentacja/UKLAD.md` → pusto (kod 1);
+   `grep -n "kod/usluga" dokumentacja/UKLAD.md` → opis migracji i droga odwrotu
+   wymieniają `kod/usluga`. Stan zarzutu 3: **usunięty**.
+
+3. **Zarzut 10 — „Kroki wymagające decyzji Operatora” pkt 2.** Przeredagowany:
+   migracja przenosi kod usług do `kod/usluga`, a Operatorowi i części 7 zostaje
+   wyłącznie kształt jednostek systemd. Stan zarzutów 2 i 3 zaktualizowany tą sekcją.
+   Stan zarzutu 10: **usunięty**.
+
+4. **Regresja — `przelaczanie._sprawdz_zgode`.** Znacznik `zatwierdzone` autoryzuje
+   podmianę tylko przy werdykcie `pomaranczowy` albo `zatwierdzany`; przy `nieudany`,
+   `cofniete` czy `zastapiony` nie otwiera drogi. Test:
+   `test_zatwierdzone_nie_otwiera_nieudanego` (wydanie „nieudany” ze znacznikiem →
+   `cofnij(do=…)` → `PermissionError`). Wynik:
+   `pytest -q …::test_zatwierdzone_nie_otwiera_nieudanego` → 1 passed. Stan: **usunięty**.
+
+**Kontrola całości.** `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` → **329 passed**
+(z bazą produkcyjną w `produkcja/biezaca/instytucje.db`, K1). `ruff check` na
+`zatwierdzenie.py`, `przelaczanie.py` i dwóch plikach testów → „All checks passed!”.
+Skryptów powłoki poprawki nie dotknęły, więc `shellcheck` bez zmian do sprawdzenia.

@@ -72,9 +72,12 @@ jest dowiązaniem na to wydanie, wygodnie kierować je przez `produkcja/kod/uslu
 i `produkcja/baza/instytucje.db`, żeby przełączenie wskaźnika przenosiło usługi
 bez dotykania jednostek. Pliki jednostek żyją poza katalogiem projektu
 (`/etc/systemd/system/`), a ich wersjonowane wzorce — w `kod/aktualizacja/systemd/`
-(własność części 7). Docelowe rozstrzygnięcie, czy `produkcja/usluga` znika z
-repozytorium kodu, należy do części 7 i Operatora; do tego czasu `produkcja/usluga`
-zostaje jako źródło migawki.
+(własność części 7). Migracja przenosi kod usług `produkcja/usluga` → `kod/usluga`
+przez `git mv` (zmiana nazwy, nie usunięcie); od tej chwili jego jedynym miejscem
+w repozytorium kodu jest `kod/usluga` (`ust.KOD_USLUGA`), a każde wydanie niesie go
+w migawce. Ostateczny kształt jednostek systemd (czy wskazują wydanie przez
+wskaźnik `produkcja/kod/usluga`, czy wprost katalog wydania) rozstrzyga część 7
+i Operator.
 
 **Okres przejściowy:** dziś jednostki wskazują `produkcja/usluga/api_*.py` i
 `produkcja/biezaca/instytucje.db` (stary układ). Przełączenie tych ścieżek na
@@ -201,7 +204,10 @@ zniesiony `wytwor/`) przenosi na ten układ skrypt
 produkcji**. Buduje pierwsze wydanie z bieżącej bazy, migawki `kod/` i
 `produkcja/usluga`, przenosi **całe** `produkcja/aktualizacje/` (z `cofniete/`
 i `dodane/`) do dziennika tego wydania, zakłada `robocze/`, archiwizuje dawną
-`produkcja/` i stawia w jej miejsce wskaźnik.
+`produkcja/` i stawia w jej miejsce wskaźnik. Kod usług przenosi z archiwum
+`stan-dawny-produkcja/usluga` do `kod/usluga` przez `git mv` (zmiana nazwy, nie
+usunięcie): po migracji usługi biegną z migawki wydania (`ust.KOD_USLUGA` →
+`kod/usluga`), a `produkcja/usluga` już nie istnieje.
 
 Tryby:
 
@@ -222,7 +228,9 @@ Tryby:
 3. Wystartuj usługi z nowych ścieżek i sprawdź `/zdrowie`.
 
 Droga odwrotu: archiwum `stan-dawny-produkcja/` trzyma oryginał; przywrócenie to
-przestawienie jednostek z powrotem i odtworzenie katalogu `produkcja/` z archiwum.
+przestawienie jednostek z powrotem, przeniesienie kodu usług `kod/usluga` →
+`produkcja/usluga` (`git mv`, odwrotnie do migracji) i odtworzenie katalogu
+`produkcja/` z archiwum.
 
 ## Czego w projekcie nie ma i być nie powinno
 
