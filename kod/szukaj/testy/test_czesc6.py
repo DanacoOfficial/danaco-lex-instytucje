@@ -135,6 +135,33 @@ def test_filtr_telefon_trafia_w_ktorykolwiek_numer(tmp_path):
     assert nazwy(wiersze) == ["Urząd Skarbowy Wrocław-Krzyki"]
 
 
+def test_filtr_email_nie_przeksztalca_wpisu_a_szuka_bez_wielkosci(tmp_path):
+    """Zarzut 4: e-mail nie jest przekształcany, a dobór jest nieczuły na wielkość.
+
+    `wzory.sprawdz` zwraca adres tak, jak go podano; silnik zestawia go z bazą po
+    małych literach, więc wpis wielkimi literami trafia w adres zapisany małymi.
+    """
+    import wzory
+    assert wzory.sprawdz("email", "SEKRETARIAT@Wroclaw.SR.GOV.PL") \
+        == "SEKRETARIAT@Wroclaw.SR.GOV.PL"
+    import scal_bazy
+    from normalizacja import bez_znakow
+    sciezka = tmp_path / "mail.db"
+    b = sqlite3.connect(sciezka)
+    b.executescript(scal_bazy.SCHEMAT)
+    b.execute(
+        "INSERT INTO karty(id, nazwa, nazwa_norm, rodzaj, grupa, podgrupa,"
+        " miejscowosc, miejscowosc_norm, email, tekst)"
+        " VALUES (1,?,?,'Sądy rejonowe','','','Wrocław',?,?,'')",
+        ("Sąd Rejonowy we Wrocławiu", bez_znakow("Sąd Rejonowy we Wrocławiu"),
+         bez_znakow("Wrocław"), "sekretariat@wroclaw.sr.gov.pl"))
+    b.commit()
+    b.close()
+    baza = silnik.polacz(str(sciezka))
+    _, wiersze, _ = silnik.szukaj(baza, "SEKRETARIAT@Wroclaw.SR.GOV.PL", pole="email")
+    assert nazwy(wiersze) == ["Sąd Rejonowy we Wrocławiu"]
+
+
 def test_filtr_nazwisko_laczy_osobe_i_kancelarie(tmp_path):
     baza = _baza(tmp_path)
     _, wiersze, _ = silnik.szukaj(baza, "Kowalski", pole="imie_nazwisko")

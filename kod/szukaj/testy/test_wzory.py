@@ -50,7 +50,10 @@ def test_telefon_stacjonarny_i_komorkowy():
 
 
 def test_email_wymaga_malpy_i_domeny():
-    assert wzory.sprawdz("email", "Urzad@Example.PL") == "urzad@example.pl"
+    # E-mail nie jest przekształcany (pkt 4, WYMAGANIA 5.3): wpis wraca dokładnie
+    # taki, jaki podano. Zgodność z bazą liczy silnik bez rozróżniania wielkości
+    # liter, więc wielkie litery we wpisie nie muszą być ręcznie zmniejszane.
+    assert wzory.sprawdz("email", "Urzad@Example.PL") == "Urzad@Example.PL"
     with pytest.raises(wzory.BladWzoru):
         wzory.sprawdz("email", "urzad_example.pl")
 
