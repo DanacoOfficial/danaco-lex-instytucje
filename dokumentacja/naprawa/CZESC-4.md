@@ -453,3 +453,47 @@ Wykonawca poprawek, 19.09.2026, gałąź `naprawa/4-zrodlo-prawdy`. Zakres: wył
 
 Kontrola rundy 2: `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` na kopii bazy wedle
 K1 → **313 passed**; `ruff check` na zmienionych plikach czysto; `schemat.sql` bez `IF NOT EXISTS`.
+
+## Weryfikacja zakresowa — runda 2
+
+Weryfikator poprawek części 4, 19.09.2026, rewizje `b895529..73c1a4a`.
+**Werdykt: do poprawy** (zostaje jeden punkt zarzutu 9: stan wiersza 36).
+
+Sprawdzenia własne: świeża kopia produkcji wedle K1, jej wypis do katalogu roboczego
+weryfikatora, `zbuduj_baze` z tego wypisu i `warta_formatow` na zbudowanej bazie.
+
+### Ocena zarzutów
+
+1. **Zarzut 6 — usunięty.** Na bazie z `zbuduj_baze` warta zwraca `komornicy_dodatkowe.telefony` 628,
+   `notariusze_izby.telefon` 1 933, `notariusze_kin.telefon` 505 i `adwokaci.email` 9 (razem 12 264
+   w 29 kolumnach, łącznie z `zus_placowki.*`), a `test_warta_warstwa_zastana_i_rejestry` obejmuje
+   tabelę warstwy zastanej (`urzedy`) i dwa rejestry.
+2. **Zarzut 9 — nieusunięty w jednym punkcie.** Wiersz 101 (liczby zgadzają się z wartą co do
+   sztuki), wiersz 25 (`grep -c po_korektach kod/scalanie/zloz_baze.sh` = 0) i nagłówek (313 passed,
+   tyle daje rzeczywisty bieg) są zgodne ze stanem, a z wiersza 36 usunięto „`IF NOT EXISTS`, idempotentny”.
+   Wiersz 36 nadal ma jednak stan „wykonane”, choć poz. 5 poprawek rundy 1 nazywa pkt 36
+   „Niedomkniętym” (`scal_bazy.main` ma nadal własną stałą `SCHEMAT`, a jego wycofanie czeka na
+   decyzję Operatora nr 1). Dopisek „Domknięcia toru importu — poz. 5” tej sprzeczności nie usuwa.
+3. **Regresja — usunięta (jest wiersz w wykazie).** Wiersz `produkcja/usluga/instytucje_db.py`
+   (`utworz_schemat`, część 7) podaje oba błędy tak, jak je odtworzono. Podaną w nim zmianę (DDL tylko
+   na pustej bazie oraz `CREATE UNIQUE INDEX IF NOT EXISTS … (kod)` przed upsertem) sprawdzono na kopii:
+   nowa i istniejąca baza otwierają się bez wyjątku.
+
+### Do poprawy — wyłącznie to
+
+1. *Zarzut 9, wiersz 36.* `dokumentacja/naprawa/CZESC-4.md`, tabela „Pozycje planu”, wiersz 36:
+   w kolumnie stanu zamiast samego „wykonane” wpisać stan zgodny z poz. 5 poprawek rundy 1, np.
+   „wykonane w torze wydania; `scal_bazy.main` niedomknięty — decyzja Operatora nr 1” (wzorem wiersza 18).
+   W dowodzie „Domknięcia toru importu” zastąpić przez „Niedomknięte w torze importu”.
+   *Sprawdzenie:* wiersz 36 nie ma samego „wykonane” i wskazuje niedomknięcie w `scal_bazy.main`.
+
+### Zakazy i testy
+
+`main` = `a4ba596`, `git status --short` głównego katalogu pusty, SHA-256 produkcji
+`ea15f534…29fd1`, usługi bez restartu (szukaj 14:48:16 UTC / PID 2160441, api 14:47:35 UTC /
+PID 2159397). `git diff --name-only b895529..HEAD` zawiera tylko `CZESC-4.md`, `formaty.py`
+i `test_formaty.py`, bez danych instytucji i bez plików z `robocza/zrodla/2026-09-16-lex-drzewo`.
+`pytest -q` na świeżej kopii bazy wedle K1: **313 passed**, bez pominięć. `ruff check` na
+zmienionych plikach i na `kod produkcja`: czysto. W zakresie zmian nie ma skryptów powłoki,
+więc `shellcheck` nie miał czego sprawdzać. W zmienionych miejscach nie znaleziono regresji:
+usunięta stała `TABELE_WARTY` nie ma innych odwołań.
