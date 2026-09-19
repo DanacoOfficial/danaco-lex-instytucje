@@ -549,3 +549,4 @@ Pięć plików `robocza/zrodla/2026-09-16-lex-drzewo/*.json` (artefakt LFS) poza
   `produkcja/usluga/testy/test_mapa_i_slownik.py` (3), `kod/podglad/testy/test_serwer_podglad.py`
   (+3: mapa bez klucza, z atrapą klucza, rodzaj spoza słownika), `kod/zrodla_otwarte/testy/test_teryt.py`
   (+3 przypadki złej odpowiedzi eTeryt). `ruff check` na zmienionych plikach — czysto.
+- **Pełny pytest** (kopia bazy w `produkcja/biezaca`, rewizja `1a3ed7f`): 915 passed in 542 s.
