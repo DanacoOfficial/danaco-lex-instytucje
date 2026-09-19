@@ -121,8 +121,12 @@ def _klucz_rowny(a, b):
     return a == b or (a is not None and b is not None and str(a) == str(b))
 
 
-def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod):
-    """Nanosi zestaw zmian na źródło prawdy. Zwraca (rewizja, raport)."""
+def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod, w_git=True):
+    """Nanosi zestaw zmian na źródło prawdy. Zwraca (rewizja, raport).
+
+    ``w_git=False`` — kopia robocza kandydata: bez zatwierdzenia, bo kopia leży
+    w drzewie cudzego repozytorium, a zapis trafiłby do niego.
+    """
     zmiany = []
     with open(sciezka_zestawu, encoding="utf-8") as plik:
         for wiersz_surowy in plik:
@@ -193,7 +197,7 @@ def zastosuj_zestaw(korzen, sciezka_zestawu, zatwierdzajacy, powod):
         if dotkniete_bez_karty:
             _zapisz_atomowo(plik_bez_karty, linie_bez_karty)
         _zapisz_rewizje(korzen, rewizja, zatwierdzajacy, powod, naniesione)
-        skrot = _zatwierdz_w_git(korzen, rewizja, zatwierdzajacy, powod, naniesione)
+        skrot = _zatwierdz_w_git(korzen, rewizja, zatwierdzajacy, powod, naniesione) if w_git else None
         if skrot:
             rewizja = skrot
     raport = {"rewizja": rewizja, "naniesione": len(naniesione), "odrzucone": odrzucone}

@@ -33,7 +33,8 @@ def zbuduj_kandydata(zestaw, cel, korzen=None, robocze=None):
     try:
         kopia = katalog / "zrodlo-prawdy"
         shutil.copytree(korzen, kopia, ignore=shutil.ignore_patterns(".git"))
-        rewizja, raport = zastosuj_zestaw(str(kopia), str(zestaw), "bieg", "kandydat biegu")
+        rewizja, raport = zastosuj_zestaw(str(kopia), str(zestaw), "bieg", "kandydat biegu",
+                                          w_git=False)
         Path(cel).parent.mkdir(parents=True, exist_ok=True)
         zbuduj_baze(str(kopia), str(cel))
     finally:

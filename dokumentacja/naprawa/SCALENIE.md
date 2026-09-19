@@ -524,3 +524,33 @@ zarzut 1 weryfikacji etapu 1. Zmieniony jest tylko ten dokument; kod i testy bez
 2026-09-18 14:48:16 UTC, PID 2160441; api: Fri 2026-09-18 14:47:35 UTC, PID 2159397;
 `.git/lfs/objects` — 471 plików; końcówki `naprawa/1-…`–`naprawa/9-…` bez zmian.
 Pięć plików `robocza/zrodla/2026-09-16-lex-drzewo/*.json` (artefakt LFS) poza rewizją.
+
+## Etap 3a
+
+Treść raportu `.dane-robocze/naprawa/ETAP-3a.md` przeniesiona bez zmian:
+
+
+## Tor 5 — kandydat w przedsionku i pakiet przełączenia (niedomknięty)
+
+Zrobiono:
+
+- Kandydat zbudowany ze źródła prawdy `dane/zrodlo-prawdy` (rewizja `c947cec7afd0a89001e01920aa0db0d1288849e9`)
+  z 11 zestawami części 5 (`zestaw-p*.jsonl`, 17 162 pozycje): naniesionych 16 331, odrzuconych 831
+  (bramka „przed”). Kancelarie (pkt 38) i pozycje `wykaz-p*.jsonl` części 5 nie weszły do kandydata.
+- Wada naprawiona: `zbuduj_kandydata` robił `git add -A` i `commit` w kopii źródła, która leży
+  w `robocze/`, czyli w drzewie repozytorium głównego. Zatwierdzenie trafiało do repozytorium
+  nadrzędnego. Pierwsza próba zakończyła się błędem, bo nie było nic do zatwierdzenia, a `main`
+  pozostał czysty. Poprawka: `zastosuj_zestaw(..., w_git=False)` dla kopii kandydata.
+  Testy: `pytest -q kod/zrodlo/testy` dało 40 passed. `ruff check` przeszedł.
+- Bramka (`wejscie_na_produkcje --tryb bieg`, odniesienie: kopia bazy produkcyjnej) dała werdykt
+  **czerwony**. Wydanie `wydania/2026-09-19-01` jest zapisane jako odrzucone (manifest i dziennik).
+  Wskaźnik `przedsionek` nie powstał. Wynik: `dzienniki/bramka-20260919-kandydat.json`.
+  Główne przyczyny: baza z samego źródła prawdy różni się od produkcji zbudowanej w starym
+  układzie (schemat, `wlasciwosc` 32 179 → 31 802, `powiazania`, 1 268 pól opróżnionych,
+  kolumny spoza zakresu biegu, zgodność z TERC). Do tego dochodzą formaty telefonów, 2 czerwone
+  testy w pełnym przebiegu, rozjazd README i rozjazd jednostek systemd.
+- Śledzenie `robocza/` zdjęte (`git rm -r --cached`, 196 plików; dane są w `dane/`).
+  Do `.gitignore` dodano `/robocza/`, a nazwy nowego układu już tam były.
+
+Nie zrobiono (brak czasu): werdyktu pomarańczowego, pakietu przełączenia (pkt 105) ani próby
+przełączenia i cofnięcia na piaskownicy.
