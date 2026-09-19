@@ -23,7 +23,7 @@ odpowiedzi z usługi:
 import contextlib
 from urllib.parse import urlsplit
 
-from kod.szukaj import identyfikatory
+from kod.szukaj import identyfikatory, mapa
 
 # Pola skrócone wydawane w wyniku wyszukiwania i w podpowiedziach. Zbiór
 # zamknięty — nowe pole techniczne nie wycieknie, bo nie ma go na liście.
@@ -218,6 +218,8 @@ def karta(rekord):
     # Stopka źródła: domena źródła instytucjonalnego, gdy bieg ją zapisał.
     # `zrodlo_url` to dziś serwis pośredniczący — nie wolno go pokazać (pkt 102).
     wydawane["zrodlo_domena"] = domena(rekord.get("zrodlo_domena"))
+    # Pole mapy (pkt 110): nazwa z adresem i współrzędne, bez adresów Google.
+    wydawane["mapa"] = mapa.pole_mapy(rekord)
     return wydawane
 
 

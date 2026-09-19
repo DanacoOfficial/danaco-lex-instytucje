@@ -195,3 +195,31 @@ def test_szukanie_wykaz_bez_kontaktow(podglad):
 def test_plytkie_stronicowanie_podgladu(podglad):
     odp = podglad("/api/szukaj?q=" + quote("Sąd") + "&offset=100000")["tresc"]
     assert odp["offset"] <= 200
+
+
+def test_mapa_bez_klucza_tylko_trasa(podglad, tmp_path, monkeypatch):
+    # Klucz wyłącznie atrapą — prawdziwego pliku z kluczem próby nie czytają (pkt 110).
+    monkeypatch.delenv("GOOGLE_MAPS_EMBED_KEY", raising=False)
+    monkeypatch.setenv("DANACO_MAPY_GOOGLE_ENV", str(tmp_path / "brak.env"))
+    ident = wydawane.publiczny_id(1)
+    k = podglad("/api/instytucja?id=" + ident)["tresc"]
+    assert k["mapa"]["zapytanie"].startswith("Sąd Rejonowy w Bolesławcu")
+    assert k["mapa_osadzenie"] is False
+    m = podglad("/api/mapa?id=" + ident)["tresc"]
+    assert m["osadzenie"] is None
+    assert m["trasa"].startswith("https://www.google.com/maps/dir/?api=1&destination=")
+
+
+def test_mapa_z_kluczem_osadzenie_w_trybie_miejsca(podglad, monkeypatch):
+    monkeypatch.setenv("GOOGLE_MAPS_EMBED_KEY", "ATRAPA-KLUCZA")
+    ident = wydawane.publiczny_id(1)
+    assert podglad("/api/instytucja?id=" + ident)["tresc"]["mapa_osadzenie"] is True
+    m = podglad("/api/mapa?id=" + ident)["tresc"]
+    assert m["osadzenie"].startswith("https://www.google.com/maps/embed/v1/place?key=ATRAPA-KLUCZA")
+    assert podglad("/api/mapa")["kod"] == 400
+
+
+def test_podglad_rodzaj_spoza_slownika(podglad):
+    odp = podglad("/api/szukaj?rodzaj=" + quote("SĄDY REJONOWE"))["tresc"]
+    assert odp["liczba"] == 0
+    assert "Nieznany rodzaj" in odp["komunikat"]

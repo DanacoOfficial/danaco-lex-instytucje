@@ -565,3 +565,28 @@ i `kod/zrodla_otwarte/*kancelari*` (tor 1) nietknięte.
 | `pytest -q` (kopia bazy produkcyjnej) | 888 passed |
 | `ruff check kod` | All checks passed |
 | `shellcheck` | nie dotyczy — żaden skrypt nie zmieniony, jeden usunięty |
+## Tor 3 — mapa Google (pkt 110), wartość filtru spoza słownika (pkt 39), postback eTeryt (pkt 29)
+
+- **110.** `kod/szukaj/mapa.py`: pole `mapa` karty (`zapytanie` = nazwa z adresem,
+  `szerokosc`, `dlugosc`), klucz ze zmiennej `GOOGLE_MAPS_EMBED_KEY` albo z pliku
+  `/etc/danaco/mapy-google.env` (`DANACO_MAPY_GOOGLE_ENV` nadpisuje ścieżkę), adres ramki
+  Maps Embed API w trybie miejsca i adres „Wyznacz trasę” bez klucza. `wydawane.karta`
+  dokłada pole `mapa` do `/instytucja` — bez adresów Google w danych. Podgląd: znak
+  `mapa_osadzenie` na karcie (bez klucza), trasa `/api/mapa?id=` wołana dopiero po
+  kliknięciu „Pokaż na mapie Google”; ramka w obrębie strony, „Wyznacz trasę” w tym
+  samym oknie; bez klucza przycisku mapy nie ma, trasa działa. Klucz w próbach wyłącznie
+  atrapą; pliku z kluczem nie czytano. Dokumentacja: `WYSZUKIWARKA.md` § 5,
+  `WYMAGANIA-STALE.md` 1.4 (zakaz dotyczy serwisów konkurencyjnych), zdjęta sprawa
+  „mapa w podglądzie” z `rozbudowa/README.md`.
+- **39 (uzupełnienie).** `kod/szukaj/slownik_filtrow.py`: wartość `rodzaj`, `grupa`,
+  `podgrupa`, `wojewodztwo`, `powiat` spoza słownika kart daje `komunikat` („Nieznany
+  rodzaj »Urzędy Skarbowe« — poprawna nazwa: »Urzędy skarbowe«.”) i `nieznane_wartosci`
+  z podpowiedzią — w `/szukaj`, `/najblizej` i w `/api/szukaj` podglądu.
+- **29 (uzupełnienie).** `teryt.pobierz`: strona bez `__VIEWSTATE`, odpowiedź inna niż zip
+  i CSV bez kolumny `GMI`/`SYM` kończą się `RuntimeError` z przyczyną; CSV zapisywany przez
+  plik tymczasowy, więc przerwane pobranie nie zostawia pliku uznawanego za rejestr.
+- **Dowody.** Próby: `kod/szukaj/testy/test_mapa.py` (4), `kod/szukaj/testy/test_slownik_filtrow.py` (3),
+  `produkcja/usluga/testy/test_mapa_i_slownik.py` (3), `kod/podglad/testy/test_serwer_podglad.py`
+  (+3: mapa bez klucza, z atrapą klucza, rodzaj spoza słownika), `kod/zrodla_otwarte/testy/test_teryt.py`
+  (+3 przypadki złej odpowiedzi eTeryt). `ruff check` na zmienionych plikach — czysto.
+- **Pełny pytest** (kopia bazy w `produkcja/biezaca`, rewizja `1a3ed7f`): 915 passed in 542 s.

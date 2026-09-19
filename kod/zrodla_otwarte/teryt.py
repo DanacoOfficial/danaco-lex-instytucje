@@ -140,6 +140,10 @@ def sprawdz_baze(karty, terc):
     return zbadanych, zarzuty
 
 
+# Kolumna, bez której plik nie jest rejestrem danego rodzaju (kontrola nagłówka).
+NAGLOWKI_CSV = {"TERC.csv": "GMI", "SIMC.csv": "SYM"}
+
+
 def _pola_ukryte(tekst):
     """Wyłuskuje pola ukryte formularza ASP.NET (__VIEWSTATE itp.) z treści strony."""
     pola = {}
@@ -189,17 +193,29 @@ def pobierz(katalog_calosc, data, url_aspx=None, otwieracz=None):
                             timeout=300) as odp:  # adres publiczny GUS, https
             strona = odp.read().decode("utf-8", "replace")
         pola = _pola_ukryte(strona)
+        if "__VIEWSTATE" not in pola:
+            raise RuntimeError("strona eTeryt bez pól formularza (__VIEWSTATE) — zmiana formularza GUS")
         pola["__EVENTTARGET"] = przycisk
         pola["__EVENTARGUMENT"] = ""
         dane = urllib.parse.urlencode(pola).encode("ascii")
         zadanie = urllib.request.Request(url_aspx, data=dane, headers=NAGLOWKI)
         with otwieracz.open(zadanie, timeout=300) as odp:
             archiwum = odp.read()
+        if not zipfile.is_zipfile(io.BytesIO(archiwum)):
+            raise RuntimeError("eTeryt zwrócił stronę zamiast archiwum zip (%s)" % nazwa)
         _, csv_bajty = _csv_z_zip(archiwum)
+        naglowek = csv_bajty[:300].decode("utf-8-sig", "replace").splitlines()[:1]
+        if not naglowek or NAGLOWKI_CSV[nazwa] not in naglowek[0].split(";"):
+            raise RuntimeError("plik %s z eTeryt bez kolumny %s w nagłówku"
+                               % (nazwa, NAGLOWKI_CSV[nazwa]))
         plik = cel / nazwa
-        plik.write_bytes(csv_bajty)
+        # Zapis przez plik tymczasowy — przerwane pobranie nie zostawia pliku,
+        # który `zapewnij_rejestr` uznałby za gotowy rejestr.
+        tymczasowy = cel / (nazwa + ".czesc")
+        tymczasowy.write_bytes(csv_bajty)
         (cel / (nazwa + ".sha256")).write_text(
             hashlib.sha256(csv_bajty).hexdigest() + "\n", encoding="utf-8")
+        tymczasowy.replace(plik)
         wyniki.append(plik)
     return tuple(wyniki)
 

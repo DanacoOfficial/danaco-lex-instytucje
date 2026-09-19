@@ -31,7 +31,9 @@ zakresem obecnych prac. Przy sprzeczności obowiązuje ten dokument.
 2. **Nie zgadywać danych.** Wartość niepotwierdzona trafia do weryfikacji.
 3. **Źródła wyłącznie otwarte i publiczne, nigdy komercyjne.** Dane kontaktowe i bieg
    aktualizacji: Katalog Podmiotów Publicznych (dane.gov.pl) i strony samych instytucji.
-4. **Nigdzie żadnych odnośników do cudzych serwisów**, tym bardziej w warstwie indeksowej.
+4. **Nigdzie żadnych odnośników do cudzych serwisów konkurencyjnych** (inne bazy prawne
+   i wykazy instytucji, np. wi.lex.pl), tym bardziej w warstwie indeksowej. Mapy Google
+   na karcie (pkt 110) są narzędziem dla użytkownika, nie serwisem konkurencyjnym.
 5. **Znak wydawcy w danych, nie w indeksie.**
 6. **Bez dokumentacji licencyjnej i RODO.** Baza nie jest przygotowywana do sprzedaży.
    Na produkcji użytkownik nie widzi żadnych tekstów licencyjnych, prawnych ani opisów

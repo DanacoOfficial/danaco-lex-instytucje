@@ -129,6 +129,42 @@ async function szukajFiltrem(filtry, tytul) {
   tresc.append(lista);
 }
 
+// Mapa Google (pkt 110): „Wyznacz trasę” bez klucza; ramka Maps Embed API
+// ładowana dopiero po kliknięciu, w obrębie strony, bez nowego okna.
+function wierszMapy(k) {
+  if (!k.mapa || !k.mapa.zapytanie) return '';
+  const trasa = 'https://www.google.com/maps/dir/?api=1&destination='
+    + encodeURIComponent(k.mapa.zapytanie);
+  let przyciski = '';
+  if (k.mapa_osadzenie) {
+    przyciski += '<button type="button" class="pokaz-mape">Pokaż na mapie Google</button> ';
+  }
+  przyciski += '<a class="trasa" href="' + bezp(trasa) + '">Wyznacz trasę</a>'
+    + '<div class="mapa-ramka"></div>';
+  return wiersz('mapa', przyciski);
+}
+
+function podepnijMape(tresc, id) {
+  const przycisk = tresc.querySelector('button.pokaz-mape');
+  if (!przycisk) return;
+  przycisk.onclick = async () => {
+    przycisk.disabled = true;
+    const m = await pobierz('/api/mapa?id=' + encodeURIComponent(String(id)));
+    const miejsce = tresc.querySelector('.mapa-ramka');
+    if (!m.osadzenie) { miejsce.textContent = 'Mapa niedostępna.'; return; }
+    const ramka = document.createElement('iframe');
+    ramka.src = m.osadzenie;
+    ramka.width = '100%';
+    ramka.height = '360';
+    ramka.style.border = '0';
+    ramka.loading = 'lazy';
+    ramka.referrerPolicy = 'strict-origin-when-cross-origin';
+    ramka.title = 'Mapa Google';
+    miejsce.replaceChildren(ramka);
+    przycisk.remove();
+  };
+}
+
 async function pokazKarte(id) {
   const k = await pobierz('/api/instytucja?id=' + encodeURIComponent(String(id)));
   if (k.blad) { document.getElementById('tresc').textContent = k.blad; return; }
@@ -138,6 +174,7 @@ async function pokazKarte(id) {
   let html = '<div class="karta"><h2>' + bezp(k.nazwa) + '</h2>';
   html += '<div class="rodzaj">' + polozenie + '</div><table>';
   html += wiersz('adres', adres);
+  html += wierszMapy(k);
   html += wiersz('tel.', bezp([k.telefon, k.telefon_dopisek].filter(Boolean).join(' — ')));
   html += wiersz('faks', bezp([k.faks, k.faks_dopisek].filter(Boolean).join(' — ')));
   html += wiersz('e-mail', poczta(k.email));
@@ -192,6 +229,7 @@ async function pokazKarte(id) {
   html += '</div>';
   const tresc = document.getElementById('tresc');
   tresc.innerHTML = html;
+  podepnijMape(tresc, id);
   tresc.querySelectorAll('a[data-karta]').forEach(a =>
     a.onclick = z => { z.preventDefault(); pokazKarte(a.dataset.karta); });
   if (window.location.hash !== '#karta-' + id) history.replaceState(null, '', '#karta-' + id);

@@ -30,11 +30,3 @@ z katalogu.
 | `kontakty-uzupelnienie.md` | brakujące e-maile, e-Doręczenia, zarządy dróg, identyfikatory | odczyt stron podmiotowych |
 | `osoby-i-wydzialy.md` | osoby funkcyjne i wydziały poza sądami | źródła do ustalenia rodzaj po rodzaju |
 | `nowe-rodzaje.md` | rodzaje instytucji do rozważenia | decyzja Operatora |
-
-## Do decyzji Operatora — mapa w podglądzie
-
-Karty mają współrzędne, więc mapa to decyzja, nie praca. Trzy drogi:
-(1) kafle z obcego serwera — każde otwarcie karty wysyła adres oglądanej instytucji na
-zewnątrz, niezalecane; (2) kafle własne, odbite raz z WMTS GUGiK — kilka–kilkanaście GB;
-(3) punkty na konturze województw z PRG, jako SVG — bez ruchu na zewnątrz, kilkaset KB,
-najtańsza droga.
