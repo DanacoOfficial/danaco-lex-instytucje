@@ -36,6 +36,9 @@ ZRODLO = {
 
 
 def slug(tekst):
+    # ł/Ł nie rozkłada się przez NFD na literę + znak łączący, więc bez tej
+    # podmiany „służby" dawało „suzby", a „główny" — „gowny".
+    tekst = tekst.replace("ł", "l").replace("Ł", "L")
     tekst = unicodedata.normalize("NFD", tekst).encode("ascii", "ignore").decode()
     tekst = re.sub(r"[^A-Za-z0-9]+", "-", tekst).strip("-").lower()
     return tekst or "inne"
@@ -82,7 +85,11 @@ def main():
         elif zrodlo_dir == "lex-drzewo":
             cel = f"pobrania/_calosc/wi-lex-drzewo/{data}/{reszta}"
         else:
-            cel = f"pobrania/{ZRODLO.get(zrodlo_dir, slug(zrodlo_dir))}/{data}/{reszta}"
+            # Źródła spoza drzewa wi.lex.pl (kierownictwo, ELI, geokodowanie,
+            # włodarze, rozbudowa) to zbiory ogólnokrajowe — nie da się ich
+            # przypisać do gałęzi, więc idą do _calosc/<źródło>/<data>/.
+            zrodlo = ZRODLO.get(zrodlo_dir, slug(zrodlo_dir))
+            cel = f"pobrania/_calosc/{zrodlo}/{data}/{reszta}"
         print(f"{sciezka}\t{cel}")
 
 

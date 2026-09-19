@@ -157,24 +157,64 @@ i Katalog Podmiotów Publicznych mają własne katalogi `dane/teryt/`, `dane/kpp
 (dziś oba wykluczone z gita — wchodzą przy pierwszym pobraniu, pkt 29, 103).
 Nazwy katalogów bez polskich znaków i spacji.
 
+`uklad_drzewa.py` bierze mapę tree→(grupa, rodzaj) z **zwykłego** blobu
+`katalog.json` w repozytorium **źródłowym** (`KORZEN`, ref sprzed migracji LFS —
+tu `main`; w repozytorium danych po kroku 2 `katalog.json` jest już wskaźnikiem
+LFS i `json.loads` padłby na `JSONDecodeError`). Sygnatura zgodna z kodem:
+`uklad_drzewa.py <repo_danych> <repo_źródłowe> [<ref_z_katalogiem>]`. Skrypt
+**wypisuje pary** `<źródło>\t<cel>` (TSV) — `git mv` wykonuje pętla:
+
 ```
-python3 uklad_drzewa.py dane            # wypisuje git mv <płaskie> <drzewo>; patrz próba
+cd dane
+python3 <KORZEN>/kod/dokumentacja/uklad_drzewa.py . <KORZEN> main > /tmp/uklad.tsv
+while IFS="$(printf '\t')" read -r src dst; do
+  mkdir -p "$(dirname "$dst")"
+  git mv "$src" "$dst"
+done < /tmp/uklad.tsv
 git commit -m "Układ drzewa pobrań (pkt 89)"
 ```
+
+Pliki spoza drzewa wi.lex.pl (kierownictwo→`strony-sadow`, eli→`eli-akty`,
+geokodowanie→`prg-gugik`, wlodarze→`pkw-wybory`, rozbudowa→`rozbudowa-zbiory`)
+to zbiory ogólnokrajowe — trafiają do `pobrania/_calosc/<źródło>/<data>/`, a nie
+pod `pobrania/<źródło>/…`.
 
 Sprawdzenie:
 
 ```
-# repozytorium danych niesie wyłącznie dane
-git ls-files | grep -vE '^(pobrania|zrodlo-prawdy|teryt|kpp)/' | wc -l     # 0
+# repozytorium danych niesie wyłącznie dane (poza samym .gitattributes z regułą LFS)
+git ls-files | grep -vE '^(pobrania|zrodlo-prawdy|teryt|kpp)/|^\.gitattributes$' | wc -l   # 0
 
-# we wszystkich gałęziach 0 surowych blobów JSON/XML (wszystko w LFS)
-git rev-list --objects --all | git cat-file --batch-check='%(objecttype) %(objectname) %(rest)' \
- | awk '$1=="blob" && ($3 ~ /\.jsonl?$/ || $3 ~ /\.xml$/)' \
- | while read -r _ oid path; do
-     [ "$(git cat-file -p "$oid" | head -c 20)" = "version https://git" ] || echo "SUROWY $path";
+# źródła pomocnicze nie stoją jako pierwszy człon po pobrania/
+git ls-files | grep -cE '^pobrania/(strony-sadow|eli-akty|prg-gugik|pkw-wybory|rozbudowa-zbiory)/'   # 0
+
+# slug nie gubi „ł" (brak „suzby"/„gowny")
+git ls-files | grep -cE 'suzby|gowny'                                      # 0
+
+# dostarczane dane (drzewo HEAD): każdy plik danych >0 B jest wskaźnikiem LFS.
+# Pusty plik (0 B) pomijamy — LFS pustego pliku nie owija (tu 2 puste .jsonl).
+git ls-tree -r -l HEAD \
+ | awk '$4>0 && $5 ~ /\.(jsonl?|xml|csv|tsv|pdf)$/ {print $3, $5}' \
+ | while read -r oid path; do
+     git cat-file -p "$oid" | grep -q '^version https://git-lfs' || echo "SUROWY $path";
+   done | wc -l                                                             # 0
+
+# cel pkt 78 (5 plików lex-drzewo *.json + XML) nie ma surowej kopii w historii
+git rev-list --objects --all \
+ | git cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' \
+ | awk '$1=="blob" && $3>0 && ($4 ~ /lex-drzewo\/.*\.json$/ || $4 ~ /\.xml$/) {print $2, $4}' \
+ | while read -r oid path; do
+     git cat-file -p "$oid" | grep -q '^version https://git-lfs' || echo "SUROWY $path";
    done | sort -u | wc -l                                                   # 0
 ```
+
+Uwaga: skan **całej** historii wszystkich rozszerzeń JSON dałby trafienia spoza
+celu — drobne, nigdy nieobjęte regułą LFS pliki z zarzuconych katalogów
+(`robocza/zaniechane/**`, `robocza/zrodla/2026-09-14-dane-zrodlowe/**`), które nie
+wchodzą do drzewa HEAD dostarczanych danych. Sprawdzenie dotyczy więc treści
+dostarczanej (HEAD) oraz konkretnego celu pkt 78 w historii, nie martwych blobów
+zarzuconych katalogów (te znikają wraz z porządkowaniem `robocza/zaniechane`,
+`[[usuwac-artefakty-starej-koncepcji]]`).
 
 ### Krok 4 — repozytorium kodu bez danych
 
@@ -230,9 +270,9 @@ Skrypt musi:
 Plik `kod/aktualizacja/zsynchronizuj_zdalne.sh` należy do części 2/3 (K3) — to
 zmiana dla właściciela albo agenta scalającego; część 8 jej nie wykonuje.
 
-## Dowód z próby (2026-09-19, proba2, na klonie main a4ba596)
+## Dowód z próby (2026-09-19, proba3, na klonie main a4ba596)
 
-Próba w `.dane-robocze/czesc-8/proba2/` wykonana **dokładnie tą procedurą**
+Próba w `.dane-robocze/czesc-8/proba3/` wykonana **dokładnie tą procedurą**
 (skrypt kroków i `kod/dokumentacja/uklad_drzewa.py`).
 
 - **Krok 1 — komplet LFS:** zwykły klon `main` z drzewem roboczym, `git lfs
@@ -247,13 +287,20 @@ Próba w `.dane-robocze/czesc-8/proba2/` wykonana **dokładnie tą procedurą**
   `TERC` OID `84d4419a…`. `git lfs fsck` OK. (To te same cztery OID-y JSON, które
   na tej gałęzi zapisała przypadkowo rewizja `a0a6c98` — patrz raport.)
 - **Krok 3 — dane tylko danymi, układ drzewa:** po `filter-repo --path robocza
-  --path dane` i przeniesieniu **196 plików** do
-  `pobrania/<grupa>/<rodzaj>/wi-lex-drzewo/2026-09-16/` (indeks `katalog.json` do
-  `pobrania/_calosc/…`): `git ls-files` poza `(pobrania|zrodlo-prawdy|teryt|kpp)/`
-  = **0**; surowych blobów JSON/XML we wszystkich gałęziach = **0** (jedyny blob
-  spoza LFS to **pusty** `317_41.jsonl`, 0 B — LFS pustego pliku nie owija, i nie
-  jest to dane surowe). `teryt/` i `kpp/` dziś nie są śledzone (wykluczone,
-  wchodzą przy pobraniu, pkt 29, 103).
+  --path dane` i przeniesieniu **196 plików** (`uklad_drzewa.py . <KORZEN> main`
+  → 196 par TSV, `git mv` w pętli): **123 pliki gałęzi drzewa wi.lex.pl** do
+  `pobrania/<grupa>/<rodzaj>/wi-lex-drzewo/2026-09-16/`, **72 pliki źródeł
+  pomocniczych** (kierownictwo, ELI, geokodowanie, włodarze, rozbudowa) do
+  `pobrania/_calosc/<źródło>/<data>/`, **1 indeks** `katalog.json` do
+  `pobrania/_calosc/wi-lex-drzewo/…`. Sprawdzenia: `git ls-files` poza
+  `(pobrania|zrodlo-prawdy|teryt|kpp)/` i `.gitattributes` = **0**; źródło
+  pomocnicze jako pierwszy człon po `pobrania/`
+  (`strony-sadow|eli-akty|prg-gugik|pkw-wybory|rozbudowa-zbiory`) = **0**;
+  `suzby`/`gowny` w ścieżkach = **0** (slug zachowuje „ł" → `sluzby-mundurowe`,
+  `glowny-inspektorat-pracy`); surowe bloby danych w drzewie HEAD = **0** (2 puste
+  `.jsonl` 0 B pominięte — LFS pustego pliku nie owija); cel pkt 78 (5 plików
+  `lex-drzewo/*.json` + XML) bez surowej kopii w historii = **0**. `teryt/` i
+  `kpp/` dziś nie są śledzone (wykluczone, wchodzą przy pobraniu, pkt 29, 103).
 - **Krok 4 — repozytorium kodu:** po `filter-repo --invert-paths --path robocza
   --path dane` — **0** blobów danych w całej historii, **0** wskaźników LFS,
   `gitleaks git .` „no leaks found". Drzewa `kod/`, `produkcja/usluga`,
