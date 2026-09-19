@@ -313,3 +313,194 @@ zakresu; „Zmiany wymagane u innych" podają plik, właściciela i dokładną z
 format CSV TERYT; część 7: warta 61 za katalogiem jednostek); krok 1 dla scalającego
 przeredagowany; pkt 24 sprostowany (`sprawdz_swiezosc.py` istniał w `a4ba596`,
 część 1 dodała test). Dodano wyżej niniejszą sekcję z dowodem dla każdego zarzutu.
+
+## Weryfikacja — runda 2: do poprawy
+
+Weryfikator części 1, 19.09.2026. Sprawdzana rewizja `7e01dd2`. **Werdykt: do poprawy.**
+
+### Co sprawdzono i co się zgadza
+
+- **Zakazy K2 — bez naruszeń w rundzie 2.** `git rev-parse main` → `a4ba596…`; `git status --short`
+  w głównym katalogu — pusto; `sha256sum produkcja/biezaca/instytucje.db` → `ea15f534…29fd1`;
+  `ExecMainStartTimestamp`: szukaj `Fri 2026-09-18 14:48:16 UTC`, api `Fri 2026-09-18 14:47:35 UTC`;
+  `git diff --name-only a4ba596..HEAD` — wyłącznie `bramka_bazy.py` (dawne `test_bazy.py`), testy
+  w `kod/aktualizacja/testy/`, `pyproject.toml`, `uv.lock` i ten raport; żadnych danych w gicie.
+  Sekcja `[project]` w `pyproject.toml` leży poza K3, ale jest ujawniona i uzasadniona w raporcie.
+- **Testy (kopia bazy wedle K1, nie dowiązanie):** `pytest -q` → **329 passed** (bez pominięć);
+  `pytest kod/aktualizacja/testy/` → **88 passed**; `ruff check kod produkcja` → czysto;
+  `shellcheck kod/aktualizacja/*.sh` → czysto (skrypty powłoki niezmienione);
+  `uv lock --check` pod pythonem 3.13.15 i 3.14.4 → aktualny; środowisko odtworzone z `uv.lock`
+  (pamięć podręczna i środowisko w katalogu weryfikatora) → pytest 9.1.1, **329 passed**.
+- **Interfejs K4:** `--tryb` obowiązkowy (bez niego błąd parsera); brak kandydata → `w.json`
+  z werdyktem czerwonym i kompletem kluczy; `--tryb bieg` bez `--biezaca` → czerwony. Pod PATH
+  z systemd `polecenie_testow(False)` zwraca `/danaco/programy/python/uv run --frozen …`.
+- **Zgodne z planem:** 2, 5, 35, 69 (`zarzuty_kolejnosci_korekt()` → `[]`), 72; w pkt 24 polecenie
+  świeżości (`sprawdz_swiezosc.py --wynik`) jest poprawne.
+- Wszystkie testy wymienione w sekcji „Poprawki — runda 2” istnieją i przechodzą.
+
+### Zarzuty
+
+Odtwarzanie: `B` — kopia bazy z K1 w katalogu pracy; `K` — kopia `B` w
+`.dane-robocze/czesc-1/wer2/` zmieniona podanym SQL; bramka:
+`python3 kod/aktualizacja/bramka_bazy.py --kandydat $K --biezaca $B --tryb bieg --bez-testow`.
+Odniesienie (`K` = `B` bez zmian) daje 15 zarzutów; „brak zarzutu” poniżej znaczy: żadnego
+zarzutu ponad odniesienie (wyniki: `.dane-robocze/czesc-1/wer2/*.json`).
+
+**R1 — pkt 86: „wartość → pustka” pomija 14 tabel.** `KLUCZE_TABEL` przypisuje klucz `id`
+tabelom, które kolumny `id` nie mają: `komornicy_dodatkowe`, `jednostki_identyfikatory`,
+`rachunki`, `urzedy_rachunki`, `wlasciwosc`, `powiazania`, `podstawy_prawne`, `przedrostki_nazw`,
+`terminy_zaskarzenia`, `zakres_spraw_jednostki`, `radcowie_prawni`, `zus_placowki`,
+`notariusze_izby`, `notariusze_kin`. Warunek `klucz not in kol_wsp: continue` pomija je po cichu.
+Brak zarzutu przy: `UPDATE komornicy_dodatkowe SET telefony=''` (100 kancelarii),
+`UPDATE rachunki SET numer=''` (100), `UPDATE jednostki_identyfikatory SET teryt_siedziby=''` (100).
+Syntetyczna baza testowa (`przybory_bazy.py`) daje każdej tabeli kolumnę `id`, więc testy tego nie widzą.
+*Oczekiwane:* klucz każdej tabeli wedle rzeczywistego schematu (także złożony). Tabela bez
+klucza nie może zostać pominięta po cichu — to zarzut albo jawny wyjątek z uzasadnieniem.
+*Sprawdzenie:* trzy powyższe zmiany → zarzut; test na schemacie odwzorowującym prawdziwe klucze.
+
+**R2 — pkt 86 i `WYMAGANIA-STALE.md` 3.2: podmiana instytucji przy tej samej liczbie wierszy.**
+Struktura jest pilnowana liczbą wierszy, a nie zbiorem kluczy. Karta 27217 zmienia `id`
+na 29198 i nazwę na nową, odsyłacze w `karty_katalog`, `slowa` i `slowa_pelne` są przepięte.
+W efekcie jedna instytucja znika, a druga przybywa. Pełna bramka nie daje zarzutu.
+*Oczekiwane:* w trybie `bieg` każdy klucz wiersza bieżącej jest obecny w kandydacie.
+W tabelach struktury (`karty`, `jednostki`, `urzedy`, `wydzialy`, `komorki`) nie pojawia się też nowy klucz.
+*Sprawdzenie:* ten scenariusz → zarzut „bieg usunął/dodał instytucję”.
+
+**R3 — pkt 86 i 3.2: `aktywna` na liście pól dozwolonych.** `POLA_ZRODLO` zawiera `aktywna`,
+a usługa 8772 filtruje `aktywna=1` (`api_instytucje.py:292, 324, 356, 363`). Zmiana
+`UPDATE wydzialy SET aktywna=0` (200 wydziałów znika z usługi) nie daje zarzutu w pełnej bramce.
+*Oczekiwane:* `aktywna` poza zakresem biegu; przejście 1 → 0 jest zarzutem (bieg nie kasuje wydziałów).
+*Sprawdzenie:* ten scenariusz → zarzut.
+
+**R4 — pkt 86: zniknięcie kolumny nie jest zarzutem.** Porównanie obejmuje tylko kolumny wspólne.
+`ALTER TABLE karty DROP COLUMN edoreczenia` (12 220 wartości) nie daje zarzutu w pełnej bramce.
+Tak samo `ALTER TABLE urzedy DROP COLUMN krs`.
+*Oczekiwane:* w trybie `bieg` kolumna obecna w bieżącej, a nieobecna w kandydacie, jest zarzutem.
+Zmiana odcisku schematu w biegu też jest zarzutem, bo bieg nie zmienia schematu.
+*Sprawdzenie:* ten scenariusz → zarzut.
+
+**R5 — pkt 3: zakres biegu obejmuje 7 tabel, warstwy prawne poza wartą.** `ZAKRES_BIEGU` to `karty`,
+`jednostki`, `urzedy`, `wydzialy`, `komorki`, `osoby`, `osoby_funkcyjne`. Poza wartą zostają
+zmiany treści pozostałych tabel. Brak zarzutu w trybie `bieg` przy:
+`UPDATE sciezki_odwolawcze SET organ_id=…, organ_nazwa='X'` (1000 wierszy),
+`UPDATE wlasciwosc SET obszar='X', teryt='0201011'` (1000),
+dopisaniu wiersza do `sciezki_odwolawcze`. Plan: „zmiana nazw, struktury i warstw prawnych daje zarzut”.
+*Oczekiwane:* w trybie `bieg` każda tabela spoza zakresu biegu ma odcisk treści równy bieżącej.
+Rozjazd jest zarzutem. Tabele z danymi kontaktowymi spoza siedmiu (`komornicy_dodatkowe`,
+`izby_komornicze`, `jednostki_identyfikatory`, `notariusze_*`) dostają wykaz kolumn dozwolonych.
+*Sprawdzenie:* trzy powyższe zmiany → zarzut.
+
+**R6 — pkt 3: odcisk treści nie „dla każdej tabeli”.** `TABELE_ODCISKU` ma 22 tabele. Poza nim są
+m.in. `adwokaci`, `radcowie_prawni`, `notariusze_izby`, `notariusze_kin`, `zus_placowki`, `katalog`,
+`karty_katalog`, `skroty`, `slowa`, `slownik_wlasciwosci_rzeczowej`. `UPDATE adwokaci SET nazwisko='X'`
+(50 wierszy) → `porownanie()` zwraca `bez_zmian=True`, czyli werdykt „bez zmian”, a w wydaniu
+korekt `zmiany_tabel` tej tabeli nie wymienia.
+*Oczekiwane:* odcisk i raport zmian dla każdej tabeli. Wyjątki (tabele cienia FTS,
+`sqlite_stat1`) są jawne i uzasadnione.
+*Sprawdzenie:* ten scenariusz → `bez_zmian=False`, `adwokaci` w `zmiany_tabel`.
+
+**R7 — pkt 91: warta działa w trybie `bieg` i zablokuje każdy bieg z podmianami.** Część 2
+(`bieg_kwartalny.sh`, gałąź `naprawa/2-…`) składa kandydata jako „źródło prawdy z naniesionym
+zestawem podmian” i woła bramkę z `--tryb bieg`. Zestaw trafia do źródła dopiero po akceptacji.
+`zarzuty_zrodla_prawdy` porównuje kandydata z bazą ze źródła bez zestawu. Na atrapie
+(`przybory_bazy`) kandydat z jedną podmianą telefonu daje
+`produkcja różni się od zbudowanej ze źródła prawdy: tabela karty`. Po wpięciu części 4
+każdy bieg z podmianami kończy się więc czerwienią, a werdykt pomarańczowy jest nieosiągalny.
+*Oczekiwane:* warta 91 „przy każdym wydaniu” (plan) — w trybie `wydanie`. Jeśli ma działać
+w biegu, porównuje z bazą źródła z naniesionym zestawem. Zależność opisana w „Zmianach
+wymaganych u innych” dla części 2 i 4.
+*Sprawdzenie:* test na atrapie — kandydat biegu = źródło + podmiana, `--tryb bieg` → brak zarzutu 91;
+`--tryb wydanie` z rozjazdem → zarzut.
+
+**R8 — warta 29: rejestru GUS nie da się odczytać, a położenie rozmija się z częścią 3.**
+a) Urzędowe pliki GUS mają znacznik BOM (`TERC_Urzedowy_2026-09-19.csv` w `.dane-robocze/czesc-5/rejestry/`
+i `TERC.csv` w `.dane-robocze/czesc-3/pobrania/_calosc/teryt/2026-01-01/` zaczynają się od `EF BB BF`).
+`_wczytaj_csv` czyta `utf-8`, więc pierwszy nagłówek to `﻿WOJ`. `zarzuty_teryt` na tych plikach
+daje wyłącznie „rejestr TERC bez rozpoznanych kolumn”, czyli nic nie sprawdza. Po odczycie z `utf-8-sig`
+logika działa: 9 kart z województwem niezgodnym z TERC (pkt 10), 3 290 z nazwą gminy niezgodną albo pustą.
+b) Warta szuka `KATALOG_DANYCH/teryt/terc.csv`. Część 3 zapisuje oryginał tam, gdzie każe
+pkt 89 i K4: `<pobrania>/_calosc/teryt/<data>/TERC.csv` i `SIMC.csv`, czytane z `utf-8-sig`.
+Krok 1 dla scalającego („uwaga znika bez ręcznej zmiany”) jest przez to nieprawdziwy.
+*Oczekiwane:* odczyt `utf-8-sig`; położenie wedle pkt 89 i K4 (najnowsza data w `_calosc/teryt/`)
+albo jawnie uzgodnione w raporcie; test z plikiem z BOM.
+*Sprawdzenie:* `zarzuty_teryt(B, simc=…/SIMC.csv, terc=…/TERC.csv)` na plikach części 3 → zarzuty merytoryczne, nie „bez rozpoznanych kolumn”.
+
+**R9 — warta 61: pomija pliki drop-in.** W repozytorium jest `produkcja/usluga/danaco-instytucje-api.service.d/pamiec.conf`
+(pkt 59: „wdrożyć drop-in pamięci”). `_jednostki_repo()` go nie czyta, a `systemctl cat` wypisuje
+jednostkę razem z drop-inami. Symulacja stanu po wdrożeniu (działająca = plik jednostki
+z repozytorium + drop-in z repozytorium, bajt w bajt) → `jednostka systemd rozjechana z działającą: danaco-instytucje-api.service`.
+Warta będzie więc czerwona na stałe także przy pełnej zgodności.
+*Oczekiwane:* drop-iny z repozytorium (`*.service.d/*.conf`) wchodzą do porównania razem z jednostką.
+*Sprawdzenie:* `zarzuty_jednostek_systemd(cat=…)` z treścią jednostki i drop-inu zgodną z repozytorium → brak zarzutu; drop-in różny → zarzut.
+
+**R10 — warta 101: niepełna, zgłasza poprawne wartości i nie pilnuje wzoru telefonu.**
+a) Poza wartą zostają pola z formatem kanonicznym:
+`komornicy_dodatkowe.telefony` (628 wartości, wszystkie poza wzorem, np. `["(012) 414-38-40", …]`),
+`komornicy_dodatkowe.emaile` (72, tablice JSON), `notariusze_izby.telefon` (1 933 poza wzorem),
+`notariusze_izby.email` (230), `notariusze_kin.telefon`/`faks` (505/150), `adwokaci.email`
+(144, odstęp na końcu), `izby_komornicze.telefon`/`email`, `urzedy.teryt_siedziby`, `nip_jst`,
+`regon_jst`, `teryt_jst`, `jednostki_identyfikatory.teryt_siedziby`. Z8 rundy 1 wymagał
+„we wszystkich tabelach, które je niosą”.
+b) `karty.teryt_jednostki` — 314 zarzutów to w całości „Starostwa powiatowe” z kodem TERC
+powiatu (`0401`, `2001` …). Kod powiatu ma 4 cyfry, a 7-cyfrowego nie ma, więc zarzutu nie da się
+usunąć bez zmyślenia wartości. Krok 2 dla scalającego („po korektach części 5 format przestaje być
+zarzutem”) jest przez to nieprawdziwy.
+c) Wzór przyjmuje obie grupowania dla każdego numeru, a K4 wiąże grupowanie z rodzajem numeru.
+Przechodzą np. stacjonarny `+48 618 956 980` (Poznań; kanonicznie `+48 61 895 69 80`) i komórkowy
+`+48 53 605 53 11` (`jednostki` id 1). W `jednostki` jest 744 numerów komórkowych w grupowaniu
+stacjonarnym, w `urzedy` 372 takich oraz 715 stacjonarnych w grupowaniu komórkowym.
+*Oczekiwane:* (a) wszystkie tabele i kolumny niosące pola z K4 (także pod inną nazwą kolumny);
+(b) format TERYT wedle poziomu jednostki w TERC (2, 4 albo 7 cyfr) albo sprawa jawnie przekazana do
+rozstrzygnięcia i sprostowany krok 2; (c) grupowanie wedle planu numeracji: numer strefowy
+`+48 SS NNN NN NN`, komórkowy `+48 NNN NNN NNN`, reguła dla pozostałych numerów jawna w raporcie.
+*Sprawdzenie:* bramka na `B` wymienia tabele z (a), nie zgłasza kodów powiatów, zgłasza oba przykłady z (c).
+
+**R11 — pkt 4: automatyka zależna niepełna.**
+a) Uszkodzone gotowe środowisko daje czerwień bez próby instalacji. Plan: „uruchamiana przez
+`uv run --frozen`, który przy braku **albo uszkodzeniu** środowiska odtwarza je”. Sprawdzone:
+`bramka_bazy.PYTEST` → plik z nieistniejącym interpreterem → `nie udało się uruchomić testów (obecne)`;
+skrypt kończący się `ModuleNotFoundError: No module named _pytest` → `testy jednostkowe czerwone`.
+W obu przypadkach nie ma próby `uv run --frozen`.
+b) Krok Operatora nie wystarczy. Bieg działa jako `User=danaco-root`, a `UV_CACHE_DIR=/danaco/programy/python/cache`
+należy do `root` (755) i jest pusty. `env -i … UV_CACHE_DIR=/danaco/programy/python/cache
+UV_PROJECT_ENVIRONMENT=<katalog zapisywalny> uv run --frozen --group test pytest --version`
+kończy się `Failed to initialize cache … Permission denied` (kod 2). Samo założenie
+`bramka-testy` nie uruchomi więc ścieżki „odtworzone”, a odtworzenie bez sieci wymaga
+wypełnionej pamięci podręcznej.
+*Oczekiwane:* (a) gdy gotowe środowisko nie daje się uruchomić (OSError, brak modułu pytest,
+kod 126 albo 127, brak podsumowania pytest), bramka przechodzi na `uv run --frozen`, a czerwień daje
+dopiero porażka instalacji; (b) kroki Operatora obejmują katalog środowiska **i** pamięć
+podręczną z prawem zapisu dla `danaco-root`, jednorazowe wypełnienie jej
+(`uv sync --frozen --group test`) i wpis do `/context/rejestr`.
+*Sprawdzenie:* (a) test z uszkodzonym `PYTEST` → wywołanie `uv run --frozen`; (b) treść kroku Operatora.
+
+**R12 — pkt 24: polecenie „sprawdzenia kopii” dla części 2 nie sprawdza kopii.** Podane polecenie
+wykonuje `pragma integrity_check` na `produkcja/biezaca/instytucje.db`, czyli na produkcji. Kopii
+nie otwiera i żadnej sumy nie porównuje, choć opis mówi „zgadza się sumą z produkcją”.
+W repozytorium istnieje `kod/aktualizacja/kopia_bezpieczenstwa.py --sprawdz` (sprawdzenie kopii
+odtworzeniem), a w układzie części 2 kopią jest poprzednie wydanie z `MANIFEST.json`.
+*Oczekiwane:* polecenie sprawdzające kopię (dziś `kopia_bezpieczenstwa.py --sprawdz`, w nowym
+układzie — poprzednie wydanie wobec sum z jego manifestu) i opis zgodny z poleceniem.
+
+**R13 — testy bramki.** Są zielone, ale nie łapią R1–R12: baza syntetyczna nie odwzorowuje
+prawdziwych kluczy (R1), nie ma pliku TERYT z BOM (R8), drop-inu (R9), uszkodzonego środowiska (R11a),
+kandydata biegu z zestawem wobec warty 91 (R7) ani scenariuszy R2–R6.
+*Oczekiwane:* przypadek zgodny i naruszenie dla każdego z R1–R11.
+
+**R14 — raport.** a) Kroki 1 i 2 dla scalającego są nieprawdziwe (R8b, R10b). b) Pkt 91 ma w tabeli
+stan „wykonane (atrapa)”, a w meldunku „częściowo” — stan ma być jeden. c) Krok Operatora w pkt 4
+jest niepełny (R11b). d) „Zmiany wymagane u innych” pomijają konflikt warty 91 z biegiem
+części 2 (R7) i informację dla części 7 o drop-inach (R9).
+
+**R15 — K4, położenia (drobne).** `ROBOCZE = KORZEN / "robocze"` i `KATALOG_DANYCH` są wpisane
+w bramce, a zmienna `DANACO_INSTYTUCJE_ROBOCZE` z `kod/ustawienia.py` (część 2) jest pomijana.
+*Oczekiwane:* import z `kod/ustawienia.py` z zapasem na czas przed scaleniem albo krok dla scalającego.
+
+### Uwaga poza zakresem wykonawcy rundy 2
+
+Dziennik systemu zapisał `sudo ln -s /danaco/programy/python/uv /danaco/programy/bin/uv` o 03:51:27
+z `PWD=…/.galezie/czesc-1`. Stało się to przed rundą 2; pamięć projektu (`sudo-polityka-serwera.md`)
+opisuje to jako czynność uzgodnioną z Operatorem. Kod rundy 2 z tego dowiązania nie korzysta.
+Do wiadomości scalającego.
+
+Pozycje planu w `STAN-PRAC.md` zostają nieodhaczone do rundy 3.
