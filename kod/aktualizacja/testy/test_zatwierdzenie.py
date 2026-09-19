@@ -183,3 +183,132 @@ def test_zrodlo_prawdy_stempluje_i_bramkuje(srodowisko, tmp_path, monkeypatch): 
     assert len(puszczone) >= 2
     # Kandydat zszedł z przedsionka jako „zatwierdzony”.
     assert wydania.czytaj_manifest(wc)["werdykt"] == "zatwierdzony"
+
+
+def test_zielony_dopiero_po_udanej_podmianie(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Droga zastępcza (bez modułu części 4): przy nieudanej podmianie kandydat NIE
+    dostaje „zielonego”, zostaje „zatwierdzany” i da się go zatwierdzić ponownie
+    (zarzut 2a, pkt 83, 84)."""
+    w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    # Brak modułu części 4 i brak odrzuconych → droga zastępcza (baza kandydata).
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
+                        lambda *a, **k: ("zielony", {"zarzuty": []}))
+    # Podmiana zawodzi (kontrola zdrowia): udane=False.
+    monkeypatch.setattr(zatwierdzenie.przelaczanie, "podmien_produkcje",
+                        lambda *a, **k: {"udane": False, "decyzja": "kontrola zdrowia padła"})
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
+                         "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 2
+    manifest = wydania.czytaj_manifest(wc)
+    assert manifest["werdykt"] != "zielony"  # zielony NIE nadany bez udanej podmiany
+    assert manifest["werdykt"] == "pomaranczowy"  # nadal do zatwierdzenia
+    # Kandydat wciąż w przedsionku — cel ponownego zatwierdzenia.
+    assert wydania.wskazywane(srodowisko.PRZEDSIONEK).resolve() == wc.resolve()
+    # Nie stał się celem cofnięcia: nie jest sprawny (nie „zielony”).
+    assert wc.resolve() not in [w.resolve() for w in wydania.wydania_sprawne()]
+
+
+def test_bez_podwojnego_zapisu_zrodla_przy_ponowieniu(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Po nieudanej podmianie ponowne zatwierdzenie NIE pisze zestawu do źródła prawdy
+    drugi raz — odczytuje rewizję z manifestu i tylko odbudowuje bazę (zarzut 2b)."""
+    w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    zestaw = wydania.ust.dziennik_wydania(wc) / "zestaw-zmian.jsonl"
+    zestaw.write_text(json.dumps({"id_zmiany": "zm-1", "tabela": "karty"}) + "\n",
+                      encoding="utf-8")
+    licznik = {"zastosuj": 0}
+    mod = types.ModuleType("zrodlo")
+
+    def zastosuj_zestaw(sciezka, zatwierdzajacy, powod):
+        licznik["zastosuj"] += 1
+        return "rew-zp-1"
+
+    def zbuduj_baze(cel, rewizja=None):
+        import os as _os
+        if _os.path.exists(cel):
+            _os.unlink(cel)  # odbudowa nadpisuje poprzedni plik roboczy
+        mala_baza(cel, user_version=0)
+        return cel
+
+    mod.zastosuj_zestaw = zastosuj_zestaw
+    mod.zbuduj_baze = zbuduj_baze
+    monkeypatch.setitem(sys.modules, "zrodlo", mod)
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
+                        lambda *a, **k: ("zielony", {"zarzuty": []}))
+    # Pierwsze wejście: podmiana zawodzi PO zapisie do źródła prawdy.
+    monkeypatch.setattr(zatwierdzenie.przelaczanie, "podmien_produkcje",
+                        lambda *a, **k: {"udane": False, "decyzja": "padła"})
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
+                         "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 2
+    assert licznik["zastosuj"] == 1
+    assert wydania.czytaj_manifest(wc).get("zrodlo_zastosowane", {}).get("rewizja") == "rew-zp-1"
+    # Ponowienie: podmiana się udaje; zastosuj_zestaw NIE wołane drugi raz.
+    monkeypatch.setattr(zatwierdzenie.przelaczanie, "podmien_produkcje",
+                        lambda wydanie, **k: (wydania.przestaw_wskaznik(srodowisko.PRODUKCJA, wydanie)
+                                              or {"udane": True, "decyzja": "przestawiona"}))
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
+                         "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 0
+    assert licznik["zastosuj"] == 1  # bez podwójnego zapisu do źródła prawdy
+
+
+def test_wydanie_produkcyjne_z_migawki_kandydata(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Wydanie produkcyjne bierze kod i rewizję z MIGAWKI kandydata, nie z bieżącego
+    stanu w chwili zatwierdzenia (zarzut 4, pkt 84)."""
+    w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    # Znacznik w migawce kodu kandydata i jawna rewizja w jego manifeście.
+    (wc / wydania.ust.PODKAT_KOD).mkdir(parents=True, exist_ok=True)
+    (wc / wydania.ust.PODKAT_KOD / "ZNACZNIK-KANDYDATA.txt").write_text(
+        "kod z migawki kandydata", encoding="utf-8")
+    m = wydania.czytaj_manifest(wc)
+    m["rewizja_kodu"] = "rew-kandydata-0000"
+    wydania.zapisz_manifest(wc, m)
+    zestaw = wydania.ust.dziennik_wydania(wc) / "zestaw-zmian.jsonl"
+    zestaw.write_text(json.dumps({"id_zmiany": "zm-1", "tabela": "karty"}) + "\n",
+                      encoding="utf-8")
+    _falszywy_zrodlo(tmp_path, monkeypatch, {})
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
+                        lambda *a, **k: ("zielony", {"zarzuty": []}))
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
+                         "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 0
+    prod = wydania.wskazywane(srodowisko.PRODUKCJA)
+    assert prod.name != wc.name
+    # Kod produkcyjnego wydania to migawka kandydata (znacznik przeniesiony).
+    assert (prod / wydania.ust.PODKAT_KOD / "ZNACZNIK-KANDYDATA.txt").exists()
+    # Rewizja kodu z manifestu kandydata, nie z bieżącego HEAD.
+    assert wydania.czytaj_manifest(prod)["rewizja_kodu"] == "rew-kandydata-0000"
+
+
+def test_zatwierdzenie_bez_zatwierdzajacego_konczy_kodem_2(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Wydanie na produkcję wymaga --zatwierdzajacy (albo DANACO_ZATWIERDZAJACY) —
+    bez niego kod 2 (zarzut 5a/5b, pkt 83)."""
+    w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    monkeypatch.delenv("DANACO_ZATWIERDZAJACY", raising=False)
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 2
+    # Produkcji nie tknięto.
+    assert wydania.wskazywane(srodowisko.PRODUKCJA).resolve() == w0.resolve()
+
+
+def test_zgoda_skladu_z_manifestu_idzie_do_bramki(srodowisko, tmp_path, monkeypatch):  # noqa: F811
+    """Zgoda na zmianę składu zapisana w manifeście kandydata trafia do ponownej bramki
+    przy zatwierdzeniu (zarzut 5c, pkt 84)."""
+    w0, wc = _przygotuj(srodowisko, tmp_path, przy_produkcji="2026-09-01-01")
+    m = wydania.czytaj_manifest(wc)
+    m["zmiana_skladu"] = {"zgoda": True, "powod": "scalenie dubletów"}
+    wydania.zapisz_manifest(wc, m)
+    widziane = {}
+    monkeypatch.setattr(zatwierdzenie.bramka, "uruchom",
+                        lambda *a, **k: (widziane.update(k) or ("zielony", {"zarzuty": []})))
+    monkeypatch.setattr("sys.argv",
+                        ["zatwierdz", "--bieg", "20260927", "--zatwierdzajacy", "operator",
+                         "--bez-restartu", "--bez-znacznika"])
+    assert zatwierdzenie.main() == 0
+    assert widziane.get("zmiana_skladu") is True
+    assert widziane.get("powod_skladu") == "scalenie dubletów"
