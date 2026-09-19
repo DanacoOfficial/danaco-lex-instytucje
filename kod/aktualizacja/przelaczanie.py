@@ -1,15 +1,21 @@
 """Przestawianie wskaźników przedsionka i produkcji — wspólne dla zatwierdzenia i cofnięcia.
 
 Podmiana produkcji nie jest kopiowaniem: przestawiamy dowiązanie na inne wydanie
-(pkt 21, 30, 104). Kod tej podmiany **odmawia pracy bez ręcznego zatwierdzenia**
-(pkt 83) — funkcja wymaga podania człowieka zatwierdzającego, więc bieg z zegara,
-który go nie poda, nie otworzy sobie drogi na produkcję. Przy podmianie:
+(pkt 21, 30, 104). Kod tej podmiany **odmawia pracy** (pkt 83), gdy:
+
+* brak człowieka zatwierdzającego, albo wydanie nie ma werdyktu zielonego z zapisem
+  zatwierdzenia (sam napis ``zatwierdzajacy`` niczego nie otwiera — ``PermissionError``);
+* układ nie jest zmigrowany na wydania (``produkcja/`` to zwykły katalog) — odmowa
+  zapada **przed** zatrzymaniem usług (``RuntimeError``), żeby nie zostawić ich w dół.
+
+Przy podmianie:
 
 1. usługi w dół i sprawdzenie, że **naprawdę** stanęły (pkt 7);
-2. atomowe przestawienie wskaźnika;
+2. atomowe przestawienie wskaźnika (w ``try/finally`` — każdy wyjątek podnosi usługi);
 3. usługi w górę i potwierdzenie zdrowia;
 4. przy niepowodzeniu — automatyczne cofnięcie pary kod+baza do poprzedniego
-   wydania (pkt 30).
+   wydania, zdjęcie werdyktu „zielony” z nieudanego wydania i ślad w dzienniku
+   obu wydań (pkt 30, 99).
 """
 from __future__ import annotations
 
@@ -45,12 +51,40 @@ def postaw_przedsionek(wydanie: Path) -> dict:
     return wynik
 
 
-def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
-                      restartuj: bool = True) -> dict:
-    """Przestawia produkcję na wydanie. Wymaga ręcznego zatwierdzenia (pkt 83)."""
+def _sprawdz_zgode(wydanie: Path, zatwierdzajacy: str) -> None:
+    """Odmowa podmiany bez ręcznego zatwierdzenia i bez zapisu zatwierdzenia (pkt 83).
+
+    Podmiana wymaga człowieka (``zatwierdzajacy``) **i** wydania, które ma werdykt
+    „zielony” nadany zatwierdzeniem (manifest niesie ``zatwierdzajacy``). Napis
+    ``zatwierdzajacy`` sam z siebie niczego nie otwiera: bieg z zegara, który poda
+    ``zatwierdzajacy='bieg_kwartalny'`` na wydaniu czerwonym albo pomarańczowym,
+    dostaje ``PermissionError`` — werdykt nie jest zielony z zapisem zatwierdzenia.
+    """
     if not (zatwierdzajacy and zatwierdzajacy.strip()):
         raise PermissionError(
             "podmiana produkcji wymaga ręcznego zatwierdzenia — brak zatwierdzającego (pkt 83)")
+    manifest = wydania.czytaj_manifest(wydanie)
+    if manifest.get("werdykt") != "zielony" or not manifest.get("zatwierdzajacy"):
+        raise PermissionError(
+            f"podmiana odmówiona — wydanie {wydanie.name} nie ma werdyktu zielonego z zapisem "
+            f"zatwierdzenia (werdykt „{manifest.get('werdykt')}”, "
+            f"zatwierdził „{manifest.get('zatwierdzajacy')}”); pkt 83")
+
+
+def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
+                      restartuj: bool = True) -> dict:
+    """Przestawia produkcję na wydanie. Wymaga ręcznego zatwierdzenia (pkt 83).
+
+    Osłony przed zatrzymaniem usług (pkt 104): odmowa, gdy układ nie jest jeszcze
+    zmigrowany (``produkcja/`` to zwykły katalog — ``os.replace`` rzuciłby wtedy
+    ``IsADirectoryError`` już po zgaszeniu usług). Po zatrzymaniu usług cała reszta
+    idzie w ``try/finally``, które przy każdym wyjątku podnosi usługi z powrotem.
+    """
+    _sprawdz_zgode(wydanie, zatwierdzajacy)
+    if not ust.uklad_zmigrowany():
+        raise RuntimeError(
+            "podmiana odmówiona przed zatrzymaniem usług — układ nie zmigrowany na wydania "
+            f"({ust.PRODUKCJA} jest katalogiem, nie wskaźnikiem); uruchom migrację (pkt 104)")
 
     poprzednie = wydania.wskazywane(ust.PRODUKCJA)
     wynik = {
@@ -61,19 +95,25 @@ def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
         "czas": wydania.teraz(), "udane": False,
     }
 
-    if restartuj:
-        wynik["stop"] = U.uslugi("stop")
-        oporne = U.stanely()
-        wynik["oporne_po_stop"] = oporne
-        if oporne:
-            # Nie ruszamy wskaźnika, dopóki usługa trzyma uchwyt do bazy (pkt 7).
-            U.uslugi("start")
-            wynik["decyzja"] = f"przerwane — usługi nie stanęły: {', '.join(oporne)}"
-            return wynik
+    if not restartuj:
+        wydania.przestaw_wskaznik(ust.PRODUKCJA, wydanie)
+        wynik["udane"] = True
+        wynik["decyzja"] = "produkcja przestawiona"
+        _zapisz_udana(wydanie, poprzednie, wynik)
+        return wynik
 
-    wydania.przestaw_wskaznik(ust.PRODUKCJA, wydanie)
+    wynik["stop"] = U.uslugi("stop")
+    oporne = U.stanely()
+    wynik["oporne_po_stop"] = oporne
+    if oporne:
+        # Nie ruszamy wskaźnika, dopóki usługa trzyma uchwyt do bazy (pkt 7).
+        U.uslugi("start")
+        wynik["decyzja"] = f"przerwane — usługi nie stanęły: {', '.join(oporne)}"
+        return wynik
 
-    if restartuj:
+    # Od tej chwili usługi są zatrzymane — każdy wyjątek musi je podnieść (pkt 104).
+    try:
+        wydania.przestaw_wskaznik(ust.PRODUKCJA, wydanie)
         wynik["start"] = U.uslugi("start")
         time.sleep(3)
         zdrowie = U.odpytaj_zdrowie()
@@ -81,25 +121,52 @@ def podmien_produkcje(wydanie: Path, *, zatwierdzajacy: str, powod: str,
         chore = U.chore_uslugi(zdrowie)
         wynik.update({"zdrowie": zdrowie, "uslugi_zywe": zywa})
         if chore or not zywa:
+            _nieudana_podmiana(wydanie, poprzednie, wynik, chore, zywa)
+            return wynik
+    except Exception as blad:  # noqa: BLE001 — podnosimy usługi i meldujemy, nie milczymy
+        try:
             if poprzednie:
                 wydania.przestaw_wskaznik(ust.PRODUKCJA, poprzednie)
-                U.uslugi("stop")
-                U.stanely()
-                U.uslugi("start")
-                time.sleep(3)
-                wynik["auto_cofniecie"] = poprzednie.name
-                wynik["zdrowie_po_cofnieciu"] = U.odpytaj_zdrowie()
-            wynik["decyzja"] = "nieudana podmiana — cofnięto parę kod+baza do poprzedniego wydania"
-            return wynik
+        finally:
+            U.uslugi("start")
+        wynik["decyzja"] = f"wyjątek przy podmianie — usługi podniesione: {blad}"
+        wynik["wyjatek"] = str(blad)
+        wydania.oznacz_nieudane(wydanie, f"wyjątek przy podmianie: {blad}")
+        raise
 
     wynik["udane"] = True
     wynik["decyzja"] = "produkcja przestawiona"
+    _zapisz_udana(wydanie, poprzednie, wynik)
+    return wynik
+
+
+def _zapisz_udana(wydanie: Path, poprzednie: Path | None, wynik: dict) -> None:
     wydania.dopisz_dziennik_wydania(wydanie, wynik)
-    if poprzednie:
+    if poprzednie and poprzednie.resolve() != wydanie.resolve():
         wydania.dopisz_dziennik_wydania(
             poprzednie, {"zdarzenie": "zeszło z produkcji", "na": wydanie.name,
                          "czas": wydania.teraz()})
-    return wynik
+
+
+def _nieudana_podmiana(wydanie: Path, poprzednie: Path | None, wynik: dict,
+                       chore: list[str], zywa: bool) -> None:
+    """Auto-cofnięcie po nieudanej podmianie; ślad w dzienniku obu wydań (pkt 30, 99)."""
+    powod = f"kontrola zdrowia po podmianie: chore={chore or '—'}, usługi_żywe={zywa}"
+    if poprzednie:
+        wydania.przestaw_wskaznik(ust.PRODUKCJA, poprzednie)
+        U.uslugi("stop")
+        U.stanely()
+        U.uslugi("start")
+        time.sleep(3)
+        wynik["auto_cofniecie"] = poprzednie.name
+        wynik["zdrowie_po_cofnieciu"] = U.odpytaj_zdrowie()
+        wydania.dopisz_dziennik_wydania(
+            poprzednie, {"zdarzenie": "auto-cofnięcie po nieudanej podmianie",
+                         "z": wydanie.name, "powod": powod, "czas": wydania.teraz()})
+    # Nieudane wydanie traci „zielony” — nie jest sprawne, nie trafi do trójki
+    # ani nie stanie się celem cofnięcia (pkt 30, 99); zdarzenie w jego dzienniku.
+    wydania.oznacz_nieudane(wydanie, powod)
+    wynik["decyzja"] = "nieudana podmiana — cofnięto parę kod+baza do poprzedniego wydania"
 
 
 def cofnij(*, zatwierdzajacy: str, powod: str, do: Path | None = None,

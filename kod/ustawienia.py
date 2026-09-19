@@ -50,6 +50,12 @@ KATALOG_POBRAN = _POBRANIA_NOWE if _POBRANIA_NOWE.is_dir() else (KORZEN / "roboc
 
 ZRODLO_PRAWDY = KATALOG_DANYCH / "zrodlo-prawdy"
 
+# Podmiany odrzucone w ręcznej weryfikacji (pkt 97) — to są DANE, nie kod (K2 pkt 4),
+# więc leżą w repozytorium danych, nie w katalogu roboczym orkiestracji. Część 3
+# czyta ten plik, żeby automat nie proponował co kwartał wartości raz odrzuconych.
+ODRZUCONE_PODMIANY = _z_otoczenia(
+    "DANACO_INSTYTUCJE_ODRZUCONE", KATALOG_DANYCH / "odrzucone-podmiany.jsonl")
+
 # Warstwa robocza — następca `wytwor/`. Tu składa się kandydata przed wydaniem.
 ROBOCZE = _z_otoczenia("DANACO_INSTYTUCJE_ROBOCZE", KORZEN / "robocze")
 
@@ -57,9 +63,11 @@ WYDANIA = _z_otoczenia("DANACO_INSTYTUCJE_WYDANIA", KORZEN / "wydania")
 PRZEDSIONEK = _z_otoczenia("DANACO_INSTYTUCJE_PRZEDSIONEK", KORZEN / "przedsionek")
 PRODUKCJA = _z_otoczenia("DANACO_INSTYTUCJE_PRODUKCJA", KORZEN / "produkcja")
 
-# Dzienniki biegów i artefakty (wynik bramki, list, log biegu) leżą POZA wskaźnikiem
-# produkcji: ``produkcja`` jest teraz dowiązaniem na nienaruszalne wydanie, więc nie
-# wolno tam pisać. Cross-biegowy dziennik i pliki per-bieg trafiają do ``dzienniki/``.
+# Dzienniki biegów leżą POZA wskaźnikiem produkcji: ``produkcja`` jest dowiązaniem
+# na nienaruszalne wydanie, więc nie wolno tam pisać. ``dzienniki/`` trzyma cross-biegowy
+# ``biegi.jsonl`` oraz — TYLKO PRZEJŚCIOWO — log i list biegu, dopóki bieg nie zbuduje
+# wydania. Gdy wydanie powstaje, jego log i list wędrują do ``wydania/<nr>/dziennik/``
+# (pkt 104); w ``dzienniki/`` zostają wyłącznie biegi bez wydania (przerwane, „bez zmian”).
 DZIENNIKI = _z_otoczenia("DANACO_INSTYTUCJE_DZIENNIKI", KORZEN / "dzienniki")
 DZIENNIK_BIEGOW = DZIENNIKI / "biegi.jsonl"
 
@@ -91,10 +99,21 @@ def baza_przez_wskaznik(wskaznik: Path = PRODUKCJA) -> Path:
 
 
 def uklad_zmigrowany() -> bool:
-    """Czy projekt jest już w układzie wydań (wskaźnik zamiast katalogu stanu).
+    """Czy wolno przestawiać produkcję wskaźnikiem (układ wydań), pkt 104.
 
-    Stary układ trzyma bazę w ``produkcja/biezaca/instytucje.db`` i katalog
-    ``produkcja`` jest zwykłym katalogiem. Nowy — ``produkcja`` jest dowiązaniem
-    (albo katalogiem wydania) z podkatalogiem ``baza/``.
+    Stary układ trzyma bazę w ``produkcja/biezaca/instytucje.db``, a ``produkcja``
+    jest zwykłym katalogiem — wtedy ``os.replace`` na nim rzuciłby ``IsADirectoryError``
+    już po zatrzymaniu usług, więc podmiana ma odmówić **przed** ich zatrzymaniem.
+
+    * ``produkcja`` jest dowiązaniem            → zmigrowany (przestawiamy dowiązanie);
+    * ``produkcja`` nie istnieje jeszcze        → świeży układ wydań, wolno stawiać wskaźnik;
+    * ``produkcja`` jest katalogiem wydania     → zmigrowany (ma podkatalog ``baza/``);
+    * ``produkcja`` jest zwykłym katalogiem stanu → NIE zmigrowany (stary układ).
     """
-    return WYDANIA.is_dir() and (PRODUKCJA.is_symlink() or (PRODUKCJA / PODKAT_BAZY).is_dir())
+    if PRODUKCJA.is_symlink():
+        return True
+    if not PRODUKCJA.exists():
+        return True
+    if PRODUKCJA.is_dir():
+        return (PRODUKCJA / PODKAT_BAZY).is_dir()
+    return False

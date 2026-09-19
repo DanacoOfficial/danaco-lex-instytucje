@@ -31,6 +31,10 @@ import ustawienia as ust  # noqa: E402
 # Reszta jest odtwarzalna z rewizji kodu i źródła prawdy (pkt 99, 104).
 ZACHOWANYCH_BAZ = 3
 
+# Wartownik „argument nie podany” — odróżnia „domyślne źródło” od jawnego ``None``
+# (który wyłącza migawkę usług albo podglądu, np. w piaskownicy testu).
+_BRAK = object()
+
 # Tabele, których liczebność wchodzi do manifestu — obie warstwy bazy, żeby
 # manifest mówił o całości, nie o jednej połowie.
 MIARY = ("karty", "osoby", "komorki", "wlasciwosc", "katalog",
@@ -120,6 +124,32 @@ def rewizja_kodu(korzen: Path | None = None) -> str | None:
     return wynik.stdout.strip() if wynik.returncode == 0 else None
 
 
+def drzewo_brudne(korzen: Path | None = None) -> bool:
+    """Czy w drzewie kodu są zmiany niezatwierdzone — migawka nie odwzoruje HEAD.
+
+    Migawka ``kod/`` pochodzi z drzewa roboczego, nie z rewizji. Jeżeli drzewo
+    ma zmiany niezatwierdzone, ``rewizja_kodu`` (HEAD) nie opisuje wiernie tego,
+    co trafiło do wydania — manifest odnotowuje to znacznikiem ``rewizja_brudna``
+    (pkt 31, 76), a znacznik gita nie powstaje na niepewnej rewizji.
+    """
+    korzen = korzen or ust.KORZEN
+    wynik = subprocess.run(["git", "-C", str(korzen), "status", "--porcelain"],
+                           capture_output=True, text=True, check=False)
+    if wynik.returncode != 0:
+        return False
+    return bool(wynik.stdout.strip())
+
+
+def rewizja_danych(katalog: Path | None = None) -> str | None:
+    """Rewizja repozytorium danych (HEAD ``KATALOG_DANYCH``), pkt 4.1. Poza repo — ``None``."""
+    katalog = katalog or ust.KATALOG_DANYCH
+    if not Path(katalog).is_dir():
+        return None
+    wynik = subprocess.run(["git", "-C", str(katalog), "rev-parse", "HEAD"],
+                           capture_output=True, text=True, check=False)
+    return wynik.stdout.strip() if wynik.returncode == 0 else None
+
+
 def numer_wydania(data: str, korzen_wydan: Path | None = None) -> str:
     """Kolejny numer w obrębie dnia — ``01``, ``02``, … (pkt 104: ``<data>-<nr>``)."""
     korzen_wydan = korzen_wydan or ust.WYDANIA
@@ -161,7 +191,8 @@ def skopiuj_baze_czysto(zrodlo: Path, cel: Path) -> None:
 
 def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
                    kod_zrodlo: Path | None = None,
-                   podglad_zrodlo: Path | None = None,
+                   uslugi_zrodlo: Path | None | object = _BRAK,
+                   podglad_zrodlo: Path | None | object = _BRAK,
                    bieg: str | None = None,
                    rewizja_zrodla_prawdy: str | None = None,
                    zatwierdzajacy: str | None = None,
@@ -170,10 +201,14 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
                    dodatki_manifestu: dict | None = None,
                    data: str | None = None,
                    korzen_wydan: Path | None = None) -> Path:
-    """Składa nienaruszalne wydanie z bazy, migawki kodu i podglądu; zwraca katalog.
+    """Składa nienaruszalne wydanie z bazy, migawki kodu, kodu usług i podglądu.
 
-    Baza trafia przez ``VACUUM INTO`` i dostaje atrybut tylko-do-odczytu. Manifest
-    niesie rewizję kodu i źródła prawdy oraz sumy — dowód, czym jest to wydanie.
+    Wydanie to „kod + baza + podgląd” (pkt 21): oprócz drzewa ``kod/`` migawka
+    obejmuje **kod usług** (``produkcja/usluga`` → ``kod/usluga``), więc usługę
+    wydania da się uruchomić z jego własnej migawki. Baza trafia przez
+    ``VACUUM INTO`` i dostaje atrybut tylko-do-odczytu. Manifest niesie rewizję
+    kodu i źródła prawdy, znacznik brudnego drzewa oraz sumy — dowód, czym jest
+    to wydanie (pkt 31).
     """
     korzen_wydan = korzen_wydan or ust.WYDANIA
     data = data or dzis()
@@ -191,7 +226,17 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
     if kod_zrodlo and Path(kod_zrodlo).is_dir():
         shutil.copytree(kod_zrodlo, wydanie / ust.PODKAT_KOD, ignore=POMIJANE_W_KODZIE)
 
-    # Podgląd — jeżeli warstwa robocza zdążyła go złożyć.
+    # Kod usług do migawki — bez niego usług nie da się podnieść z wydania (pkt 21).
+    # Domyślnie `produkcja/usluga`; ``None`` wyłącza (np. w piaskownicy testu).
+    if uslugi_zrodlo is _BRAK:
+        uslugi_zrodlo = ust.KORZEN / "produkcja" / "usluga"
+    if uslugi_zrodlo and Path(uslugi_zrodlo).is_dir():
+        shutil.copytree(uslugi_zrodlo, wydanie / ust.PODKAT_KOD / "usluga",
+                        ignore=POMIJANE_W_KODZIE, dirs_exist_ok=True)
+
+    # Podgląd — domyślnie `produkcja/podglad`; ``None`` wyłącza.
+    if podglad_zrodlo is _BRAK:
+        podglad_zrodlo = ust.KORZEN / "produkcja" / "podglad"
     if podglad_zrodlo and Path(podglad_zrodlo).is_dir():
         shutil.copytree(podglad_zrodlo, wydanie / ust.PODKAT_PODGLAD, dirs_exist_ok=True)
 
@@ -199,6 +244,7 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
         if plik and Path(plik).exists():
             shutil.copy2(plik, wydanie / ust.PODKAT_DZIENNIK / nazwa)
 
+    brudne = drzewo_brudne()
     manifest = {
         "numer": f"{data}-{nr}",
         "data": data,
@@ -206,7 +252,9 @@ def zbuduj_wydanie(baza_zrodlowa: Path, *, werdykt: str,
         "bieg": bieg,
         "werdykt": werdykt,
         "rewizja_kodu": rewizja_kodu(),
-        "rewizja_zrodla_prawdy": rewizja_zrodla_prawdy,
+        "rewizja_brudna": brudne,
+        "rewizja_zrodla_prawdy": rewizja_zrodla_prawdy if rewizja_zrodla_prawdy is not None
+        else rewizja_danych(),
         "wersja_schematu": wersja_schematu(baza_cel),
         "user_version": wersja_danych(baza_cel),
         "baza": {
@@ -306,17 +354,27 @@ def poprzednie_sprawne(biezace: Path | None, korzen_wydan: Path | None = None) -
     return None
 
 
+def wydania_wg_werdyktu(werdykt: str, korzen_wydan: Path | None = None) -> list[Path]:
+    """Wydania o danym werdykcie — od najnowszego."""
+    return [w for w in lista_wydan(korzen_wydan)
+            if czytaj_manifest(w).get("werdykt") == werdykt]
+
+
 def sprzataj_ciezkie_bazy(zachowanych: int = ZACHOWANYCH_BAZ,
                           korzen_wydan: Path | None = None) -> list[str]:
     """Zdejmuje ciężką bazę ze starszych wydań, zostawiając manifest i dziennik.
 
-    Trzymamy bazę trzech ostatnich sprawnych wydań (gotowe do przełączenia).
-    Wydania spoza tej trójki — starsze i odrzucone — tracą sam plik bazy; ich
-    manifest i dziennik zostają na zawsze (pkt 33, 99, 104). Bazy chronione przed
-    zdjęciem to te, na które patrzą wskaźniki.
+    Trzymamy bazę gotową do wglądu i przełączenia dla trzech ostatnich wydań w
+    każdej grupie: sprawnych (do przełączenia, pkt 99), odrzuconych i zastąpionych
+    (do wglądu, pkt 33, 83). Wydania spoza tych trójek tracą sam plik bazy; ich
+    manifest i dziennik zostają na zawsze (pkt 33, 99, 104). Baza świeżo odrzuconego
+    albo zastąpionego kandydata nigdy nie schodzi od razu — jest wśród trzech
+    ostatnich swojej grupy. Bazy chronione dodatkowo to te, na które patrzą wskaźniki.
     """
-    sprawne = wydania_sprawne(korzen_wydan)
-    chronione = {w.resolve() for w in sprawne[:zachowanych]}
+    chronione: set[Path] = set()
+    for werdykt in ("zielony", "czerwony", "zastapiony", "nieudany"):
+        for w in wydania_wg_werdyktu(werdykt, korzen_wydan)[:zachowanych]:
+            chronione.add(w.resolve())
     for wskaznik in (ust.PRODUKCJA, ust.PRZEDSIONEK):
         wsk = wskazywane(wskaznik)
         if wsk:
@@ -333,15 +391,83 @@ def sprzataj_ciezkie_bazy(zachowanych: int = ZACHOWANYCH_BAZ,
     return zdjete
 
 
-def znacznik_wydania(numer: str, korzen: Path | None = None) -> str | None:
-    """Znacznik gita wskazujący rewizję kodu wydania (pkt 76).
+def sprzataj_robocze(zachowanych: int = ZACHOWANYCH_BAZ,
+                     robocze: Path | None = None) -> list[str]:
+    """Usuwa robocze katalogi biegu (``kandydat-*``, ``podmiany-*``) spoza trójki ostatnich.
 
-    Nazwa ``wydanie-<data>-<nr>``. Tworzony tylko w repozytorium i tylko gdy go
-    jeszcze nie ma — nie na ``main`` (pracujemy na własnej gałęzi) i bez wypchnięcia.
-    Poza repozytorium zwraca ``None``.
+    ``bieg_kwartalny.sh`` zostawia po sobie ``robocze/kandydat-<bieg>/`` (baza ~140 MB)
+    i ``robocze/podmiany-<bieg>/``; po zbudowaniu wydania baza kandydata jest już
+    w wydaniu, więc robocze można sprzątać. Trzymamy trzy ostatnie każdego rodzaju
+    do wglądu (pkt 7 „zero śmieci w katalogach”).
+    """
+    robocze = robocze or ust.ROBOCZE
+    usuniete = []
+    if not robocze.is_dir():
+        return usuniete
+    for prefiks in ("kandydat-", "podmiany-"):
+        katalogi = sorted((k for k in robocze.iterdir()
+                           if k.is_dir() and k.name.startswith(prefiks)),
+                          key=lambda k: k.name, reverse=True)
+        for k in katalogi[zachowanych:]:
+            for plik in k.rglob("*"):
+                if plik.is_file():
+                    _zwolnij_zapis(plik)
+            shutil.rmtree(k, ignore_errors=True)
+            usuniete.append(k.name)
+    return usuniete
+
+
+def oznacz_nieudane(wydanie: Path, powod: str) -> None:
+    """Zdejmuje z wydania werdykt „zielony” po nieudanej podmianie (pkt 30, 99).
+
+    Wydanie, którego podmiana nie przeszła kontroli zdrowia, nie jest sprawne:
+    ``wydania_sprawne`` przestaje je liczyć, więc nie trafi do chronionej trójki
+    ani nie stanie się celem cofnięcia. Zdarzenie ląduje w jego dzienniku.
+    """
+    manifest = czytaj_manifest(wydanie)
+    manifest["werdykt"] = "nieudany"
+    manifest["nieudana_podmiana"] = {"powod": powod, "czas": teraz()}
+    zapisz_manifest(wydanie, manifest)
+    dopisz_dziennik_wydania(
+        wydanie, {"zdarzenie": "nieudana podmiana", "powod": powod, "czas": teraz()})
+
+
+def przenies_slad(bieg: str, sciezki, korzen_wydan: Path | None = None) -> str | None:
+    """Przenosi log i list biegu do dziennika wydania, które ten bieg zbudował (pkt 104).
+
+    Dopóki bieg nie ma wydania (przerwany, „bez zmian”), jego ślad zostaje w
+    ``dzienniki/``. Gdy wydanie powstało, ślad wędruje do ``wydania/<nr>/dziennik/``,
+    żeby dziennik biegu leżał tam, gdzie jego wynik. Zwraca nazwę wydania albo ``None``.
+    """
+    cel_wyd = None
+    for w in lista_wydan(korzen_wydan):
+        if czytaj_manifest(w).get("bieg") == bieg:
+            cel_wyd = w
+            break
+    if cel_wyd is None:
+        return None
+    kat = ust.dziennik_wydania(cel_wyd)
+    kat.mkdir(parents=True, exist_ok=True)
+    for sciezka in sciezki:
+        p = Path(sciezka)
+        if p.exists():
+            shutil.move(str(p), str(kat / p.name))
+    return cel_wyd.name
+
+
+def znacznik_wydania(numer: str, rewizja: str | None = None,
+                     korzen: Path | None = None) -> str | None:
+    """Znacznik gita na **rewizji kodu z manifestu** wydania (pkt 31, 76).
+
+    Nazwa ``wydanie-<data>-<nr>``. Znacznik zakładamy na ``rewizja`` (z manifestu
+    wydania), nie na bieżącym HEAD — kandydat zatwierdzony po dniach w przedsionku
+    dostaje wtedy znacznik na tej samej rewizji, z której powstała jego migawka.
+    Tworzony tylko w repozytorium i tylko gdy go jeszcze nie ma; nie na ``main``
+    i bez wypchnięcia. Bez znanej rewizji (poza repozytorium) zwraca ``None``.
     """
     korzen = korzen or ust.KORZEN
-    if rewizja_kodu(korzen) is None:
+    rewizja = rewizja or rewizja_kodu(korzen)
+    if rewizja is None:
         return None
     nazwa = f"wydanie-{numer}"
     istnieje = subprocess.run(
@@ -350,6 +476,22 @@ def znacznik_wydania(numer: str, korzen: Path | None = None) -> str | None:
     if istnieje.returncode == 0:
         return nazwa
     utworz = subprocess.run(
-        ["git", "-C", str(korzen), "tag", "-a", nazwa, "-m", f"Wydanie {numer}"],
+        ["git", "-C", str(korzen), "tag", "-a", nazwa, "-m", f"Wydanie {numer}", rewizja],
         capture_output=True, text=True, check=False)
     return nazwa if utworz.returncode == 0 else None
+
+
+def ostempluj_wersja(baza: Path, user_version: int, stan_na: str) -> None:
+    """Nadaje bazie ``user_version`` i ``metryka.stan_na`` razem (pkt 17).
+
+    Używane w drodze zatwierdzenia przez część 4: baza zbudowana ze źródła prawdy
+    ma dostać ten sam stempel co kandydat, zanim wejdzie na produkcję.
+    """
+    pol = sqlite3.connect(baza)
+    try:
+        pol.execute(f"pragma user_version = {int(user_version)}")
+        pol.execute("INSERT INTO metryka(klucz, wartosc) VALUES('stan_na', ?)"
+                    " ON CONFLICT(klucz) DO UPDATE SET wartosc = excluded.wartosc", (stan_na,))
+        pol.commit()
+    finally:
+        pol.close()
