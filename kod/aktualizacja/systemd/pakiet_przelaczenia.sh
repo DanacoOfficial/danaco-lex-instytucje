@@ -436,7 +436,7 @@ przelacz() {
   krok "Kod: main → $GALAZ (fast-forward)"
   jako_wlasciciel git -C "$KORZEN" merge -q --ff-only "$GALAZ"
 
-  krok "Pozostałości robocza/ (pobrania przeniesione do dane/; śledzone pliki zdjął fast-forward)"
+  krok "Pozostałości robocza/ (śledzone pliki zdjął fast-forward; pobrania z budowy są w historii dane/)"
   if [[ -d "$KORZEN/robocza" ]]; then
     jako_wlasciciel "$USUN" -rf -- "$KORZEN/robocza"
   fi
@@ -499,7 +499,7 @@ if ((PROBA)); then
   przelacz
   if ((Z_BRAMA)); then wdroz_brame || true; fi
   echo
-  echo "Próba — nic nie zmieniono. Cofnięcie po przełączeniu: $0 --cofnij $KOPIA"
+  echo "Próba — nic nie zmieniono. Cofnięcie po przełączeniu: bash $KORZEN/kod/aktualizacja/systemd/pakiet_przelaczenia.sh --cofnij $KOPIA"
   exit 0
 fi
 
@@ -542,4 +542,4 @@ printf '{"czas": "%s", "wydanie": "%s", "zatwierdzajacy": "%s", "main_przed": "%
   "$CZAS" "$WYDANIE" "$ZATWIERDZAJACY" "$MAIN_PRZED" "$(git -C "$KORZEN" rev-parse HEAD)" "$KOPIA" >>"$KOPIA/przelaczenie.jsonl"
 echo
 echo "Produkcja przełączona na wydanie $WYDANIE (zatwierdził: $ZATWIERDZAJACY). Brama: $BRAMA."
-echo "Cofnięcie jednym poleceniem: $0 --cofnij $KOPIA"
+echo "Cofnięcie jednym poleceniem: bash $KORZEN/kod/aktualizacja/systemd/pakiet_przelaczenia.sh --cofnij $KOPIA"
