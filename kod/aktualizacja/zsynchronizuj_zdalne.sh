@@ -14,7 +14,7 @@ export PATH
 KORZEN="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$KORZEN"
 
-ZDALNE="${1:-git@github.com:DanacoGroup/DanacoLexInstytucje.git}"
+ZDALNE="${1:-https://github.com/DanacoGroup/danaco-lex-instytucje.git}"
 
 if ! git remote get-url origin >/dev/null 2>&1; then
   git remote add origin "$ZDALNE"
