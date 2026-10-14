@@ -1,0 +1,21 @@
+[Unit]
+Description=Baza instytucji — kwartalny raport o powstaniu i zniknięciu jednostek
+Documentation=file://@PROJECT_DIR@/repositories/danaco-lex-instytucje/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# F5.1 (13.10.2026): konto programu instytucji danaco-serwis. Bieg wyłącznie czyta bazę i zapisuje raport do warstwy
+# roboczej (KATALOG_KANDYDATA); P11: z drzewa repozytorium jak bieg kwartalny.
+User=danaco-lex-api-service
+Group=danaco-lex-api-service
+EnvironmentFile=@PROJECT_DIR@/environments/@STAGE@/config/paths.env
+WorkingDirectory=@PROJECT_DIR@/repositories/danaco-lex-instytucje/services/instytucje
+ExecStart=@PROJECT_DIR@/repositories/danaco-lex-instytucje/services/instytucje/kod/aktualizacja/bieg_raport.sh
+TimeoutStartSec=2h
+Nice=15
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

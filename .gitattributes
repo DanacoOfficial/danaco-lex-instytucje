@@ -1,0 +1,15 @@
+# Brak reguł Git LFS — i tak ma zostać.
+#
+# Repozytorium kodu nie trzyma danych (pkt 75): dane instytucji mają własne
+# repozytorium `dane/`, pobrania są materiałem roboczym biegu, a gotowe bazy leżą
+# w `przedsionek/`, `produkcja/` i `wydania/`. Wszystkie te ścieżki wyklucza
+# `.gitignore`, więc nie ma czego przepuszczać przez LFS.
+#
+# Dawne reguły dotyczyły katalogu `robocza/zrodla` (134 MB pobrań), zdjętego
+# 21.09.2026. Zostawione wskazywałyby nieistniejące ścieżki, a przy okazji
+# sprawiały, że pliki zapisane w historii jako zwykła treść git widział bez
+# przerwy jako zmienione.
+#
+# Gdyby kiedykolwiek pojawiła się tu potrzeba LFS, znaczy to, że do repozytorium
+# kodu wchodzą dane — wtedy właściwą odpowiedzią jest przeniesienie ich do
+# `dane/`, nie dopisanie reguły.

@@ -1,0 +1,7 @@
+#!/bin/bash
+# deploy/steps/build ŹRÓDŁO WYJŚCIE — wydanie projektu danaco-lex-instytucje: pakiet Pythona kod (bez budowy, Python systemowy)
+# i przepis wydania. Dane (źródło prawdy, bazy SQLite) są poza wydaniem: environments/<etap>/data/instytucje, repositories/data.
+set -euo pipefail
+ZRODLO=$1 WYJSCIE=$2
+cp -a "$ZRODLO/services" "$ZRODLO/deploy" "$WYJSCIE/"
+printf '%s\n' "${DANACO_RELEASE:?}" >"$WYJSCIE/VERSION"

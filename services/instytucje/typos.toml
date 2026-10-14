@@ -1,0 +1,84 @@
+# Kontrola literówek (narzędzie `typos`). Rdzeń kodu i dokumentacji jest po
+# polsku, a `typos` zna wyłącznie angielski, więc bez słownika brał każde
+# polskie słowo za literówkę (1946 fałszywych trafień, zero prawdziwych).
+#
+# Poniżej słownik wyjątków: polskie słowa i skróty rozbite przez `typos` na
+# „wyrazy”, uznane za poprawne przez odwzorowanie na samo siebie. Utrzymywać
+# przy dopisywaniu nowych słów — nowe fałszywe trafienie dopisz tutaj, nie
+# wyłączaj kontroli. Prawdziwą literówkę popraw w kodzie.
+
+[files]
+extend-exclude = [
+    "robocza/",
+    "dane/",
+    "wytwor/",
+    "produkcja/podglad/",
+    ".dane-robocze/",
+    ".galezie/",
+    "*.min.js",
+    # Strony pobrane z rejestrów i sądów jako materiał prób (część 3) — cudzy tekst,
+    # w tym identyfikatory szesnastkowe w atrybutach HTML.
+    "kod/pobieranie/testy/strony/",
+    "*.lock",
+    "uv.lock",
+]
+
+[default]
+# Skróty gitowe i sumy SHA (ciągi szesnastkowe od siedmiu znaków) nie są
+# słowami — inaczej „a4ba596" dawałoby literówkę „ba". Silnik typos nie zna
+# wyprzedzeń, więc próg długości zastępuje warunek „zawiera cyfrę".
+extend-ignore-re = ["\\b[0-9a-f]{7,}\\b"]
+
+[default.extend-words]
+adres = "adres"
+autor = "autor"
+blok = "blok"
+brane = "brane"
+byt = "byt"
+daty = "daty"
+dokument = "dokument"
+duble = "duble"
+elementy = "elementy"
+grup = "grup"
+iy = "iy"
+lok = "lok"
+lokal = "lokal"
+maks = "maks"
+mape = "mape"
+margines = "margines"
+modul = "modul"
+nam = "nam"
+nowe = "nowe"
+numer = "numer"
+pagin = "pagin"
+parametr = "parametr"
+pary = "pary"
+platforma = "platforma"
+platformie = "platformie"
+proces = "proces"
+produkt = "produkt"
+ono = "ono"          # zaimek, nie angielskie „one"
+rady = "rady"
+regon = "regon"
+serwer = "serwer"
+sie = "sie"
+styl = "styl"
+symbole = "symbole"
+tabel = "tabel"
+tabele = "tabele"
+tak = "tak"
+tekst = "tekst"
+Unter = "Unter"
+ue = "ue"
+ure = "ure"
+wew = "wew"
+wice = "wice"
+interesant = "interesant"
+mechanizm = "mechanizm"
+Mechanizm = "Mechanizm"
+metod = "metod"
+minut = "minut"
+modulu = "modulu"
+oje = "oje"
+organie = "organie"
+wirk = "wirk"

@@ -1,0 +1,57 @@
+#!/bin/bash
+# deploy/steps/check ETAP KATALOG_WYDANIA — kontrola etapu (wariant P11 grupy A).
+# staging (S-3 B, bez stałej usługi): wydanie kompletne i poprawne składniowo — wszystkie pliki Pythona kompilują się
+#   (py_compile do katalogu tymczasowego, wydanie zostaje tylko do odczytu), każda jednostka ma swój plik wykonywalny,
+#   pliki z CHECK_FILES istnieją.
+# production: każda usługa z RESTART_production jest active, każdy port z CHECK_PORTS_production odpowiada kodem HTTP < 500,
+#   każdy adres z SITE_URL_production daje 200 (albo kod z SITE_CODE_production).
+set -euo pipefail
+ETAP=$1 WYDANIE=$2
+klucz() { sed -n "s/^$1=//p" "$WYDANIE/deploy/release.conf"; }
+BLEDY=0
+zle() { echo "check $ETAP: $*" >&2; BLEDY=$((BLEDY + 1)); }
+
+if [ "$ETAP" = staging ]; then
+	# Składnia wszystkich plików Pythona wydania: kompilacja w pamięci (bez .pyc — wydanie jest tylko do odczytu).
+	n=$(/usr/bin/python3 -I - "$WYDANIE" <<'PY'
+import pathlib, sys
+pliki = [p for p in pathlib.Path(sys.argv[1]).rglob("*.py") if "node_modules" not in p.parts]
+bledy = 0
+for p in pliki:
+    try:
+        compile(p.read_bytes(), str(p), "exec")
+    except SyntaxError as e:
+        bledy += 1
+        print(f"check staging: składnia {p}: {e.msg} (wiersz {e.lineno})", file=sys.stderr)
+print(len(pliki))
+sys.exit(1 if bledy else 0)
+PY
+	) || zle "błędy składni Pythona w wydaniu"
+	for f in $(klucz CHECK_FILES); do [ -e "$WYDANIE/$f" ] || zle "brak $f w wydaniu"; done
+	for j in $(klucz UNITS_production); do
+		for p in $(sed -n 's#^ExecStart=.*@PROJECT_DIR@/environments/@STAGE@/current/\([^ ]*\).*#\1#p' "$WYDANIE/deploy/systemd/$j"); do
+			[ -e "$WYDANIE/$p" ] || zle "jednostka $j wskazuje brakujący plik $p"
+		done
+	done
+	[ "$BLEDY" = 0 ] || exit 1
+	echo "check staging: $n plików Pythona bez błędów składni, wydanie kompletne ($DANACO_RELEASE)"
+	exit 0
+fi
+
+for j in $(klucz "RESTART_$ETAP"); do systemctl is-active --quiet "$j" || zle "$j nie jest active"; done
+for p in $(klucz "CHECK_PORTS_$ETAP"); do
+	kod=""
+	for _ in $(seq 20); do
+		kod=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$p/" || true)
+		[ -n "$kod" ] && [ "$kod" != 000 ] && [ "$kod" -lt 500 ] && break
+		sleep 3
+	done
+	[ -n "$kod" ] && [ "$kod" != 000 ] && [ "$kod" -lt 500 ] || zle "port $p → HTTP ${kod:-brak}"
+done
+OCZEKIWANY=$(klucz "SITE_CODE_$ETAP"); OCZEKIWANY=${OCZEKIWANY:-200}
+for s in $(klucz "SITE_URL_$ETAP"); do
+	kod=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$s" || true)
+	[ "$kod" = "$OCZEKIWANY" ] || zle "$s → HTTP ${kod:-brak} (oczekiwane $OCZEKIWANY)"
+done
+[ "$BLEDY" = 0 ] || exit 1
+echo "check $ETAP: usługi active, porty odpowiadają, strony $OCZEKIWANY ($DANACO_RELEASE)"

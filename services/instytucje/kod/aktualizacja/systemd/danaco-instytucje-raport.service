@@ -1,0 +1,21 @@
+[Unit]
+Description=Baza instytucji — kwartalny raport o powstaniu i zniknięciu jednostek
+Documentation=file:///danaco-projects/danaco-lex-instytucje/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+Group=danaco-projekty
+WorkingDirectory=/danaco-server/danaco-projects/danaco-lex-instytucje
+# Bieg wyłącznie czyta bazę i zapisuje raport do warstwy roboczej
+# (KATALOG_KANDYDATA z kod/ustawienia.py). Do bazy nie pisze ani jednego wiersza.
+# Bez pobrania KPP kończy się kodem 0 z wpisem „nie ma czego porównać”.
+ExecStart=/danaco-server/danaco-projects/danaco-lex-instytucje/kod/aktualizacja/bieg_raport.sh
+TimeoutStartSec=2h
+Nice=15
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

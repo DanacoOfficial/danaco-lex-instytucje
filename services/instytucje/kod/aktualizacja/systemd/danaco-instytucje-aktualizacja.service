@@ -1,0 +1,20 @@
+[Unit]
+Description=Baza instytucji — kwartalny bieg odświeżenia pól
+Documentation=file:///danaco-projects/danaco-lex-instytucje/README.md
+After=network-online.target danaco-instytucje-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=admin
+Group=danaco-projekty
+WorkingDirectory=/danaco-server/danaco-projects/danaco-lex-instytucje
+ExecStart=/danaco-server/danaco-projects/danaco-lex-instytucje/kod/aktualizacja/bieg_kwartalny.sh
+# Bieg czyta i pisze wyłącznie w katalogu projektu; poza nim dotyka jedynie
+# jednostki usługi przy podmianie bazy.
+TimeoutStartSec=6h
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

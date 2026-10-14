@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Podgląd Operatora — repozytorium instytucji</title>
+<meta name="description" content="Podgląd Operatora — baza instytucji stojąca w przedsionku, przed wejściem na produkcję." />
+<!-- Znak w treści strony: przeglądarka nie prosi o /favicon.ico, więc w dzienniku
+     usługi nie ma błędu 404 przy każdym wejściu (audyt 21.09.2026). -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2016%2016%27%3E%3Crect%20width%3D%2716%27%20height%3D%2716%27%20rx%3D%273%27%20fill%3D%27%233b7a57%27%2F%3E%3Cpath%20d%3D%27M4%2011.5V4.5h1.6v5.6H9V11.5H4z%27%20fill%3D%27%23fff%27%2F%3E%3C%2Fsvg%3E" />
+<link rel="stylesheet" href="styl.css" />
+</head>
+<body>
+<header>
+  <h1>Podgląd Operatora — baza w przedsionku, na żywo</h1>
+  <div id="pasek-stanu">wczytywanie…</div>
+  <form id="pole" autocomplete="off">
+    <label class="filtr-zaawansowany">Filtry zaawansowane — szukaj w:
+      <select id="pole-wyszukiwania">
+        <option value="nazwa">nazwie (domyślnie)</option>
+        <option value="nip">NIP</option>
+        <option value="regon">REGON</option>
+        <option value="teryt">TERYT</option>
+        <option value="telefon">telefonie</option>
+        <option value="email">e-mailu</option>
+        <option value="imie_nazwisko">imieniu i nazwisku</option>
+      </select>
+    </label>
+    <label class="tylko-dla-czytnika" for="zapytanie">Nazwa instytucji</label>
+    <input id="zapytanie" type="search"
+           placeholder="nazwa instytucji — np. Sąd Rejonowy Wrocław, komornik Kowalski" />
+    <button type="submit">Szukaj</button>
+    <button type="button" id="btn-zmiany" class="wtorny">Zmiany względem produkcji</button>
+  </form>
+</header>
+<main>
+  <nav id="drzewo" aria-label="katalog"></nav>
+  <!-- Nazwa obszaru dla czytnika ekranu: nagłówek wstawia dopiero skrypt wraz
+       z wynikami, więc przy wejściu obszar byłby bezimienny. -->
+  <section id="tresc" aria-label="wyniki"></section>
+</main>
+<footer id="stopka"></footer>
+<script src="podglad.js"></script>
+</body>
+</html>

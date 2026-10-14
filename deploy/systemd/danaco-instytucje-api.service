@@ -1,0 +1,29 @@
+[Unit]
+RequiresMountsFor=/danaco-server
+Description=Repozytorium instytucji — API sądów, prokuratur i komorników (127.0.0.1:8772) · Danaco Core CRS
+After=network.target
+
+[Service]
+Type=simple
+User=danaco-lex-api-service
+Group=danaco-projekty
+# P11: kod z wydania (services/instytucje/kod/usluga; dawniej kopia w environments/production/instytucje/data/produkcja/usluga).
+WorkingDirectory=@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje
+EnvironmentFile=/etc/danaco/secrets/danaco-lex-instytucje/instytucje-api.env
+EnvironmentFile=@PROJECT_DIR@/environments/@STAGE@/config/paths.env
+Environment=PYTHONPATH=@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje
+ExecStart=/usr/bin/python3 -u -m kod.usluga.api_instytucje
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje/kod/usluga
+# Dawna nakładka pamiec.conf (05.09.2026): sufit pamięci — przy braku pamięci jądro zabija tę usługę przed bazą prawa.
+MemoryMax=512M
+MemoryHigh=384M
+OOMScoreAdjust=300
+
+[Install]
+WantedBy=multi-user.target

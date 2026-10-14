@@ -13,32 +13,59 @@ Projekt samodzielny, stojący obok `danaco-lex`. Baza prawa korzysta z instytucj
 przez usługę, ale nic z tego projektu nie leży w katalogu tamtego i nic tam nie
 jest wysyłane.
 
+## Układ monorepo (P11, 14.10.2026)
+
+Repozytorium projektu: `repositories/danaco-lex-instytucje` (dawniej `repositories/kod`). Pakiet `kod` leży w
+`services/instytucje/kod/` z dotychczasowym układem wewnętrznym (import `kod.*`, KORZEN skryptów = `services/instytucje`);
+w opisach niżej `kod/…` znaczy `services/instytucje/kod/…`. Dokumentacja: `docs/instytucje/`. Przepis wydania: `deploy/`
+(usługi API 8772, wyszukiwarka 8773, podgląd 8774 z `environments/production/current`; biegi kwartalne z drzewa
+repozytorium, bo piszą w katalogu projektu). Dane: `environments/production/data/instytucje/{produkcja,kandydat,wydania}`,
+dzienniki `environments/production/logs/instytucje`, przedsionek `environments/staging/data/instytucje/przedsionek`,
+ścieżki w `environments/production/config/paths.env`. Źródło prawdy: repozytorium `repositories/data` (dawniej `dane`) —
+scalenie do `databases/instytucje/seeds` (O36a A) wstrzymane hakiem pre-commit „warta” (pliki >5 MB poza LFS), do decyzji.
+
 ## Układ
 
 | Katalog | Zawartość | W repozytorium |
 |---|---|---|
-| `kod/pobieranie/` | pobranie drzewa katalogowego i kart jednostek | tak |
+| `kod/pobieranie/` | pobieracze rejestrów zawodowych i kierownictwa sądów | tak |
 | `kod/podglad/` | podgląd Operatora na żywo (usługa 8774) i różnice względem produkcji (pkt 49) | tak |
 | `kod/szukaj/` | indeks słowny i silnik wyszukiwarki | tak |
 | `kod/scalanie/` | scalenie warstwy katalogowej z zastaną, mapa rodzajów, złożenie bazy | tak |
-| `kod/kontrola/` | kontrola wytworu — indeks, pokrycie, scalenie | tak |
-| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu (<!--liczba:moduly-korekt-->29<!--/liczba--> modułów; kontrakt: `kod/korekty/README.md`) | tak |
+| `kod/kontrola/` | wskazanie par kart o tym samym podmiocie (`dublety.py`) | tak |
+| `kod/korekty/` | jednorazowe korekty nanoszone po scaleniu (<!--liczba:moduly-korekt-->28<!--/liczba--> modułów; kontrakt: `kod/korekty/README.md`) | tak |
 | `kod/rodzaje/` | rejestr rodzajów — grupa, typ w Katalogu Podmiotów Publicznych, kod gałęzi | tak |
 | `kod/aktualizacja/` | bieg kwartalny, bramka testu, wejście na produkcję, cofanie | tak |
-| `dokumentacja/` | wymagania stałe, plan naprawczy, układ projektu, opis wyszukiwarki, stan prac | tak |
-| `dane/` | repozytorium danych (własny `.git`, tylko serwer): pobrania, źródło prawdy, rejestry — po podziale kod/dane (pkt 75) | nie — osobne repozytorium |
+| `dokumentacja/` | wymagania stałe, układ projektu, opis wyszukiwarki i asystenta, procedura weryfikacji przedsionka, katalog rozbudów. Zawartość zarządzana przez git (repozytorium projektu). | tak |
+| `dane/` | repozytorium danych (własny `.git`, tylko serwer): **źródło prawdy** — 19 grup katalogowych, 189 gałęzi, 12 tabel wspólnych (pkt 75, 89) | nie — osobne repozytorium |
 | `kod/aktualizacja/zrodla.tsv` | wykaz zbiorów wydawców do kontroli świeżości | tak |
-| `robocze/` | warstwa robocza — tu powstaje nowe wydanie; to pokazuje podgląd (pkt 104) | nie — stan |
-| `wydania/<data>-<nr>/` | nienaruszalne wydanie: kod, baza, podgląd, `MANIFEST.json`, dziennik (pkt 104) | nie — stan |
+| `kandydat/` | warstwa robocza biegu — pobrania, wyliczone podmiany, złożona baza; materiał przejściowy. Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | nie — stan |
 | `kod/usluga/` | `api_szukaj.py`, `api_instytucje.py`, most e-kancelarii, schemat — pakiet `kod.usluga` (pkt 66) | tak |
 | `kod/podglad/statyczne/` | warstwa kliencka podglądu na żywo (`index.html`, `podglad.js`, `styl.css`), nie zrzut statyczny | tak — tylko pliki klienta |
 | `kod/aktualizacja/systemd/` | wzorce jednostek systemd i warta zgodności z `/etc` (pkt 61) | tak |
-| `przedsionek`, `produkcja` | wskaźniki na wydania (pkt 104) | nie — stan |
+| `kod/zrodlo/` | źródło prawdy: odczyt, budowa bazy, zestawy zmian, kandydat (pkt 89, 90, 96) | tak |
+| `kod/zrodla_otwarte/` | Katalog Podmiotów Publicznych, TERYT, rejestry zawodowe — źródła biegu (pkt 103) | tak |
+| `kod/poprawki/` | zapis zestawu zmian, walidatory, formaty kanoniczne, generator skrytek wobec rejestru | tak |
+| `kod/podstawy/` | warstwa podstaw prawnych (ELI) — narzędzie ręczne | tak |
+| `kod/geokodowanie/` | współrzędne kart po adresie (PRG GUGiK) — narzędzie ręczne | tak |
+| `kod/eksport/`, `kod/zasilanie/` | postacie eksportu i biblioteka wspólna ładowania | tak |
+| `kod/instalacja/`, `kod/warty/` | przygotowanie serwera, pre-commit, sprzątanie (niewpięte, pkt 82) | tak |
+| `kod/dokumentacja/` | rejestr narzędzi ręcznych i zdjętych modułów, podział kod/dane | tak |
+| `dzienniki/` | dziennik biegów międzywydaniowy (`biegi.jsonl`). Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | nie — stan |
+| `przedsionek/` | bazy w weryfikacji; tu składa bieg aktualizacji (pkt 104). Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | nie — stan |
+| `produkcja/` | katalog wydania bieżącego — baza najnowsza, ta serwowana. Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | nie — stan |
+| `wydania/` | bazy zastąpione na produkcji; trzy ostatnie jako droga cofnięcia. Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | nie — stan |
 
-Katalog `wytwor/` został usunięty w całości jako nieaktualny; jego rolę przejmuje
-`robocze/` (Operator 19.09.2026, pkt 104). Docelowy układ — nienaruszalne wydania
-ze wskaźnikami `przedsionek`/`produkcja` wzorem Vercela — jest w przebudowie:
-`dokumentacja/UKLAD.md` i `dokumentacja/PLAN-NAPRAWCZY.md` (pkt 104).
+Każdy katalog wydania — w przedsionku, na produkcji i w wydaniach — ma to samo
+wnętrze: `kod/`, `baza/instytucje.db`, `podglad/`, `MANIFEST.json`, `dziennik/`.
+
+
+Katalog `wytwor/` został usunięty w całości jako nieaktualny; jego rolę przejęła
+warstwa robocza biegu (Operator 19.09.2026, pkt 104). Baza wędruje przez trzy
+katalogi i tylko w jedną stronę (układ zadany przez Operatora 21.09.2026):
+`przedsionek/<nr>` → `produkcja/` → `wydania/<nr>`. Bieg aktualizacji składa swoją
+bazę w przedsionku i do katalogu wydań nie zagląda; do `wydania/` trafia wyłącznie
+baza zastąpiona na produkcji. Szczegóły: `dokumentacja/UKLAD.md` (pkt 104).
 
 ## Stan
 
@@ -49,7 +76,7 @@ ze wskaźnikami `przedsionek`/`produkcja` wzorem Vercela — jest w przebudowie:
 <!--liczba:z-nadrzedna-->18 981<!--/liczba--> jednostek ze wskazaną jednostką nadrzędną,
 <!--liczba:wlasciwosc-->31 802<!--/liczba--> obszarów właściwości,
 <!--liczba:powiazania-->136 363<!--/liczba--> powiązań, 0 zerwanych.
-Indeks słowny: <!--liczba:slowa-->483 108<!--/liczba--> wpisów.
+Indeks słowny: <!--liczba:slowa-->482 041<!--/liczba--> wpisów.
 Warstwa zastana w tej samej bazie bez zmian: 22 329 instytucji w 81 rodzajach.
 Podgląd jest **oknem Operatora na pracę w toku** — pokazuje stan roboczy bazy na
 żywo, kartę po karcie, wyłącznie Operatorowi; nie wydaje zrzutu całości (Operator
@@ -61,7 +88,7 @@ Liczby powyżej pochodzą wprost z bazy — odświeża je
 `--na-sucho`. Wpisywane ręcznie rozjeżdżały się po każdej korekcie i trzy
 kolejne audyty zgłaszały ten sam zarzut.
 
-Pokrycie pól liczy `kod/kontrola/` przy składaniu bazy do `robocze/`.
+Pokrycie pól liczy `kod/kontrola/` przy składaniu bazy w warstwie roboczej.
 
 ### Warstwa katalogowa i wyszukiwarka
 
@@ -94,21 +121,22 @@ pkt 42): model na platformie rozumie polszczyznę sam, a fakty bierze wyłączni
 z bazy. Opis: `dokumentacja/ASYSTENT.md`.
 
 **Przejmujesz projekt? Zacznij od `dokumentacja/WYMAGANIA-STALE.md`** — wiążące
-wymagania Operatora, nadrzędne wobec każdego innego dokumentu — **i od
-`dokumentacja/PLAN-NAPRAWCZY.md`**, jedynego źródła zakresu prac.
+wymagania Operatora, nadrzędne wobec każdego innego dokumentu i jedyny dokument
+zakresu.
 
-Stan prac planu naprawczego — co wykonane, co nie: `dokumentacja/STAN-PRAC.md`. Licencja
+Licencja
 każdego źródła stoi w kolumnie `licencja` wykazu `kod/aktualizacja/zrodla.tsv`.
 
 Narzędzia uruchamiane ręcznie, poza potokiem (pobrania, geokodowanie, kontrola
 dubletów), oraz moduły czekające na wpięcie: `kod/dokumentacja/NARZEDZIA-RECZNE.md`.
 
-Baza jest zawsze budowana **ze źródła prawdy** (`dane/zrodlo-prawdy/…`) do
-warstwy roboczej `robocze/`, a wydanie powstaje z niej (pkt 89–91, 104). Nic nie
+Baza jest zawsze budowana **ze źródła prawdy** (`dane/zrodlo-prawdy/…`) w warstwie
+roboczej, a wydanie powstaje z niej i staje w przedsionku (pkt 89–91, 104). Nic nie
 jest cofnięciem w czasie: przebudowa daje dzisiejszy stan źródła prawdy.
 
 ```
-kod/scalanie/zloz_baze.sh          # buduje robocze/ ze źródła prawdy (pkt 90)
+kod/scalanie/zloz_baze.sh              # składa bazę w warstwie roboczej ze źródła prawdy (pkt 90)
+python3 -m kod.aktualizacja.stan       # co leży w przedsionku, na produkcji i w wydaniach
 ```
 
 Pierwsze złożenie bazy powstało z drzewa wi.lex.pl; to źródło jest komercyjne
@@ -162,8 +190,8 @@ zapisuje do źródła prawdy i wydaje bazę na produkcję (pkt 83–84, 95–97)
 `danaco-instytucje-raport.timer` — ta sama ostatnia niedziela kwartału, 06:00.
 Osobny bieg, który **niczego nie zapisuje do bazy**: zestawia wykaz wydawcy
 z kartami i wypisuje, co u wydawcy przybyło, czego już nie ma i komu zmieniono
-nazwę. Wynik w `robocze/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał do decyzji
-człowieka o założeniu albo wykreśleniu karty (`wytwor/` usunięty, pkt 104).
+nazwę. Wynik w `<warstwa robocza>/raporty/RAPORT-ZMIAN-<dzień>.md` — materiał
+do decyzji człowieka o założeniu albo wykreśleniu karty (pkt 104).
 
 **Wyłącznik awaryjny:** plik `produkcja/STOP` wstrzymuje bieg przed pobraniem.
 
@@ -179,10 +207,10 @@ Po scaleniu części 1 i 2 (pkt 72, 83–84) wejście do przedsionka woła bramk
 `python3 -m kod.aktualizacja.bramka_bazy --kandydat <baza> --biezaca <baza>
 --tryb bieg|wydanie --wynik <json>` (`--tryb` obowiązkowy, K4). Bramka daje werdykt
 **zielony**, **bez zmian** albo **czerwony**; przy zielonym automat stawia
-kandydata w przedsionku z werdyktem **pomarańczowym**, przy czerwonym zapisuje
-wydanie odrzucone (manifest i dziennik na zawsze), a przy „bez zmian” niczego nie
-buduje. Produkcję przestawia wyłącznie `zatwierdz_bieg.sh`; kopią jest poprzednie
-wydanie, sprawdzane wobec manifestu przed podmianą. Układ wydań: `dokumentacja/UKLAD.md`.
+kandydata w przedsionku z werdyktem **pomarańczowym**, przy czerwonym zostawia go
+tam jako wydanie odrzucone (manifest i dziennik na zawsze), a przy „bez zmian”
+niczego nie buduje. Na produkcję wprowadza wyłącznie `zatwierdz_bieg.sh`; kopią
+jest wydanie zastąpione, sprawdzane wobec manifestu przed podmianą. Układ wydań: `dokumentacja/UKLAD.md`.
 
 ### Co sprawdza test
 
@@ -194,11 +222,11 @@ wydanie, sprawdzane wobec manifestu przed podmianą. Układ wydań: `dokumentacj
 
 ### Kopia bezpieczeństwa
 
-W układzie wzorem Vercela (pkt 104) kopią bezpieczeństwa jest **poprzednie
-wydanie**: trzy ostatnie sprawne wydania stoją gotowe do natychmiastowej
-podmiany wskaźnika, a cofnięcie przestawia `produkcja` na poprzednie wydanie —
-kod i baza razem, bez kopiowania. Osobny byt kopii (`kopia_bezpieczenstwa.py`)
-znika wraz z `wytwor/`; szczegóły w `dokumentacja/UKLAD.md` (część 2 planu).
+W układzie wzorem Vercela (pkt 104) kopią bezpieczeństwa jest **wydanie
+zastąpione**: w `wydania/` stoją trzy ostatnie bazy, które zeszły z produkcji,
+gotowe do natychmiastowego cofnięcia. Cofnięcie przenosi taką bazę z powrotem pod
+nazwę `produkcja` — kod i baza razem, bez kopiowania. Osobny byt kopii (`kopia_bezpieczenstwa.py`)
+znika wraz z osobną kopią; szczegóły w `dokumentacja/UKLAD.md` (część 2 planu).
 
 ## Kod i dane osobno, zdalna synchronizacja
 
@@ -209,26 +237,32 @@ cofnięcia zostają na tym serwerze (docelowo także na drugim), w osobnym
 repozytorium danych `dane/` z własną historią, wykluczonym z repozytorium kodu
 przez `.gitignore`.
 
-**Podział jeszcze nie wykonany.** Dopóki dane nie są oddzielone, **nic nie jest
-wypychane** — pierwszy `git clone` dawałby dziś komplet bazy i omijał ochronę
-przed pobieraniem. Kolejność podziału i jej próba na klonie: procedura
-`kod/dokumentacja/PODZIAL-KOD-DANE.md` (pkt 75). Repozytorium
-`DanacoGroup/DanacoLexInstytucje` należy założyć jako **prywatne**; wypchnięcie
-kodu wykonuje agent scalający po podziale, nie wcześniej.
+**Podział wykonany, repozytorium zsynchronizowane (G7, 14.10.2026).** Origin:
+`git@github.com:DanacoGroup/danaco-lex-instytucje.git` (prywatne), push kluczem wdrożeniowym
+`/etc/danaco/secrets/servers/server-danaco-agent-danaco-lex-instytucje` (`core.sshCommand`, `IdentitiesOnly=yes`)
+wyłącznie przez `sudo danaco-git-push <katalog-repozytorium> origin main` (hook `pre-push`: bez nadpisania
+historii, gitleaks). Dawna blokada `remote.origin.pushurl` (O36/C-25: historia lokalna niosła dane) jest zdjęta,
+bo `main` zawiera już tylko kod: commit G7 na wierzchu historii GitHuba (379ee6f) z drzewem monorepo P11, bez
+przepisywania historii GitHuba. Pełna dawna historia lokalna z danymi (`robocza/zrodla`, `robocza/zaniechane`
+i inne) zostaje lokalnie w gałęzi `archiwum-dane-lokalne` — **nigdy nie jest wypychana**. Repozytorium danych
+`repositories/data` (źródło prawdy) jest osobnym gitem **bez origin** i zostaje na serwerze. `.gitignore`
+wyklucza dane na stałe (sekcja „Dane instytucji na stałe poza repozytorium kodu”).
 
-Uwaga techniczna: `git-lfs` leży w `/danaco/programy/narzedzia`, poza domyślną
-ścieżką. Filtry LFS mają w konfiguracji repozytorium ścieżkę bezwzględną, a warta
-`kod/warty/pre-commit` dokłada katalog do `PATH` — bez tego commit zapisałby duży
-plik surowo zamiast wskaźnika LFS.
+Uwaga techniczna: po przeprowadzce katalogów (10.2026) na danaco-server nie ma
+`git-lfs` ani `gitleaks` — programy narzędziowe stoją wyłącznie na danaco-nexus.
+Warta `kod/warty/pre-commit` dokłada do `PATH` katalog
+`/danaco-server/danaco-services/narzedzia-programistyczne/app/bin` (ruff, shellcheck, typos)
+i przy braku `git-lfs`/`gitleaks` ostrzega zamiast przerywać. `.gitattributes`
+nie kieruje dziś żadnego pliku do LFS.
 
 ## Kontrola
 
 Przed uznaniem zmiany za gotową uruchom komplet bramek. Testy potrzebują kopii
-bazy wg K1 (`dokumentacja/naprawa/KONTRAKTY.md`).
+bazy — nigdy dowiązanie, nigdy zapis do produkcji.
 
 | Bramka | Polecenie | Oczekiwane |
 |---|---|---|
-| testy | `/danaco/programy/srodowiska/narzedzia/bin/pytest -q` | zielono, bez pominięć |
+| testy | `kod/aktualizacja/testy_zdalne.sh danaco-nexus kod -q` (na danaco-server nie ma pytest ani uv; skrypt uruchamia `uv run --frozen --group test pytest` na danaco-nexus — tak samo robi bramka) | zielono; pominięte tylko próby wymagające kopii produkcji |
 | kontrola kodu | `ruff check kod produkcja` | brak trafień reguł włączonych |
 | typy | `mypy` | konfiguracja bierze cel z `[tool.mypy] files` |
 | literówki | `typos` | 0 |
@@ -237,7 +271,7 @@ bazy wg K1 (`dokumentacja/naprawa/KONTRAKTY.md`).
 
 Reguły `ruff` i `mypy` są w `pyproject.toml`; obowiązują całe repozytorium.
 Reguła `E501` (długość wiersza) jest świadomie wyłączona — decyzja o włączeniu
-należy do Operatora (`dokumentacja/naprawa/CZESC-8.md`, „Kroki wymagające decyzji
+należy do Operatora (raporty części usunięte 21.09.2026 — treść w historii gita; „Kroki wymagające decyzji
 Operatora").
 
 ## Czego brakuje
@@ -259,3 +293,30 @@ Operatora").
 ---
 
 Danaco Core CRS v1.1.0 / © Danaco Holding Group
+
+## Cel
+Projekt bazy instytucji publicznych Danaco: źródła, składanie bazy, podgląd Operatora i usługa produkcyjna z przedsionkiem. Szczegółowy układ katalogów kodu i stanu — rozdział „Układ” wyżej.
+
+## Kto korzysta
+Usługi `danaco-instytucje-api`, `danaco-instytucje-szukaj`, `danaco-instytucje-podglad`, timery `danaco-instytucje-aktualizacja` i `danaco-instytucje-raport`, most e-kancelarii `ekancelaria-most-instytucje`; Operator przy zatwierdzaniu wydań.
+
+## Wykaz
+| Plik/katalog | Rola | Kto tworzy | Trwały |
+|---|---|---|---|
+| `README.md` | ten opis | agenci projektu | tak |
+| `.git/` | repozytorium kodu projektu. Zawartość zarządzana przez git. | agenci projektu | tak |
+| `.gitignore`, `.gitattributes`, `.gitleaksignore` | wykluczenia repozytorium, atrybuty plików, wyjątki skanera sekretów | agenci projektu | tak |
+| `.ruff_cache/` | pamięć podręczna lintera ruff. Zawartość zarządzana przez ruff. | ruff | nie |
+| `pyproject.toml`, `uv.lock`, `typos.toml` | pakiet Pythona projektu, zamrożone zależności (uv) i słownik kontroli pisowni | agenci projektu | tak |
+| `kod/` | kod projektu (pobieranie, scalanie, aktualizacja, usługa, podgląd, kontrola); rozbicie w rozdziale „Układ”. Zawartość zarządzana przez git (repozytorium projektu). | agenci projektu | tak |
+| `dokumentacja/` | wymagania stałe, układ, wyszukiwarka i asystent, procedura weryfikacji przedsionka. Zawartość zarządzana przez git (repozytorium projektu). | agenci projektu | tak |
+| `dane/` | repozytorium danych (źródło prawdy). Zawartość zarządzana przez git (osobne repozytorium). | agenci projektu | tak |
+| `baza-instytucji/` | baza i opisy pakietu instytucji (`instytucje.db`, `schemat.sql`, `INSTYTUCJE.md`, `INSTYTUCJE-PAKIET.md`, `dane-zrodlowe/`, `wykazy/`). Zawartość zarządzana przez kod składania bazy (kod/scalanie, kod/zrodlo). | agenci projektu | tak |
+| `kandydat/` | warstwa robocza biegu aktualizacji: pobrania, podmiany, złożona baza (materiał przejściowy). Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | bieg aktualizacji | nie |
+| `dzienniki/` | dziennik biegów międzywydaniowy (`biegi.jsonl`). Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | bieg aktualizacji | tak |
+| `przedsionek/` | kandydaci w weryfikacji z manifestem i werdyktem; manifesty i dzienniki zostają na zawsze, bazy odrzuconych zdejmuje `sprzataj_przedsionek`. Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | bieg aktualizacji | tak |
+| `produkcja/` | wydanie bieżące serwowane przez usługi. Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | zatwierdzenie wydania | tak |
+| `wydania/` | bazy zastąpione na produkcji; trzy ostatnie jako droga cofnięcia. Zawartość zarządzana przez kod aktualizacji (kod/aktualizacja). | zatwierdzenie wydania | tak |
+
+## Sprzątanie
+Bazy w przedsionku i wydaniach przycina kod aktualizacji (`kod/aktualizacja/wydania.py`); manifestów i dzienników nie usuwa się. `kandydat/` zastępuje każdy bieg.

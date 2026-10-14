@@ -1,0 +1,97 @@
+# Brama podglądu Operatora — test.danaco-lex.pl (pkt 49, 58, 62).
+#
+# Ten plik jest witryną wciąganą przez /etc/caddy/Caddyfile
+# (`import /etc/caddy/witryny/*.caddy`). NIE zawiera bloku opcji globalnych:
+# blok bez klucza jest konfiguracją globalną i musi stać pierwszy w całości —
+# w pliku witryny psułby całą bramę („server block without any key is global
+# configuration, and if used, it must be first"). Dyrektywa `rate_limit` (moduł
+# spoza rdzenia) działa wewnątrz `route`, gdzie kolejność jest jawna, więc nie
+# potrzebuje globalnego `order`. `caddy adapt` przechodzi w strukturze docelowej
+# (próba: kod/usluga/testy/test_brama_caddy.py).
+#
+# Wymaga Caddy z modułem http.handlers.rate_limit — /danaco-server/danaco-services/caddy/app/caddy-limit
+# (zbuduj_caddy_limit.sh; obok działającego /danaco-server/danaco-services/caddy/app/caddy, bez podmiany).
+# Sekrety (hasło i żeton sesji) NIE są w tym pliku — brama czyta je ze zmiennych
+# środowiskowych PODGLAD_HASLO i PODGLAD_ZETON, podanych z chronionego pliku
+# poświadczeń /etc/danaco/podglad-instytucje.env (wzór: podglad-instytucje.env.wzor).
+#
+# Model dostępu (decyzja 18.09.2026 — hasło bez loginu, bez zmian):
+#   * kto poda właściwe hasło (?haslo=…), dostaje ciasteczko z żetonem sesji na dobę;
+#   * kto ma ciasteczko z żetonem, jest przepuszczany do usługi podglądu na żywo
+#     (8774), a brama dokłada nagłówek X-Podglad-Zeton — druga zapora w usłudze;
+#   * reszta dostaje samo pole na hasło (401).
+# Ochrona przed pobieraniem: limit żądań na adres (rate_limit), a usługa wydaje
+# kartę po karcie, nigdy kompletu (pkt 58).
+test.danaco-lex.pl {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000"
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Hasło wycinane z dziennika dostępu — inaczej zostawałoby w pliku na trwałe.
+	log {
+		output file /danaco-server/danaco-services/logs/danaco-lex/test/caddy/test-danaco-lex.access.log {
+			roll_size 20MiB
+			roll_keep 5
+		}
+		format filter {
+			wrap console
+			request>uri query {
+				delete haslo
+			}
+		}
+	}
+
+	# rate_limit jest handlerem spoza rdzenia: w `route` kolejność jest jawna,
+	# więc nie trzeba globalnego `order` (który w pliku witryny psułby bramę).
+	route {
+		# Limit żądań na adres klienta: 60 na minutę wystarcza Operatorowi, a odcina
+		# pobieranie maszynowe, gdyby hasło wyciekło.
+		rate_limit {
+			zone podglad_adres {
+				key {remote_host}
+				events 60
+				window 1m
+			}
+		}
+
+		# Podane właściwe hasło → żeton sesji w ciasteczku na dobę i powrót na stronę.
+		@podaje_haslo query haslo={$PODGLAD_HASLO}
+		handle @podaje_haslo {
+			header Set-Cookie "podglad={$PODGLAD_ZETON}; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax"
+			redir https://test.danaco-lex.pl/ 303
+		}
+
+		# Ma żeton sesji w ciasteczku → do usługi podglądu na żywo, z żetonem w nagłówku.
+		@ma_zeton header_regexp Cookie "podglad={$PODGLAD_ZETON}"
+		handle @ma_zeton {
+			reverse_proxy 127.0.0.1:8774 {
+				header_up X-Podglad-Zeton {$PODGLAD_ZETON}
+			}
+		}
+
+		# Bez żetonu i bez hasła — samo pole na hasło (bez loginu), kod 401.
+		handle {
+			header Content-Type "text/html; charset=utf-8"
+			respond <<HTML
+				<!doctype html><meta charset="utf-8">
+				<meta name="viewport" content="width=device-width,initial-scale=1">
+				<title>Podgląd przedsionka</title>
+				<style>body{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;color:#222}
+				input{width:100%;padding:.6rem;font-size:1rem;border:1px solid #ccc;border-radius:4px}
+				button{margin-top:.8rem;padding:.6rem 1.4rem;font-size:1rem;border:0;border-radius:4px;background:#3b7a57;color:#fff;cursor:pointer}
+				p{color:#666;font-size:.9rem}</style>
+				<h1>Podgląd przedsionka</h1>
+				<p>Materiał przed wejściem na produkcję. Wejście na hasło.</p>
+				<form method="get" action="/"><input type="password" name="haslo" placeholder="hasło" autofocus>
+				<button type="submit">Wejdź</button></form>
+				HTML 401
+		}
+	}
+}

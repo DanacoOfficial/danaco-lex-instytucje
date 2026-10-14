@@ -1,0 +1,45 @@
+[Unit]
+Description=Baza instytucji — wyszukiwarka katalogowa (osobny proces, port 8773)
+Documentation=file://@PROJECT_DIR@/repositories/danaco-lex-instytucje/docs/instytucje/WYSZUKIWARKA.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Dawna nakładka sandbox.conf (audyt 07.10.2026): konto danaco-lex-api-service zamiast admin, piaskownica jak niżej.
+User=danaco-lex-api-service
+Group=danaco-projekty
+WorkingDirectory=@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje/kod/usluga
+# Liczba procesów usługi (blokada interpretera — przepustowość rośnie z liczbą procesów, nie wątków); baza tylko do odczytu,
+# rozdział połączeń przez SO_REUSEPORT. Pula połączeń na proces: każde trzyma bufor 8 MiB.
+Environment=DANACO_PROCESS_SEARCH=4
+Environment=DANACO_SEARCH_CONNECTIONS=3
+Environment=DANACO_SEARCH_DB=@PROJECT_DIR@/environments/@STAGE@/data/instytucje/produkcja/biezaca/instytucje.db
+# Dawna nakładka package-path.conf: kod jest pakietem (`from kod.szukaj import ...`).
+Environment=PYTHONPATH=@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje:@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje/kod/szukaj:@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje/kod/eksport
+EnvironmentFile=@PROJECT_DIR@/environments/@STAGE@/config/paths.env
+ExecStart=/usr/bin/python3 -u @PROJECT_DIR@/environments/@STAGE@/current/services/instytucje/kod/usluga/api_szukaj.py
+LimitNOFILE=8192
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadOnlyPaths=@PROJECT_DIR@
+# Dawna nakładka memory.conf (pkt 60): sufit pamięci — przy braku pamięci jądro ubija usługę przed bazą prawa.
+MemoryMax=1G
+MemoryHigh=768M
+OOMScoreAdjust=300
+
+[Install]
+WantedBy=multi-user.target

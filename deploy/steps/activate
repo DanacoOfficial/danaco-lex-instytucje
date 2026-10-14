@@ -1,0 +1,38 @@
+#!/bin/bash
+# deploy/steps/activate ETAP KATALOG_WYDANIA — aktywacja wydania (wzorzec template-monorepo, wariant P11 grupy A).
+# Silnik woła ten krok jako root po przełączeniu environments/<etap>/current. Jednostki z deploy/systemd/ są instalowane
+# jako pochodne z nagłówkiem „wygenerowane z …” (@PROJECT_DIR@, @STAGE@ podstawiane); wskazują kod przez
+# environments/<etap>/current, więc restart wystarcza, żeby usługa działała z nowego wydania.
+# Klucze release.conf:  UNITS_<etap>    pliki do instalacji (usługi i timery),
+#                       RESTART_<etap>  usługi włączane i restartowane (muszą być active),
+#                       TIMERS_<etap>   timery włączane i uruchamiane (usługi timerów nie są restartowane — to zadania).
+set -euo pipefail
+ETAP=$1 WYDANIE=$2
+klucz() { sed -n "s/^$1_${ETAP}=//p" "$WYDANIE/deploy/release.conf"; }
+JEDNOSTKI=$(klucz UNITS) RESTART=$(klucz RESTART) TIMERY=$(klucz TIMERS)
+[ -n "$JEDNOSTKI$RESTART$TIMERY" ] || exit 0
+[ "$(id -u)" = 0 ] || { echo "activate: jednostki instaluje root (sudo danaco-managed-deploy)" >&2; exit 1; }
+
+ZMIANA=0
+for j in $JEDNOSTKI; do
+	zrodlo=$WYDANIE/deploy/systemd/$j
+	[ -f "$zrodlo" ] || { echo "activate: brak źródła jednostki $zrodlo" >&2; exit 1; }
+	nowa=$(
+		echo "# Wygenerowane z repositories/${DANACO_PROJECT:?}/deploy/systemd/$j (wydanie ${DANACO_RELEASE:?}) przez danaco-managed-deploy; nie edytować."
+		sed "s#@PROJECT_DIR@#${DANACO_PROJECT_DIR:?}#g; s#@STAGE@#$ETAP#g" "$zrodlo"
+	)
+	if ! printf '%s\n' "$nowa" | cmp -s - "/etc/systemd/system/$j"; then
+		printf '%s\n' "$nowa" >"/etc/systemd/system/$j.nowa" && chmod 0644 "/etc/systemd/system/$j.nowa"
+		mv -f "/etc/systemd/system/$j.nowa" "/etc/systemd/system/$j"
+		ZMIANA=1
+	fi
+done
+[ "$ZMIANA" = 0 ] || systemctl daemon-reload
+systemd-analyze verify $(printf '/etc/systemd/system/%s ' $JEDNOSTKI) >/dev/null
+[ -z "$RESTART" ] || { systemctl enable --quiet $RESTART; systemctl restart $RESTART; }
+[ -z "$TIMERY" ] || systemctl enable --quiet --now $TIMERY
+for j in $RESTART $TIMERY; do
+	for _ in $(seq 30); do systemctl is-active --quiet "$j" && break; sleep 1; done
+	systemctl is-active --quiet "$j" || { echo "activate: $j nie jest active" >&2; exit 1; }
+done
+echo "activate $ETAP: zainstalowane $(echo $JEDNOSTKI | wc -w), active: $RESTART $TIMERY"

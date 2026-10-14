@@ -1,0 +1,77 @@
+:root { color-scheme: light dark; --tlo:#fff; --tekst:#222; --akcent:#3b7a57;
+  --ramka:#dcdcdc; --uwaga:#b45309; --dodane:#15803d; --zniknione:#b91c1c; --tlo2:#f6f6f4;
+  /* Tekst drugoplanowy — przygaszony kolorem, nie przezroczystością, żeby nie
+     zszedł poniżej kontrastu 4.5:1 wobec tła. */
+  --tekst-przygaszony:#595959;
+  /* Kolor NAPISU odnośnika — osobny od tła przycisku, bo w trybie ciemnym
+     napis musi się rozjaśnić, a tło przycisku (z białym napisem) nie może. */
+  --akcent-tekst:#3b7a57;
+  /* Napis na plakietce: tło `--uwaga` jest ciemne w trybie jasnym i jasne
+     w ciemnym, więc napis musi iść w drugą stronę niż tło. */
+  --plakietka-tekst:#fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --tlo:#15181a; --tekst:#e6e6e6; --ramka:#333; --tlo2:#1d2124;
+    --uwaga:#f59e0b; --dodane:#4ade80; --zniknione:#f87171;
+    /* Napis odnośnika rozjaśniony: #3b7a57 dawał na ciemnym tle 3,2:1 — poniżej
+       progu. Tło przycisku zostaje ciemne, bo napis na nim jest biały. */
+    --akcent-tekst:#6ec89a; --tekst-przygaszony:#a8a8a8;
+    /* Biały napis na jasnym bursztynie dawał 2,15:1. */
+    --plakietka-tekst:#15181a; } }
+* { box-sizing: border-box; }
+body { margin:0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  background:var(--tlo); color:var(--tekst); display:flex; flex-direction:column; min-height:100vh; }
+header { padding:12px 24px; border-bottom:1px solid var(--ramka); background:var(--tlo2); }
+h1 { font-size:18px; margin:0 0 4px; }
+/* Bez `opacity`: rozjaśniała tekst poniżej progu kontrastu 4.5:1 (audyt 21.09.2026).
+   Przygaszenie daje sam kolor, dobrany tak, by próg utrzymać. */
+#pasek-stanu { font-size:13px; color:var(--tekst-przygaszony); display:flex; gap:16px;
+  flex-wrap:wrap; align-items:center; }
+#pasek-stanu .znacznik { color:var(--uwaga); font-weight:600; }
+form { display:flex; gap:8px; max-width:720px; margin-top:10px; }
+input[type=search] { flex:1; padding:8px 10px; border:1px solid var(--ramka);
+  border-radius:4px; background:var(--tlo); color:var(--tekst); }
+button { padding:8px 16px; border:0; border-radius:4px; background:var(--akcent);
+  color:#fff; cursor:pointer; font-size:14px; }
+button.wtorny { background:transparent; border:1px solid var(--ramka); color:var(--tekst); }
+main { flex:1; display:flex; gap:24px; padding:16px 24px 48px; align-items:flex-start; }
+#drzewo { flex:0 0 320px; font-size:14px; }
+#drzewo ul { list-style:none; margin:0; padding-left:14px; }
+#drzewo > ul { padding-left:0; }
+#drzewo .grupa { font-weight:600; cursor:pointer; display:block; padding:3px 0; }
+/* Gałąź katalogu to przycisk (czynność, nie przejście) — wygląda jak odnośnik.
+   Odnośników w drzewie nie ma, więc nie ma dla nich reguł. */
+#drzewo button.galaz { color:var(--akcent-tekst); background:none; border:0; font:inherit;
+  text-align:left; display:block; width:100%; padding:2px 0; cursor:pointer; }
+#drzewo button.galaz:hover { text-decoration:underline; }
+/* Liczba pozycji przy gałęzi: `opacity:.6` dawała 4,29:1 — poniżej progu 4,5:1.
+   Audyt tego nie złapał, bo grupy są przy wejściu zwinięte i liczb nie widać. */
+#drzewo .liczba { color:var(--tekst-przygaszony); font-size:12px; }
+#tresc { flex:1; min-width:0; }
+.karta { border:1px solid var(--ramka); border-radius:6px; padding:16px; margin-bottom:12px; }
+.karta h2 { font-size:18px; margin:0 0 6px; }
+.karta .rodzaj { font-size:13px; opacity:.7; margin-bottom:8px; }
+.wykaz { list-style:none; padding:0; } .wykaz li { margin:5px 0; } .wykaz a { color:var(--akcent-tekst); }
+table { border-collapse:collapse; font-size:14px; table-layout:fixed; width:100%; }
+td { padding:2px 12px 2px 0; vertical-align:top; }
+td.etykieta { font-weight:600; opacity:.85; width:180px; word-break:break-word; }
+details { margin-top:10px; font-size:14px; } summary { cursor:pointer; color:var(--akcent-tekst); }
+.karta a { color:var(--akcent-tekst); }
+.zmiana-pole { display:block; margin:2px 0; }
+.zmiana-pole .przed { color:var(--zniknione); text-decoration:line-through; }
+.zmiana-pole .po { color:var(--dodane); }
+.plakietka { display:inline-block; font-size:12px; padding:1px 7px; border-radius:10px;
+  background:var(--uwaga); color:var(--plakietka-tekst); margin-left:8px; }
+.grupa-zmian h3 { font-size:15px; margin:14px 0 6px; }
+.dodane-etk { color:var(--dodane); } .zniknione-etk { color:var(--zniknione); }
+footer { padding:12px 24px; border-top:1px solid var(--ramka); font-size:12px;
+  color:var(--tekst-przygaszony); }
+@media (max-width:800px) { main { flex-direction:column; } #drzewo { flex:1 1 auto; } td.etykieta { width:130px; } }
+
+/* Etykieta wyłącznie dla czytnika ekranu: pole wpisu musi mieć nazwę dostępną
+   dla technologii wspomagających, a na ekranie wystarcza podpowiedź w polu. */
+.tylko-dla-czytnika { position:absolute; width:1px; height:1px; margin:-1px;
+  padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+
+/* Filtry zaawansowane (pkt 39) — wybór pola przed polem wpisu. */
+.filtr-zaawansowany { font-size: 0.85em; margin-right: 6px; }
+.filtr-zaawansowany select { margin-left: 4px; }

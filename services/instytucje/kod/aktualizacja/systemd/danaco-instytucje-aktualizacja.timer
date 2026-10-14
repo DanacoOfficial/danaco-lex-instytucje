@@ -1,0 +1,24 @@
+[Unit]
+Description=Baza instytucji — wyzwalacz biegu kwartalnego (ostatnia niedziela kwartału)
+
+[Timer]
+# Ostatnia niedziela marca, czerwca, września i grudnia, godzina 04:00. Dni
+# 25–31 zawierają dokładnie jedną niedzielę w każdym miesiącu, więc ten zapis
+# daje jeden bieg na kwartał, zawsze w ostatnią niedzielę.
+#
+# Kwartał zamiast tygodnia: dane instytucji zmieniają się w rytmie rocznym,
+# a każde uruchomienie potoku jest okazją do awarii. Rzadziej znaczy mniej okazji.
+#
+# Rozbicie na dwa wiersze pomija jeden bieg — wrzesień 2026 (decyzja Operatora
+# 21.09.2026): baza jest w trakcie napraw, a bieg nałożyłby na nią odświeżenie
+# starą regułą pól wielokrotnych. Pierwszy bieg wypada 2026-12-27, od 2027 roku
+# rytm kwartalny biegnie bez zmian. Wiersze OnCalendar sumują się.
+OnCalendar=Sun 2026-12-25..31 04:00:00
+OnCalendar=Sun 2027..2199-03,06,09,12-25..31 04:00:00
+Persistent=true
+RandomizedDelaySec=15min
+AccuracySec=1min
+Unit=danaco-instytucje-aktualizacja.service
+
+[Install]
+WantedBy=timers.target

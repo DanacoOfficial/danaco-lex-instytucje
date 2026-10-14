@@ -1,0 +1,52 @@
+# Wzorzec jednostki podglądu Operatora na żywo (8774, pkt 49). Plik czynny leży
+# w /etc/systemd/system/danaco-instytucje-podglad.service.
+#
+#   sudo cp kod/aktualizacja/systemd/danaco-instytucje-podglad.service.wzor \
+#           /etc/systemd/system/danaco-instytucje-podglad.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now danaco-instytucje-podglad
+#
+# Usługa czyta najnowszą roboczą wersję bazy bezpośrednio i wydaje kartę po karcie
+# (bez zrzutu całości). Nasłuch na 127.0.0.1 — ruch prowadzi brama test-danaco-lex.
+[Unit]
+Description=Repozytorium instytucji — podgląd Operatora na żywo (127.0.0.1:8774)
+Documentation=file:///danaco-projects/danaco-lex-instytucje/dokumentacja/INSTYTUCJE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=danaco-lex-api-service
+Group=danaco-projekty
+# Kod jest pakietem (pkt 66): usługa startuje jako moduł z katalogu projektu.
+WorkingDirectory=/danaco-server/danaco-projects/danaco-lex-instytucje
+# Podgląd sam odnajduje bazę: kandydata w przedsionku (przedsionek/<nr>/baza),
+# a gdy przedsionka nie ma — bazę z warstwy roboczej; do widoku różnic bierze
+# produkcja/baza. Położenia z kod/ustawienia.py — zmiennych ścieżek tu nie ma.
+Environment=DANACO_PREVIEW_URL=127.0.0.1
+Environment=DANACO_PREVIEW_PORT=8774
+# Żeton sesji (DANACO_PREVIEW_TOKEN) z chronionego pliku poświadczeń — druga
+# zapora po stronie usługi; brama dokłada go w nagłówku X-Podglad-Zeton (pkt 62).
+EnvironmentFile=/etc/danaco/podglad-instytucje.env
+EnvironmentFile=-/etc/danaco/mapy-google.env
+ExecStart=/usr/bin/python3 -u -m kod.podglad.serwer_podglad
+Restart=always
+RestartSec=5
+
+# ── piaskownica ──────────────────────────────────────────────────────────
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadOnlyPaths=/danaco-server/danaco-projects/danaco-lex-instytucje
+
+[Install]
+WantedBy=multi-user.target

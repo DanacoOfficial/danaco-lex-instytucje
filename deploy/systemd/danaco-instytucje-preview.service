@@ -1,0 +1,39 @@
+[Unit]
+RequiresMountsFor=/danaco-server
+Description=Repozytorium instytucji — podgląd Operatora na żywo (127.0.0.1:8774)
+Documentation=file://@PROJECT_DIR@/repositories/danaco-lex-instytucje/docs/instytucje/INSTYTUCJE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=danaco-lex-api-service
+Group=danaco-projekty
+# Kod jest pakietem (pkt 66): usługa startuje jako moduł z katalogu services/instytucje wydania.
+WorkingDirectory=@PROJECT_DIR@/environments/@STAGE@/current/services/instytucje
+Environment=DANACO_PREVIEW_URL=127.0.0.1
+Environment=DANACO_PREVIEW_PORT=8774
+# Żeton sesji (DANACO_PREVIEW_TOKEN) z chronionego pliku poświadczeń — druga zapora po stronie usługi (pkt 62).
+EnvironmentFile=/etc/danaco/secrets/danaco-lex-instytucje/preview-instytucje.env
+EnvironmentFile=-/etc/danaco/secrets/api/google-maps.env
+EnvironmentFile=@PROJECT_DIR@/environments/@STAGE@/config/paths.env
+ExecStart=/usr/bin/python3 -u -m kod.podglad.serwer_podglad
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadOnlyPaths=@PROJECT_DIR@
+
+[Install]
+WantedBy=multi-user.target

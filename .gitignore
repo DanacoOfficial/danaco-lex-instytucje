@@ -1,61 +1,87 @@
-# Wytwór — wszystko w `wytwor/` powstaje jednym biegiem z `robocza/`.
-wytwor/
-
 # Repozytorium danych i produkty wydań (pkt 75, 104). Repozytorium kodu na
 # GitHubie jest wyłącznie kopią kodu — dane, warstwa robocza i gotowe wydania
 # mają własne miejsce na serwerze, nigdy w gicie kodu.
 dane/
-robocze/
+kandydat/
 wydania/
-# Dzienniki biegów i wskaźnik przedsionka w katalogu projektu (część 2) — stan
-# maszyny. Kod usług leży w `kod/usluga`, pliki podglądu w `kod/podglad/statyczne`.
+# Dzienniki biegów i przedsionek — bazy w weryfikacji (część 2). Stan maszyny.
+# Kod usług leży w `kod/usluga`, pliki podglądu w `kod/podglad/statyczne`.
 dzienniki/
 /przedsionek
-# Dawna warstwa robocza — dane przeniesione do repozytorium danych `dane/` (pkt 75);
-# pozostałości na dysku nie wracają do gita kodu.
-/robocza/
 
 # Stan maszyny, nie materiał do wersjonowania.
-# Wskaźnik produkcji (dowiązanie na wydania/<nr>, pkt 104) i archiwum dawnego
-# katalogu `produkcja/` sprzed pierwszego przełączenia — stan maszyny, nie kod.
+# Katalog produkcji (od migracji jest katalogiem wydania, pkt 104) i archiwum
+# dawnego katalogu `produkcja/` sprzed pierwszego przełączenia.
 /produkcja
-/stan-dawny-produkcja*/
+/stan-dawny-produkcja-*
 
-# Artefakty.
+# Baza produkcyjna i jej pliki towarzyszące — wytwór, nie kod.
+produkcja/biezaca/
+produkcja/kopia-bezpieczenstwa/
+produkcja/aktualizacje/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Pamięć podręczna narzędzi i środowiska.
 __pycache__/
 *.pyc
-*.log
-*.part
-*.przed-*
-
-# Pamięć podręczna narzędzi.
+.mypy_cache/
 .ruff_cache/
 .pytest_cache/
-.mypy_cache/
-
-# Pomiar pokrycia testów — stan biegu, nie materiał do wersjonowania.
 .coverage
 .coverage.*
 htmlcov/
-
-# Wykazy urzędowe pobierane w całości — odtwarzalne jednym poleceniem,
-# a ważą dziesiątki megabajtów. W repozytorium zostaje to, co z nich wynika.
-robocza/zrodla/**/*.zip
-robocza/zrodla/**/*.xml
-
-# Znaczniki domkniętego pobrania — stan biegu, nie materiał.
-robocza/zrodla/**/*.gotowe
+.venv/
 
 # Katalog zleceń trybu ciągłej pracy — stan sesji, nie wytwór projektu.
 .danaco/
 
-# Wykaz podmiotów publicznych — 40 MB materiału pobranego, odtwarzalny
-# poleceniem z `kod/aktualizacja/zrodla.tsv`. Nie trzymamy go w repozytorium.
-# Wzorzec, nie nazwa katalogu: reguła z datą przestawała działać przy każdym
-# kolejnym pobraniu, a materiał wchodziłby do repozytorium bez ostrzeżenia.
-robocza/zrodla/*-kpp/
+# --- Układ monorepo (wzorzec template-monorepo, P11) ---------------------------------------------------------------
+# Dane, dzienniki i wydania projektu leżą poza repozytorium (environments/, releases/); sekrety w /etc/danaco/secrets/.
+/data/
+/logs/
+/releases/
+/environments/
+/build/
+*.log
+node_modules/
+.venv-*/
+.danaco-venv/
+.env
+.env.*
+!.env.example
+!.env.przyklad
+_backups_env_*
+*.pem
+*.key
+*.p12
+*.pfx
+id_ed25519*
+id_rsa*
+.claude/worktrees/
+.pnpm-store/
+/target/
+/vendor/
+dist/
+/out/
+.next/
+.turbo/
+coverage/
+.idea/
+.vscode/
+*.swp
+.DS_Store
 
-# Orkiestracja planu naprawczego: katalogi pracy gałęzi i dane robocze agentów.
-# Wewnątrz katalogu projektu, poza gitem kodu (WYMAGANIA-STALE.md 2.3).
-.galezie/
-.dane-robocze/
+# --- Dane instytucji na stałe poza repozytorium kodu (G7, 14.10.2026) ----------------------------------------------
+# Repozytorium kodu na GitHubie (DanacoGroup/danaco-lex-instytucje) niesie wyłącznie kod. Dawna warstwa robocza
+# (`robocza/`: pobrania źródeł, wykazy, wyniki weryfikacji) i źródło prawdy (`zrodlo-prawdy/`, repozytorium
+# `repositories/data`) zostają lokalnie w katalogu projektu; pełna historia lokalna z danymi — lokalna gałąź
+# `archiwum-dane-lokalne` (bez push).
+/robocza/
+/zrodlo-prawdy/
+/databases/instytucje/seeds/
+*.tsv.gz
+*.jsonl.gz
