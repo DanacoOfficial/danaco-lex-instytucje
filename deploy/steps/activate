@@ -18,7 +18,7 @@ for j in $JEDNOSTKI; do
 	zrodlo=$WYDANIE/deploy/systemd/$j
 	[ -f "$zrodlo" ] || { echo "activate: brak źródła jednostki $zrodlo" >&2; exit 1; }
 	nowa=$(
-		echo "# Wygenerowane z repositories/${DANACO_PROJECT:?}/deploy/systemd/$j (wydanie ${DANACO_RELEASE:?}) przez danaco-managed-deploy; nie edytować."
+		echo "# Wygenerowane z ${DANACO_PROJECT:?}/repository/deploy/systemd/$j (wydanie ${DANACO_RELEASE:?}) przez danaco-managed-deploy; nie edytować."
 		sed "s#@PROJECT_DIR@#${DANACO_PROJECT_DIR:?}#g; s#@STAGE@#$ETAP#g" "$zrodlo"
 	)
 	if ! printf '%s\n' "$nowa" | cmp -s - "/etc/systemd/system/$j"; then

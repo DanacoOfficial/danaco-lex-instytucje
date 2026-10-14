@@ -1,18 +1,18 @@
 [Unit]
 Description=Baza instytucji — kwartalny bieg odświeżenia pól
-Documentation=file://@PROJECT_DIR@/repositories/danaco-lex-instytucje/README.md
+Documentation=file://@PROJECT_DIR@/repository/README.md
 After=network-online.target danaco-instytucje-api.service
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 # F5.1 (13.10.2026): konto programu instytucji danaco-serwis. P11: bieg pisze w katalogu projektu (KORZEN skryptu = katalog
-# services/instytucje), więc działa z drzewa repozytorium (repositories/danaco-lex-instytucje), nie z wydania tylko do odczytu.
+# services/instytucje), więc działa z drzewa repozytorium (danaco-lex-instytucje/repository), nie z wydania tylko do odczytu.
 User=danaco-lex-api-service
 Group=danaco-lex-api-service
 EnvironmentFile=@PROJECT_DIR@/environments/@STAGE@/config/paths.env
-WorkingDirectory=@PROJECT_DIR@/repositories/danaco-lex-instytucje/services/instytucje
-ExecStart=@PROJECT_DIR@/repositories/danaco-lex-instytucje/services/instytucje/kod/aktualizacja/bieg_kwartalny.sh
+WorkingDirectory=@PROJECT_DIR@/repository/services/instytucje
+ExecStart=@PROJECT_DIR@/repository/services/instytucje/kod/aktualizacja/bieg_kwartalny.sh
 TimeoutStartSec=6h
 Nice=10
 IOSchedulingClass=idle

@@ -1,7 +1,7 @@
 [Unit]
 RequiresMountsFor=/danaco-server
 Description=Repozytorium instytucji — podgląd Operatora na żywo (127.0.0.1:8774)
-Documentation=file://@PROJECT_DIR@/repositories/danaco-lex-instytucje/docs/instytucje/INSTYTUCJE.md
+Documentation=file://@PROJECT_DIR@/repository/docs/instytucje/INSTYTUCJE.md
 After=network-online.target
 Wants=network-online.target
 

@@ -1,6 +1,6 @@
 [Unit]
 Description=Baza instytucji — wyszukiwarka katalogowa (osobny proces, port 8773)
-Documentation=file://@PROJECT_DIR@/repositories/danaco-lex-instytucje/docs/instytucje/WYSZUKIWARKA.md
+Documentation=file://@PROJECT_DIR@/repository/docs/instytucje/WYSZUKIWARKA.md
 After=network-online.target
 Wants=network-online.target
 

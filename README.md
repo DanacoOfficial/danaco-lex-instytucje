@@ -15,7 +15,7 @@ jest wysyłane.
 
 ## Układ monorepo (P11, 14.10.2026)
 
-Repozytorium projektu: `repositories/danaco-lex-instytucje` (dawniej `repositories/kod`). Pakiet `kod` leży w
+Repozytorium projektu: `danaco-lex-instytucje/repository` (dawniej `repositories/kod`). Pakiet `kod` leży w
 `services/instytucje/kod/` z dotychczasowym układem wewnętrznym (import `kod.*`, KORZEN skryptów = `services/instytucje`);
 w opisach niżej `kod/…` znaczy `services/instytucje/kod/…`. Dokumentacja: `docs/instytucje/`. Przepis wydania: `deploy/`
 (usługi API 8772, wyszukiwarka 8773, podgląd 8774 z `environments/production/current`; biegi kwartalne z drzewa
