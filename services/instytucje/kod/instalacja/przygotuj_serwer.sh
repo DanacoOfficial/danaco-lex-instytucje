@@ -24,7 +24,7 @@ for arg in "$@"; do
 done
 
 KORZEN="${KORZEN:-/danaco-server/danaco-projects/danaco-lex-instytucje}"
-# Po przeprowadzce katalogów (10.2026) kont danaco-root i grupy danaco-users już nie ma:
+# Po przeprowadzce katalogów (10.2026) kont danaco-root i grupy danaco-user już nie ma:
 # właścicielem projektu jest admin, grupą danaco-projekty.
 WLASCICIEL="${WLASCICIEL:-admin}"
 GRUPA="${GRUPA:-danaco-projekty}"

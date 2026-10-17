@@ -61,7 +61,7 @@ przez `python3`, więc **bit wykonywalny nie jest potrzebny** (żaden `chmod`).
 Polecenia do wykonania z **konta root** (prawdziwy root, nie `sudo` danaco-root):
 
 ```
-install -d -o danaco-root -g danaco-users -m 2775 /danaco-nexus/danaco-programs/git-filter-repo
+install -d -o danaco-root -g danaco-user -m 2775 /danaco-nexus/danaco-programs/git-filter-repo
 curl -fsSL -o /danaco-nexus/danaco-programs/git-filter-repo/git-filter-repo \
   https://raw.githubusercontent.com/newren/git-filter-repo/v2.47.0/git-filter-repo
 sha256sum /danaco-nexus/danaco-programs/git-filter-repo/git-filter-repo

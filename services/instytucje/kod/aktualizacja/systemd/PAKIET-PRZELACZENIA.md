@@ -1,9 +1,9 @@
 ---
 
-> **Uwaga po przeprowadzce katalogów (10.2026):** kont `danaco-root` i grupy `danaco-users` już nie ma.
+> **Uwaga po przeprowadzce katalogów (10.2026):** kont `danaco-root` i grupy `danaco-user` już nie ma.
 > Właścicielem projektu i kontem bramy Caddy jest `admin` (sudo bez hasła — dawna blokada `sudo`
 > nie obowiązuje), grupą projektu `danaco-projekty`; konto usługowe `danaco-serwis` zostaje.
-> W poleceniach niżej czytaj `danaco-root` jako `admin`, a `danaco-users` jako `danaco-projekty`.
+> W poleceniach niżej czytaj `danaco-root` jako `admin`, a `danaco-user` jako `danaco-projekty`.
 name: PAKIET-PRZELACZENIA
 description: Kroki przełączenia produkcji dla części 7 (bezpieczeństwo, usługi, brama, podgląd) — wykonuje Operator ręcznie
 product: Danaco LEX — instytucje
@@ -214,7 +214,7 @@ pid=$(ss -ltnHp 'sport = :8899' | grep -oP 'pid=\K[0-9]+' | head -1)
 
 ## 7. Prawo zapisu do bazy serwowanej (pkt 63)
 
-Grupa `danaco-users` (w niej konto usługowe `danaco-serwis`) ma dziś prawo zapisu
+Grupa `danaco-user` (w niej konto usługowe `danaco-serwis`) ma dziś prawo zapisu
 do katalogu bazy produkcyjnej (dziś `produkcja/biezaca/`, po migracji
 `produkcja/baza/`). Usługi otwierają bazę tylko do odczytu, więc prawo
 zapisu grupie jest zbędne — odbierz je:
