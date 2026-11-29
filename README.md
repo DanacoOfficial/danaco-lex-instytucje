@@ -1,3 +1,10 @@
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+  <img src=".github/assets/banner.png" alt="Danaco LEX Institutions" width="100%">
+</picture>
+</p>
+
 ---
 name: DANACO-LEX-INSTYTUCJE
 description: Baza instytucji publicznych Danaco — źródła, składanie, podgląd do klikania, baza odpytywana i usługa produkcyjna z przedsionkiem
