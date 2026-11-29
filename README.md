@@ -5,6 +5,8 @@
 </picture>
 </p>
 
+> **About.** Danaco LEX Institutions: database of Polish public institutions — sources, assembly, search and production service (code only). Part of [Danaco Official](https://github.com/DanacoOfficial), owned by Danaco Holding Group sp. z o.o. The documentation below is written in Polish.
+
 ---
 name: DANACO-LEX-INSTYTUCJE
 description: Baza instytucji publicznych Danaco — źródła, składanie, podgląd do klikania, baza odpytywana i usługa produkcyjna z przedsionkiem
