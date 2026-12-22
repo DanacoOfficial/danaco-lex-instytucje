@@ -1,48 +1,61 @@
+<p align="right"><a href="README.md">English</a> · <b>Polski</b></p>
+
+<img src="gallery/showcase/hero.pl.webp" alt="Danaco LEX Instytucje: właściwy organ, właściwy adres. Trójwymiarowa mapa powiatów z wyróżnionym powiatem bolesławieckim, obszarem kolegium w Jeleniej Górze i województwem dolnośląskim" width="100%">
+
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner.png" alt="Danaco LEX Institutions" width="100%">
-</picture>
+  <a href="docs/features.pl.md"><b>Funkcje</b></a> ·
+  <a href="docs/security.pl.md"><b>Bezpieczeństwo</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-lex-instytucje/discussions"><b>Dyskusje</b></a>
 </p>
 
-# Danaco LEX Institutions
+Danaco LEX Instytucje to baza polskich sądów, urzędów i innych organów. Podaje, który organ jest właściwy dla danego miejsca, jak się z nim skontaktować i dokąd odwołać się od jego decyzji.
 
-Baza polskich instytucji publicznych złożona z rejestrów publicznych, z wyszukiwarką i API.
+## Droga odwoławcza z terminami
 
-[English](README.md)
+<img src="gallery/motion/appeal.pl.webp" alt="Mapa, na której z każdym krokiem rośnie właściwy obszar: decyzja urzędu gminy, 14 dni na odwołanie do kolegium w Jeleniej Górze, 30 dni na skargę do sądu administracyjnego we Wrocławiu, 30 dni na skargę kasacyjną do Naczelnego Sądu Administracyjnego" width="100%">
 
-## Dla kogo
+## Komplet organów dla jednej gminy
 
-Produkty prawne i dla sektora publicznego, które potrzebują poprawnych nazw, adresów i właściwości instytucji.
+<img src="gallery/showcase/place.pl.webp" alt="Dziesięć organów właściwych dla jednej gminy, każdy ze stopniem pewności, na tle mapy Dolnego Śląska" width="100%">
 
-## Najważniejsze funkcje
+## Karta instytucji
 
-- Pobieranie z rejestrów publicznych, w tym Katalogu Podmiotów Publicznych, TERYT i rejestrów zawodowych
-- Scalanie, wykrywanie dubletów i rejestr rodzajów instytucji
-- Wyszukiwarka i API
-- Kwartalne aktualizacje z bramką testu i cofaniem
-- Korzystają z niej Danaco LEX i e-kancelaria.app
+<img src="gallery/showcase/card.pl.webp" alt="Karta przykładowego sądu rejonowego z adresem, skrzynkami elektronicznymi, wydziałami i obszarem właściwości" width="100%">
 
-## Stan
+## Szukasz tak, jak mówisz
 
-Działa produkcyjnie. Zbiór danych nie jest publikowany.
+<img src="gallery/showcase/search.pl.webp" alt="Formy Białegostoku i Białymstoku prowadzą do Białegostoku wyróżnionego na mapie" width="100%">
 
-## Dokumentacja
+## Co obejmuje
 
-- [Opis produktu](docs/product.pl.md)
-- [Przegląd architektury](docs/architecture.pl.md)
+| | |
+|---|---|
+| **Instytucje** | 27 460 kart w 189 rodzajach, od urzędów gmin po Sąd Najwyższy. |
+| **Wydziały i komórki** | 2 637 pozycji, w tym wydziały sądów. |
+| **Właściwość miejscowa** | 31 802 obszary przypisane do organów. |
+| **Powiązania** | 136 363 zależności między instytucjami. |
+| **Kontakt** | Adres, telefon, e-mail, ePUAP i e-Doręczenia, jeśli są znane. |
 
-## Dostępność
+[Wszystkie funkcje](docs/features.pl.md)
 
-Usługa prowadzona przez Danaco Holding Group. Kod źródłowy i dane nie są publikowane.
-Strona: https://www.danaco-group.pl
+## Warto wiedzieć
+
+- Z bazy korzystają Danaco LEX i e-kancelaria.app. Zbiór danych nie jest publikowany.
+- Karta na grafice jest przykładowa. Zestaw dziesięciu organów pochodzi z testu na danych próbnych.
+- Mapy są ilustracją, a nie ekranem produktu. Granice powiatów pochodzą z Państwowego Rejestru Granic (GUGiK).
+- Pokazana droga dotyczy zwykłej sprawy w trybie k.p.a. Przepisy szczególne mogą przewidywać inny organ lub termin.
+- Drogi odwoławcze nie obejmują jeszcze wszystkich rodzajów instytucji, między innymi prokuratur, Policji i ZUS.
+- Gdy brakuje danych o właściwości, baza mówi o tym wprost i podaje przyczynę.
+- Automatyczne odświeżanie obejmuje dziś sądy, prokuratury i komorników. Przed wysłaniem pisma sprawdź adres na stronie organu.
 
 ## Kontakt
 
-Pytania, prezentacje, licencje i zakup projektu: support@danaco-group.pl.
-Publiczne pytania i pomysły: [Dyskusje](https://github.com/DanacoOfficial/danaco-lex-instytucje/discussions).
-Bezpieczeństwo: [SECURITY.md](SECURITY.md).
+| | |
+|---|---|
+| **Pokazy, licencje, dostęp do API** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
+| **Pytania i pomysły** | [Dyskusje](https://github.com/DanacoOfficial/danaco-lex-instytucje/discussions) |
+| **Zgłoszenia bezpieczeństwa** | [Polityka bezpieczeństwa](SECURITY.md) |
 
 ## Licencja
 
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. Wszelkie prawa zastrzeżone. Zob. [LICENSE](LICENSE).
+Copyright © 2026 Danaco Holding Group Sp. z o.o. Wszelkie prawa zastrzeżone. Kod źródłowy i baza są prywatne. Zobacz [LICENSE](LICENSE).

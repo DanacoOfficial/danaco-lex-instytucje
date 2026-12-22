@@ -1,48 +1,62 @@
+<p align="right"><b>English</b> · <a href="README.pl.md">Polski</a></p>
+
+<img src="gallery/showcase/hero.webp" alt="Danaco LEX Institutions: the right authority, the right address. A three-dimensional map of Polish counties highlighting Bolesławiec County, the area of the Jelenia Góra appeals board and Lower Silesia" width="100%">
+
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner.png" alt="Danaco LEX Institutions" width="100%">
-</picture>
+  <a href="docs/features.md"><b>Features</b></a> ·
+  <a href="docs/security.md"><b>Security</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-lex-instytucje/discussions"><b>Discussions</b></a>
 </p>
 
-# Danaco LEX Institutions
+Danaco LEX Institutions is a database of Polish courts, offices and other authorities. It tells you which authority covers a given place, how to contact it and where to appeal its decision.
 
-A database of Polish public institutions assembled from public registers, with search and an API.
+## The appeal path, with deadlines
 
-[Polski](README.pl.md)
+<img src="gallery/motion/appeal.webp" alt="A map where the competent area grows with each step: a municipal decision, 14 days to appeal to the board in Jelenia Góra, 30 days to complain to the administrative court in Wrocław, 30 days for a cassation complaint to the Supreme Administrative Court" width="100%">
 
-## Who it is for
+## Every authority for one municipality
 
-Legal and public-sector products that need correct names, addresses and competences of institutions.
+<img src="gallery/showcase/place.webp" alt="Ten authorities covering one municipality, each with its level of certainty, over a map of Lower Silesia" width="100%">
 
-## Key features
+## The institution record
 
-- Collection from public registers, including the Public Entities Catalogue, TERYT and professional registers
-- Merging, deduplication and a register of institution types
-- Search engine and API
-- Quarterly updates with a test gate and rollback
-- Used by Danaco LEX and e-kancelaria.app
+<img src="gallery/showcase/card.webp" alt="A sample district court record with its address, electronic mailboxes, divisions and territorial jurisdiction" width="100%">
 
-## Status
+## Search the way you speak
 
-In production. The data set is not published.
+<img src="gallery/showcase/search.webp" alt="The inflected forms Białegostoku and Białymstoku lead to Białystok, highlighted on the map" width="100%">
 
-## Documentation
+## What it covers
 
-- [Product description](docs/product.md)
-- [Architecture overview](docs/architecture.md)
+| | |
+|---|---|
+| **Institutions** | 27,460 records of 189 types, from municipal offices to the Supreme Court. |
+| **Divisions and units** | 2,637 entries, including court divisions. |
+| **Territorial jurisdiction** | 31,802 areas assigned to authorities. |
+| **Relations** | 136,363 links between institutions. |
+| **Contact details** | Address, phone, e-mail, ePUAP and e-Delivery mailboxes where known. |
 
-## Availability
+[All features](docs/features.md)
 
-Hosted service operated by Danaco Holding Group. Source code and data are not published.
-Website: https://www.danaco-group.pl
+## Good to know
+
+- Danaco LEX and e-kancelaria.app use the database. The data set is not published.
+- The record in the graphic is a sample. The set of ten authorities comes from a test on trial data.
+- The maps are illustrations, not product screens. County boundaries come from the Polish National Register of Boundaries (GUGiK).
+- The path shown applies to an ordinary case under the Polish Code of Administrative Procedure. Special provisions may set a different authority or deadline.
+- Appeal paths do not yet cover every type of institution. Prosecutors, the police and the social insurance institution are among those missing.
+- When jurisdiction data is missing, the database says so and gives the reason.
+- Automatic refresh currently covers courts, prosecutors and bailiffs. Check the address on the authority's website before sending a letter.
+- The service is in Polish.
 
 ## Contact
 
-Questions, demonstrations, licences and purchase of the project: support@danaco-group.pl.
-Public questions and ideas: [Discussions](https://github.com/DanacoOfficial/danaco-lex-instytucje/discussions).
-Security: see [SECURITY.md](SECURITY.md).
+| | |
+|---|---|
+| **Demos, licences, API access** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
+| **Questions and ideas** | [Discussions](https://github.com/DanacoOfficial/danaco-lex-instytucje/discussions) |
+| **Security reports** | [Security policy](SECURITY.md) |
 
 ## License
 
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved. See [LICENSE](LICENSE).
+Copyright © 2026 Danaco Holding Group Sp. z o.o. All rights reserved. The source code and database are private. See [LICENSE](LICENSE).

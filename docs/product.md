@@ -1,6 +1,6 @@
 # Danaco LEX Institutions: Product description
 
-A database of Polish public institutions assembled from public registers, with search and an API.
+A database of Polish public institutions with search and an API.
 
 ## Users
 
@@ -8,7 +8,6 @@ Legal and public-sector products that need correct names, addresses and competen
 
 ## Functions
 
-- Collection from public registers, including the Public Entities Catalogue, TERYT and professional registers
 - Merging, deduplication and a register of institution types
 - Search engine and API
 - Quarterly updates with a test gate and rollback
