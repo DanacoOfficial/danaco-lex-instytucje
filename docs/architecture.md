@@ -5,7 +5,7 @@ The diagram shows the main parts of the product and the direction of requests. I
 ```mermaid
 flowchart LR
     U([User])
-    C0["Collectors<br/><small>public registers</small>"]
+    C0["Collectors<br/><small>data collection</small>"]
     C1["Assembly<br/><small>merge, deduplicate, classify</small>"]
     C2["Update<br/><small>quarterly run, test gate, rollback</small>"]
     C3["Service<br/><small>search and API</small>"]
@@ -17,7 +17,7 @@ flowchart LR
 
 | Part | Role |
 |---|---|
-| Collectors | public registers |
+| Collectors | data collection |
 | Assembly | merge, deduplicate, classify |
 | Update | quarterly run, test gate, rollback |
 | Service | search and API |

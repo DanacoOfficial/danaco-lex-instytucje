@@ -1,6 +1,6 @@
 # Danaco LEX Institutions: Opis produktu
 
-Baza polskich instytucji publicznych złożona z rejestrów publicznych, z wyszukiwarką i API.
+Baza polskich instytucji publicznych z wyszukiwarką i API.
 
 ## Użytkownicy
 
@@ -8,7 +8,6 @@ Produkty prawne i dla sektora publicznego, które potrzebują poprawnych nazw, a
 
 ## Funkcje
 
-- Pobieranie z rejestrów publicznych, w tym Katalogu Podmiotów Publicznych, TERYT i rejestrów zawodowych
 - Scalanie, wykrywanie dubletów i rejestr rodzajów instytucji
 - Wyszukiwarka i API
 - Kwartalne aktualizacje z bramką testu i cofaniem
